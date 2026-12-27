@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { marked } from 'marked';
 import { createIncrementalLexer } from 'marked-incremental';
+import './checkpoint-model.ts';
+import './link-run-model.ts';
 import './task-model.ts';
+import './loose-model.ts';
+import './nested-model.ts';
+import './phrase-model.ts';
 import { tokenAt } from './tokens.ts';
 
 interface Step {

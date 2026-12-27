@@ -1,7 +1,8 @@
 import { Lexer, type Token, type Tokens, type TokensList } from 'marked';
+import { linkRun } from './link-run.js';
 import { simpleTasks } from './list.js';
 import { openFence } from './literals.js';
-import { withLinks } from './snapshot.js';
+import { isToken, withLinks } from './snapshot.js';
 
 function literal(text: string): Tokens.Text {
   return { type: 'text', raw: text, text, escaped: false };
@@ -15,8 +16,18 @@ const marker = /[\\\x60*_[~<@&]|:\/\/|www\./gi;
 // Bare scheme URLs require ://. Both mailto and xmpp require @.
 // Recheck the entire unsettled input when the next chunk arrives.
 const hasMarker = new RegExp(marker.source, 'i');
+// Delimiters may be adjacent to unspaced CJK prose. Check one BMP
+// character on each side. Surrogate boundaries and more complex markup
+// still delegate. The contents start and end with a letter or a number.
+const eastAsian = /[\u3041-\u3096\u30a1-\u30fa\u3400-\u9fff\uac00-\ud7a3，。？！、：；]/;
 const phrase =
   /(?:(\*\*?|~~|\x60)([a-zA-Z0-9]+(?: [a-zA-Z0-9]+)*)\1|\[([a-zA-Z0-9]+(?: [a-zA-Z0-9]+)*)\]\((\/[a-zA-Z0-9/-]*)\))(?=[ .,!?;]|$)/y;
+
+// Use the wider grammar only if the ASCII path missed. Relative link
+// targets are deliberately small and do not require entity decoding.
+const widePhrase =
+  /(?:(\*\*?|~~)([\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*)\1|\[([\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*)\]\((\/[a-zA-Z0-9/-]*(?:\?[a-zA-Z0-9]+=[a-zA-Z0-9]+)?)\)|(\x60)([\p{L}\p{N}](?:[\p{L}\p{N} ×-]*[\p{L}\p{N}])?)\5)/uy;
+const afterPhrase = /[ .,!?;]/;
 
 // At the end of a write these incomplete delimiters enclose no other
 // syntax. They are part of the final text token until a later write
@@ -73,9 +84,17 @@ export function simpleSpans(src: string): Token[] | undefined {
   let offset = 0;
   for (let match = marker.exec(src); match; match = marker.exec(src)) {
     const start = match.index;
-    if (start && src[start - 1] !== ' ') return;
+    if (start && src[start - 1] !== ' ' && !eastAsian.test(src.charAt(start - 1))) return;
     phrase.lastIndex = start;
-    const hit = phrase.exec(src);
+    let hit = phrase.exec(src);
+    if (!hit) {
+      widePhrase.lastIndex = start;
+      hit = widePhrase.exec(src);
+      if (hit && widePhrase.lastIndex !== src.length) {
+        const after = src.charAt(widePhrase.lastIndex);
+        if (!afterPhrase.test(after) && !eastAsian.test(after)) return;
+      }
+    }
     if (!hit) {
       pending.lastIndex = start;
       // An unresolved reference at offset zero can produce a text token
@@ -84,8 +103,8 @@ export function simpleSpans(src: string): Token[] | undefined {
       break;
     }
     const raw = hit[0];
-    const delimiter = hit[1];
-    const text = hit[2] ?? hit[3];
+    const delimiter = hit[1] ?? hit[5];
+    const text = hit[2] ?? hit[3] ?? hit[6];
     if (!text) return;
     if (start > offset) spans.push(literal(src.slice(offset, start)));
     if (hit[4]) {
@@ -96,7 +115,7 @@ export function simpleSpans(src: string): Token[] | undefined {
       const type = delimiter === '*' ? 'em' : delimiter === '**' ? 'strong' : 'del';
       spans.push({ type, raw, text, tokens: [literal(text)] });
     }
-    offset = phrase.lastIndex;
+    offset = start + raw.length;
     marker.lastIndex = offset;
   }
   if (offset < src.length) spans.push(literal(src.slice(offset)));
@@ -105,20 +124,37 @@ export function simpleSpans(src: string): Token[] | undefined {
 
 // A letter-led single line cannot start a container or definition. Only
 // admit simple paragraphs, ATX titles without closing hashes, quoted
-// single paragraphs, tight tasks and a final open fence. A lone final LF belongs to the outer raw only.
+// single paragraphs, literal tasks and a final open fence. A lone
+// final LF belongs to the outer raw only.
 // The last block stays tentative until the normal boundary check commits it.
 export function simpleBlocks(
   src: string,
   lex: (source: string) => TokensList,
   inline: (source: string) => Token[],
-  previous?: Tokens.List,
+  previous?: Token,
 ): TokensList | undefined {
-  if (!/^[#>~\x60*+\p{L}-]/u.test(src)) return;
+  if (!/^[![#>~\x60*+\p{L}-]/u.test(src)) return;
   const tokens: Token[] = [];
   let start = 0;
   while (start < src.length) {
+    if (src[start] === '[' || src[start] === '!') {
+      const prior = start === 0 && isToken(previous, 'paragraph') ? previous : undefined;
+      const block = linkRun(src, start, inline, prior);
+      if (!block) break;
+      tokens.push(block);
+      start += block.raw.length;
+      if (start === src.length) break;
+      tokens.push({ type: 'space', raw: '\n\n' });
+      start += 2;
+      continue;
+    }
     if (src[start] === '-' || src[start] === '+' || src[start] === '*') {
-      const tasks = simpleTasks(src, start, lex, start === 0 ? previous : undefined);
+      const tasks = simpleTasks(
+        src,
+        start,
+        lex,
+        start === 0 && isToken(previous, 'list') ? previous : undefined,
+      );
       if (!tasks) break;
       tokens.push(tasks);
       start += tasks.raw.length;

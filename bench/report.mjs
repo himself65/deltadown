@@ -61,7 +61,7 @@ lines.push(
     info.rounds +
     ' measured streams per case and implementation. All input is synthetic. See the [method and limits](../BENCHMARK.md) before comparing different output contracts.',
   '',
-  '[Mixed Markdown and chunk-size analysis](../BENCHMARK.md#mixed-markdown) · [P4 vs P3](phase.md) · [Full-source controls](cross-project.md)',
+  '[Mixed Markdown and chunk-size analysis](../BENCHMARK.md#mixed-markdown) · [P5 vs P4](phase.md) · [Full-source controls](cross-project.md)',
   '',
   '## Matched full-token comparisons',
   '',

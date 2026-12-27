@@ -163,3 +163,37 @@ test('only a closed label before the opening fence rules out crossing references
   }
   replay(['[old]: /url "title\n\n~~~ts\nkey]: /next\n', 'more', '\n"']);
 });
+
+test('inline images and raw tags allow independent later jobs, even after rebinding', () => {
+  const first = '[<img alt="term">](/docs) and [x] <code>\n\nRead [x] & more\n\nNext';
+  const stream = createIncrementalLexer();
+  const prior = stream.write(first);
+  const units = stream.stats.lexUnits;
+  const snapshot = stream.write(' words');
+  assert.equal(snapshot[0], prior[0]);
+  assert.equal(stream.stats.lexUnits, units);
+  const suffix = ' words\n\n[x]: /link';
+  assert.deepStrictEqual(stream.write('\n\n[x]: /link'), marked.lexer(first + suffix));
+  assert.deepStrictEqual(prior, marked.lexer(first));
+  assert.equal(stream.stats.rebindings, 1);
+  for (const tag of ['<a ', '<A ']) {
+    for (const start of ['Look ', '## ', '> Go ', '- Item ', 'a | b\n---|---\nrow | ']) {
+      replay([start + tag, 'href="/">here\n\nwww.', 'site.org', '</a> www.site.org']);
+    }
+  }
+});
+
+test('indented following definitions seal a title but an unfinished title must stay live', () => {
+  for (const indent of [' ', '  ', '   ']) {
+    const source = `[x]: /one\n${indent}[y]: /two\n\nSee [x]`;
+    const stream = replay([source, ' and [y]', ' again']);
+    assert.equal(stream.stats.fallback, 1);
+    for (const [open, close] of [
+      ['"', '"'],
+      ["'", "'"],
+      ['(', ')'],
+    ] as const) {
+      replay([`[x]: /one\n${indent}${open}title\n\nmore`, close, '\n\nSee [x]']);
+    }
+  }
+});

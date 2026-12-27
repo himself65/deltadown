@@ -1,0 +1,124 @@
+import Incremental.Rich
+
+/-!
+# Simple inline phrases between Unicode words
+
+Inputs are UTF-16 units. This executable subset covers BMP Han, Kana, Hangul
+and a small Latin alphabet. It does not model arbitrary Unicode properties,
+grapheme boundaries or Marked's delimiter algorithm. A rejected whole line
+falls back to the reference. Its local law on accepted boundaries is assumed.
+-/
+namespace Incremental.Phrases
+abbrev Text := List UInt16
+
+inductive Kind where
+  | text | strong | em | del | code | link (href : Text)
+  deriving DecidableEq
+
+structure Span where
+  kind : Kind
+  body : Text
+  deriving DecidableEq
+
+def opening : Kind → Text
+  | .text => []
+  | .strong => [42, 42]
+  | .em => [42]
+  | .del => [126, 126]
+  | .code => [96]
+  | .link _ => [91]
+
+def closing : Kind → Text
+  | .link href => [93, 40] ++ href ++ [41]
+  | other => opening other
+
+def Span.raw (s : Span) := opening s.kind ++ s.body ++ closing s.kind
+
+/-- Neither the delimiters nor a link destination belong to the body. -/
+theorem body_owned (s : Span) :
+    (s.raw.drop (opening s.kind).length).take s.body.length = s.body ∧
+    s.raw.drop ((opening s.kind).length + s.body.length) = closing s.kind := by
+  simp [Span.raw, List.append_assoc]
+
+private def eastAsian (u : UInt16) : Bool :=
+  (0x4e00 <= u && u <= 0x9fff) || (0x3041 <= u && u <= 0x3096) ||
+  (0x30a1 <= u && u <= 0x30fa) || (0xac00 <= u && u <= 0xd7a3)
+
+private def boundary (u : UInt16) : Bool :=
+  eastAsian u || [32, 0xff0c, 0x3002, 0xff1f, 0xff01, 0x3001, 0xff1a, 0xff1b].contains u
+
+private def ascii (u : UInt16) : Bool :=
+  (65 <= u && u <= 90) || (97 <= u && u <= 122) || (48 <= u && u <= 57)
+
+private def word (u : UInt16) := ascii u || eastAsian u || u == 0xe9
+private def words (u : UInt16) := word u || u == 32
+private def ordinary (u : UInt16) := word u || boundary u
+private def code (u : UInt16) := words u || u == 45 || u == 215
+private def path (u : UInt16) := ascii u || u == 47 || u == 45
+
+private def destination (href : Text) : Bool :=
+  let base := href.takeWhile path
+  let query := href.drop base.length
+  base.head? == some 47 && (query.isEmpty || (query.head? == some 63 &&
+    match (query.drop 1).splitOn 61 with
+    | [key, value] => !key.isEmpty && key.all ascii && !value.isEmpty && value.all ascii
+    | _ => false))
+
+private def phrase (body : Text) : Bool :=
+  !body.isEmpty && body.all words && (body.splitOn 32).all (fun w => !w.isEmpty)
+
+def eligible (left rest : Text) (s : Span) : Bool :=
+  match s.kind with
+  | .text => !s.body.isEmpty && s.body.all ordinary
+  | k =>
+    (left.isEmpty || left.getLast?.any boundary) &&
+    (rest.isEmpty || rest.head?.any boundary) &&
+    match k with
+    | .code => s.body.head?.any word && s.body.getLast?.any word && s.body.all code
+    | .link href => phrase s.body && destination href
+    | _ => phrase s.body
+
+-- Proposal alone is insufficient. The raw check below checks the exact
+-- delimiter, label punctuation and destination against the original units.
+private def propose (src : Text) : Span :=
+  match src with
+  | 42 :: 42 :: xs => ⟨.strong, xs.takeWhile words⟩
+  | 42 :: xs => ⟨.em, xs.takeWhile words⟩
+  | 126 :: 126 :: xs => ⟨.del, xs.takeWhile words⟩
+  | 96 :: xs => ⟨.code, xs.takeWhile code⟩
+  | 91 :: xs =>
+    let label := xs.takeWhile words
+    let href := (xs.drop (label.length + 2)).takeWhile (· != 41)
+    ⟨.link href, label⟩
+  | _ => ⟨.text, src.takeWhile ordinary⟩
+
+def next (left src : Text) : Option Span :=
+  let s := propose src
+  if s.raw <+: src ∧ eligible left (src.drop s.raw.length) s then some s else none
+
+theorem guarded {left src : Text} {s : Span} (accepted : next left src = some s) :
+    ∃ rest, src = opening s.kind ++ s.body ++ closing s.kind ++ rest ∧
+      eligible left rest s = true := by
+  unfold next at accepted
+  dsimp only at accepted
+  split at accepted
+  · rename_i valid
+    have ok : s.raw <+: src ∧ eligible left (src.drop s.raw.length) s := by
+      rwa [← Option.some.inj accepted]
+    obtain ⟨⟨rest, eq⟩, allowed⟩ := ok
+    rw [← eq, List.drop_left] at allowed
+    exact ⟨rest, eq.symm, allowed⟩
+  · contradiction
+
+def parse := Rich.scan Span.raw next []
+
+theorem partition {src : Text} {ts : List Span} (accepted : parse src = some ts) :
+    ts.flatMap Span.raw = src ∧ ∀ s ∈ ts, s.raw ≠ [] :=
+  Rich.exact_raw Span.raw next accepted
+
+theorem resolve_correct (reference : Text → Text → List Span)
+    (law : Rich.LocalLaw Span.raw next reference) (src : Text) :
+    Rich.resolve Span.raw next reference [] src = reference [] src :=
+  Rich.resolve_correct Span.raw next reference law [] src
+
+end Incremental.Phrases
