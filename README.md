@@ -80,13 +80,13 @@ If lexing throws, the stream has already received that chunk. Send the next chun
 
 ## Literal inline tags (preview)
 
-Enable `stock`, `reference` or both by listing the attributes to keep. Use the same options for the one-shot reader.
+Declare literal inline tags by name. Names match `[A-Za-z][A-Za-z0-9_-]*` and are case-insensitive. Tokens retain the configured spelling. Block HTML names such as `section` and `script` are reserved. List any attributes to keep in `attributes`. Pipes inside a complete tag stay in the same GFM table cell. Use the same options for the one-shot reader.
 
 ```ts
 import { Marked } from 'marked';
 import { createIncrementalLexer, createMarkdownExtension } from 'marked-incremental';
 
-const options = { tags: { stock: [], reference: ['url', 'href'] } };
+const options = { tags: { stock: {}, reference: { attributes: ['url', 'href'] } } };
 const stream = createIncrementalLexer(options);
 const full = new Marked(createMarkdownExtension(options));
 

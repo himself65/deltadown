@@ -39,13 +39,13 @@ const tokens = stream.write('察**记录');
 
 ## 声明式行内标签（预览）
 
-在 `tags` 中启用 `stock` 或 `reference`，数组列出保留的属性名。增量解析与全量对照使用同一份配置。
+在 `tags` 中声明行内标签，用 `attributes` 列出需要保留的属性名。标签名符合 `[A-Za-z][A-Za-z0-9_-]*`，匹配时忽略大小写，输出保留配置里的写法。不能使用 `section`、`script` 等块级 HTML 标签名。GFM 表格中，完整标签内部的竖线保留在同一个单元格里。增量解析与全量对照使用同一份配置。
 
 ```ts
 import { Marked } from 'marked';
 import { createIncrementalLexer, createMarkdownExtension } from 'marked-incremental';
 
-const options = { tags: { stock: [], reference: ['url', 'href'] } };
+const options = { tags: { stock: {}, reference: { attributes: ['url', 'href'] } } };
 const stream = createIncrementalLexer(options);
 const full = new Marked(createMarkdownExtension(options));
 

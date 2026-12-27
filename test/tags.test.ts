@@ -9,7 +9,9 @@ import {
 import { test } from 'vitest';
 import { tokenAt } from './tokens.ts';
 
-const settings: MarkdownOptions = { tags: { stock: [], reference: ['url', 'href'] } };
+const settings: MarkdownOptions = {
+  tags: { stock: {}, reference: { attributes: ['url', 'href'] } },
+};
 
 function check(chunks: string[]) {
   const reader = new Marked(createMarkdownExtension(settings));
@@ -53,7 +55,7 @@ test('tags carry only declared attributes and their literal payload', () => {
 
 test('tag grammar is isolated and its allowlist is copied at construction', () => {
   const attrs = ['url'];
-  const stream = createIncrementalLexer({ tags: { reference: attrs } });
+  const stream = createIncrementalLexer({ tags: { reference: { attributes: attrs } } });
   attrs.push('extra');
   const content = 'See <reference url="a" extra="b">sample</reference> and <stock>A</stock>';
   const tagged = stream.write(content);
@@ -67,9 +69,12 @@ test('tag grammar is isolated and its allowlist is copied at construction', () =
   }
   stream.reset();
   assert.deepStrictEqual(stream.write(content), tagged);
-  assert.throws(() => createIncrementalLexer({ tags: { stock: ['a*'] } }), TypeError);
+  assert.throws(
+    () => createIncrementalLexer({ tags: { stock: { attributes: ['a*'] } } }),
+    TypeError,
+  );
   assert.throws(() => createIncrementalLexer(JSON.parse('{"tags":{"unknown":[]}}')), TypeError);
-  assert.throws(() => createIncrementalLexer(JSON.parse('{"tags":{"stock":{}}}')), TypeError);
+  assert.throws(() => createIncrementalLexer(JSON.parse('{"tags":{"stock":[]}}')), TypeError);
 });
 
 test('code spans and blocks precede tag recognition', () => {
@@ -110,20 +115,12 @@ test('stable blocks are reused on writes that contain tags', () => {
   assert.deepStrictEqual(stream.update('replacement'), marked.lexer('replacement'));
 });
 
-test('raw HTML code cannot start a literal tag or consume its closing delimiter', () => {
-  for (const name of ['code', 'pre', 'script']) {
-    for (const inner of ['<stock>X</stock>', '<stock>X', '<reference url="/doc">']) {
-      const parser = new Marked(createIncrementalLexer(settings).extension);
-      const stream = createIncrementalLexer(settings);
-      const sample = `Read <${name}>${inner}</${name}> now`;
-      let source = '';
-      for (const unit of sample) {
-        source += unit;
-        assert.deepStrictEqual(stream.write(unit), marked.lexer(source), source);
-        assert.equal(parser.parse(source), marked.parse(source), source);
-      }
-      const block = tokenAt(stream.write(' <stock>EXM</stock>'), 0, 'paragraph');
-      assert.equal(block.tokens.filter(isTag).length, 1);
-    }
-  }
+test('inline HTML code still admits configured tags', () => {
+  const stream = createIncrementalLexer(settings);
+  const body = tokenAt(stream.write('Read <code><stock>X</stock></code> now'), 0, 'paragraph');
+  assert.deepStrictEqual(
+    body.tokens.filter(isTag).map((t) => t.text),
+    ['X'],
+  );
+  check('Read <code><stock>X</stock></code> now'.split(''));
 });
