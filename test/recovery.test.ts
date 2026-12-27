@@ -229,3 +229,18 @@ test('definition lookups use the actual inline job and its normalization context
     replay([`${start}\n\nNext`, `\n\n${def}`, ' "title"', ' more']);
   }
 });
+
+test('type-6 HTML continues through end tags until a blank line is confirmed', () => {
+  for (const opener of ['<div>', '  <TABLE ', '</p>', '<h6/>']) {
+    const open = [opener, 'inside', '\n</div>', '\n', ' \t', 'body', '\r', '\n ', '\t'];
+    const stream = replay(open);
+    assert.equal(stream.stats.lexCalls, 1);
+    const input = open.join('');
+    assert.deepStrictEqual(stream.write('\n# Next'), marked.lexer(`${input}\n# Next`));
+    tokenAt(stream.end(), -1, 'heading');
+  }
+  replay(['<div', 'ide> text']);
+  replay(['<div\n', '\nNext']);
+  replay(['<span>', ' text']);
+  replay(['[label\n\n<div>', '\nline', ']', ': /url']);
+});

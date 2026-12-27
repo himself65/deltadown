@@ -1,9 +1,10 @@
-import type { Token, Tokens, TokensList } from 'marked';
+import { Lexer, type Token, type Tokens, type TokensList } from 'marked';
 import { isToken, withLinks } from './snapshot.js';
 
 export type OpenLiteral =
   | { kind: 'heading'; token: Tokens.Heading; last: string; spaces: string }
   | { kind: 'plain'; token: Tokens.Paragraph; last: string }
+  | { kind: 'html-gap'; token: Tokens.HTML; blank: boolean }
   | {
       kind: 'html';
       token: Tokens.HTML;
@@ -142,6 +143,13 @@ export function classifyLiteral(token: Token): OpenLiteral | undefined {
         blank: /\n[ \t]*$/.test(token.raw),
       };
     }
+    // Capture 3 of Marked 18.1.2's GFM rule selects type 6. Probe only
+    // the opener. Bare names can still grow, a bare LF is consumed by
+    // the opener, and type 7 can stop being a block on this very line.
+    const opener = /^ {0,3}<\/?[a-z][a-z0-9-]*(?:[ \t]|\/?>)/i.exec(token.raw)?.[0];
+    if (opener && Lexer.rules.block.gfm.html.exec(opener)?.[3] && token.raw === token.text) {
+      return { kind: 'html-gap', token, blank: /\n[ \t]*$/.test(token.raw) };
+    }
   }
   if (isToken(token, 'code')) {
     const delimiter = openingRun.exec(token.raw)?.[0];
@@ -197,6 +205,17 @@ export function extendLiteral(state: OpenLiteral, chunk: string): OpenLiteral | 
       tokens: [{ type: 'text', raw: text, text, escaped: false }],
     };
     return { kind: 'heading', last, spaces: chunk.slice(body.length), token };
+  }
+  if (state.kind === 'html-gap') {
+    // Unlike a type-1 block, an end tag is ordinary content. A blank
+    // line can straddle arbitrarily many writes of spaces and tabs.
+    const lines = state.blank ? `\n${chunk}` : chunk;
+    if (/\n[ \t]*\n/.test(lines)) return;
+    return {
+      ...state,
+      token: { ...state.token, raw, text: raw },
+      blank: /\n[ \t]*$/.test(lines),
+    };
   }
   if (state.kind === 'html') {
     const joined = state.lookbehind + chunk;
