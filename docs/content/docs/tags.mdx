@@ -1,0 +1,117 @@
+---
+title: Your own tags
+description: Ask the model for tags such as <stock>, and draw them with your own components while they arrive.
+---
+
+import { sample } from '@/lib/samples';
+
+Describe a tag in the prompt, declare it here, and your component draws it: a ticker, a source, the name of a file.
+
+<Lab locale="en" samples={[{ id: 'tags', label: 'With tags', text: sample('tags', 'en'), size: 8, grammar: true }]} />
+
+## Describe the tags to the model [#prompt]
+
+```txt title="System prompt"
+When you mention a listed company, put its ticker in a tag: <stock>AAPL</stock>
+After a statement that comes from a source, add: <reference url="https://…">title</reference>
+Put nothing else into these tags, and never use them in code.
+```
+
+## Draw them with React [#react]
+
+A key in `tags` declares the tag. Attributes have to be listed in `options`.
+
+```tsx twoslash
+import { Markdown, type TagProps } from '@deltadown/react';
+
+function Stock({ text, done }: TagProps) {
+  if (!done) return <b>{text}</b>;
+  return <a href={`/stocks/${encodeURIComponent(text)}`}>{text}</a>;
+}
+
+function Reference({ text, attributes, done }: TagProps) {
+  const url = URL.parse(attributes.url);
+  if (!done || url?.protocol !== 'https:') return null;
+  return <a href={url.href} title={text}>{url.hostname}</a>;
+}
+
+const options = { tags: { reference: { attributes: ['url'] } } };
+const tags = { stock: Stock, reference: Reference };
+
+export function Answer({ text }: { text: string }) {
+  return <Markdown options={options} tags={tags}>{text}</Markdown>;
+}
+```
+
+`done` is false until the closing tag is there. Wait for it before you look something up: with `NV` you would ask for the wrong company.
+
+## Or read the tokens [#tokens]
+
+```ts twoslash
+import { createIncrementalLexer, isPendingTag, isTag } from 'deltadown';
+
+const stream = createIncrementalLexer({ tags: { stock: {} } });
+
+for (const chunk of ['Buy <sto', 'ck>NV', 'DA</st', 'ock> today.']) {
+  const [paragraph] = stream.write(chunk);
+  if (paragraph?.type !== 'paragraph') continue;
+  for (const token of paragraph.tokens ?? []) {
+    if (isTag(token)) console.log('tag    ', token.text, token.done);
+    else if (isPendingTag(token)) console.log('pending', token.raw);
+    else console.log('text   ', token.raw);
+  }
+  console.log();
+}
+```
+
+```txt title="Output"
+text    Buy 
+pending <sto
+
+text    Buy 
+tag     NV false
+
+text    Buy 
+tag     NVDA false
+
+text    Buy 
+tag     NVDA true
+text     today.
+```
+
+A pending token may become an opening tag with the next piece. Do not show it while text is arriving. `@deltadown/react` hides it for you.
+
+## Rules [#rules]
+
+- **The content is plain text.** Markdown inside a tag is not read, so a ticker or an address cannot break the text around it.
+- **A tag stays inside its paragraph.** One line break is allowed. After a blank line it is no longer a tag, but ordinary HTML.
+- **It works where text works:** in paragraphs, headings, list items, table cells, bold text and links. In code it stays code.
+- **Attributes that you do not list are left out.** The first one wins if a name appears twice.
+- **`<stock/>`** is a complete tag with an empty text.
+- **Names** start with a letter, followed by letters, digits, `-` and `_`. Upper and lower case are the same, and the token has your spelling.
+
+Names that open a block in HTML cannot be used, for example `section`, `table`, `details` or `p`. You get a `TypeError` as soon as you declare one:
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+try {
+  createIncrementalLexer({ tags: { section: {} } });
+} catch (error) {
+  console.log(String(error));
+}
+```
+
+```txt title="Output"
+TypeError: Invalid or reserved tag name: section
+```
+
+A tag is meant for a short value. For a long part with paragraphs and lists of its own, such as `<thinking>`, split the text first and use one stream for each part.
+
+## Check the values [#check]
+
+The model writes them, and text that the model has read can make it write others. Treat them like input from a stranger:
+
+- a ticker: look it up in your own list
+- an address: check the protocol, as in the sample above
+- a text: limit its length

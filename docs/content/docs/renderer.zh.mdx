@@ -1,0 +1,90 @@
+---
+title: 自己写渲染器
+description: 用任何框架画出 token，不用框架也行，只动变了的地方。
+---
+
+`stream.write(newText)` 返回到目前为止全文的 Marked token。没变的块还是原来那个对象，比较一次就知道要画哪些。
+
+## 不用框架 [#dom]
+
+```ts twoslash norun
+declare function sanitize(html: string): string;
+// ---cut---
+import { createIncrementalLexer } from 'deltadown';
+import { Marked, type Token } from 'marked';
+
+const html = new Marked();
+const stream = createIncrementalLexer();
+let shown: Token[] = [];
+
+export function write(newText: string, root: HTMLElement) {
+  const tokens = stream.write(newText);
+  for (const [i, token] of tokens.entries()) {
+    if (token === shown[i]) continue;
+    const block = document.createElement('div');
+    block.innerHTML = sanitize(html.parser([token]));
+    if (root.children[i]) root.children[i].replaceWith(block);
+    else root.append(block);
+  }
+  while (root.children.length > tokens.length) root.lastElementChild!.remove();
+  shown = tokens;
+}
+```
+
+## 用组件 [#components]
+
+每个块一个组件，加上 `memo`，用位置当 key。Vue、Svelte、Solid 里也是这个写法。React 可以直接用 [`@deltadown/react`](./react.mdx)，它在表格、列表和段落内部也是这么做的。
+
+```tsx twoslash
+import type { Token } from 'marked';
+import { memo } from 'react';
+
+const Block = memo(function Block({ token }: { token: Token }) {
+  switch (token.type) {
+    case 'heading':
+      return <h2>{token.text}</h2>;
+    case 'code':
+      return <pre>{token.text}</pre>;
+    case 'space':
+      return null;
+    default:
+      return <p>{token.raw}</p>;
+  }
+});
+
+export const Answer = ({ tokens }: { tokens: Token[] }) => tokens.map((token, i) => <Block key={i} token={token} />);
+```
+
+每种 token 有哪些字段，见 [Token](./reference/tokens.mdx)。
+
+## 规则 [#rules]
+
+- **用新的列表替换旧的。** 每次的结果都是完整的，不要往上一次的后面追加。
+- **块的数量可能会变少。** 下一行到了，两个列表可能会合成一个。
+- **不要改动 token。** 后面的结果还要用它，要改就先复制。
+- **不要拿 token 当 key。** 表格里两个相同的单元格可能是同一个对象，用位置来区分。
+- **只留最后一次的结果。** 想保留历史，就保存原文。
+- **不要显示待定的标签。** 用了 [`tags`](./tags.mdx) 时，跳过 `isPendingTag(token)` 为 true 的 token。
+
+## 看看哪些变了 [#changed]
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+const stream = createIncrementalLexer();
+
+const before = stream.write('# 端口\n\n常见的有：\n\n- 22 是 SSH\n- 53 是 DNS');
+const after = stream.write('\n- 443 是 HTTPS');
+
+for (const [i, token] of after.entries()) console.log(token.type, token === before[i]);
+```
+
+```txt title="输出"
+heading true
+space true
+paragraph true
+space true
+list false
+```
+
+列表多了一项，所以是新对象，但它的第一项还是原来那个。

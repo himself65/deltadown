@@ -1,0 +1,99 @@
+---
+title: Tokens
+description: The tokens of Marked, and the two kinds that this library adds.
+---
+
+`write`, `update` and `end` return a `TokensList` of Marked: an array of blocks with the additional property `links`. The types come from `marked`.
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+import type { Token } from 'marked';
+
+const stream = createIncrementalLexer();
+
+function outline(tokens: Token[], depth = 0) {
+  for (const token of tokens) {
+    console.log('  '.repeat(depth) + token.type, JSON.stringify(token.raw));
+    if ('tokens' in token && token.tokens) outline(token.tokens, depth + 1);
+  }
+}
+
+outline(stream.write('## Ports\n\nPort **443** is `HT'));
+```
+
+```txt title="Output"
+heading "## Ports"
+  text "Ports"
+space "\n\n"
+paragraph "Port **443** is `HT"
+  text "Port "
+  strong "**443**"
+    text "443"
+  text " is `HT"
+```
+
+Every token has `type` and `raw`, the part of the text that it stands for. The `raw` of all blocks together is the whole text. A mark that is still open, such as the backtick above, is text until the closing one arrives.
+
+## Blocks [#blocks]
+
+| `type` | Fields |
+| --- | --- |
+| `heading` | `depth`, `text`, `tokens` |
+| `paragraph` | `text`, `tokens` |
+| `list` | `ordered`, `start`, `loose`, `items` |
+| `list_item`, in `items` | `task`, `checked`, `loose`, `text`, `tokens` |
+| `table` | `align`, `header`, `rows`. A cell has `text`, `tokens`, `header` and `align` |
+| `code` | `lang`, `text`, and `codeBlockStyle: 'indented'` if it is indented |
+| `blockquote` | `text`, `tokens` |
+| `html` | `text`, `block: true` |
+| `hr`, `space` | none |
+| `def` | `tag`, `href`, `title` |
+
+The tokens of a list item begin with a `checkbox` if it is a task. In a tight list its text is a `text` token with `tokens` of its own, and in a loose one a `paragraph`.
+
+## Inside a block [#inline]
+
+| `type` | Fields |
+| --- | --- |
+| `text`, `escape` | `text` |
+| `strong`, `em`, `del` | `text`, `tokens` |
+| `codespan` | `text` |
+| `link` | `href`, `title`, `text`, `tokens`, and `autolink: true` for a bare address |
+| `image` | `href`, `title`, `text`, `tokens` |
+| `html` | `text`, `block: false` |
+| `br` | none |
+
+`text` and `href` are not escaped, and `href` can have any protocol. Entities such as `&amp;` are still in the text of a token as they were written.
+
+## TagToken [#tag]
+
+One of your own [tags](../tags.mdx). `isTag(token)` recognizes it and narrows the type.
+
+| Field | Type | |
+| --- | --- | --- |
+| `type` | `'tag'` | |
+| `name` | `string` | As you declared it |
+| `text` | `string` | What is between the tags. While the tag is open, the part that has arrived |
+| `attributes` | `Record<string, string>` | The ones you listed, as far as they are there |
+| `done` | `boolean` | Whether the closing tag has arrived |
+| `raw` | `string` | All of it, including a closing tag that is still incomplete |
+
+## PendingTag [#pending]
+
+The beginning of what may become one of your tags, such as `<sto`. It is a `text` token with `pending: true` at the end of the text, and `isPendingTag(token)` recognizes it. Leave it out as long as more text is coming.
+
+## links [#links]
+
+The definitions in the text so far, by their name in lower case:
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+const stream = createIncrementalLexer();
+const tokens = stream.write('See [the RFC][RFC].\n\n[RFC]: https://www.rfc-editor.org/rfc/rfc1035');
+console.log(tokens.links.rfc?.href);
+```
+
+```txt title="Output"
+https://www.rfc-editor.org/rfc/rfc1035
+```

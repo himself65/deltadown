@@ -1,0 +1,78 @@
+---
+title: createIncrementalLexer
+description: 一段不断变长的文字用一个 stream。这里是它的方法、计数器和错误。
+---
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+const stream = createIncrementalLexer({ singleTilde: false });
+//    ^?
+```
+
+创建一个空的 stream。[选项](./options.mdx)可以不传，创建之后不能再改。每段文字用一个 stream。
+
+## write(chunk) [#write]
+
+在末尾追加文字，返回到目前为止全文的 token。
+
+在哪里断开都可以，包括一个 emoji 的中间，或者 `\r` 和 `\n` 之间。传空字符串会返回上一次的结果，不算一次写入。
+
+## update(source) [#update]
+
+传入全文，返回它的 token。末尾以外的地方变了，就用它：[前面的文字变了](../edits.mdx)。
+
+## end() [#end]
+
+再返回一次上次的结果。它不会关闭 stream，之后还可以接着写。
+
+## reset() [#reset]
+
+清空文字和计数器，选项不变。
+
+## extension [#extension]
+
+给 `Marked` 用的扩展，这个 `Marked` 只能用来解析这一段文字。装上之后，`parse` 返回 HTML：[HTML](../html.mdx)。
+
+## stats [#stats]
+
+上次 `reset` 以来的计数，是一份副本。写入之后要重新读这个属性。
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+const stream = createIncrementalLexer();
+stream.write('| 端口 | 服务 |\n| --- | --- |\n| 22 | SSH |\n');
+
+const before = stream.stats;
+stream.write('| 53 | DNS |\n');
+const after = stream.stats;
+
+console.log(after.lexCalls - before.lexCalls, after.tables - before.tables, after.full - before.full);
+```
+
+```txt title="输出"
+0 1 0
+```
+
+想知道重读了多少，看这四个：
+
+| 计数器 | 含义 |
+| --- | --- |
+| `lexUnits` | 为了分块交给 Marked 的字符数，重复的表头也算。和 `length` 一样，一个 emoji 算两个 |
+| `inlineUnits` | 为了读块里面的文字交给 Marked 的字符数 |
+| `full` | 有多少次把全文一起交了出去。第一次写入也可能算在内 |
+| `fallback` | 有多少次写入带有链接定义，或者可能变成链接定义的内容 |
+
+其余的是给这个库自己的测试用的，每个版本都可能变。
+
+## 出错时 [#errors]
+
+参数不对会抛出 `TypeError`：传给 `write` 和 `update` 的不是字符串，或者[标签名](../tags.mdx#rules)不能用。
+
+引用或列表嵌套几千层时，Marked 会抛出 `RangeError`。这时 stream 已经收下了这段文字，所以**不要重新发送**。
+
+- `write` 出错之后，`end()` 返回的还是出错之前的结果。
+- `update` 出错之后，`end()` 返回空列表。
+
+接着写下一段就行。stream 会重新读一遍；只要那些嵌套还在，就还会报错。

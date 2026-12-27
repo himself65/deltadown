@@ -1,0 +1,30 @@
+---
+title: 选项
+description: 四个语法开关。都不设时，就是 Marked 的语法。
+---
+
+`createIncrementalLexer`、`createMarkdownExtension` 和 `Markdown` 的 `options`，接收的是同一种对象：
+
+```ts twoslash
+import type { MarkdownOptions } from 'deltadown';
+
+const options: MarkdownOptions = {
+  tags: { stock: {}, reference: { attributes: ['url'] } },
+  singleTilde: false,
+  cjkEmphasis: true,
+  cjkUrlBoundary: true,
+};
+```
+
+| 选项 | 默认值 | 作用 |
+| --- | --- | --- |
+| `tags` | 无 | 哪些名字当作[标签](../tags.mdx)来读。`attributes` 列出 token 里要保留的属性 |
+| `singleTilde` | `true` | 设成 `false` 后，只有 `~~两个波浪线~~` 是删除线，`5~8` 保持原样 |
+| `cjkEmphasis` | `false` | 中日韩标点旁边的 `**粗体**` 也能识别 |
+| `cjkUrlBoundary` | `false` | 裸网址遇到 `，` 这样的全角标点就结束 |
+
+后三个的例子见[中日韩文字](../cjk.mdx)。
+
+选项是语法的一部分。要比对结果，或者在两个地方读同一段文字，两边的选项必须一样。
+
+选项在创建 stream 时读取，之后再改这个对象没有作用。

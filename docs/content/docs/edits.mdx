@@ -1,0 +1,34 @@
+---
+title: When earlier text changes
+description: Use update instead of write when something other than the end can change.
+---
+
+`write` adds to the end. Pass the whole text to `update` if something further up can change, too: a formatter runs over the answer, `[1]` turns into a link, or the reader edits a draft.
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+const stream = createIncrementalLexer();
+
+const before = stream.update('The first paragraph.\n\nSee [1].');
+const after = stream.update('The first paragraph.\n\nSee [the source](https://example.com).');
+
+console.log(before[0] === after[0]);
+```
+
+```txt title="Output"
+true
+```
+
+- The result always belongs to the new text. Blocks that did not change stay the same objects.
+- Use `write` when you only add text. It is faster.
+- You can mix them: after an `update`, `write` goes on from the new text.
+- `Markdown` from `@deltadown/react` uses `update`, so its text can change anywhere.
+
+## Sources and footnotes [#sources]
+
+Do not replace marks such as `[1]` in the text while it is arriving: a change far up is slow. Let the model write a [tag](./tags.mdx), and look up the source in the component that draws it:
+
+```tsx
+<Markdown tags={{ cite: ({ text }) => <Source id={text} /> }}>{textSoFar}</Markdown>
+```

@@ -1,0 +1,64 @@
+---
+title: 中日韩文字
+description: 三个选项，修好没有空格的文字里的加粗、波浪号和网址。
+---
+
+import { sample } from '@/lib/samples';
+
+回答是中文、日文或韩文的话，三个都打开：
+
+```ts twoslash
+import type { MarkdownOptions } from 'deltadown';
+
+export const options: MarkdownOptions = {
+  cjkEmphasis: true,
+  singleTilde: false,
+  cjkUrlBoundary: true,
+};
+```
+
+传给 `createIncrementalLexer(options)`，或者作为 `options` 传给 `@deltadown/react` 的 `Markdown`。
+
+<Lab locale="zh" samples={[{ id: 'cjk', label: '中文', text: sample('cjk', 'zh'), size: 8, grammar: true }]} />
+
+## 每个选项管什么 [#options]
+
+| 选项 | 原文 | 不打开 | 打开以后 |
+| --- | --- | --- | --- |
+| `cjkEmphasis: true` | `**“重点”**是这个` | 星号留在页面上 | <strong>“重点”</strong>加粗，斜体和删除线也一样 |
+| `singleTilde: false` | `5~8 度，明天 6~9 度` | 中间被划掉 | 保持原样，`~~文字~~` 照常可用 |
+| `cjkUrlBoundary: true` | `https://example.com/a，然后继续。` | 整句话都变成链接 | 链接到 `，` 之前为止 |
+
+默认都是关的，因为打开之后，结果就和 Marked 不一样了。只要习惯用波浪号写范围，什么语言都用得上 `singleTilde: false`。
+
+## 完整的文字用同样的规则 [#complete]
+
+重新显示旧回答时，也用同样的选项，样子就和流式输出时一样：
+
+```ts twoslash
+import { createMarkdownExtension } from 'deltadown';
+import { Marked } from 'marked';
+
+const options = { cjkEmphasis: true, singleTilde: false, cjkUrlBoundary: true };
+const before = new Marked();
+const after = new Marked(createMarkdownExtension(options));
+
+for (const text of [
+  '**“重点”**是这个。',
+  '今天 5~8 度，明天 6~9 度。',
+  '见 https://example.com/a，然后继续。',
+]) {
+  console.log(`${before.parse(text)}${after.parse(text)}`);
+}
+```
+
+```txt title="输出"
+<p>**“重点”**是这个。</p>
+<p><strong>“重点”</strong>是这个。</p>
+
+<p>今天 5<del>8 度，明天 6</del>9 度。</p>
+<p>今天 5~8 度，明天 6~9 度。</p>
+
+<p>见 <a href="https://example.com/a%EF%BC%8C%E7%84%B6%E5%90%8E%E7%BB%A7%E7%BB%AD%E3%80%82">https://example.com/a，然后继续。</a></p>
+<p>见 <a href="https://example.com/a">https://example.com/a</a>，然后继续。</p>
+```

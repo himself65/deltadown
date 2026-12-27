@@ -1,0 +1,9 @@
+/node_modules
+/.source
+/.next
+/out
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+# The packages this site documents. The repository ignores other archives.
+!/vendor/*.tgz

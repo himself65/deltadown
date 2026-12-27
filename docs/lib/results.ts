@@ -1,0 +1,56 @@
+import engineResults from '@/data/engines.json';
+import parserResults from '@/data/parsers.json';
+import reactResults from '@/data/react.json';
+import stayResults from '@/data/stays.json';
+import { pick } from './i18n';
+
+export type Library = 'deltadown' | 'streamdown' | 'streamdown-plain' | 'react-markdown' | 'markdown-to-jsx';
+export type TextName = 'answer' | 'list' | 'table' | 'code' | 'paragraph';
+
+export const libraryNames: Record<Library, string> = {
+  deltadown: '@deltadown/react',
+  streamdown: 'Streamdown',
+  'streamdown-plain': 'streamdown/core',
+  'react-markdown': 'react-markdown',
+  'markdown-to-jsx': 'markdown-to-jsx',
+};
+
+export const react = reactResults;
+export const engines = engineResults;
+export const parsers = parserResults;
+export const stays = stayResults;
+
+export function result(text: TextName, library: Library) {
+  const found = react.results.find((r) => r.text === text && r.library === library);
+  if (!found) throw new Error(`No result for ${text} and ${library}`);
+  return found;
+}
+
+/** How many times faster than Streamdown, over all texts. Rounded down, so that another run gives the same. */
+export function range() {
+  const times = Object.keys(react.about.texts).map(
+    (text) => result(text as TextName, 'streamdown').total / result(text as TextName, 'deltadown').total,
+  );
+  const round = (n: number) => (n < 100 ? Math.floor(n / 5) * 5 : Math.floor(n / 50) * 50);
+  return { least: String(round(Math.min(...times))), most: String(round(Math.max(...times))) };
+}
+
+export const characters = (text: TextName) => react.about.texts[text].characters;
+
+export const textLabel = (text: TextName, locale: string): string =>
+  pick(locale, {
+    en: {
+      answer: 'An answer',
+      list: 'A list of 100 items',
+      table: 'A table of 100 rows',
+      code: 'A code block of 200 lines',
+      paragraph: 'One long paragraph',
+    },
+    zh: {
+      answer: '一段普通回答',
+      list: '100 项的列表',
+      table: '100 行的表格',
+      code: '200 行的代码块',
+      paragraph: '一个长段落',
+    },
+  })[text];

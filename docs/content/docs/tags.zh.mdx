@@ -1,0 +1,117 @@
+---
+title: 自定义标签
+description: 让模型写出 <stock> 这类标签，一边到，一边用自己的组件画出来。
+---
+
+import { sample } from '@/lib/samples';
+
+在提示词里说明标签，在这里声明，就能用自己的组件画：股票代码、来源、文件名都可以。
+
+<Lab locale="zh" samples={[{ id: 'tags', label: '带标签的回答', text: sample('tags', 'zh'), size: 8, grammar: true }]} />
+
+## 把标签告诉模型 [#prompt]
+
+```txt title="系统提示词"
+提到上市公司时，把股票代码写进标签：<stock>AAPL</stock>
+引用来源的句子后面，加上：<reference url="https://…">标题</reference>
+标签里不要写别的内容，代码里不要用标签。
+```
+
+## 用 React 画出来 [#react]
+
+`tags` 里写上名字，就是声明了这个标签。属性要在 `options` 里列出来。
+
+```tsx twoslash
+import { Markdown, type TagProps } from '@deltadown/react';
+
+function Stock({ text, done }: TagProps) {
+  if (!done) return <b>{text}</b>;
+  return <a href={`/stocks/${encodeURIComponent(text)}`}>{text}</a>;
+}
+
+function Reference({ text, attributes, done }: TagProps) {
+  const url = URL.parse(attributes.url);
+  if (!done || url?.protocol !== 'https:') return null;
+  return <a href={url.href} title={text}>{url.hostname}</a>;
+}
+
+const options = { tags: { reference: { attributes: ['url'] } } };
+const tags = { stock: Stock, reference: Reference };
+
+export function Answer({ text }: { text: string }) {
+  return <Markdown options={options} tags={tags}>{text}</Markdown>;
+}
+```
+
+结束标签到达之前，`done` 是 false。要查数据，就等它变成 true：只到了 `NV` 就去查，查到的会是别的公司。
+
+## 或者直接读 token [#tokens]
+
+```ts twoslash
+import { createIncrementalLexer, isPendingTag, isTag } from 'deltadown';
+
+const stream = createIncrementalLexer({ tags: { stock: {} } });
+
+for (const chunk of ['买入 <sto', 'ck>NV', 'DA</st', 'ock> 吧。']) {
+  const [paragraph] = stream.write(chunk);
+  if (paragraph?.type !== 'paragraph') continue;
+  for (const token of paragraph.tokens ?? []) {
+    if (isTag(token)) console.log('标签', token.text, token.done);
+    else if (isPendingTag(token)) console.log('待定', token.raw);
+    else console.log('文字', token.raw);
+  }
+  console.log();
+}
+```
+
+```txt title="输出"
+文字 买入 
+待定 <sto
+
+文字 买入 
+标签 NV false
+
+文字 买入 
+标签 NVDA false
+
+文字 买入 
+标签 NVDA true
+文字  吧。
+```
+
+待定的 token，等下一段到了可能就变成标签。文字还在到的时候不要显示它；用 `@deltadown/react` 的话，它会替你藏起来。
+
+## 规则 [#rules]
+
+- **内容是纯文本。** 标签里的 Markdown 不会解析，所以股票代码或网址不会弄乱前后的文字。
+- **标签不能跨段落。** 里面可以换一次行；出现空行之后，它就不再是标签，而是普通的 HTML。
+- **能写文字的地方都能用：** 段落、标题、列表项、表格单元格、粗体和链接里都行。写在代码里就还是代码。
+- **没列出来的属性会被忽略。** 同名属性出现两次，以第一个为准。
+- **`<stock/>`** 是一个完整的标签，文字为空。
+- **名字**以字母开头，后面可以是字母、数字、`-` 和 `_`。不区分大小写，token 里用你声明时的写法。
+
+HTML 里会开始一个块的名字不能用，比如 `section`、`table`、`details`、`p`。声明的时候就会抛出 `TypeError`：
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+try {
+  createIncrementalLexer({ tags: { section: {} } });
+} catch (error) {
+  console.log(String(error));
+}
+```
+
+```txt title="输出"
+TypeError: Invalid or reserved tag name: section
+```
+
+标签适合放短的值。像 `<thinking>` 这样自带段落和列表的长内容，先把文字拆开，每一部分用一个 stream。
+
+## 检查标签里的值 [#check]
+
+这些值是模型写的，而模型读到的内容可能会让它写出别的值。当成陌生人的输入来处理：
+
+- 股票代码：在自己的列表里查一遍
+- 网址：检查协议，像上面的例子那样
+- 文字：限制长度

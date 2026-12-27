@@ -1,0 +1,30 @@
+---
+title: Options
+description: Four switches for the grammar. Without them it is the grammar of Marked.
+---
+
+`createIncrementalLexer`, `createMarkdownExtension` and the prop `options` of `Markdown` take the same object:
+
+```ts twoslash
+import type { MarkdownOptions } from 'deltadown';
+
+const options: MarkdownOptions = {
+  tags: { stock: {}, reference: { attributes: ['url'] } },
+  singleTilde: false,
+  cjkEmphasis: true,
+  cjkUrlBoundary: true,
+};
+```
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `tags` | none | Names that are read as [tags](../tags.mdx). `attributes` lists the ones you want to have in the token |
+| `singleTilde` | `true` | With `false`, only `~~two tildes~~` strike text out, and `5~8` keeps its tilde |
+| `cjkEmphasis` | `false` | Recognizes `**bold**` next to Chinese, Japanese and Korean punctuation |
+| `cjkUrlBoundary` | `false` | Ends a bare address at full-width punctuation such as `，` |
+
+[Chinese, Japanese and Korean](../cjk.mdx) shows the last three with examples.
+
+Options are part of the grammar. If you compare results, or read the same text in two places, use the same options in both.
+
+They are read when the stream is created. Changing the object later has no effect.

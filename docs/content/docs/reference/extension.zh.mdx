@@ -1,0 +1,24 @@
+---
+title: createMarkdownExtension
+description: 文字已经完整时，用同样的语法解析。
+---
+
+```ts twoslash
+import { createMarkdownExtension } from 'deltadown';
+import { Marked } from 'marked';
+
+const marked = new Marked(createMarkdownExtension({ tags: { stock: {} }, singleTilde: false }));
+console.log(marked.parse('价格 5~8 美元：<stock>NVDA</stock>'));
+```
+
+```txt title="输出"
+<p>价格 5~8 美元：NVDA</p>
+```
+
+返回一个扩展，让 `Marked` 按你的[选项](./options.mdx)来解析。它没有状态，同一个 `Marked` 可以解析任意多段文字，花的时间和 Marked 自己差不多。
+
+适合用来处理旧消息、在服务器上渲染、发邮件，或者在测试里比对结果。文字还在到达时，用 [`createIncrementalLexer`](./lexer.mdx)。
+
+没有自己的渲染器时，标签会变成转义之后的文字，不带属性。怎么写渲染器，见[带上自己的渲染器](../html.mdx#html-of-your-own)。
+
+不传选项时没有东西可加，直接用 `marked.parse` 结果也一样。
