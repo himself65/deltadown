@@ -55,6 +55,25 @@ function lastLabelEnd(src: string): number {
   return -1;
 }
 
+// A list can be interrupted by a different marker with no blank
+// line. Require two actual top-level lists. A bare next marker can
+// still become lazy text, and a run of dashes can become a rule.
+function separateLists(tokens: TokensList, stable: number, i: number, src: string, cursor: number) {
+  const next = tokens[i + 1];
+  if (!isToken(next, 'list') || src[cursor - 1] !== '\n') return false;
+  // An unsettled paragraph can absorb the preceding list if a
+  // tentative GFM table delimiter stops interrupting that paragraph.
+  const before = tokens[stable];
+  if (!isToken(before, 'list') || before.ordered === next.ordered) return false;
+  if (i !== stable) {
+    const gap = tokens[i];
+    if (i !== stable + 1 || !isToken(gap, 'space') || !/^[ \n]+$/.test(gap.raw)) return false;
+  }
+  return next.ordered
+    ? /^ {0,3}\d{1,9}[.)] +\S/.test(src.slice(cursor))
+    : /^ {0,3}[-*+] +[^\s*_-]/.test(src.slice(cursor));
+}
+
 export function splitAt(tokens: TokensList, src: string): Boundary {
   if (tokens.length < 2 || !src.includes('\n')) return initial;
   let cursor = 0;
@@ -80,8 +99,11 @@ export function splitAt(tokens: TokensList, src: string): Boundary {
       (t.type === 'hr' || (t.type === 'heading' && /^ {0,3}#{1,6}(?=\s)/.test(t.raw))) &&
       t.raw.endsWith('\n');
     if (
-      (solid || src.endsWith('\n\n', cursor)) &&
-      !(list ? continuesList.test(src.slice(cursor, cursor + 12)) : /\s/.test(src.charAt(cursor)))
+      (list && separateLists(tokens, index, i, src, cursor)) ||
+      ((solid || src.endsWith('\n\n', cursor)) &&
+        !(list
+          ? continuesList.test(src.slice(cursor, cursor + 12))
+          : /\s/.test(src.charAt(cursor))))
     ) {
       offset = cursor;
       index = i + 1;

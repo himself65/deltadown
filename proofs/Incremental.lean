@@ -37,3 +37,4 @@ import Incremental.DefinitionRun
 import Incremental.ReadBudget
 import Incremental.QuoteLines
 import Incremental.ItemBody
+import Incremental.Adjacent
