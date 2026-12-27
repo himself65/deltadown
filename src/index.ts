@@ -8,7 +8,14 @@ import {
   type Tokens,
   type TokensList,
 } from 'marked';
-import { canResume, definitionRun, endsLabel, localMarkers, splitAt } from './boundaries.js';
+import {
+  canResume,
+  definitionRun,
+  endsLabel,
+  localMarkers,
+  preservesCut,
+  splitAt,
+} from './boundaries.js';
 import { compileGrammar, type Grammar, type MarkdownOptions } from './grammar.js';
 import { extensionFor } from './hook.js';
 import { classifyInline, continueParagraph, extendInline, type OpenInline } from './inline.js';
@@ -445,10 +452,38 @@ function createStream(parentStats?: LexerStats, grammar?: Grammar): IncrementalL
     return snapshot;
   }
 
+  function replace(input: string): TokensList {
+    if (!count || failed || recovering || links || !preservesCut(source, tail, input)) {
+      reset();
+      return write(input);
+    }
+
+    // Re-enter the normal write path at a neutral block boundary. Discard
+    // every tentative object, including list and table cursors. The prefix
+    // ends with LF, so it cannot carry a CR or a pending closing bracket.
+    const offset = source.length - tail.length;
+    snapshot = withLinks(snapshot.slice(0, count), snapshot.links);
+    source = input.slice(0, offset);
+    normalizedLength = offset;
+    if (firstBracket >= offset) firstBracket = Infinity;
+    tail = '';
+    open = provisional = undefined;
+    bracket = false;
+    try {
+      return write(detach(input.slice(offset)));
+    } catch (error) {
+      // A replacement failure must never expose a partial snapshot.
+      // write() already recorded the new source for the next full retry.
+      snapshot = new Lexer(options).tokens;
+      throw error;
+    }
+  }
+
   function update(input: string): TokensList {
     if (typeof input !== 'string') throw new TypeError('Expected a string snapshot');
-    if (!input.startsWith(source)) reset();
-    const result = write(source.length ? detach(input.slice(source.length)) : input);
+    const result = input.startsWith(source)
+      ? write(source.length ? detach(input.slice(source.length)) : input)
+      : replace(input);
     // Keep the caller's complete string. Reconstructing it from substrings
     // can otherwise force a second flatten on the next startsWith().
     source = input;

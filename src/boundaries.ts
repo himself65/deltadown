@@ -27,7 +27,9 @@ const opensBlock =
 // Marked can still split "a\n2. b\n-" there, until the last line is complete.
 const opensNumber = / {0,3}\d{1,9}[.)] +[^\s]/y;
 // A header row and its complete delimiter row, which includes a pipe.
-const opensTable = /[^\n]+\n {0,3}\|?(?:[:\- ]*\|)+[:\- ]*\n/y;
+// A header beginning with [ can become a multiline definition when
+// parsed alone, even though it continues the preceding paragraph.
+const opensTable = /(?! {0,3}\[)[^\n]+\n {0,3}\|?(?:[:\- ]*\|)+[:\- ]*\n/y;
 
 function starts(rule: RegExp, src: string, at: number): boolean {
   rule.lastIndex = at;
@@ -146,6 +148,29 @@ export function splitAt(tokens: TokensList, src: string): Boundary {
     }
   }
   return index ? { offset, index } : initial;
+}
+
+// An edit must preserve both the settled text and the evidence that
+// ended it. After a blank gap one non-marker rules out list continuation.
+// Otherwise keep the complete opening line and, when present, the next
+// complete line: a GFM delimiter can interrupt the paragraph above it.
+// A table cut in splitAt requires the LF ending that second line.
+export function preservesCut(source: string, tail: string, input: string): boolean {
+  const offset = source.length - tail.length;
+  if (source.includes('\r')) return false;
+  // After a blank gap the *new* opener suffices. Exclude > because
+  // a type-7 HTML close can span a blank line (e.g. </x followed by >).
+  const head = input.charAt(offset);
+  if (
+    source.endsWith('\n\n', offset) &&
+    /[^\s*+\-\d]/.test(head) &&
+    (head !== '>' || !source.includes('<'))
+  )
+    return input.startsWith(source.slice(0, offset));
+  const first = tail.indexOf('\n') + 1;
+  if (!first) return false;
+  const width = tail.indexOf('\n', first) + 1 || first;
+  return input.startsWith(source.slice(0, offset + width));
 }
 
 // A reference label cannot contain an unescaped opening bracket.

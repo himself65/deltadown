@@ -59,3 +59,5 @@ def main : IO Unit := do
   emit .paragraph "a\n" "H\n:-\n" true (more := ["---"]) (changes := true)
   emit .paragraph "a\n" "|H|\n|-|" true (more := ["x"]) (changes := true)
   emit .paragraph "a\n" "```x" (more := ["`"]) (changes := true)
+  -- Isolating this table lets a late definition erase the interruption.
+  emit .paragraph "a\n" "[\n-|\n" true (more := ["]:>"])

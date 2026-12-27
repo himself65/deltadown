@@ -67,14 +67,14 @@ The [provideLexer hook](https://marked.js.org/using_pro#hooks) runs through `par
 | Call | What to pass | What you get |
 | --- | --- | --- |
 | `write(chunk)` | Newly arrived text | Complete token snapshot, including unfinished syntax |
-| `update(source)` | Entire source so far | Same snapshot contract, resetting on replacement or truncation |
+| `update(source)` | Entire source so far | Same snapshot contract. A tail edit can keep settled blocks |
 | `end()` | Nothing | Latest snapshot, with no extra pass |
 | `reset()` | Nothing | Clears text, cached tokens and counters |
 | `stats` | Read the property | Work counters, including full passes, rows and direct inline scans |
 
 Treat returned objects as immutable. Unchanged children may retain their identity across writes. Formatted cells with the same text and alignment can share a cell object even within one row. Use the row and column to identify a cell in the UI. Holding every old snapshot can consume quadratic space. Keep the latest one unless your UI needs history.
 
-If lexing throws, the stream has already received that chunk. Send the next chunk, call `write('')`, or repeat the full input with `update` to retry. Re-sending the failed chunk with `write` would duplicate it. An append failure leaves the previous successful snapshot available through `end()`. Replacing the source resets the stream first, so a failed replacement leaves an empty snapshot. Deeply nested input can keep failing until a later update changes its interpretation.
+If lexing throws, the stream has already received that chunk. Send the next chunk, call `write('')`, or repeat the full input with `update` to retry. Re-sending the failed chunk with `write` would duplicate it. An append failure leaves the previous successful snapshot available through `end()`. A failed replacement leaves an empty snapshot. The next write retries the complete replacement. Deeply nested input can keep failing until a later update changes its interpretation.
 
 `stats.full` counts block lexer calls on the entire normalized input. `stats.rebindings` counts recoveries that reused a stable prefix and checked earlier references. `stats.plainJobs` and `stats.spanJobs` count literal and formatted inline jobs that skipped general tokenization inside blocks. Local scans, suffix lexing and inline work still take time when `full` is zero.
 
@@ -119,7 +119,7 @@ const options = {
 - With `singleTilde: false`, `5~6, 7~8` remains literal and `~~old~~` still works.
 - `cjkUrlBoundary` ends a bare URL before full-width punctuation such as `，`. Explicit links and angle autolinks keep their destinations.
 
-When an upstream formatter can revise earlier text, call `stream.update(formattedSource)` after each chunk. It restarts on a non-append edit. Match the complete configured grammar before comparing latency.
+When an upstream formatter can revise earlier text, call `stream.update(formattedSource)` after each chunk. A tail replacement can reuse earlier blocks when the new text still proves the boundary. For example, a code fence can replace a placeholder after a blank line. An uncertain boundary, active reference recovery, a saved link dictionary or CR in the previous source triggers a fresh parse and resets the counters. Match the complete configured grammar before comparing latency.
 
 ## Worst-case behavior in streaming UIs
 

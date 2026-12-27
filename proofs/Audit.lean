@@ -6,6 +6,11 @@ open Lean
 -- Check transitive dependencies, including those of imported helper lemmas.
 run_cmd do
   let theorems := [
+    ``Incremental.Rewind.no_opener,
+    ``Incremental.Rewind.shared,
+    ``Incremental.Rewind.bracket,
+    ``Incremental.Rewind.resume_correct,
+    ``Incremental.Rewind.failed_edit,
     ``Incremental.Normalize.every_prefix,
     ``Incremental.Normalize.unchanged,
     ``Incremental.Fence.scan_append,

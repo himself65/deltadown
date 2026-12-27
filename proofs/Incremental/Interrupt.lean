@@ -77,7 +77,8 @@ def numberWitness (s : Text) : Bool :=
 def tableWitness (s : Text) : Bool :=
   match s.splitOn 10 with
   | [header, row, []] =>
-    !header.isEmpty && row.contains 124 && row.all (fun u => [58, 45, 32, 124].contains u)
+    !header.isEmpty && row.contains 124 && row.all (fun u => [58, 45, 32, 124].contains u) &&
+        !(indented (fun t => t.head? == some 91) header)
   | _ => false
 
 def witness (above : Above) (table : Bool) (s : Text) : Bool :=
@@ -112,7 +113,7 @@ theorem table_lines (s more : Text) (seen : tableWitness s = true) :
     rw [parts] at join
     simp [List.intercalate_cons_cons] at join
     simp at seen
-    exact ⟨header, row, seen.1.1, seen.1.2, by simp [← join]⟩
+    exact ⟨header, row, seen.1.1.1, seen.1.1.2, by simp [← join]⟩
   · contradiction
 
 theorem accept_iff (above : Above) (table : Bool) (before src : Text) :

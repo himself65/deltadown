@@ -49,3 +49,4 @@ import Incremental.Dialect
 import Incremental.TagPipes
 import Incremental.TagMask
 import Incremental.TagCursor
+import Incremental.Rewind
