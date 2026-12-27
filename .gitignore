@@ -8,3 +8,5 @@ test-results/
 .DS_Store
 packages/deltadown/proofs/.lake/
 packages/deltadown/bench/.cache/
+.vercel
+.env*
