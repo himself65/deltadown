@@ -1,0 +1,36 @@
+---
+title: 简介
+description: 模型一边写，页面一边解析、显示 Markdown。
+---
+
+模型每吐一段文字，就写入 `deltadown` 一次，拿到目前为止全文的 [Marked](https://marked.js.org) token。`@deltadown/react` 负责把它们画出来。
+
+```tsx
+<Markdown parseIncompleteMarkdown={streaming}>{textSoFar}</Markdown> // React
+const tokens = stream.write(newText); // 其他情况
+```
+
+## 从哪里开始 [#start]
+
+| 你想做的事 | 用什么 | 看哪页 |
+| --- | --- | --- |
+| 在 React 里显示回答 | `@deltadown/react` 的 `<Markdown>` | [快速上手](./quick-start.mdx) |
+| 让编程 agent 来接入 | 一段提示词，和写进项目的规则 | [给 agent 用](./agents.mdx) |
+| 替换 Streamdown | 每个 prop 的对应写法 | [从 Streamdown 迁移](./streamdown.mdx) |
+| 用别的框架画，或者不用框架 | `createIncrementalLexer` | [自己写渲染器](./renderer.mdx) |
+| 拿 HTML 字符串 | `new Marked(stream.extension)` | [HTML](./html.mdx) |
+| 画出提示词里约定的标签，比如 `<stock>` | `tags` | [自定义标签](./tags.mdx) |
+| 修好中文、日文里的加粗、`5~8` 和网址 | 三个选项 | [中日韩文字](./cjk.mdx) |
+
+## 两个包 [#packages]
+
+| 包 | 在哪里能用 | 作用 |
+| --- | --- | --- |
+| `deltadown` | 浏览器、Node.js、React Native | 写入文字，拿到 Marked token |
+| `@deltadown/react` | React 18 以上，浏览器和服务器都行 | 把 token 画成 HTML 元素 |
+
+## 什么时候用别的 [#not]
+
+- **文字已经是完整的。** 直接用 Marked。
+- **想要现成的样子**，带代码高亮、图表、公式和复制按钮。用 [Streamdown](https://streamdown.ai)。
+- **要用 remark 插件，或者别的语法。** 这里是 Marked 18.1.2 的 GitHub 风格语法，另外可以加[标签](./tags.mdx)和[中日韩文字的规则](./cjk.mdx)。

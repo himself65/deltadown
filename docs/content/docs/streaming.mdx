@@ -1,0 +1,188 @@
+---
+title: Streaming an answer
+description: From the SDK of the model to the page. One update per frame, and what to do when a stream breaks.
+---
+
+## Ask the model on your server [#server]
+
+Keep the key on the server and send only the text to the page.
+
+<Tabs items={['Claude', 'OpenAI']}>
+<Tab value="Claude">
+
+```ts twoslash norun title="ask.ts"
+import Anthropic from '@anthropic-ai/sdk';
+
+const client = new Anthropic();
+
+export async function* ask(prompt: string) {
+  const answer = client.beta.messages.stream({
+    model: 'claude-opus-5-6',
+    max_tokens: 64000,
+    messages: [{ role: 'user', content: prompt }],
+    // If this model declines, another one goes on in the same stream.
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+  });
+  for await (const event of answer) {
+    if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') yield event.delta.text;
+  }
+  const { stop_reason } = await answer.finalMessage();
+  if (stop_reason === 'refusal') throw new Error('The request was declined');
+}
+```
+
+</Tab>
+<Tab value="OpenAI">
+
+```ts twoslash norun title="ask.ts"
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function* ask(prompt: string) {
+  const answer = await client.responses.create({
+    model: 'gpt-6.2-sol',
+    input: prompt,
+    stream: true,
+  });
+  for await (const event of answer) {
+    if (event.type === 'response.output_text.delta') yield event.delta;
+  }
+}
+```
+
+</Tab>
+</Tabs>
+
+A route passes the text on as it arrives:
+
+```ts twoslash norun title="route.ts"
+declare function ask(prompt: string): AsyncGenerator<string, void>;
+// ---cut---
+export async function POST(request: Request) {
+  const { prompt } = await request.json();
+  const answer = ask(prompt);
+  const body = new ReadableStream<string>({
+    async pull(controller) {
+      const { done, value } = await answer.next();
+      if (done) controller.close();
+      else controller.enqueue(value);
+    },
+    async cancel() {
+      await answer.return(); // The reader left.
+    },
+  });
+  return new Response(body.pipeThrough(new TextEncoderStream()), {
+    headers: { 'content-type': 'text/plain; charset=utf-8' },
+  });
+}
+```
+
+## Write the text on the page [#page]
+
+Create one stream for each message and write only what is new.
+
+```ts twoslash norun
+import type { TokensList } from 'marked';
+declare function draw(tokens: TokensList): void;
+declare const prompt: string;
+// ---cut---
+import { createIncrementalLexer } from 'deltadown';
+
+const response = await fetch('/api/answer', {
+  method: 'POST',
+  body: JSON.stringify({ prompt }),
+});
+const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+const stream = createIncrementalLexer();
+
+for (;;) {
+  const { done, value } = await reader.read();
+  if (done) break;
+  draw(stream.write(value));
+}
+```
+
+- Use `TextDecoderStream`. It keeps a character together when its bytes arrive in two parts.
+- A piece can end anywhere: in the middle of a word, a link or a row of a table.
+- There is nothing to finish. The tokens after the last write are the final ones.
+
+## Write once per frame [#frame]
+
+A fast model sends several pieces between two frames. Collect them:
+
+```ts twoslash norun
+import type { TokensList } from 'marked';
+declare function draw(tokens: TokensList): void;
+// ---cut---
+import { createIncrementalLexer } from 'deltadown';
+
+const stream = createIncrementalLexer();
+let waiting = '';
+
+export function receive(chunk: string) {
+  if (!waiting) requestAnimationFrame(flush);
+  waiting += chunk;
+}
+
+function flush() {
+  draw(stream.write(waiting));
+  waiting = '';
+}
+```
+
+A hidden tab gets no frames. The text waits, and is written in one piece when the tab comes back.
+
+In React, set the state that holds the text once per frame:
+
+```tsx twoslash norun
+import { Markdown } from '@deltadown/react';
+import { useState } from 'react';
+
+export function Chat() {
+  const [{ text, streaming }, show] = useState({ text: '', streaming: false });
+
+  async function ask(prompt: string) {
+    const response = await fetch('/api/answer', {
+      method: 'POST',
+      body: JSON.stringify({ prompt }),
+    });
+    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+    let text = '';
+    let frame = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += value;
+      frame ||= requestAnimationFrame(() => {
+        frame = 0;
+        show({ text, streaming: true });
+      });
+    }
+    cancelAnimationFrame(frame);
+    show({ text, streaming: false });
+  }
+
+  return (
+    <>
+      <button type="button" onClick={() => ask('What is DNS?')}>Ask</button>
+      <Markdown parseIncompleteMarkdown={streaming}>{text}</Markdown>
+    </>
+  );
+}
+```
+
+## When a stream breaks [#break]
+
+| What happened | What to do |
+| --- | --- |
+| The connection broke, and the model continues where it stopped | Keep writing to the same stream |
+| The answer starts over | `stream.reset()`, or a new stream |
+| `write` threw an error | Go on with the next piece. Do not write the same one again: the stream already has it |
+
+## In a worker [#worker]
+
+You do not need one for speed. `postMessage` copies all tokens with every update, and every copy is a new object.
+
+Use a worker if somebody could make the text [slow to read](./limits.mdx#long-text) on purpose. There it cannot block the page.

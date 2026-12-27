@@ -1,0 +1,72 @@
+---
+title: For coding agents
+description: A prompt that hands over the work, rules to keep in your project, and these pages as plain Markdown.
+---
+
+## Hand over the work [#prompt]
+
+Paste this into Claude Code, Codex, Cursor or another agent, in your own project:
+
+```txt title="Prompt"
+Use deltadown for the streaming Markdown in this project:
+https://github.com/himself65/deltadown
+
+1. Find where model output becomes Markdown. Note the library, its version, its plugins,
+   and whether the code receives new pieces or the complete text so far. If it needs
+   formulas, footnotes, raw HTML or remark plugins, stop and tell me first.
+2. Install the packages as docs/content/docs/quick-start.mdx says. Do not guess names on npm.
+3. Integrate. In React, use <Markdown> from @deltadown/react with the complete text so far.
+   Anywhere else, use one createIncrementalLexer() per message and write only the new text.
+   Keep the sanitizer, the styles and the components that are there.
+4. Check. Feed some of our real answers in pieces of 5 characters, and compare the tokens
+   after every piece with marked.lexer(textSoFar), using deepStrictEqual. If you use options,
+   compare with new Marked(createMarkdownExtension(options)) instead.
+5. Report the time per update before and after for the same answers, and everything that
+   looks different.
+```
+
+## Rules for your project [#rules]
+
+Put these into `AGENTS.md` or `CLAUDE.md`, so that later changes keep to them:
+
+```md title="AGENTS.md"
+## Streaming Markdown
+
+This project uses `deltadown` and `@deltadown/react`.
+
+- React: `<Markdown parseIncompleteMarkdown={streaming}>{textSoFar}</Markdown>`. Always pass
+  the complete text so far. `streaming` is false in the last update.
+- Elsewhere: one `createIncrementalLexer()` per message. `write()` takes only the new text.
+  `update()` takes the complete text, for text that can change further up.
+- Both return the tokens of the whole text. Replace the list from before, never append to it.
+- Tokens are read-only. A token that did not change is the same object: compare with `===`.
+- `marked` stays at 18.1.2. `marked.use()` has no effect on a stream. Use its options.
+- Tags are declared in `options.tags` or `tags`. Their text and attributes come from the
+  model: check them before you use them.
+- HTML from `Marked` needs a sanitizer. `<Markdown>` shows HTML as text and needs none.
+- If `write()` throws, do not write the same text again. Go on with the next piece.
+```
+
+## Common mistakes [#mistakes]
+
+| Wrong | Right |
+| --- | --- |
+| `stream.write(textSoFar)` | `stream.write(newText)` or `stream.update(textSoFar)` |
+| `tokens.push(...stream.write(newText))` | `tokens = stream.write(newText)` |
+| `<Markdown>{newText}</Markdown>` | `<Markdown>{textSoFar}</Markdown>` |
+| One stream for all messages | One stream for each message |
+| `new Marked(stream.extension).lexer(text)` | `new Marked(stream.extension).parse(text)` |
+| `new Marked(stream.extension, { renderer })` | [A second `Marked` for the HTML](./html.mdx#html-of-your-own) |
+| `key={token.raw}` | The position as the key |
+| Components defined inside the component that renders `<Markdown>` | Components defined outside of it |
+| `marked.use({ extensions })` for tags of your own | `createIncrementalLexer({ tags })` |
+
+## These pages as text [#text]
+
+| Address | What it holds |
+| --- | --- |
+| `/llms.txt` | A list of all pages |
+| `/llms-full.txt` | All pages in one file |
+| `/llms-zh.txt`, `/llms-full-zh.txt` | The same in Chinese |
+
+Every page also has a button that copies it as Markdown. Inside a project, the types in `node_modules/deltadown/dist/index.d.ts` describe every method and option.

@@ -1,0 +1,90 @@
+---
+title: Coming from Streamdown
+description: Replace Streamdown with @deltadown/react, prop by prop, and when it is better to stay.
+---
+
+[Streamdown](https://streamdown.ai) is a finished kit: styles, highlighted code, diagrams, formulas, buttons, a check before a link opens. `@deltadown/react` draws plain elements, and updates them [faster](./benchmarks.mdx).
+
+| Switch if | Stay if |
+| --- | --- |
+| Answers contain long tables, lists or code, or readers use slow phones | You use its look, its buttons or its animation |
+| You have a design of your own | Answers contain formulas, footnotes, or HTML that has to be drawn |
+| Size matters: <Size library="streamdown" /> compressed there, <Size library="deltadown" /> here | You use remark or rehype plugins |
+
+## Replace it [#replace]
+
+```tsx
+import { Streamdown } from 'streamdown'; // [!code --]
+import { Markdown } from '@deltadown/react'; // [!code ++]
+
+return <Streamdown isAnimating={streaming}>{text}</Streamdown>; // [!code --]
+return <Markdown parseIncompleteMarkdown={streaming}>{text}</Markdown>; // [!code ++]
+```
+
+1. Pass the same text as before. Both take the complete text so far.
+2. Set `parseIncompleteMarkdown` to `false` with the last update.
+3. Put the answer into an element that styles text, such as `<article className="prose">`. There is no wrapper any more.
+4. Remove the `@source` line for Streamdown from your CSS, and `streamdown/styles.css` if you import it.
+5. Compare some of your own answers. The grammar is that of Marked, not of remark. For what models write, the results are nearly always the same.
+
+## What looks different [#differences]
+
+| | Streamdown | `@deltadown/react` |
+| --- | --- | --- |
+| Links | A button that asks before it opens the page | `<a>`, for `http`, `https`, `mailto` and `tel` |
+| Bold text | `<span>` with a class | `<strong>` |
+| Tables and code | In a frame with buttons and a maximum height | `<table>` and `<pre>` |
+| Colors in code | With the plugin `@streamdown/code` | With [a component of yours](./react.mdx#highlight-code) |
+| Pictures | Shown | Their text, until you pass an `img` component |
+| HTML in the text | Cleaned and drawn, as text in `streamdown/core` | As text, except for `<br>` |
+| `5~8` and `6~9` in one line | Stays as it is | Struck out, as on GitHub. `options={{ singleTilde: false }}` turns it off |
+| Footnotes | Drawn | Stay text |
+
+## Tags [#tags]
+
+`allowedTags` and `components` become `options.tags` and `tags`:
+
+```tsx
+<Streamdown // [!code --]
+  allowedTags={{ stock: [], reference: ['url'] }} // [!code --]
+  literalTagContent={['stock', 'reference']} // [!code --]
+  components={{ // [!code --]
+    stock: ({ children }) => <Quote ticker={String(children)} />, // [!code --]
+    reference: ({ url }) => <Source url={url} />, // [!code --]
+  }} // [!code --]
+> // [!code --]
+<Markdown // [!code ++]
+  options={{ tags: { reference: { attributes: ['url'] } } }} // [!code ++]
+  tags={{ // [!code ++]
+    stock: ({ text, done }) => done && <Quote ticker={text} />, // [!code ++]
+    reference: ({ attributes }) => <Source url={attributes.url} />, // [!code ++]
+  }} // [!code ++]
+> // [!code ++]
+```
+
+The content of a tag is always plain text, as with `literalTagContent`. `done` is new: it is false until the closing tag has arrived. [All rules](./tags.mdx#rules).
+
+## All props [#props]
+
+| Streamdown | Here |
+| --- | --- |
+| `children`, `parseIncompleteMarkdown` | The same. Turn the second off with the last update |
+| `mode="static"` | `parseIncompleteMarkdown={false}` |
+| `components` | The same names. Your component gets the props of the element, without `node` |
+| `allowedTags`, `literalTagContent`, `fallbackComponent` | `options.tags` and `tags`, see above |
+| `plugins.cjk` | `options={{ cjkEmphasis: true, cjkUrlBoundary: true }}`, see [Chinese, Japanese and Korean](./cjk.mdx) |
+| `className`, `prefix`, `dir`, `data-*`, `aria-*` | On an element of yours around it |
+| `isAnimating` | Not needed. Nothing depends on it |
+| `plugins.code`, `shikiTheme`, `lineNumbers`, `codeBlockMaxHeight`, `codeBlockRawLanguages` | A `pre` component, see [Highlight code](./react.mdx#highlight-code) |
+| `plugins.mermaid`, `mermaid`, `plugins.renderers` | A `pre` component that looks at the language |
+| `controls`, `icons`, `translations`, `tableMaxHeight`, `portal` | `table` and `pre` components with your own buttons |
+| `linkSafety`, `urlTransform`, `disableAutolinkProtocols` | An `a` component |
+| `caret` | A line of CSS: `.answer > :last-child::after { content: '▋' }` |
+| `animated`, `onAnimationStart`, `onAnimationEnd` | Nothing like it |
+| `plugins.math` | Nothing like it. `$…$` stays text |
+| `remarkPlugins`, `rehypePlugins`, `remarkRehypeOptions` | Nothing like it |
+| `allowedElements`, `disallowedElements`, `allowElement`, `unwrapDisallowed` | A component that shows only its `children`, or nothing |
+| `skipHtml` | Not needed. HTML is text |
+| `remend`, `parseMarkdownIntoBlocksFn`, `BlockComponent`, `normalizeHtmlIndentation` | Not needed. There is no step of this kind |
+
+This is the list for Streamdown 2.8.4.

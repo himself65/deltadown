@@ -1,0 +1,188 @@
+---
+title: 接收流式输出
+description: 从模型的 SDK 到页面，每帧更新一次，以及中途断了怎么办。
+---
+
+## 在服务器上请求模型 [#server]
+
+密钥留在服务器上，只把文字传给页面。
+
+<Tabs items={['Claude', 'OpenAI']}>
+<Tab value="Claude">
+
+```ts twoslash norun title="ask.ts"
+import Anthropic from '@anthropic-ai/sdk';
+
+const client = new Anthropic();
+
+export async function* ask(prompt: string) {
+  const answer = client.beta.messages.stream({
+    model: 'claude-opus-5-6',
+    max_tokens: 64000,
+    messages: [{ role: 'user', content: prompt }],
+    // 这个模型拒绝回答时，由另一个模型在同一条流里接着写。
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+  });
+  for await (const event of answer) {
+    if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') yield event.delta.text;
+  }
+  const { stop_reason } = await answer.finalMessage();
+  if (stop_reason === 'refusal') throw new Error('请求被拒绝');
+}
+```
+
+</Tab>
+<Tab value="OpenAI">
+
+```ts twoslash norun title="ask.ts"
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function* ask(prompt: string) {
+  const answer = await client.responses.create({
+    model: 'gpt-6.2-sol',
+    input: prompt,
+    stream: true,
+  });
+  for await (const event of answer) {
+    if (event.type === 'response.output_text.delta') yield event.delta;
+  }
+}
+```
+
+</Tab>
+</Tabs>
+
+再写一个接口，文字到了就转发：
+
+```ts twoslash norun title="route.ts"
+declare function ask(prompt: string): AsyncGenerator<string, void>;
+// ---cut---
+export async function POST(request: Request) {
+  const { prompt } = await request.json();
+  const answer = ask(prompt);
+  const body = new ReadableStream<string>({
+    async pull(controller) {
+      const { done, value } = await answer.next();
+      if (done) controller.close();
+      else controller.enqueue(value);
+    },
+    async cancel() {
+      await answer.return(); // 读者离开了
+    },
+  });
+  return new Response(body.pipeThrough(new TextEncoderStream()), {
+    headers: { 'content-type': 'text/plain; charset=utf-8' },
+  });
+}
+```
+
+## 在页面上写入 [#page]
+
+每条消息建一个 stream，只写入新到的部分。
+
+```ts twoslash norun
+import type { TokensList } from 'marked';
+declare function draw(tokens: TokensList): void;
+declare const prompt: string;
+// ---cut---
+import { createIncrementalLexer } from 'deltadown';
+
+const response = await fetch('/api/answer', {
+  method: 'POST',
+  body: JSON.stringify({ prompt }),
+});
+const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+const stream = createIncrementalLexer();
+
+for (;;) {
+  const { done, value } = await reader.read();
+  if (done) break;
+  draw(stream.write(value));
+}
+```
+
+- 要用 `TextDecoderStream`。一个汉字的几个字节分两次到达时，它会拼好。
+- 一段文字断在哪里都行：词中间、链接中间、表格一行的中间都可以。
+- 最后不用收尾，最后一次写入得到的就是最终结果。
+
+## 每帧写入一次 [#frame]
+
+模型吐字快的时候，两帧之间会到好几段，攒在一起写：
+
+```ts twoslash norun
+import type { TokensList } from 'marked';
+declare function draw(tokens: TokensList): void;
+// ---cut---
+import { createIncrementalLexer } from 'deltadown';
+
+const stream = createIncrementalLexer();
+let waiting = '';
+
+export function receive(chunk: string) {
+  if (!waiting) requestAnimationFrame(flush);
+  waiting += chunk;
+}
+
+function flush() {
+  draw(stream.write(waiting));
+  waiting = '';
+}
+```
+
+标签页在后台时没有帧，文字会先攒着，切回来时一次写入。
+
+在 React 里，保存文字的那个 state 每帧更新一次：
+
+```tsx twoslash norun
+import { Markdown } from '@deltadown/react';
+import { useState } from 'react';
+
+export function Chat() {
+  const [{ text, streaming }, show] = useState({ text: '', streaming: false });
+
+  async function ask(prompt: string) {
+    const response = await fetch('/api/answer', {
+      method: 'POST',
+      body: JSON.stringify({ prompt }),
+    });
+    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+    let text = '';
+    let frame = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += value;
+      frame ||= requestAnimationFrame(() => {
+        frame = 0;
+        show({ text, streaming: true });
+      });
+    }
+    cancelAnimationFrame(frame);
+    show({ text, streaming: false });
+  }
+
+  return (
+    <>
+      <button type="button" onClick={() => ask('什么是 DNS？')}>提问</button>
+      <Markdown parseIncompleteMarkdown={streaming}>{text}</Markdown>
+    </>
+  );
+}
+```
+
+## 中途断了 [#break]
+
+| 出了什么事 | 怎么办 |
+| --- | --- |
+| 连接断了，模型接着断的地方写 | 继续往同一个 stream 里写 |
+| 回答从头再来 | `stream.reset()`，或者新建一个 stream |
+| `write` 抛错了 | 接着写下一段。同一段不要再写一遍，stream 已经收下了 |
+
+## 放进 Worker [#worker]
+
+为了速度的话，用不着。`postMessage` 每次更新都要复制全部 token，复制出来的都是新对象。
+
+如果有人可能故意写出[读起来很慢的文字](./limits.mdx#long-text)，就放进 Worker，这样它卡不住页面。

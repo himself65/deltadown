@@ -1,0 +1,84 @@
+---
+title: Benchmarks
+headline: '{least} to {most} times faster than Streamdown'
+description: The time for all updates of one answer, added up. Shorter is better.
+full: true
+---
+
+<Race locale="en" />
+
+## The longer the block, the bigger the difference [#growth]
+
+<Growth locale="en" />
+
+Streamdown keeps the blocks that are finished. A table or a list is one block until its end, and every update does all of it again. `@deltadown/react` handles the new text only, so it is as fast at the end as at the beginning.
+
+A screen at 120 Hz shows a frame every 8.3 ms. Near the end of the 100-row table, one update takes <Ms text="table" library="streamdown" /> in Streamdown, more than a frame, and <Ms text="table" library="deltadown" /> here.
+
+<Tabs items={['95th percentile', 'Median', 'Slowest', 'All updates']}>
+<Tab value="95th percentile"><ReactTable locale="en" value="p95" /></Tab>
+<Tab value="Median"><ReactTable locale="en" value="p50" /></Tab>
+<Tab value="Slowest"><ReactTable locale="en" value="max" /></Tab>
+<Tab value="All updates"><ReactTable locale="en" value="total" /></Tab>
+</Tabs>
+
+Streamdown also does more with each update. It draws a frame with buttons around tables and code, and numbers the lines. The column `streamdown/core` is without buttons, line numbers and HTML, which is closer to what the others draw.
+
+## Fast in every engine [#engines]
+
+<Engines locale="en" />
+
+This is `deltadown` alone, without drawing, next to Marked reading all text again.
+
+## Parsers without React [#parsers]
+
+The time for one write, for texts of different lengths. 95th percentile:
+
+<ParserTable locale="en" />
+
+The results are not the same kind of thing: tokens, syntax trees, positions in the text, or HTML.
+
+## Size [#size]
+
+What each library adds to a page that already has React. Highlighting, diagrams and formulas come on top for Streamdown, as plugins.
+
+<SizeTable locale="en" />
+
+## Text that is taken back [#stays]
+
+While `**bold` is half written, a library has to guess what to show. If it guesses wrong, text that the reader has already seen changes or disappears. Counted over one answer of 1,658 characters, in steps of 4:
+
+<StaysTable locale="en" />
+
+## Where others are faster [#others]
+
+- **`markdown-to-jsx` in a block of code, and with complete text.** In code it needs <Ms text="code" library="markdown-to-jsx" /> for an update (95th percentile).
+- **`streaming-markdown` everywhere, without React.** It leaves out parts of the grammar, such as links that are defined later, bare addresses and the alignment of columns, and it writes to the page by itself.
+- **`satteri` with short texts.** It is written in Rust and runs in Node.js as native code. Long texts take longer.
+- **Marked with complete text.** Reading a text once takes about as long in both.
+
+The time to draw the complete text once:
+
+<ReactTable locale="en" value="whole" />
+
+## How it is measured [#method]
+
+- Every library gets the same text, in the same steps of 24 characters.
+- Each one runs in a page of its own and is warm before the first measurement. They take turns, and every update counts with the median of five rounds.
+- The time is from the call to React until the elements are in the page. Styles, layout, paint, memory, highlighting and phones were not measured.
+- React in its production version, Chromium without a window, one computer, on December 27, 2026. The clock of the browser moves in steps of 0.005 ms, so the smallest numbers are rough.
+- `markstream-react` is missing, because it spreads its work over later frames and this measurement would not see it.
+
+Versions: Streamdown 2.8.4, react-markdown 10.1.0 with remark-gfm 4.0.1, markdown-to-jsx 9.12.1, Marked 18.1.2, markdown-it 15.2.2, mdast-util-from-markdown 2.1.0 (remark), satteri 0.12.0, stream-markdown-parser 1.2.40, @incremark/core 1.0.2, @lezer/markdown 1.8.3, streaming-markdown 0.2.15.
+
+The scripts, the texts and the results are in the repository, in [`bench/website`](https://github.com/himself65/deltadown/tree/main/bench/website). Each script takes about a minute:
+
+```sh
+npm ci && npm run build:lib
+cd packages/react && npm ci && npm run build
+cd ../../bench/website && npm ci
+npx playwright install chromium
+node build.mjs && node react.mjs
+```
+
+If a library is used wrongly here, please open an issue.

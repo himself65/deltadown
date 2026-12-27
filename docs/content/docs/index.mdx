@@ -1,0 +1,36 @@
+---
+title: Introduction
+description: Parse and draw Markdown while a model is still writing it.
+---
+
+Write each new piece of an answer to `deltadown`, and get the [Marked](https://marked.js.org) tokens of the whole text so far. `@deltadown/react` draws them.
+
+```tsx
+<Markdown parseIncompleteMarkdown={streaming}>{textSoFar}</Markdown> // React
+const tokens = stream.write(newText); // everything else
+```
+
+## Where to start [#start]
+
+| You want to | Use | Page |
+| --- | --- | --- |
+| Show an answer in React | `<Markdown>` from `@deltadown/react` | [Quick start](./quick-start.mdx) |
+| Have a coding agent do it | A prompt and rules for the project | [For coding agents](./agents.mdx) |
+| Replace Streamdown | A list of all its props | [Coming from Streamdown](./streamdown.mdx) |
+| Draw with another framework, or none | `createIncrementalLexer` | [Your own renderer](./renderer.mdx) |
+| Get an HTML string | `new Marked(stream.extension)` | [HTML](./html.mdx) |
+| Draw tags from your prompt, such as `<stock>` | `tags` | [Your own tags](./tags.mdx) |
+| Fix bold text, `5~8` and links in Chinese or Japanese | Three options | [Chinese, Japanese and Korean](./cjk.mdx) |
+
+## Packages [#packages]
+
+| Package | Runs in | What it does |
+| --- | --- | --- |
+| `deltadown` | Browsers, Node.js, React Native | Text in, Marked tokens out |
+| `@deltadown/react` | React 18 and newer, in browsers and on the server | Draws the tokens as HTML elements |
+
+## When to use something else [#not]
+
+- **The text is already complete.** Use Marked.
+- **You want a finished look** with highlighted code, diagrams, formulas and copy buttons. Use [Streamdown](https://streamdown.ai).
+- **You need remark plugins or another grammar.** Here it is GitHub Flavored Markdown as in Marked 18.1.2, plus [tags](./tags.mdx) and [rules for Chinese, Japanese and Korean](./cjk.mdx).

@@ -1,0 +1,90 @@
+---
+title: 从 Streamdown 迁移
+description: 把 Streamdown 换成 @deltadown/react，每个 prop 怎么改，以及什么情况下不必换。
+---
+
+[Streamdown](https://streamdown.ai) 是一整套现成的东西：样式、代码高亮、图表、公式、按钮，点链接之前还会先确认。`@deltadown/react` 画的是普通元素，更新起来[更快](./benchmarks.mdx)。
+
+| 适合换 | 不必换 |
+| --- | --- |
+| 回答里有长表格、长列表或长代码，或者读者的手机比较慢 | 就是要它的样子、按钮或动画 |
+| 你有自己的设计 | 回答里有公式、脚注，或者需要画出来的 HTML |
+| 在意体积：压缩后它是 <Size library="streamdown" />，这里是 <Size library="deltadown" /> | 在用 remark 或 rehype 插件 |
+
+## 替换 [#replace]
+
+```tsx
+import { Streamdown } from 'streamdown'; // [!code --]
+import { Markdown } from '@deltadown/react'; // [!code ++]
+
+return <Streamdown isAnimating={streaming}>{text}</Streamdown>; // [!code --]
+return <Markdown parseIncompleteMarkdown={streaming}>{text}</Markdown>; // [!code ++]
+```
+
+1. 文字照旧传。两边接收的都是到目前为止的全文。
+2. 最后一次更新时，`parseIncompleteMarkdown` 传 `false`。
+3. 放进给正文定样式的元素里，比如 `<article className="prose">`。外面不再有包着的那一层。
+4. 从 CSS 里删掉 Streamdown 的那行 `@source`；引入过 `streamdown/styles.css` 的话，也一起删掉。
+5. 拿几段自己的回答比一比。这里用的是 Marked 的语法，不是 remark 的；对模型写出来的文字，两者的结果几乎总是一样。
+
+## 看起来有什么不同 [#differences]
+
+| | Streamdown | `@deltadown/react` |
+| --- | --- | --- |
+| 链接 | 一个按钮，打开网页前先确认 | `<a>`，支持 `http`、`https`、`mailto`、`tel` |
+| 粗体 | 带 class 的 `<span>` | `<strong>` |
+| 表格和代码 | 外面有框，带按钮，限制最大高度 | `<table>` 和 `<pre>` |
+| 代码颜色 | 用插件 `@streamdown/code` | 用[自己的组件](./react.mdx#highlight-code) |
+| 图片 | 直接显示 | 显示替代文字，传了 `img` 组件才显示图片 |
+| 文字里的 HTML | 清理之后画出来；`streamdown/core` 里是文字 | 是文字，`<br>` 除外 |
+| 一行里的 `5~8` 和 `6~9` | 保持原样 | 和 GitHub 一样变成删除线，用 `options={{ singleTilde: false }}` 关掉 |
+| 脚注 | 画出来 | 还是文字 |
+
+## 标签 [#tags]
+
+`allowedTags` 和 `components` 换成 `options.tags` 和 `tags`：
+
+```tsx
+<Streamdown // [!code --]
+  allowedTags={{ stock: [], reference: ['url'] }} // [!code --]
+  literalTagContent={['stock', 'reference']} // [!code --]
+  components={{ // [!code --]
+    stock: ({ children }) => <Quote ticker={String(children)} />, // [!code --]
+    reference: ({ url }) => <Source url={url} />, // [!code --]
+  }} // [!code --]
+> // [!code --]
+<Markdown // [!code ++]
+  options={{ tags: { reference: { attributes: ['url'] } } }} // [!code ++]
+  tags={{ // [!code ++]
+    stock: ({ text, done }) => done && <Quote ticker={text} />, // [!code ++]
+    reference: ({ attributes }) => <Source url={attributes.url} />, // [!code ++]
+  }} // [!code ++]
+> // [!code ++]
+```
+
+标签的内容总是纯文本，相当于一直开着 `literalTagContent`。`done` 是新的：结束标签到达之前，它是 false。[全部规则](./tags.mdx#rules)。
+
+## 全部 props [#props]
+
+| Streamdown | 这里 |
+| --- | --- |
+| `children`、`parseIncompleteMarkdown` | 一样。最后一次更新时把后者关掉 |
+| `mode="static"` | `parseIncompleteMarkdown={false}` |
+| `components` | 名字一样。组件拿到的是元素的 props，没有 `node` |
+| `allowedTags`、`literalTagContent`、`fallbackComponent` | `options.tags` 和 `tags`，见上文 |
+| `plugins.cjk` | `options={{ cjkEmphasis: true, cjkUrlBoundary: true }}`，见[中日韩文字](./cjk.mdx) |
+| `className`、`prefix`、`dir`、`data-*`、`aria-*` | 写在外面你自己的元素上 |
+| `isAnimating` | 不需要，没有东西依赖它 |
+| `plugins.code`、`shikiTheme`、`lineNumbers`、`codeBlockMaxHeight`、`codeBlockRawLanguages` | 自己写 `pre` 组件，见[代码上色](./react.mdx#highlight-code) |
+| `plugins.mermaid`、`mermaid`、`plugins.renderers` | 自己写 `pre` 组件，按语言来画 |
+| `controls`、`icons`、`translations`、`tableMaxHeight`、`portal` | 自己写 `table` 和 `pre` 组件，按钮自己加 |
+| `linkSafety`、`urlTransform`、`disableAutolinkProtocols` | 自己写 `a` 组件 |
+| `caret` | 一行 CSS：`.answer > :last-child::after { content: '▋' }` |
+| `animated`、`onAnimationStart`、`onAnimationEnd` | 没有 |
+| `plugins.math` | 没有，`$…$` 还是文字 |
+| `remarkPlugins`、`rehypePlugins`、`remarkRehypeOptions` | 没有 |
+| `allowedElements`、`disallowedElements`、`allowElement`、`unwrapDisallowed` | 换成只显示 `children` 或什么都不显示的组件 |
+| `skipHtml` | 不需要，HTML 就是文字 |
+| `remend`、`parseMarkdownIntoBlocksFn`、`BlockComponent`、`normalizeHtmlIndentation` | 不需要，这里没有这些步骤 |
+
+以上对应 Streamdown 2.8.4。

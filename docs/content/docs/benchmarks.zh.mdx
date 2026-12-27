@@ -1,0 +1,84 @@
+---
+title: 性能对比
+headline: 比 Streamdown 快 {least} 到 {most} 倍
+description: 一个回答从头到尾，所有更新加起来花的时间，越短越好。
+full: true
+---
+
+<Race locale="zh" />
+
+## 内容越长，差得越多 [#growth]
+
+<Growth locale="zh" />
+
+Streamdown 会留住写完的块。但一张表格、一个列表，在写完之前都算一块，每次更新都要整块重做。`@deltadown/react` 只处理新到的文字，所以开头和结尾一样快。
+
+120 Hz 的屏幕每 8.3 ms 换一帧。到了 100 行表格的末尾，Streamdown 更新一次要 <Ms text="table" library="streamdown" />，已经超过一帧；这里是 <Ms text="table" library="deltadown" />。
+
+<Tabs items={['第 95 百分位', '中位数', '最慢的一次', '全部加起来']}>
+<Tab value="第 95 百分位"><ReactTable locale="zh" value="p95" /></Tab>
+<Tab value="中位数"><ReactTable locale="zh" value="p50" /></Tab>
+<Tab value="最慢的一次"><ReactTable locale="zh" value="max" /></Tab>
+<Tab value="全部加起来"><ReactTable locale="zh" value="total" /></Tab>
+</Tabs>
+
+Streamdown 每次更新做的事也更多：给表格和代码画上带按钮的框，还给代码加行号。`streamdown/core` 这一列去掉了按钮、行号和 HTML，和其他库画的东西更接近。
+
+## 换个引擎也一样快 [#engines]
+
+<Engines locale="zh" />
+
+这里只测 `deltadown`，不画出来，对比的是 Marked 把全部文字重新解析一遍。
+
+## 不带 React 的解析器 [#parsers]
+
+不同长度的文字，写入一次的时间，第 95 百分位：
+
+<ParserTable locale="zh" />
+
+各家给出的东西不一样：有的是 token，有的是语法树，有的是文字里的位置，有的是 HTML。
+
+## 体积 [#size]
+
+页面已经有 React 时，每个库还要加多少。Streamdown 的代码高亮、图表和公式是插件，要另外算。
+
+<SizeTable locale="zh" />
+
+## 显示了又收回的文字 [#stays]
+
+`**粗体` 写到一半时，库得猜该显示什么。猜错了，读者已经看到的文字就会变样或消失。一段 1,658 个字符的回答，每次写入 4 个，数出来是这样：
+
+<StaysTable locale="zh" />
+
+## 别人更快的地方 [#others]
+
+- **`markdown-to-jsx`：代码块，以及文字已经完整的时候。** 在代码块里更新一次只要 <Ms text="code" library="markdown-to-jsx" />（第 95 百分位）。
+- **`streaming-markdown`：不用 React 时，全都更快。** 代价是少了一部分语法，比如后面才定义的链接、裸网址、表格的对齐方式；内容也由它自己写进页面。
+- **`satteri`：短文字。** 它用 Rust 写成，在 Node.js 里以原生代码运行。文字长了就慢。
+- **Marked：文字已经完整的时候。** 把一段文字读一遍，两边花的时间差不多。
+
+把完整的文字画一遍的时间：
+
+<ReactTable locale="zh" value="whole" />
+
+## 怎么测的 [#method]
+
+- 每个库拿到的文字相同，每次都是 24 个字符。
+- 每个库单独一个页面，预热之后才开始计时。几个库轮流测，每次更新取五轮的中位数。
+- 时间从调用 React 开始，到元素写进页面为止。没有测样式、布局、绘制、内存、代码高亮和手机。
+- React 用生产版，Chromium 不开窗口，同一台电脑，2026 年 12 月 27 日。浏览器时钟的最小刻度是 0.005 ms，所以最小的几个数字只是大概。
+- `markstream-react` 不在里面，因为它把工作分摊到后面几帧，这种测法看不到。
+
+版本：Streamdown 2.8.4，react-markdown 10.1.0 加 remark-gfm 4.0.1，markdown-to-jsx 9.12.1，Marked 18.1.2，markdown-it 15.2.2，mdast-util-from-markdown 2.1.0（remark），satteri 0.12.0，stream-markdown-parser 1.2.40，@incremark/core 1.0.2，@lezer/markdown 1.8.3，streaming-markdown 0.2.15。
+
+脚本、文本和结果都在仓库的 [`bench/website`](https://github.com/himself65/deltadown/tree/main/bench/website) 里，每个脚本大约一分钟：
+
+```sh
+npm ci && npm run build:lib
+cd packages/react && npm ci && npm run build
+cd ../../bench/website && npm ci
+npx playwright install chromium
+node build.mjs && node react.mjs
+```
+
+如果哪个库在这里用得不对，请提 issue。

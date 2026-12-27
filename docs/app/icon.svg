@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    path { fill: #17181b }
+    .slash { fill: #ffb928 }
+    @media (prefers-color-scheme: dark) { path { fill: #f2f2f4 } .slash { fill: #ffcb59 } }
+  </style>
+  <path d="M2 6H41.22L21.61 39.96Z"/>
+  <path class="slash" d="M47.57 6H62L32 57.96L24.78 45.46Z"/>
+</svg>

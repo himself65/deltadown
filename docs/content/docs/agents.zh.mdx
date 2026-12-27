@@ -1,0 +1,70 @@
+---
+title: 给 agent 用
+description: 一段把活儿交出去的提示词，一份写进项目的规则，还有纯 Markdown 版的文档。
+---
+
+## 把接入交给它 [#prompt]
+
+在你自己的项目里，把这段发给 Claude Code、Codex、Cursor 或别的 agent：
+
+```txt title="提示词"
+这个项目里的流式 Markdown 改用 deltadown：
+https://github.com/himself65/deltadown
+
+1. 找到模型输出变成 Markdown 的地方。记下用的是哪个库、什么版本、哪些插件，
+   以及代码收到的是新的一段，还是到目前为止的全文。
+   如果用到公式、脚注、原始 HTML 或 remark 插件，先停下来告诉我。
+2. 按 docs/content/docs/quick-start.zh.mdx 安装，不要去 npm 上猜包名。
+3. 接入。React 里用 @deltadown/react 的 <Markdown>，传到目前为止的全文。
+   其他地方，每条消息用一个 createIncrementalLexer()，只写入新的文字。
+   原来的清理步骤、样式和组件都保留。
+4. 检查。拿几段我们真实的回答，每次喂 5 个字符，每喂一次就用 deepStrictEqual
+   把 token 和 marked.lexer(到目前为止的全文) 比对一遍。用了选项的话，改成和
+   new Marked(createMarkdownExtension(options)) 比对。
+5. 汇报：同样的回答，接入前后每次更新各要多久；还有哪些地方看起来不一样了。
+```
+
+## 写进项目的规则 [#rules]
+
+放进 `AGENTS.md` 或 `CLAUDE.md`，以后再改代码也会照着做：
+
+```md title="AGENTS.md"
+## 流式 Markdown
+
+本项目用 `deltadown` 和 `@deltadown/react`。
+
+- React：`<Markdown parseIncompleteMarkdown={streaming}>{textSoFar}</Markdown>`。
+  传的总是到目前为止的全文。最后一次更新时 `streaming` 为 false。
+- 其他地方：每条消息一个 `createIncrementalLexer()`。`write()` 只传新的文字；
+  前面的文字也会变时，用 `update()` 传全文。
+- 两个方法返回的都是全文的 token。用它替换上一次的列表，不要往后追加。
+- token 只读。没变的 token 还是原来那个对象，用 `===` 判断。
+- `marked` 固定在 18.1.2。`marked.use()` 对 stream 不起作用，要改语法就用它的选项。
+- 标签在 `options.tags` 或 `tags` 里声明。里面的文字和属性是模型写的，用之前先检查。
+- `Marked` 输出的 HTML 要先清理。`<Markdown>` 把 HTML 显示成文字，不用清理。
+- `write()` 抛错时，不要把同一段再写一遍，接着写下一段。
+```
+
+## 容易写错的地方 [#mistakes]
+
+| 错的 | 对的 |
+| --- | --- |
+| `stream.write(textSoFar)` | `stream.write(newText)` 或 `stream.update(textSoFar)` |
+| `tokens.push(...stream.write(newText))` | `tokens = stream.write(newText)` |
+| `<Markdown>{newText}</Markdown>` | `<Markdown>{textSoFar}</Markdown>` |
+| 所有消息共用一个 stream | 每条消息一个 stream |
+| `new Marked(stream.extension).lexer(text)` | `new Marked(stream.extension).parse(text)` |
+| `new Marked(stream.extension, { renderer })` | [另用一个 `Marked` 生成 HTML](./html.mdx#html-of-your-own) |
+| `key={token.raw}` | 用位置当 key |
+| 组件定义在渲染 `<Markdown>` 的组件里面 | 组件定义在外面 |
+| 用 `marked.use({ extensions })` 加自己的标签 | `createIncrementalLexer({ tags })` |
+
+## 纯文本的文档 [#text]
+
+| 地址 | 内容 |
+| --- | --- |
+| `/llms-zh.txt` | 所有页面的列表 |
+| `/llms-full-zh.txt` | 全部页面，合在一个文件里 |
+| `/llms.txt`、`/llms-full.txt` | 英文版 |
+
+每一页也有按钮，可以复制成 Markdown。装好包以后，`node_modules/deltadown/dist/index.d.ts` 里的类型说明了每个方法和选项。

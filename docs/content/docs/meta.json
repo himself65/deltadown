@@ -1,0 +1,22 @@
+{
+  "title": "deltadown",
+  "description": "Parses and draws Markdown while a model is still writing it. Packages: deltadown (text in, Marked tokens out) and @deltadown/react (<Markdown>).",
+  "pages": [
+    "index",
+    "quick-start",
+    "agents",
+    "streamdown",
+    "benchmarks",
+    "---Guides---",
+    "streaming",
+    "react",
+    "renderer",
+    "tags",
+    "cjk",
+    "html",
+    "edits",
+    "limits",
+    "---Reference---",
+    "...reference"
+  ]
+}

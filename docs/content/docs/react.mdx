@@ -1,0 +1,120 @@
+---
+title: React
+description: Show an answer, replace elements with your own components, highlight code, and keep it safe.
+---
+
+```tsx twoslash
+import { Markdown } from '@deltadown/react';
+
+export function Answer({ text, streaming }: { text: string; streaming: boolean }) {
+  return (
+    <article className="prose">
+      <Markdown parseIncompleteMarkdown={streaming}>{text}</Markdown>
+    </article>
+  );
+}
+```
+
+- Pass the complete text so far with every update.
+- There is no wrapper and no style. Put it into an element that styles text.
+- `streaming` is false in the last update.
+
+## Your own components [#components]
+
+`components` replaces elements by name. A component gets the props of the element.
+
+```tsx twoslash
+import { type Components, Markdown } from '@deltadown/react';
+
+const components: Components = {
+  a: ({ children, ...props }) => (
+    <a {...props} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  ),
+  table: (props) => (
+    <div style={{ overflowX: 'auto' }}>
+      <table {...props} />
+    </div>
+  ),
+  h1: 'h2',
+};
+
+export const Answer = ({ text }: { text: string }) => <Markdown components={components}>{text}</Markdown>;
+```
+
+- Define the components outside of the component that renders `Markdown`. Inside, they are new each time, and everything is drawn again.
+- The object itself can be written in place.
+- [All names and their props](./reference/react.mdx#components).
+
+## Highlight code [#highlight-code]
+
+Code arrives as `<pre><code className="language-ts">`. Highlighting it with every update is slow. This component shows plain text while the code is being written, and colors it once nothing has changed for 200 ms:
+
+```tsx twoslash
+import { type Components } from '@deltadown/react';
+import { type ComponentProps, isValidElement, useEffect, useState } from 'react';
+import { codeToHtml } from 'shiki';
+
+function Pre({ children, ...props }: ComponentProps<'pre'>) {
+  const code = isValidElement<ComponentProps<'code'>>(children) ? children.props : {};
+  const text = String(code.children ?? '').trimEnd();
+  const lang = code.className?.replace('language-', '') ?? 'text';
+  const [colored, setColored] = useState({ text: '', html: '' });
+
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      const html = await codeToHtml(text, { lang, theme: 'github-light' }).catch(() => '');
+      setColored({ text, html });
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [text, lang]);
+
+  if (colored.html && colored.text === text)
+    return <div dangerouslySetInnerHTML={{ __html: colored.html }} />;
+  return <pre {...props}>{children}</pre>;
+}
+
+export const components: Components = { pre: Pre };
+```
+
+Code without a language has no class. For a language that Shiki does not know, the plain text stays.
+
+## While text is arriving [#streaming]
+
+`parseIncompleteMarkdown` is on by default. It closes what is still open at the end: bold, italic, strikethrough, code and links.
+
+Set it to `false` with the last update. Otherwise an answer that really ends in `*` or `---` loses it.
+
+## Pass tokens instead of text [#tokens]
+
+Use this if you need the tokens for something else, such as a table of contents. They are drawn as they are, so open marks are not closed.
+
+```tsx twoslash
+import { Markdown } from '@deltadown/react';
+import type { TokensList } from 'marked';
+
+export function Answer({ tokens }: { tokens: TokensList }) {
+  const headings = tokens.filter((token) => token.type === 'heading');
+  return (
+    <>
+      <p>{headings.length} sections so far</p>
+      <Markdown tokens={tokens} />
+    </>
+  );
+}
+```
+
+## Safety [#safety]
+
+The text comes from a model, and part of what the model has read can come from anyone. By default:
+
+- Links to anything other than `http`, `https`, `mailto`, `tel` or the page itself are shown as text.
+- Pictures are shown as their alternative text. The address of a picture can carry data to any server without a click. To show pictures, pass an `img` component that checks the address.
+- HTML is shown as text, except for `<br>`.
+
+A component of yours that sets HTML, such as the one for code above, has to escape the text. Shiki does.
+
+## On the server [#server]
+
+`Markdown` renders on the server, too. It is a client component: you can use it in a server component, but the functions in `components` and `tags` have to come from a client component.

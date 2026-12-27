@@ -1,0 +1,99 @@
+---
+title: Token
+description: Marked 的 token，以及这个库加上的两种。
+---
+
+`write`、`update` 和 `end` 返回的是 Marked 的 `TokensList`：由块组成的数组，另外带一个 `links` 属性。类型都来自 `marked`。
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+import type { Token } from 'marked';
+
+const stream = createIncrementalLexer();
+
+function outline(tokens: Token[], depth = 0) {
+  for (const token of tokens) {
+    console.log('  '.repeat(depth) + token.type, JSON.stringify(token.raw));
+    if ('tokens' in token && token.tokens) outline(token.tokens, depth + 1);
+  }
+}
+
+outline(stream.write('## 端口\n\n端口 **443** 是 `HT'));
+```
+
+```txt title="输出"
+heading "## 端口"
+  text "端口"
+space "\n\n"
+paragraph "端口 **443** 是 `HT"
+  text "端口 "
+  strong "**443**"
+    text "443"
+  text " 是 `HT"
+```
+
+每个 token 都有 `type` 和 `raw`，`raw` 是它对应的那段原文。所有块的 `raw` 连起来就是全文。还没写完的标记，比如上面那个反引号，在另一半到达之前都是文字。
+
+## 块 [#blocks]
+
+| `type` | 字段 |
+| --- | --- |
+| `heading` | `depth`、`text`、`tokens` |
+| `paragraph` | `text`、`tokens` |
+| `list` | `ordered`、`start`、`loose`、`items` |
+| `items` 里的 `list_item` | `task`、`checked`、`loose`、`text`、`tokens` |
+| `table` | `align`、`header`、`rows`。单元格有 `text`、`tokens`、`header`、`align` |
+| `code` | `lang`、`text`；用缩进写的代码块还有 `codeBlockStyle: 'indented'` |
+| `blockquote` | `text`、`tokens` |
+| `html` | `text`、`block: true` |
+| `hr`、`space` | 无 |
+| `def` | `tag`、`href`、`title` |
+
+如果列表项是任务，它的第一个 token 是 `checkbox`。项与项之间没有空行时，文字放在带 `tokens` 的 `text` 里；有空行时，放在 `paragraph` 里。
+
+## 块的里面 [#inline]
+
+| `type` | 字段 |
+| --- | --- |
+| `text`、`escape` | `text` |
+| `strong`、`em`、`del` | `text`、`tokens` |
+| `codespan` | `text` |
+| `link` | `href`、`title`、`text`、`tokens`；裸网址还有 `autolink: true` |
+| `image` | `href`、`title`、`text`、`tokens` |
+| `html` | `text`、`block: false` |
+| `br` | 无 |
+
+`text` 和 `href` 都没有转义，`href` 可以是任何协议。`&amp;` 这样的实体在 token 的文字里还是原来的写法。
+
+## TagToken [#tag]
+
+你自己的[标签](../tags.mdx)。用 `isTag(token)` 判断，类型也会随之收窄。
+
+| 字段 | 类型 | |
+| --- | --- | --- |
+| `type` | `'tag'` | |
+| `name` | `string` | 声明时的写法 |
+| `text` | `string` | 标签之间的文字。标签没写完时，是已经到达的部分 |
+| `attributes` | `Record<string, string>` | 你列出的属性，写了的才有 |
+| `done` | `boolean` | 结束标签到了没有 |
+| `raw` | `string` | 全部原文，包括写到一半的结束标签 |
+
+## PendingTag [#pending]
+
+一段可能会变成标签的开头，比如 `<sto`。它是全文末尾的一个 `text` token，带有 `pending: true`，用 `isPendingTag(token)` 判断。后面还有文字要来时，先别显示它。
+
+## links [#links]
+
+到目前为止出现过的链接定义，键是小写的名字：
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+const stream = createIncrementalLexer();
+const tokens = stream.write('细节见 [RFC][RFC]。\n\n[RFC]: https://www.rfc-editor.org/rfc/rfc1035');
+console.log(tokens.links.rfc?.href);
+```
+
+```txt title="输出"
+https://www.rfc-editor.org/rfc/rfc1035
+```

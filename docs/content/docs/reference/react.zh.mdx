@@ -1,0 +1,53 @@
+---
+title: Markdown
+description: 这个 React 组件的 props，以及它会画哪些元素。
+---
+
+```tsx
+import { Markdown } from '@deltadown/react';
+```
+
+怎么用，见 [React](../react.mdx)。这一页是清单。
+
+## Props [#props]
+
+| Prop | 类型 | 默认值 | |
+| --- | --- | --- | --- |
+| `children` | `string` | | 到目前为止的全文 |
+| `options` | `MarkdownOptions` | 无 | 语法[选项](./options.mdx) |
+| `parseIncompleteMarkdown` | `boolean` | `true` | 后面的标记还没到，就把 `**粗体` 显示成粗体 |
+| `tags` | `Record<string, ComponentType<TagProps>>` | 无 | 画标签的组件，键是标签名，会自动声明 |
+| `components` | `Components` | 无 | 代替普通元素的组件，或者别的元素 |
+| `tokens` | `Token[]` | | 你自己管理的 stream 的 token，用来代替 `children`、`options` 和 `parseIncompleteMarkdown` |
+
+## TagProps [#tag-props]
+
+`tags` 里的组件会拿到：
+
+| Prop | 类型 | |
+| --- | --- | --- |
+| `name` | `string` | `tags` 里的写法 |
+| `text` | `string` | 标签之间的文字。标签没写完时，是已经到达的部分 |
+| `attributes` | `Record<string, string>` | `options.tags` 里列出的属性 |
+| `done` | `boolean` | 结束标签到了没有 |
+
+`text` 和 `attributes` 里的 `&amp;` 这类实体已经还原成字符。
+
+没有对应组件的标签，显示它的文字。
+
+## Components [#components]
+
+`components` 里可以用这些名字，组件拿到的是元素的 props。
+
+| 名字 | 来自 | `children` 以外的 props |
+| --- | --- | --- |
+| `h1` 到 `h6`、`p`、`blockquote` | 标题、段落、引用 | |
+| `ul`、`ol`、`li` | 列表 | `ol` 有 `start`；带任务的列表有 `className` |
+| `input` | 任务前面的方框 | `type`、`checked`、`disabled` |
+| `pre`、`code` | 代码 | `pre` 里的 `code` 有 `className="language-…"` |
+| `table`、`thead`、`tbody`、`tr`、`th`、`td` | 表格 | `th` 和 `td` 用 `style` 写对齐方式 |
+| `strong`、`em`、`del`、`br`、`hr` | 行内标记和分隔线 | |
+| `a` | 链接 | `href`、`title` |
+| `img` | 图片 | `src`、`alt`、`title` |
+
+传了 `img` 组件才会画图片，不传就显示替代文字。

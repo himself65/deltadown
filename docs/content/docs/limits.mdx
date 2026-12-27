@@ -1,0 +1,40 @@
+---
+title: Limits
+description: Syntax that is not supported, long and untrusted text, browsers and versions.
+---
+
+## Syntax that is not supported [#syntax]
+
+The grammar is that of Marked 18.1.2 with its default settings, plus [tags](./tags.mdx) and [three options](./cjk.mdx).
+
+| Written | Result |
+| --- | --- |
+| `$x^2$` | Stays text |
+| `\(x^2\)`, `\[x^2\]` | Text, and the backslashes are gone |
+| `[^1]` and `[^1]: A note.` | Both stay text |
+| `> [!NOTE]` | A quote that begins with `[!NOTE]` |
+| HTML | In the tokens as it was written. [`Markdown`](./react.mdx#safety) shows it as text |
+| Extensions for Marked | Not in a stream. [Add them when you make HTML](./html.mdx#html-of-your-own) |
+
+For formulas, ask the model to write them into a [tag](./tags.mdx), and draw the tag with a component.
+
+## Long and untrusted text [#long-text]
+
+Some text is slow in every Markdown parser. Marked needs about four seconds for 28,000 characters of `**a *b ` in a row, and throws a `RangeError` for thousands of nested quotes. Models do not write this by themselves, but somebody who controls what the model reads can make it.
+
+- Limit the length of an answer.
+- Catch errors from `write`, and [go on with the next piece](./streaming.mdx#break).
+- For untrusted text, [parse in a worker](./streaming.mdx#worker).
+
+Lists and quotes with tabs or uneven indentation are read again as a whole with every write. The result is right, only slower.
+
+## Browsers and versions [#versions]
+
+| | Needed |
+| --- | --- |
+| Browsers | Chrome 97, Firefox 104, Safari 16.4, or newer |
+| Node.js | 22.18 or newer |
+| `marked` | Exactly 18.1.2 |
+| React | 18 or newer |
+
+Both packages are ES modules. Their version is 0.0.0: names and options can still change.

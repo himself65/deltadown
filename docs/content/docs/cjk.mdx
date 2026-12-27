@@ -1,0 +1,64 @@
+---
+title: Chinese, Japanese and Korean
+description: Three options that fix bold text, tildes and links in text without spaces.
+---
+
+import { sample } from '@/lib/samples';
+
+Turn on all three if your answers are in Chinese, Japanese or Korean:
+
+```ts twoslash
+import type { MarkdownOptions } from 'deltadown';
+
+export const options: MarkdownOptions = {
+  cjkEmphasis: true,
+  singleTilde: false,
+  cjkUrlBoundary: true,
+};
+```
+
+Pass them to `createIncrementalLexer(options)`, or as `options` to `Markdown` from `@deltadown/react`.
+
+<Lab locale="en" samples={[{ id: 'cjk', label: 'Japanese', text: sample('cjk', 'en'), size: 8, grammar: true }]} />
+
+## What each one does [#options]
+
+| Option | Text | Without it | With it |
+| --- | --- | --- | --- |
+| `cjkEmphasis: true` | `**“重点”**是这个` | The asterisks stay on the page | <strong>“重点”</strong> is bold. Italic and strikethrough too |
+| `singleTilde: false` | `5~8 度，明天 6~9 度` | The middle is struck out | Stays as it is. `~~text~~` still works |
+| `cjkUrlBoundary: true` | `https://example.com/a，然后继续。` | The whole sentence is a link | The link ends before `，` |
+
+They are off by default, because the result then differs from Marked. `singleTilde: false` helps in every language that writes ranges with a tilde.
+
+## The same rules for complete text [#complete]
+
+Use the same options when you draw an old answer again, so that it looks the same as while it was streaming:
+
+```ts twoslash
+import { createMarkdownExtension } from 'deltadown';
+import { Marked } from 'marked';
+
+const options = { cjkEmphasis: true, singleTilde: false, cjkUrlBoundary: true };
+const before = new Marked();
+const after = new Marked(createMarkdownExtension(options));
+
+for (const text of [
+  '**“重点”**是这个。',
+  '今天 5~8 度，明天 6~9 度。',
+  '见 https://example.com/a，然后继续。',
+]) {
+  console.log(`${before.parse(text)}${after.parse(text)}`);
+}
+```
+
+```txt title="Output"
+<p>**“重点”**是这个。</p>
+<p><strong>“重点”</strong>是这个。</p>
+
+<p>今天 5<del>8 度，明天 6</del>9 度。</p>
+<p>今天 5~8 度，明天 6~9 度。</p>
+
+<p>见 <a href="https://example.com/a%EF%BC%8C%E7%84%B6%E5%90%8E%E7%BB%A7%E7%BB%AD%E3%80%82">https://example.com/a，然后继续。</a></p>
+<p>见 <a href="https://example.com/a">https://example.com/a</a>，然后继续。</p>
+```

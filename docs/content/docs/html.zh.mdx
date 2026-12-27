@@ -1,0 +1,65 @@
+---
+title: HTML
+description: 不要 token，直接拿 HTML 字符串。已经在用 Marked 的话，只改一行。
+---
+
+把 stream 的扩展交给你的 `Marked`。之后还和以前一样，每次传到目前为止的全文：
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+import { Marked } from 'marked';
+
+const stream = createIncrementalLexer();
+const parser = new Marked(stream.extension);
+
+console.log(parser.parse('你好 **世'));
+console.log(parser.parse('你好 **世界**'));
+```
+
+```txt title="输出"
+<p>你好 **世</p>
+
+<p>你好 <strong>世界</strong></p>
+```
+
+- 得到的字符串和 `marked.parse` 的结果相同。
+- 每条消息用一个 stream 和一个 `Marked`。换下一条时调用 `stream.reset()`。
+- 只调用它的 `parse`。调过一次 `lexer()` 之后，它就不再用这个 stream，也不再用它的选项。
+
+## 显示之前先清理 [#clean]
+
+文字里可能有 HTML，Marked 会原样输出。每次更新都要先用 [DOMPurify](https://github.com/cure53/DOMPurify) 这样的工具清理一遍：
+
+```ts
+element.innerHTML = DOMPurify.sanitize(parser.parse(text) as string);
+```
+
+这样写，每次更新都会把元素全部换掉，选中的文字会丢。介意的话，用 [`@deltadown/react`](./react.mdx) 或[自己的渲染器](./renderer.mdx)来画 token。
+
+## 带上自己的渲染器或扩展 [#html-of-your-own]
+
+不要加到上面那个 `Marked` 里，加了它就不再用这个 stream，也不再用它的选项。让 stream 读文字，再用另一个 `Marked` 把 token 变成 HTML：
+
+```ts twoslash
+import { createIncrementalLexer, createMarkdownExtension } from 'deltadown';
+import { Marked } from 'marked';
+
+const options = { tags: { stock: {} } };
+const html = new Marked(createMarkdownExtension(options), {
+  extensions: [
+    {
+      name: 'tag',
+      renderer: (token) => (/^[A-Z]{1,5}$/.test(token.text) ? `<b class="stock">${token.text}</b>` : ''),
+    },
+  ],
+});
+
+const stream = createIncrementalLexer(options);
+console.log(html.parser(stream.write('买入 <stock>NVDA</stock> **现在')));
+```
+
+```txt title="输出"
+<p>买入 <b class="stock">NVDA</b> **现在</p>
+```
+
+标签里的文字写进 HTML 之前，要先检查或转义，像这个渲染器一样。

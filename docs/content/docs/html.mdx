@@ -1,0 +1,65 @@
+---
+title: HTML
+description: Get an HTML string instead of tokens. One line changes if you already use Marked.
+---
+
+Give your `Marked` the extension of a stream. Then pass it the complete text so far, as before:
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+import { Marked } from 'marked';
+
+const stream = createIncrementalLexer();
+const parser = new Marked(stream.extension);
+
+console.log(parser.parse('Hello **wo'));
+console.log(parser.parse('Hello **world**'));
+```
+
+```txt title="Output"
+<p>Hello **wo</p>
+
+<p>Hello <strong>world</strong></p>
+```
+
+- The string is the same as from `marked.parse`.
+- Use one stream and one `Marked` for each message. `stream.reset()` starts the next one.
+- Call only `parse` on it. After a call of `lexer()`, it no longer uses the stream or its options.
+
+## Clean it before you show it [#clean]
+
+The text can contain HTML, and Marked passes it on. Run the string through a sanitizer such as [DOMPurify](https://github.com/cure53/DOMPurify) with every update:
+
+```ts
+element.innerHTML = DOMPurify.sanitize(parser.parse(text) as string);
+```
+
+This replaces all elements with every update, so selected text is lost. To avoid that, draw the tokens with [`@deltadown/react`](./react.mdx) or [your own renderer](./renderer.mdx).
+
+## With your own renderer or extensions [#html-of-your-own]
+
+Do not add them to the `Marked` above. It would stop using the stream and its options. Let the stream read the text, and use a second `Marked` to turn the tokens into HTML:
+
+```ts twoslash
+import { createIncrementalLexer, createMarkdownExtension } from 'deltadown';
+import { Marked } from 'marked';
+
+const options = { tags: { stock: {} } };
+const html = new Marked(createMarkdownExtension(options), {
+  extensions: [
+    {
+      name: 'tag',
+      renderer: (token) => (/^[A-Z]{1,5}$/.test(token.text) ? `<b class="stock">${token.text}</b>` : ''),
+    },
+  ],
+});
+
+const stream = createIncrementalLexer(options);
+console.log(html.parser(stream.write('Buy <stock>NVDA</stock> **now')));
+```
+
+```txt title="Output"
+<p>Buy <b class="stock">NVDA</b> **now</p>
+```
+
+Check or escape the text of a tag before you put it into HTML, as this renderer does.

@@ -1,0 +1,24 @@
+---
+title: createMarkdownExtension
+description: The same grammar for a text that is already complete.
+---
+
+```ts twoslash
+import { createMarkdownExtension } from 'deltadown';
+import { Marked } from 'marked';
+
+const marked = new Marked(createMarkdownExtension({ tags: { stock: {} }, singleTilde: false }));
+console.log(marked.parse('Costs 5~8 dollars: <stock>NVDA</stock>'));
+```
+
+```txt title="Output"
+<p>Costs 5~8 dollars: NVDA</p>
+```
+
+Returns an extension that teaches a `Marked` the rules of your [options](./options.mdx). It has no state, so one `Marked` can read any number of texts. It takes about as long as Marked does.
+
+Use it for old messages, on the server, for mail, or to compare results in a test. For text that is still arriving, use [`createIncrementalLexer`](./lexer.mdx).
+
+Without a renderer of yours, a tag becomes its escaped text, without its attributes. [With your own renderer](../html.mdx#html-of-your-own) shows how to write one.
+
+Without options there is nothing to add, and `marked.parse` alone gives the same result.

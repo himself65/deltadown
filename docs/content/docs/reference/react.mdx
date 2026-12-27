@@ -1,0 +1,53 @@
+---
+title: Markdown
+description: The props of the React component, and the elements it draws.
+---
+
+```tsx
+import { Markdown } from '@deltadown/react';
+```
+
+[React](../react.mdx) shows how to use it. This page is the list.
+
+## Props [#props]
+
+| Prop | Type | Default | |
+| --- | --- | --- | --- |
+| `children` | `string` | | The complete text so far |
+| `options` | `MarkdownOptions` | none | The [options](./options.mdx) of the grammar |
+| `parseIncompleteMarkdown` | `boolean` | `true` | Shows `**bold` as bold before the closing marks arrive |
+| `tags` | `Record<string, ComponentType<TagProps>>` | none | Components for your own tags, by name. The names are declared for you |
+| `components` | `Components` | none | Components or other elements in place of the plain ones |
+| `tokens` | `Token[]` | | The tokens of a stream that you keep yourself, in place of `children`, `options` and `parseIncompleteMarkdown` |
+
+## TagProps [#tag-props]
+
+What a component in `tags` gets:
+
+| Prop | Type | |
+| --- | --- | --- |
+| `name` | `string` | As you wrote it in `tags` |
+| `text` | `string` | The text between the tags. While the tag is open, the part that has arrived |
+| `attributes` | `Record<string, string>` | The ones that `options.tags` lists |
+| `done` | `boolean` | Whether the closing tag has arrived |
+
+Entities such as `&amp;` are already decoded in `text` and `attributes`.
+
+A tag without a component shows its text.
+
+## Components [#components]
+
+These names can be used in `components`. A component gets the props of the element.
+
+| Name | Comes from | Props besides `children` |
+| --- | --- | --- |
+| `h1` to `h6`, `p`, `blockquote` | Headings, paragraphs, quotes | |
+| `ul`, `ol`, `li` | Lists | `start` for `ol`; `className` in lists with tasks |
+| `input` | The box of a task | `type`, `checked`, `disabled` |
+| `pre`, `code` | Code | `className="language-…"` for a `code` inside `pre` |
+| `table`, `thead`, `tbody`, `tr`, `th`, `td` | Tables | `style` with the alignment for `th` and `td` |
+| `strong`, `em`, `del`, `br`, `hr` | Marks | |
+| `a` | Links | `href`, `title` |
+| `img` | Pictures | `src`, `alt`, `title` |
+
+A picture is drawn only if there is a component for `img`. Without one, its alternative text is shown.
