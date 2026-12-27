@@ -7,11 +7,11 @@ full: true
 
 <Race locale="en" />
 
-## The longer the block, the bigger the difference [#growth]
+## Update time as a block grows [#growth]
 
 <Growth locale="en" />
 
-Streamdown keeps the blocks that are finished. A table or a list is one block until its end, and every update does all of it again. deltadown handles the new text only, so it is as fast at the end as at the beginning.
+Streamdown keeps finished blocks. In these examples it revisits the open table or list on each update. deltadown can reuse finished rows and list items. If new text changes how earlier Markdown reads, it may have to parse more of the answer again.
 
 A screen at 120 Hz shows a frame every 8.3 ms. Near the end of the 100-row table, one update takes <Ms text="table" library="streamdown" /> in Streamdown, more than a frame, and <Ms text="table" library="deltadown-styled" /> here.
 
@@ -26,11 +26,19 @@ The first two columns draw the same: frames with buttons around tables and code,
 
 With colors, all updates of the 200-line block together take <ColorTime library="deltadown-code" /> with [`createHighlight`](./extras.mdx#code), and <ColorTime library="streamdown-code" /> with `@streamdown/code`. Both use Shiki 4.8.2. This includes the work that Streamdown does after an update.
 
-## Fast in every engine [#engines]
+## Parsing time by JavaScript engine [#engines]
 
 <Engines locale="en" />
 
 This is `deltadown` alone, without drawing, next to Marked reading all text again.
+
+## Replaying synthetic AI answers [#ai-replay]
+
+The [results by runtime and steps to reproduce](https://github.com/himself65/deltadown/blob/fac06d785494304030eae5e0d9156b3d48b21c7c/packages/deltadown/results/streaming-engines.md) compare deltadown `87242ab` and `a7ce955` with Marked 18.4.4. The timer covers stream creation and tokenization. React, DOM updates and paint are outside the measurement.
+
+Use `write(chunk)` when the answer only grows. Use `update(fullText)` when the sender can revise earlier text, such as a temporary closing tag. The replay checks tokens and HTML against a fresh parse at each step before timing.
+
+Each runtime's total adds the median time for each replay. A lower total can still hide a slower update. In Node.js, the 95th percentile rose for `write-fixed`. The earlier library comparison used Marked 18.1.2. With that version, current deltadown parses the full text on each change.
 
 ## Parsers without React [#parsers]
 
@@ -63,7 +71,7 @@ The time to draw the complete text once:
 
 <ReactTable locale="en" value="whole" />
 
-## How it is measured [#method]
+## How the React comparison was measured [#method]
 
 - Every library gets the same text, in the same steps of 24 characters.
 - Each one runs in a page of its own and is warm before the first measurement. They take turns, and every update counts with the median of five rounds.
