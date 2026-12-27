@@ -3,7 +3,7 @@ title: 自己写渲染器
 description: 用任何框架画出 token，不用框架也行，只动变了的地方。
 ---
 
-`stream.write(newText)` 返回到目前为止全文的 Marked token。没变的块还是原来那个对象，比较一次就知道要画哪些。
+`stream.write(newText)` 返回到目前为止全文的 Marked token。没变的块还是原来那个对象，比较一次就知道要画哪些。Vanilla JavaScript、Vue、Svelte、Solid、Angular 已经有[现成的包](./frameworks.mdx)。
 
 ## 不用框架 [#dom]
 
@@ -33,7 +33,7 @@ export function write(newText: string, root: HTMLElement) {
 
 ## 用组件 [#components]
 
-每个块一个组件，加上 `memo`，用位置当 key。Vue、Svelte、Solid 里也是这个写法。React 可以直接用 [`@deltadown/react`](./react.mdx)，它在表格、列表和段落内部也是这么做的。
+每个块一个组件，加上 `memo`，用位置当 key。React 可以直接用 [`@deltadown/react`](./react.mdx)，它在表格、列表和段落内部也是这么做的。
 
 ```tsx twoslash
 import type { Token } from 'marked';

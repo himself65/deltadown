@@ -11,12 +11,12 @@ description: 装好包，显示第一个流式回答，再拿自己的文本检�
 npm install --save-exact marked@18.1.2 deltadown @deltadown/react
 ```
 
-如果自己画 token，可以不装 `@deltadown/react`。
+不用 React？[Vanilla JavaScript、Vue、Svelte、Solid、Angular](./frameworks.mdx) 也都有包。
 
 </Released>
 <Unreleased>
 
-两个包还没有发到 npm，仓库目前也是私有的。有仓库权限，并且装了 Node.js 26 或更新的版本，就可以自己打包：
+这些包还没有发到 npm，仓库目前也是私有的。有仓库权限，并且装了 Node.js 26 或更新的版本，就可以自己打包：
 
 ```sh
 git clone https://github.com/himself65/deltadown.git
@@ -24,7 +24,7 @@ cd deltadown
 npm ci
 npm run build
 mkdir artifacts
-npm pack --pack-destination artifacts ./packages/deltadown ./packages/react
+npm pack --pack-destination artifacts --workspace deltadown --workspace @deltadown/react
 ```
 
 然后在自己的项目里安装，路径换成仓库所在的位置：
@@ -35,7 +35,7 @@ npm install --save-exact marked@18.1.2 \
   ../deltadown/artifacts/deltadown-react-0.0.0.tgz
 ```
 
-如果自己画 token，第二个包可以不装。
+不用 React？把 `@deltadown/react` 换成[你的框架对应的包](./frameworks.mdx)。
 
 </Unreleased>
 

@@ -27,8 +27,8 @@ export default async function Page({ params }: PageProps<'/[lang]'>) {
           <h1>{t('Streaming Markdown, without the slowdown.', '流式 Markdown，越写越长也不变慢')}</h1>
           <p className="mt-6 max-w-[34rem] text-lg leading-relaxed text-fd-muted-foreground sm:text-xl">
             {t(
-              `${least} to ${most} times faster than Streamdown. For React, Vue, Svelte, Angular and vanilla JavaScript.`,
-              `比 Streamdown 快 ${least} 到 ${most} 倍。React、Vue、Svelte、Angular 和原生 JavaScript 都能用。`,
+              `${least} to ${most} times faster than Streamdown. For React, vanilla JavaScript, Vue, Svelte, Solid and Angular.`,
+              `比 Streamdown 快 ${least} 到 ${most} 倍。React、Vanilla JavaScript、Vue、Svelte、Solid、Angular 都能用。`,
             )}
           </p>
           {released && (
@@ -94,8 +94,8 @@ export default async function Page({ params }: PageProps<'/[lang]'>) {
       <section className="home-part pt-0!">
         <Lead title={t('Use it with your framework', '你用的框架都能用')}>
           {t(
-            'React gets finished components. Everything else gets tokens: a block that did not change is the same object, so your framework skips it.',
-            'React 有现成的组件。其他框架拿到的是 token：没变的块还是同一个对象，框架会直接跳过它。',
+            'One package for each. All of them read the text with the same code, and only draw what changed. React also has a finished look with buttons.',
+            '每个框架一个包，读文字的代码是同一份，只画变了的部分。React 另外还有带按钮的现成样式。',
           )}
         </Lead>
         <Frameworks
@@ -105,6 +105,7 @@ export default async function Page({ params }: PageProps<'/[lang]'>) {
             code: <Code lang={language} code={readFileSync(join(process.cwd(), 'samples/frameworks', file), 'utf8').trimEnd()} />,
           }))}
         />
+        <p className="mt-6"><More href={`/${lang}/docs/frameworks`}>{t('All frameworks, and Preact', '所有框架，以及 Preact')}</More></p>
       </section>
 
       <section className="home-part pt-0!">
@@ -147,10 +148,11 @@ export default async function Page({ params }: PageProps<'/[lang]'>) {
 
 const frameworks = [
   ['React', 'react.tsx', 'tsx'],
+  ['Vanilla JavaScript', 'vanilla.ts', 'ts'],
   ['Vue', 'vue.vue', 'vue'],
   ['Svelte', 'svelte.svelte', 'svelte'],
+  ['Solid', 'solid.tsx', 'tsx'],
   ['Angular', 'angular.ts', 'ts'],
-  ['Vanilla JavaScript', 'dom.ts', 'ts'],
 ] as const;
 
 const tagCode = `// The model writes:

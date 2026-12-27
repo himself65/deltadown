@@ -21,7 +21,7 @@ Each update handles what is new, not the whole text again.
 - **Fast to the last word.** 8 to 150 times faster than Streamdown in [our benchmarks](#benchmarks). Long tables and lists gain the most.
 - **The same result as Marked.** After every write, the tokens equal those of [Marked](https://marked.js.org) for the whole text so far.
 - **Ready for React.** Use plain elements with your own styles, or a finished look with copy buttons, line numbers and link checks.
-- **Works without React too.** Get tokens for your own renderer, or an HTML string.
+- **Works without React too.** There are packages for vanilla JavaScript, Vue, Svelte, Solid and Angular. Or get tokens or an HTML string.
 - **Made for model output.** Unfinished `**bold` already shows as bold. Tags from your prompt, such as `<stock>`, become your components.
 
 ## Install
@@ -32,11 +32,18 @@ For React:
 npm install --save-exact marked@18.1.2 deltadown @deltadown/react
 ```
 
-For everything else:
+For another framework, replace `@deltadown/react`:
 
-```sh
-npm install --save-exact marked@18.1.2 deltadown
-```
+| Framework | Package |
+| --- | --- |
+| Vanilla JavaScript | `@deltadown/dom` |
+| Vue 3.5 | `@deltadown/vue` |
+| Svelte 5 | `@deltadown/svelte` |
+| Solid 2 | `@deltadown/solid` |
+| Angular 22 | `@deltadown/angular` |
+| Preact | `@deltadown/react`, with `preact/compat` |
+
+For tokens or HTML, `deltadown` alone is enough.
 
 Marked has to be exactly 18.1.2.
 
@@ -56,6 +63,19 @@ export function Answer({ text, streaming }: { text: string; streaming: boolean }
 ```
 
 To use your own styles, take `Markdown` from `@deltadown/react`. It draws plain elements. [Code colors, diagrams and formulas](apps/website/content/docs/extras.mdx) load only if you add them.
+
+### Vanilla JavaScript
+
+```js
+import { createMarkdown } from '@deltadown/dom';
+
+const answer = createMarkdown(document.querySelector('#answer'));
+
+for await (const chunk of stream) answer.write(chunk);
+answer.end();
+```
+
+[Vue, Svelte, Solid, Angular and Preact](apps/website/content/docs/frameworks.mdx) are just as short.
 
 ### Tokens
 
@@ -111,6 +131,7 @@ The [benchmark page](apps/website/content/docs/benchmarks.mdx) explains the meth
 | Show a first answer | [Quick start](apps/website/content/docs/quick-start.mdx) |
 | Connect a model SDK to the page | [Streaming an answer](apps/website/content/docs/streaming.mdx) |
 | Use your own React components | [React](apps/website/content/docs/react.mdx) |
+| Use vanilla JavaScript, Vue, Svelte, Solid, Angular or Preact | [Other frameworks](apps/website/content/docs/frameworks.mdx) |
 | Change the finished look | [Styles and buttons](apps/website/content/docs/ui.mdx) |
 | Turn tags from your prompt into components | [Your own tags](apps/website/content/docs/tags.mdx) |
 | Fix bold text and links in Chinese, Japanese or Korean | [Chinese, Japanese and Korean](apps/website/content/docs/cjk.mdx) |

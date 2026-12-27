@@ -1,0 +1,149 @@
+---
+title: Vanilla JavaScript and other frameworks
+description: A package for vanilla JavaScript, Vue, Svelte, Solid and Angular, and how to use the React one with Preact.
+---
+
+All packages read the text with the same code as `@deltadown/react`. They draw the same elements, check links the same way and leave finished parts of the page alone. Buttons, code colors and diagrams exist for [React](./ui.mdx) only.
+
+## Vanilla JavaScript [#vanilla]
+
+```npm
+npm install --save-exact marked@18.1.2 deltadown @deltadown/dom
+```
+
+```ts
+import { createMarkdown } from '@deltadown/dom';
+import '@deltadown/dom/styles.css';
+
+export async function show(root: HTMLElement, stream: AsyncIterable<string>) {
+  root.className = 'deltadown';
+  const answer = createMarkdown(root);
+  for await (const chunk of stream) answer.write(chunk);
+  answer.end();
+}
+```
+
+`write` takes the new piece. If you have the complete text so far, call `answer.update(text, streaming)` in place of it.
+
+## Vue [#vue]
+
+Vue 3.5 and newer.
+
+```npm
+npm install --save-exact marked@18.1.2 deltadown @deltadown/vue
+```
+
+```vue
+<script setup lang="ts">
+import { Markdown } from '@deltadown/vue';
+import '@deltadown/vue/styles.css';
+
+defineProps<{ text: string; streaming: boolean }>();
+</script>
+
+<template>
+  <div class="deltadown">
+    <Markdown :text="text" :streaming="streaming" />
+  </div>
+</template>
+```
+
+## Svelte [#svelte]
+
+Svelte 5.
+
+```npm
+npm install --save-exact marked@18.1.2 deltadown @deltadown/svelte
+```
+
+```svelte
+<script lang="ts">
+  import { Markdown } from '@deltadown/svelte';
+  import '@deltadown/svelte/styles.css';
+
+  let { text, streaming }: { text: string; streaming: boolean } = $props();
+</script>
+
+<div class="deltadown">
+  <Markdown {text} {streaming} />
+</div>
+```
+
+## Solid [#solid]
+
+Solid 2. Solid 1 is not supported.
+
+```npm
+npm install --save-exact marked@18.1.2 deltadown @deltadown/solid
+```
+
+```tsx
+import { Markdown } from '@deltadown/solid';
+import '@deltadown/solid/styles.css';
+
+export function Answer(props: { text: string; streaming: boolean }) {
+  return (
+    <div class="deltadown">
+      <Markdown text={props.text} streaming={props.streaming} />
+    </div>
+  );
+}
+```
+
+## Angular [#angular]
+
+Angular 22.
+
+```npm
+npm install --save-exact marked@18.1.2 deltadown @deltadown/angular
+```
+
+```ts
+import { Component, input } from '@angular/core';
+import { Markdown } from '@deltadown/angular';
+
+// Add @deltadown/angular/styles.css to "styles" in angular.json.
+@Component({
+  selector: 'app-answer',
+  imports: [Markdown],
+  template: `
+    <deltadown-markdown class="deltadown" [text]="text()" [streaming]="streaming()" />
+  `,
+})
+export class Answer {
+  text = input.required<string>();
+  streaming = input(false);
+}
+```
+
+## Preact [#preact]
+
+Use `@deltadown/react`, with `react` and `react-dom` pointing to `preact/compat`. Most Preact setups already do that. In Vite:
+
+```ts title="vite.config.ts"
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  resolve: {
+    alias: { react: 'preact/compat', 'react-dom': 'preact/compat' },
+  },
+});
+```
+
+## Settings [#settings]
+
+The names are the same everywhere. In vanilla JavaScript they are the second argument of `createMarkdown`, everywhere else they are props or inputs.
+
+| Name | What it does |
+| --- | --- |
+| `text` | The complete text so far. Not in vanilla JavaScript |
+| `streaming` | `true` by default. Pass `false` with the last update. Not in vanilla JavaScript |
+| `tags` | Components for [your own tags](./tags.mdx), by name |
+| `components` | Other elements in place of the plain ones, by name. Also `codeBlock` and `math` |
+| `options` | The [options](./reference/options.mdx) of the grammar |
+| `html` | Pass `html` from the same package to draw HTML in the text, without anything that can run |
+| `id` | The start of the ids of footnotes |
+
+Pictures are shown as their text until `components` has an `img`. The address of a picture can carry what the model knows to any server.
+
+Another framework? [Your own renderer](./renderer.mdx) shows how to draw the tokens.

@@ -21,7 +21,7 @@
 - **从头快到尾。** 在[我们的测试](#性能)里比 Streamdown 快 8 到 150 倍，长表格和长列表提升最大。
 - **结果和 Marked 一样。** 每次写入后，拿到的 token 都和 [Marked](https://marked.js.org) 解析目前全文的结果相同。
 - **React 直接能用。** 可以只要普通元素、自己写样式，也可以用现成的外观，自带复制按钮、行号和链接确认。
-- **不用 React 也行。** 可以拿 token 自己渲染，也可以拿 HTML 字符串。
+- **不用 React 也行。** Vanilla JavaScript、Vue、Svelte、Solid、Angular 都有包，也可以只拿 token 或 HTML 字符串。
 - **适合模型的输出。** 没写完的 `**加粗` 会直接显示成加粗。提示词里约定的标签，比如 `<stock>`，可以换成你的组件。
 
 ## 安装
@@ -32,11 +32,18 @@
 npm install --save-exact marked@18.1.2 deltadown @deltadown/react
 ```
 
-其他情况：
+用别的框架，就把 `@deltadown/react` 换掉：
 
-```sh
-npm install --save-exact marked@18.1.2 deltadown
-```
+| 框架 | 包 |
+| --- | --- |
+| Vanilla JavaScript | `@deltadown/dom` |
+| Vue 3.5 | `@deltadown/vue` |
+| Svelte 5 | `@deltadown/svelte` |
+| Solid 2 | `@deltadown/solid` |
+| Angular 22 | `@deltadown/angular` |
+| Preact | `@deltadown/react`，配合 `preact/compat` |
+
+只要 token 或 HTML，装 `deltadown` 就够了。
 
 Marked 的版本必须正好是 18.1.2。
 
@@ -56,6 +63,19 @@ export function Answer({ text, streaming }: { text: string; streaming: boolean }
 ```
 
 想自己写样式，就用 `@deltadown/react` 里的 `Markdown`，它只输出普通元素。[代码高亮、图表和公式](apps/website/content/docs/extras.zh.mdx)按需引入，不用就不会加载。
+
+### Vanilla JavaScript
+
+```js
+import { createMarkdown } from '@deltadown/dom';
+
+const answer = createMarkdown(document.querySelector('#answer'));
+
+for await (const chunk of stream) answer.write(chunk);
+answer.end();
+```
+
+[Vue、Svelte、Solid、Angular 和 Preact](apps/website/content/docs/frameworks.zh.mdx) 也一样短。
 
 ### Token
 
@@ -111,6 +131,7 @@ const html = parser.parse('今天的**观察**记录');
 | 显示第一个回答 | [快速上手](apps/website/content/docs/quick-start.zh.mdx) |
 | 把模型 SDK 接到页面 | [接收流式输出](apps/website/content/docs/streaming.zh.mdx) |
 | 用自己的 React 组件 | [React](apps/website/content/docs/react.zh.mdx) |
+| 用 Vanilla JavaScript、Vue、Svelte、Solid、Angular 或 Preact | [其他框架](apps/website/content/docs/frameworks.zh.mdx) |
 | 调整现成的外观 | [样式和按钮](apps/website/content/docs/ui.zh.mdx) |
 | 把提示词里的标签换成组件 | [自定义标签](apps/website/content/docs/tags.zh.mdx) |
 | 修好中日韩文字里的加粗和网址 | [中日韩文字](apps/website/content/docs/cjk.zh.mdx) |

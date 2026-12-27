@@ -16,7 +16,9 @@ https://github.com/himself65/deltadown
    remark or rehype plugins that read the whole text, stop and tell me first.
 2. Install the packages as apps/website/content/docs/quick-start.mdx says. Do not guess names on npm.
 3. Integrate. In React, use <Markdown> from @deltadown/react with the complete text so far.
-   Anywhere else, use one createIncrementalLexer() per message and write only the new text.
+   Vanilla JavaScript, Vue, Svelte, Solid and Angular have packages too:
+   apps/website/content/docs/frameworks.mdx. Anywhere else, use one createIncrementalLexer()
+   per message and write only the new text.
    Keep the sanitizer, the styles and the components that are there. If the library that is
    there has its own look, use <StyledMarkdown>: apps/website/content/docs/ui.mdx. For code colors,
    diagrams, formulas and HTML see apps/website/content/docs/extras.mdx.

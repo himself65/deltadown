@@ -1,21 +1,12 @@
 <script setup lang="ts">
-import { createIncrementalLexer } from 'deltadown';
-import DOMPurify from 'dompurify';
-import { Marked, type Token } from 'marked';
-import { shallowRef } from 'vue';
+import { Markdown } from '@deltadown/vue';
+import '@deltadown/vue/styles.css';
 
-const stream = createIncrementalLexer();
-const marked = new Marked();
-const tokens = shallowRef<Token[]>([]);
-const html = (token: Token) => DOMPurify.sanitize(marked.parser([token]));
-
-defineExpose({
-  write(chunk: string) {
-    tokens.value = stream.write(chunk);
-  },
-});
+defineProps<{ text: string; streaming: boolean }>();
 </script>
 
 <template>
-  <div v-for="(token, i) in tokens" :key="i" v-memo="[token]" v-html="html(token)" />
+  <div class="deltadown">
+    <Markdown :text="text" :streaming="streaming" />
+  </div>
 </template>

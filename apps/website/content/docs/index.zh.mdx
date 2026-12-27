@@ -3,7 +3,7 @@ title: 简介
 description: 模型一边写，页面一边解析、显示 Markdown。
 ---
 
-模型每吐一段文字，就写入 `deltadown` 一次，拿到目前为止全文的 [Marked](https://marked.js.org) token。`@deltadown/react` 负责把它们画出来。
+模型每吐一段文字，就写入 `deltadown` 一次，拿到目前为止全文的 [Marked](https://marked.js.org) token。`@deltadown/react` 负责把它们画出来，[其他框架也有包](./frameworks.mdx)。
 
 ```tsx
 <Markdown parseIncompleteMarkdown={streaming}>{textSoFar}</Markdown> // React
@@ -19,17 +19,20 @@ const tokens = stream.write(newText); // 其他情况
 | 代码高亮、图表、公式 | 每样引入一次 | [高亮、图表、公式](./extras.mdx) |
 | 让编程 agent 来接入 | 一段提示词，和写进项目的规则 | [给 agent 用](./agents.mdx) |
 | 替换 Streamdown | 每个 prop 的对应写法 | [从 Streamdown 迁移](./streamdown.mdx) |
-| 用别的框架画，或者不用框架 | `createIncrementalLexer` | [自己写渲染器](./renderer.mdx) |
+| 用 Vanilla JavaScript、Vue、Svelte、Solid、Angular 或 Preact | 每个框架一个包 | [其他框架](./frameworks.mdx) |
+| 自己画 token | `createIncrementalLexer` | [自己写渲染器](./renderer.mdx) |
 | 拿 HTML 字符串 | `new Marked(stream.extension)` | [HTML](./html.mdx) |
 | 画出提示词里约定的标签，比如 `<stock>` | `tags` | [自定义标签](./tags.mdx) |
 | 修好中文、日文里的加粗、`5~8` 和网址 | 三个选项 | [中日韩文字](./cjk.mdx) |
 
-## 两个包 [#packages]
+## 有哪些包 [#packages]
 
 | 包 | 在哪里能用 | 作用 |
 | --- | --- | --- |
 | `deltadown` | 浏览器、Node.js、React Native | 写入文字，拿到 Marked token |
-| `@deltadown/react` | React 18 以上，浏览器和服务器都行 | 把 token 画成 HTML 元素 |
+| `@deltadown/react` | React 18 以上，浏览器和服务器都行 | 把回答画成 HTML 元素 |
+| `@deltadown/dom` | 浏览器 | 一样的事，不用框架 |
+| `@deltadown/vue`、`/svelte`、`/solid`、`/angular` | [各自的框架](./frameworks.mdx) | 一样的事，做成组件 |
 
 ## 什么时候用别的 [#not]
 
