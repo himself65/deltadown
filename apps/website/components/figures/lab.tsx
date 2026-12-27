@@ -10,6 +10,7 @@ import { count } from '@/lib/format';
 import { grammar } from '@/lib/grammar';
 import { pick } from '@/lib/i18n';
 import { pieces, record, units, type Write } from '@/lib/record';
+import { still } from '@/lib/still';
 import { tags } from './tags';
 import { rows, Tree } from './tree';
 
@@ -25,7 +26,6 @@ export interface LabSample {
 
 const plain: MarkdownOptions = {};
 const sizes = [4, 8, 16, 64];
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Streams a text through the library in the browser, one write at a time. */
 export function Lab({

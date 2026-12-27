@@ -67,20 +67,22 @@ Streamdown 会留住写完的块。但一张表格、一个列表，在写完之
 
 - 每个库拿到的文字相同，每次都是 24 个字符。
 - 每个库单独一个页面，预热之后才开始计时。几个库轮流测，每次更新取五轮的中位数。
-- 时间从调用 React 开始，到元素写进页面为止。没有测样式、布局、绘制、内存和手机。
+- 时间从调用 React 开始，到元素写进页面为止。没有测样式、布局、绘制和手机。
+- 首页的曲线单独用 `story.mjs` 测：一份带长表格的咖啡馆开店计划，从第一个字写到最后一个字，每次更新取五轮的中位数，图旁的数字是所有更新的总和。多数人的电脑没有这台快，所以这里让 Chromium 把 CPU 降到一半速度。咖啡馆是虚构的。
+- 内存用 `memory.mjs` 测，同一份计划，取三轮的中位数。首页显示的是写作过程中一共分配了多少内存，由 Chromium 的采样分析器在写作过程中取 40 个点估算，其中绝大部分随后会被回收。写完后留在内存里的，四个库相差不大，都在 1 到 3 MB，deltadown 并不是最少的，比 markdown-to-jsx 和 react-markdown 略多。
 - 代码高亮单独用 `colors.mjs` 测：七轮，从第一次更新到全部上完色，页面做的事都算。
 - React 用生产版，Chromium 不开窗口，同一台电脑，2026 年 12 月 27 日。浏览器时钟的最小刻度是 0.005 ms，所以最小的几个数字只是大概。
 - `markstream-react` 不在里面，因为它把工作分摊到后面几帧，这种测法看不到。
 
 版本：Streamdown 2.8.4 加 @streamdown/code 2.0.2，react-markdown 10.1.0 加 remark-gfm 4.0.1，markdown-to-jsx 9.12.1，Marked 18.1.2，markdown-it 15.2.2，mdast-util-from-markdown 2.1.0（remark），satteri 0.12.0，stream-markdown-parser 1.2.40，@incremark/core 1.0.2，@lezer/markdown 1.8.3，streaming-markdown 0.2.15。
 
-脚本、文本和结果都在仓库的 [`bench/website`](https://github.com/himself65/deltadown/tree/main/bench/website) 里，每个脚本大约一分钟：
+脚本、文本和结果都在仓库的 [`bench/website`](https://github.com/himself65/deltadown/tree/main/bench/website) 里，每个脚本大约一分钟，`story.mjs` 大约两分钟：
 
 ```sh
 npm ci && npm run build
 cd bench/website && npm ci
 npx playwright install chromium
-node build.mjs && node react.mjs && node colors.mjs
+node build.mjs && node react.mjs && node story.mjs && node memory.mjs && node colors.mjs
 ```
 
 如果哪个库在这里用得不对，请提 issue。

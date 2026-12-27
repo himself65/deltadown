@@ -1,8 +1,10 @@
 import colorResults from '@/data/colors.json';
 import engineResults from '@/data/engines.json';
+import memoryResults from '@/data/memory.json';
 import parserResults from '@/data/parsers.json';
 import reactResults from '@/data/react.json';
 import stayResults from '@/data/stays.json';
+import storyResults from '@/data/story.json';
 import { pick } from './i18n';
 
 export type Library = 'deltadown' | 'deltadown-styled' | 'streamdown' | 'streamdown-plain' | 'react-markdown' | 'markdown-to-jsx';
@@ -20,8 +22,10 @@ export const libraryNames: Record<Library, string> = {
 export const react = reactResults;
 export const colors = colorResults;
 export const engines = engineResults;
+export const memory = memoryResults;
 export const parsers = parserResults;
 export const stays = stayResults;
+export const story = storyResults;
 
 export function result(text: TextName, library: Library) {
   const found = react.results.find((r) => r.text === text && r.library === library);

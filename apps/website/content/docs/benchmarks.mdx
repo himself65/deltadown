@@ -67,20 +67,22 @@ The time to draw the complete text once:
 
 - Every library gets the same text, in the same steps of 24 characters.
 - Each one runs in a page of its own and is warm before the first measurement. They take turns, and every update counts with the median of five rounds.
-- The time is from the call to React until the elements are in the page. Styles, layout, paint, memory and phones were not measured.
+- The time is from the call to React until the elements are in the page. Styles, layout, paint and phones were not measured.
+- The chart on the first page has a script of its own, `story.mjs`: a plan for a café with long tables, written from the first to the last character, median of five rounds. The numbers next to the chart are the sum of all updates. Chromium slows the processor down to half its speed there, because most computers are slower than this one. The café is made up.
+- Memory is measured for the same plan with `memory.mjs`, median of three rounds. The first page shows what is allocated while the plan is written, as the sampling profiler of Chromium estimates it at 40 points of the plan. Nearly all of it is freed again. What stays afterwards is close for all four, 1 to 3 MB, and there deltadown is not the smallest: it keeps a little more than markdown-to-jsx and react-markdown.
 - Colors in code have a script of their own, `colors.mjs`: seven rounds, all work of the page from the first update until everything is colored.
 - React in its production version, Chromium without a window, one computer, on December 27, 2026. The clock of the browser moves in steps of 0.005 ms, so the smallest numbers are rough.
 - `markstream-react` is missing, because it spreads its work over later frames and this measurement would not see it.
 
 Versions: Streamdown 2.8.4 with @streamdown/code 2.0.2, react-markdown 10.1.0 with remark-gfm 4.0.1, markdown-to-jsx 9.12.1, Marked 18.1.2, markdown-it 15.2.2, mdast-util-from-markdown 2.1.0 (remark), satteri 0.12.0, stream-markdown-parser 1.2.40, @incremark/core 1.0.2, @lezer/markdown 1.8.3, streaming-markdown 0.2.15.
 
-The scripts, the texts and the results are in the repository, in [`bench/website`](https://github.com/himself65/deltadown/tree/main/bench/website). Each script takes about a minute:
+The scripts, the texts and the results are in the repository, in [`bench/website`](https://github.com/himself65/deltadown/tree/main/bench/website). Each script takes about a minute, and `story.mjs` about two:
 
 ```sh
 npm ci && npm run build
 cd bench/website && npm ci
 npx playwright install chromium
-node build.mjs && node react.mjs && node colors.mjs
+node build.mjs && node react.mjs && node story.mjs && node memory.mjs && node colors.mjs
 ```
 
 If a library is used wrongly here, please open an issue.

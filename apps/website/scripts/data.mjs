@@ -22,7 +22,10 @@ function line(times) {
 
 const { about, results } = read('react');
 write('react', { about, results: results.map(({ times, ...result }) => ({ ...result, line: line(times) })) });
-for (const name of ['colors', 'engines', 'parsers', 'stays']) write(name, read(name));
+for (const name of ['colors', 'engines', 'memory', 'parsers', 'stays', 'story']) write(name, read(name));
 
 const { texts } = await import(pathToFileURL(join(from, '../texts.mjs')).href);
 write('texts', Object.fromEntries(Object.entries(texts).map(([name, { text }]) => [name, text])));
+
+const { plan } = await import(pathToFileURL(join(from, '../plan.mjs')).href);
+write('plan', { en: plan('en'), zh: plan('zh') });
