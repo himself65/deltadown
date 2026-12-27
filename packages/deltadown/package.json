@@ -38,7 +38,7 @@
   },
   "scripts": {
     "build": "tsdown",
-    "typecheck": "npm run build && tsc --noEmit",
+    "typecheck": "npm run build && tsrs --noEmit --fast",
     "test": "npm run build && vitest run && node test/adversarial.ts",
     "test:extended": "npm run build && node test/adversarial.ts 998712 10000 && node test/table-edges.ts 6181705 10000 && node test/list-edges.ts 1234 10000 && node test/paragraph-edges.ts 2065 10000 && node test/span-edges.ts 572983 10000 && node test/definition-edges.ts && node test/task-edges.ts",
     "test:specs": "npm run build && node test/specs.ts",

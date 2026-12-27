@@ -37,7 +37,7 @@
   ],
   "scripts": {
     "build": "tsdown && cp ../react/src/styles.css ../react/src/styles.css.d.ts dist/",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit --fast",
     "test": "npm run build && vitest run",
     "prepack": "npm run build"
   },
