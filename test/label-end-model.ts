@@ -77,11 +77,11 @@ for (const line of rows) {
 }
 assert.equal(rows.length, 490);
 assert.equal(prefixes, 1960);
-assert.equal(filtered, 238);
+assert.equal(filtered, 242);
 assert.equal(withoutOpener, 14);
 assert.equal(split, 134);
 assert.equal(resumed, 18);
 assert.equal(rebound, 158);
 console.log(
-  `Lean / bundled JS / Marked agree on ${prefixes} label-end prefixes, ${filtered} filtered by label syntax, ${withoutOpener} without openers, ${split} split markers, ${resumed} resumed intervals and ${rebound} resolved references.`,
+  `Lean / bundled JS / Marked agree on ${prefixes} label-end prefixes, ${filtered} filtered by label or destination, ${withoutOpener} without openers, ${split} split markers, ${resumed} resumed intervals and ${rebound} resolved references.`,
 );

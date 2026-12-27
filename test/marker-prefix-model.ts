@@ -28,6 +28,7 @@ const lines = execFileSync(
   .trim()
   .split('\n');
 
+let skippedDestination = 0;
 let skippedAbsent = 0;
 let skippedClosed = 0;
 let split = 0;
@@ -86,9 +87,12 @@ for (const line of lines) {
     for (let i = 0; i < stable.length; i++) assert.strictEqual(written[i], initial[i]);
     if (row.previous) {
       if (row.absent[0]) skippedAbsent++;
+      else if (row.closed) skippedClosed++;
       else {
-        assert.ok(row.closed);
-        skippedClosed++;
+        const at = row.offsets[0];
+        assert.ok(at !== undefined);
+        assert.match(normalized.slice(at + 2, at + 2 + 128), /^ *[^<\s]\S* +[a-zA-Z]/);
+        skippedDestination++;
       }
     }
   }
@@ -98,10 +102,11 @@ for (const line of lines) {
 assert.equal(lines.length, 440);
 assert.equal(split, 210);
 assert.equal(splitCRLF, 10);
-assert.equal(recovered, 280);
-assert.equal(whole, 226);
+assert.equal(recovered, 250);
+assert.equal(whole, 196);
 assert.equal(skippedAbsent, 40);
 assert.equal(skippedClosed, 60);
+assert.equal(skippedDestination, 30);
 console.log(
-  `Lean / bundled JS / Marked agree on ${lines.length * 2} marker-prefix writes, ${split} split markers and ${splitCRLF} split CRLFs. Skipped ${skippedAbsent} recoveries without an opener and ${skippedClosed} after a closed label.`,
+  `Lean / bundled JS / Marked agree on ${lines.length * 2} marker-prefix writes, ${split} split markers and ${splitCRLF} split CRLFs. Skipped ${skippedAbsent} recoveries without an opener, ${skippedClosed} after a closed label and ${skippedDestination} with impossible destinations.`,
 );

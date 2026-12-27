@@ -11,7 +11,7 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 | [Affected.changed_iff、skip_correct、forest_correct、table_correct](Incremental/Affected.lean) | 比较两份字典，包括新增、移除、目标与标题变化。与变化无关的行内输入保持原结果，表格按表头、行和单元格复用 | 切点稳定，实际读取的键都在保守估计内，行内结果只依赖其读取的键。锚点跨任务时回退，反斜杠或非 ASCII 内容携带方括号时重算 |
 | [Continuation.scan_append、scan_clear、line_starts、write_correct、plain_stable、inline_correct、close_correct、close_inline_correct](Incremental/Continuation.lean) | 在字母开头的续行保留末尾 LF，证明续写、精确空行和行内后缀拼接 | 假设初始段落与行内切点稳定。字母与空白谓词参数化，分隔线和 HTML 交回块解析器 |
 | [HtmlGap.pending_correct、scan_append、scan_correct、trim_safe、window_correct、write_correct、every_prefix、first_line_fixed](Incremental/HtmlGap.lean) | 证明跨写入的空行扫描、末尾 LF 状态及首次空行之前每个前缀的 raw 与 text | 第 6 类标签未消耗 LF，或第 7 类标签已在首行闭合并遇到 LF。证明追加保持首行，标签分类由 Marked 判定 |
-| [MarkerPrefix.absent_safe、closed_safe、normalized_offset、split_offset、detect_new](Incremental/MarkerPrefix.lean) | 在归一化 UTF-16 坐标上排除没有起点或已被前缀中右括号关闭的标签，证明拆开的标记仍可检测 | 稳定 token 的 raw 与活跃尾部拼成全文，之前未解决的定义标题仍需恢复，容器保留方括号与转义 |
+| [MarkerPrefix.absent_safe、closed_safe、normalized_offset、split_offset、detect_new](Incremental/MarkerPrefix.lean) | 在归一化 UTF-16 坐标上排除没有起点或已被前缀中右括号关闭的标签，证明拆开的标记仍可检测 | 稳定 token 的 raw 与活跃尾部拼成全文，之前未解决的定义标题仍需恢复，容器保留方括号与转义，真实定义需有可能成立的目标 |
 | [Adopt.partition、no_pending、fresh_label、no_markers、inherited_exact、first_wins](Incremental/Adopt.lean) | 新定义与前一块在同一次写入到达时，保留前缀分区与已有字典。没有新标记的区域不能引入绑定，重复定义保留首次绑定 | 切点已由块解析器确认，新增定义及未决标题必须有标记。下次写入仍需重新绑定或全量回退 |
 | [ProseBreak.raw_correct、replace_last、write_correct](Incremental/ProseBreak.lean) | 证明纯文字后缀复原、仅重算最后的文字 token 和末尾 LF 投影，已完成的硬换行可复用 | 续行以字母开头，只允许普通文字和 ASCII 空格，URL、转义和新标记仍用保留的后缀重新解析 |
 | [DefinitionRun.partition、no_title、first_wins、suffix_links](Incremental/DefinitionRun.lean) | 下一行出现新标签时，保留连续定义的原文与第一条绑定，证明重新组合的字典与完整后缀一致 | 假设 Marked 给出的定义、归一化标签和目标有效，受保护的定义只能因新的标题改变，切分保持后缀解析不变 |
@@ -20,6 +20,7 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 | [ItemBody.restore、visible_delta、strip_indent、short_line、project_append、write_correct、every_prefix、snapshot_fields、fence_correct、suffix_correct](Incremental/ItemBody.lean) | 证明续行缩进投影、尾空白复原、列表与末项快照、未闭合围栏增量以及松散列表末段拼接 | 列表前缀与内容列已确认，空行以外的续行有足够空格。围栏未闭合，或已确认空行两侧独立且末段使用非顶层语法。排除制表符和跨段行内状态 |
 | [Adjacent.opener_append、different、partition](Incremental/Adjacent.lean) | 证明后继列表的缩进、类别与首个正文字符不因追加改变，两种换行归属给出一致切点 | 前列表始于已确认切点，Marked 已识别两个独立顶层列表，有序与无序不同。引用与 HTML 状态需单独处理 |
 | [Cjk.partition、ascii_barrier、append_correct、advance_correct](Incremental/Cjk.lean) | 证明已闭合行内片段与后续中日韩文字分区及推进，指定字符不能跨接 ASCII 模式 | 只在已确认可独立复用的强调、删除线、代码之后切分。网址路径本身能包含中文，仍由 Marked 判断旧片段稳定性 |
+| [LogMarker.possible_ok、reject_append、no_definition、bounded_no_definition](Incremental/LogMarker.lean) | 在同一行向后最多查看 128 个 UTF-16 单元。普通目标、空格和字母组合可永久排除这一处定义 | 假设冒号后的本行内容不因容器处理而变化。其他标记、旧绑定撤销和多行标题仍交给恢复流程 |
 | [Anchor.traversal_correct、final_reset、unchanged、rebind_safe、neutral_prefix、resume_correct、preserves_cut](Incremental/Anchor.lean) | 计算可见行内任务的最终链接状态。链接和图片的标签退出时恢复外部状态。存在锚点和引用的块在字典改变时回退 | 任务顺序与标签状态可信。遇到可能隐藏旧任务的引用块保守处理。块输入稳定，不含 `[` 的行内投影不依赖引用字典 |
 | [LabelEnd.ends_complete、range_safe、detect_new](Incremental/LabelEnd.lean) | 检查最近的方括号和起点所在行的前缀，可以排除不会形成定义的 `]:`，含两次写入之间切开的标记 | 原文按 UTF-16 归一化，切点有效，容器只剥离允许的前缀，保留标签的括号和转义 |
 | [BlockCuts.no_extension、fixed_line、resume_correct](Incremental/BlockCuts.lean) | 空行后看最多 12 个单元，若已不可能接续列表，追加也不会使其成为可接续的起点。ATX 标题或分隔线行已结束且后面已有非空白字符时可以切开 | 按 Marked 的项目符号和缩进规则，顶层块原文和行分类稳定，锚点与引用不跨过该边界 |
@@ -111,7 +112,7 @@ The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.le
 
 [HtmlGap vectors](HtmlGapVectors.lean) and the [consumer](../test/html-gap-model.ts) cover all 63 type-6 names, complete type-7 tags, end tags, split whitespace, CRLF and 126 blank-line delegations across 654 prefixes. The tests also check ambiguous names, provisional tags, multiline closing tags and an earlier label that can absorb a block.
 
-[MarkerPrefix vectors](MarkerPrefixVectors.lean) and the [consumer](../test/marker-prefix-model.ts) check 880 writes with 210 split markers, 10 split CRLFs and 10 split surrogate pairs. Compared with the local label guard, 40 markers lacked a preceding opener and 60 followed an already closed label.
+[MarkerPrefix vectors](MarkerPrefixVectors.lean) and the [consumer](../test/marker-prefix-model.ts) check 880 writes with 210 split markers, 10 split CRLFs and 10 split surrogate pairs. Compared with the local label guard, 40 markers lacked a preceding opener, 60 followed an already closed label and 30 had an impossible destination suffix.
 
 [Adopt vectors](AdoptVectors.lean) and the [consumer](../test/adopt-model.ts) check 186 prefixes, including 8 cuts with inherited definitions. A table or paragraph can be retained when a new definition starts in the same write. An inherited binding survives a later duplicate. A pending title or a crossing label can prevent this optimization.
 
@@ -129,11 +130,13 @@ The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.le
 
 [Cjk vectors](CjkVectors.lean) and the [consumer](../test/cjk-model.ts) check unspaced letters after self-contained emphasis, deletions and code, including two successive cuts, URL paths, email addresses, HTML and snapshot retention.
 
+[LogMarker vectors](LogMarkerVectors.lean) and the [consumer](../test/log-marker-model.ts) cover 542 prefixes including the exact lookahead boundary, surrogate pairs, title openers, retractions of earlier bindings and a separate quote regression where crossing the physical line would lose a link.
+
 [Anchor vectors](AnchorVectors.lean) and the [consumer](../test/anchor-model.ts) check 478 prefixes of 108 streams, with link and image label scope, tables, lists, quotes and late definitions. A lazy quote can retain inline jobs absent from the token tree. A possible anchor in a block containing a quote keeps that block live. A changed dictionary forces full recovery when a retained block has both an anchor candidate and a bracket.
 
 [Block cut vectors](BlockCutVectors.lean) and the [consumer](../test/block-cut-model.ts) check 660 prefixes of 330 streams. This includes 116 cuts after lists, 80 after single lines and 134 rejected cuts. The earlier Boundary model concerns blank gaps. A separate decision admits an ATX heading or rule ending in LF only after non-whitespace lookahead.
 
-[Label end vectors](LabelEndVectors.lean) and the [consumer](../test/label-end-model.ts) check 1,960 prefixes of 980 streams across split markers, escaped brackets and container prefixes. Of 930 updates, 238 fail the local syntax test and another 14 lack an earlier opener. An absent local bracket alone is ambiguous because a label can cross a gap.
+[Label end vectors](LabelEndVectors.lean) and the [consumer](../test/label-end-model.ts) check 1,960 prefixes of 980 streams across split markers, escaped brackets and container prefixes. Of 930 updates, 242 fail the label or destination test and another 14 lack an earlier opener. An absent local bracket alone is ambiguous because a label can cross a gap.
 
 [Marker vectors](MarkerVectors.lean) and the [consumer](../test/marker-model.ts) check 660 prefixes of 220 streams with nested fences, repeated bodies, opener-line markers, escaped brackets, multiline labels, late definitions and earlier titles. The new prefix guard contributes to a total of 28 list skips and 26 suffix skips. The proof assumes a faithful mapping of child markers to distinct raw positions. The runtime checks counts and uses only list paths to fenced code.
 
@@ -143,7 +146,7 @@ The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.le
 
 [Retry vectors](RetryVectors.lean) and the [consumer](../test/retry-model.ts) exercise recovery after an injected failure. Each API replays 84 streams with 120 injected failures, 96 full retries and 312 successful operations. The stream accepts the input before lexing. A retry rebuilds normalization and ignores stale lexer state even if the normalized delta is empty. The proof assumes correct ordinary incremental transitions. It does not assert that a runtime with a bounded stack can parse arbitrarily nested input.
 
-[Code label vectors](CodeLabelVectors.lean) and the [consumer](../test/code-label-model.ts) test 84 code bodies under LF and CRLF. The detector skips recovery for 33 bodies. Another 16 resume using local witnesses. The remaining 35 stay in recovery. The reference tracks whether a label from before the code is still active and whether the preceding backslash quotes this unit. Open titles and identification of a stable code block remain outside this model. `copy_units` proves value preservation only. The [heap benchmark](../bench/retained.md) separately checks which substrings remain live in V8.
+[Code label vectors](CodeLabelVectors.lean) and the [consumer](../test/code-label-model.ts) test 84 code bodies under LF and CRLF. The detector skips recovery for 39 bodies. Another 14 resume using local witnesses. The remaining 31 stay in recovery. The reference tracks whether a label from before the code is still active and whether the preceding backslash quotes this unit. Open titles and identification of a stable code block remain outside this model. `copy_units` proves value preservation only. The [heap benchmark](../bench/retained.md) separately checks which substrings remain live in V8.
 
 [Pipe vectors](PipeVectors.lean) check 228 updates of 50 streams after the header, including 208 skipped probes and eight interruptions with Unicode line separators. [Cell vectors](CellVectors.lean) cover 387 prefixes of 39 streams. The [pipe](../test/pipe-model.ts) and [cell](../test/cell-model.ts) tests compare the projected cells, full tokens and links. The TypeScript checks also exercise object identity, eviction and late definitions. The proofs do not derive the interruption rule from Marked or model JavaScript object allocation.
 

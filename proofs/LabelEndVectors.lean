@@ -1,5 +1,6 @@
 import Lean
 import Incremental.MarkerPrefix
+import Incremental.LogMarker
 
 open Lean Incremental.LabelEnd
 open Incremental.CodeLabels (Text)
@@ -7,10 +8,19 @@ open Incremental.CodeLabels (Text)
 private def bmp (s : String) : Text := s.toList.map (fun c => c.val.toUInt16)
 private def units (xs : Text) : Json := toJson (xs.map UInt16.toNat)
 
+-- Test the label and destination at the same marker. Separate existential
+-- checks could pick two different occurrences in a single write.
+private def candidates (src : Text) (lo hi : Nat) : List Nat :=
+  (Incremental.MarkerOwnership.positions src).filter fun i =>
+    lo ≤ i && i < hi && endsLabel (src.take i) &&
+      !Incremental.LogMarker.boundedReject src i
+
 private def delta (tail chunk : Text) : IO Unit := do
+  let src := tail ++ chunk
+  let hits := candidates src (tail.length - 1) src.length
   IO.println (Json.mkObj [
     ("kind", toJson "delta"), ("tail", units tail), ("chunk", units chunk),
-    ("candidate", toJson (detect tail chunk)),
+    ("candidate", toJson (!hits.isEmpty)),
     ("detect", toJson (Incremental.MarkerPrefix.detect [] tail chunk))]).compress
 
 -- No marker has appeared before the second write. Include a split
@@ -30,8 +40,8 @@ private def interval (middle last : String) : IO Unit := do
   let cut := prior.length + middle.length + 2
   IO.println (Json.mkObj [
     ("kind", toJson "interval"), ("text", toJson text),
-    ("middle", toJson (inRange src prior.length cut)),
-    ("tail", toJson (inRange src cut src.length))]).compress
+    ("middle", toJson (!(candidates src prior.length cut).isEmpty)),
+    ("tail", toJson (!(candidates src cut src.length).isEmpty))]).compress
 
 def main : IO Unit := do
   for start in ["", "   ", "\t", ">", "> ", ">> ", "- ", "* ", "+ ", "9. ", "3) ",

@@ -40,8 +40,8 @@ for (const row of rows) {
 }
 assert.equal(rows.length, 84);
 assert.equal(accepted, 30);
-assert.equal(skipped, 33);
-assert.equal(resumed, 16);
+assert.equal(skipped, 39);
+assert.equal(resumed, 14);
 console.log(
   `Lean / bundled JS / Marked agree on ${rows.length} code-label cases, ${accepted} local witnesses, ${skipped} filtered before recovery, ${resumed} additional resumptions, both LF and CRLF.`,
 );
