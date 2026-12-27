@@ -6,33 +6,44 @@ import { cpus } from 'node:os';
 import { isDeepStrictEqual as same } from 'node:util';
 import { marked } from 'marked';
 import { createIncrementalLexer as incremental } from 'marked-incremental';
-import { createIncrementalLexer as p5 } from './baselines/.p5/dist/index.js';
+import { createIncrementalLexer as p6 } from './baselines/.p6/dist/index.js';
 import { create as vecto } from './baselines/vecto-main.mjs';
 import { fingerprint, scheduleHash } from './fingerprint.mjs';
-import { seeds, split, targets } from './replies.mjs';
+import { seeds as readmeSeeds, split, targets as readmeTargets } from './replies.mjs';
 
-const args = process.argv.slice(2);
+const other = process.argv[2] === '--other';
+const dataset = other ? 'other-docs' : 'unseen';
+const args = process.argv.slice(other ? 3 : 2);
 assert.ok(!args.length || (args.length === 1 && ['--check', '--report'].includes(args[0])));
 const load = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const lock = load('package-lock.json').packages;
-const packages = [
-  'estree-walker', '@types/deep-eql', '@changesets/format', 'empathic', 'yuku',
-  '@jridgewell/resolve-uri', 'detect-libc', 'human-id', 'mnemonist', 'lightningcss',
-  'yaml', 'shell-quote', '@vitejs/plugin-react', 'obug', 'jju',
-  '@jridgewell/sourcemap-codec', 'csstype', 'cac', 'jsonc-parser',
-];
-const manifest = [];
-const sources = packages.map((name) => {
-  const dir = 'node_modules/' + name;
-  const { version } = load(dir + '/package.json');
-  assert.equal(version, lock[dir].version, 'Use the lockfile for ' + name);
-  const file = name === 'empathic' ? 'readme.md' : 'README.md';
-  const bytes = readFileSync(dir + '/' + file);
-  manifest.push({ name, version, file, size: bytes.length, digest: sha(bytes) });
-  return bytes.toString('utf8');
-});
-const schedules = targets.map((target, i) => sources.map((source) => split(source, target, seeds[i])));
+function readmes() {
+  const targets = readmeTargets, seeds = readmeSeeds;
+  const packages = [
+    'estree-walker', '@types/deep-eql', '@changesets/format', 'empathic', 'yuku',
+    '@jridgewell/resolve-uri', 'detect-libc', 'human-id', 'mnemonist', 'lightningcss',
+    'yaml', 'shell-quote', '@vitejs/plugin-react', 'obug', 'jju',
+    '@jridgewell/sourcemap-codec', 'csstype', 'cac', 'jsonc-parser',
+  ];
+  const manifest = [];
+  const sources = packages.map((name) => {
+    const dir = 'node_modules/' + name;
+    const { version } = load(dir + '/package.json');
+    assert.equal(version, lock[dir].version, 'Use the lockfile for ' + name);
+    const file = name === 'empathic' ? 'readme.md' : 'README.md';
+    const bytes = readFileSync(dir + '/' + file);
+    manifest.push({ name, version, file, size: bytes.length, digest: sha(bytes) });
+    return bytes.toString('utf8');
+  });
+  const schedules = targets.map((target, i) => sources.map((source) => split(source, target, seeds[i])));
+  return { targets, seeds, manifest, schedules };
+}
+
+const { targets, seeds, manifest, schedules } = other ? await import('./other-docs.mjs') : readmes();
+const packages = manifest.map(({ name, file }) => other ? name + '/' + file : name);
+assert.equal(new Set(packages).size, manifest.length);
+const versions = new Map(packages.map((id, i) => [id, manifest[i].version]));
 const adapterFiles = ['vecto-main.mjs', 'vecto.mjs', ...['runnable.ts', 'markdown-container.ts', 'markdown-footnote.ts']
   .map((name) => '.vecto-hawk/vecto-main/' + name)];
 const warmups = 6;
@@ -40,20 +51,22 @@ const rounds = 12;
 const protocol = {
   library: fingerprint.library, driver: sha(readFileSync(import.meta.filename)),
   marked: load('node_modules/marked/package.json').version, markedDigest: sha(readFileSync('node_modules/marked/lib/marked.esm.js')),
-  p5: '58f0f299f8e957d53a297ae57c6c82f4e2f422f2', previous: sha(readFileSync('bench/baselines/.p5/dist/index.js')),
+  p6: '33aed7c96eb19a724b24493b14f76c40082588ee', previous: sha(readFileSync('bench/baselines/.p6/dist/index.js')),
   vectoMain: '571430dfd3ec5cad09690ad5d917dabc18251a59',
   adapter: scheduleHash(adapterFiles.map((file) => sha(readFileSync('bench/baselines/' + file)))),
   manifest, targets, seeds, scheduleHash: scheduleHash(schedules), warmups, rounds,
 };
 assert.equal(protocol.marked, '18.1.2');
 assert.equal(protocol.markedDigest, 'e7b0919876c54c2d9ca6b927db18420a081f6fee8cf1ecfd7cb6ea97a3b55309');
-assert.equal(protocol.previous, '12140f62abd24171bdc6f4af74acaf56849159682b5ed1e221fbfe2f8cbed3e0');
+assert.equal(protocol.previous, '9a5c664b91f0452b1aec3ebf45aa908c1d33c5c20ded27b567557a86f0e69767');
 assert.equal(protocol.adapter, 'd879660b014707e1c3ec6d9c01ebe5f50bbcdfbd10b45f087e8e9c41de65b300');
-assert.equal(scheduleHash(manifest), '4d41392973e0f1a95be3606691332ff7dafda16a92cc4c77a3202782bf57fa20');
-assert.equal(protocol.scheduleHash, 'b41b8085c6a10ae4f07f52ac004998aea425e30afe917aca0bb5c0479a1045f4');
+assert.equal(scheduleHash(manifest), other ? '784b03722f9fb0b79620f4da478919c3a33bb1c2186b5e370d6a80306e927570'
+  : '4d41392973e0f1a95be3606691332ff7dafda16a92cc4c77a3202782bf57fa20');
+assert.equal(protocol.scheduleHash, other ? '5a365005fdb184c4ea5d637ba2bad8ff4441ea0a0dd04f8d25c9b5ae5680653b'
+  : 'b41b8085c6a10ae4f07f52ac004998aea425e30afe917aca0bb5c0479a1045f4');
 
-const factories = { incremental, p5, vecto };
-const controls = ['p5', 'vecto'];
+const factories = { incremental, p6, vecto };
+const controls = ['p6', 'vecto'];
 function audit(chunks) {
   let source = '';
   const expected = chunks.map((chunk) => {
@@ -159,12 +172,12 @@ function summarize(samples, arms, audit, index) {
 }
 
 function report(info, rows) {
-  const lines = ['# Additional package READMEs', '',
-    '[Method and selection](../bench/unseen.md) · [Raw data and digests](unseen.json) · [Driver](../bench/unseen.mjs)', '',
-    info.node + ' · ' + info.cpu + ' · Marked ' + protocol.marked + ' · P5 ' + protocol.p5.slice(0, 7) +
+  const lines = [other ? '# Package documentation beyond READMEs' : '# Additional package READMEs', '',
+    '[Method and selection](../bench/' + dataset + '.md) · [Raw data and digests](' + dataset + '.json) · [Driver](../bench/unseen.mjs)', '',
+    info.node + ' · ' + info.cpu + ' · Marked ' + protocol.marked + ' · P6 ' + protocol.p6.slice(0, 7) +
     ' · VectoJS ' + protocol.vectoMain.slice(0, 7) + '. The candidate passed all ' +
     rows.reduce((n, row) => n + row.audit.writes, 0) + ' prefixes, including links, close and retained snapshots.', '',
-    'Triples show **candidate / P5 / VectoJS**. Wall and CPU are median milliseconds per stream. ' +
+    'Triples show **candidate / P6 / VectoJS**. Wall and CPU are median milliseconds per stream. ' +
     'Write p95 is in microseconds. Recovery counts show reference recoveries for our builds and degraded writes for VectoJS. ' +
     'Ratios are median paired control/candidate wall times. Above 1× favors the candidate. Parentheses count faster rounds out of ' +
     rounds + '. A dash means parity failed for that comparison.', ''];
@@ -178,7 +191,7 @@ function report(info, rows) {
         : ' No ties or losses on ' + metric + '.';
       const losses = eligible.filter(({ summary: s }) => s[arm].paired <= 1);
       const tails = eligible.filter(({ summary: s }) => s[arm].p95Us <= s.incremental.p95Us);
-      lines.push('- Against ' + (arm === 'p5' ? 'P5' : 'VectoJS') + ', ' + (eligible.length - losses.length) + '/' +
+      lines.push('- Against ' + (arm === 'p6' ? 'P6' : 'VectoJS') + ', ' + (eligible.length - losses.length) + '/' +
         eligible.length + ' faster paired wall medians.' + nonwins('wall time', losses) + nonwins('write p95', tails));
       for (const { name, audit } of group) {
         const a = audit[arm];
@@ -187,14 +200,14 @@ function report(info, rows) {
           (a.end ? 'matching' : 'different') + ' final output.');
       }
     }
-    lines.push('', '| Package | Writes | Recoveries | Wall ms | CPU ms | p95 µs | vs P5 | vs VectoJS |',
+    lines.push('', '| Package | Writes | Recoveries | Wall ms | CPU ms | p95 µs | vs P6 | vs VectoJS |',
       '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
     for (const { name, audit: a, summary: s } of group) {
       const values = (key) => Object.keys(factories).map((arm) => s[arm]?.[key].toFixed(3) ?? '—').join(' / ');
       const ratios = controls.map((arm) => s[arm] ? s[arm].paired.toFixed(3) + '× (' + s[arm].wins + ')' : '—');
       const degraded = Object.values(a.vecto.degraded).reduce((x, y) => x + y, 0);
-      lines.push('| ' + [name + ' ' + lock['node_modules/' + name].version, a.writes,
-        [a.incremental.stats.fallback, a.p5.stats.fallback, degraded].join(' / '),
+      lines.push('| ' + [name + ' ' + versions.get(name), a.writes,
+        [a.incremental.stats.fallback, a.p6.stats.fallback, degraded].join(' / '),
         values('wall'), values('cpu'), values('p95Us'), ...ratios].join(' | ') + ' |');
     }
     lines.push('');
@@ -202,7 +215,7 @@ function report(info, rows) {
   return lines.join('\n');
 }
 
-const path = 'results/unseen.json';
+const path = 'results/' + dataset + '.json';
 const replay = args[0] === '--report';
 const saved = replay ? load(path) : null;
 if (replay) {
@@ -219,4 +232,4 @@ const rows = cases.map(({ name, target, chunks, audit }, index) => {
 const info = saved?.info ?? { node: process.version, cpu: cpus()[0].model, os: process.platform, arch: process.arch };
 mkdirSync('results', { recursive: true });
 if (!replay) writeFileSync(path, JSON.stringify({ info, protocol, rows }) + '\n');
-writeFileSync('results/unseen.md', report(info, rows));
+writeFileSync('results/' + dataset + '.md', report(info, rows));

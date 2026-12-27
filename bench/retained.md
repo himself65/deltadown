@@ -11,7 +11,7 @@ Use Node 26.15.1 and a full checkout containing `d8692f4`. Run from the reposito
 ```sh
 npm ci
 npm run build:lib
-node bench/baselines/previous.mjs --p6
+node bench/baselines/previous.mjs --pre-fix
 node bench/retained.mjs
 ```
 
