@@ -1,7 +1,7 @@
 // node test/paragraph-edges.ts [uint32-seed] [stream-count]
 import assert from 'node:assert/strict';
+import { createIncrementalLexer } from 'deltadown';
 import { Marked, marked, type TokensList } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
 import { tokenAt } from './tokens.ts';
 
 const seed = Number(process.argv[2] ?? 2065);

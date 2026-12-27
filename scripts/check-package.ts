@@ -17,13 +17,13 @@ import manifest from '../package.json' with { type: 'json' };
 const root = resolve(import.meta.dirname, '..');
 const [output, ...extra] = process.argv.slice(2);
 assert(!extra.length, 'Usage: node scripts/check-package.ts [output-directory]');
-const filename = `marked-incremental-${manifest.version}.tgz`;
-assert.match(filename, /^marked-incremental-\d+\.\d+\.\d+[\w.+-]*\.tgz$/);
+const filename = `deltadown-${manifest.version}.tgz`;
+assert.match(filename, /^deltadown-\d+\.\d+\.\d+[\w.+-]*\.tgz$/);
 
 const consumer = String.raw`
 import assert from 'node:assert/strict';
 import { Marked, marked, type TokensList } from 'marked';
-import { createIncrementalLexer, createMarkdownExtension, type IncrementalLexer } from 'marked-incremental';
+import { createIncrementalLexer, createMarkdownExtension, type IncrementalLexer } from 'deltadown';
 
 const stream: IncrementalLexer = createIncrementalLexer();
 const render = createIncrementalLexer();
@@ -51,7 +51,7 @@ for (const chunk of ['见 <stock>A', 'BC</stock> **提示：**中', ' 5~6，7~8�
 }
 `;
 
-const temp = mkdtempSync(join(tmpdir(), 'marked-incremental-'));
+const temp = mkdtempSync(join(tmpdir(), 'deltadown-'));
 try {
   execFileSync('npm', ['pack', '--offline', '--ignore-scripts', '--pack-destination', temp], {
     cwd: root,
@@ -71,7 +71,7 @@ try {
 
   // Resolve only the packed library, its runtime dependency and its locally installed peer from the consumer.
   const modules = join(temp, 'node_modules');
-  const library = join(modules, 'marked-incremental');
+  const library = join(modules, 'deltadown');
   mkdirSync(library, { recursive: true });
   execFileSync('tar', ['-xzf', archive, '--strip-components', '1', '-C', library]);
   for (const name of ['marked', 'marked-cjk-friendly']) {

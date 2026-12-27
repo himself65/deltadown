@@ -35,7 +35,7 @@ export default defineConfig({
   ],
   define: { __MARKED_VERSION__: JSON.stringify(pkg.peerDependencies.marked) },
   resolve: {
-    alias: { 'marked-incremental': fileURLToPath(new URL('./src/index.ts', import.meta.url)) },
+    alias: { deltadown: fileURLToPath(new URL('./src/index.ts', import.meta.url)) },
   },
   worker: { format: 'es' },
   build: { target: 'es2022', license: { fileName: 'licenses.md' } },

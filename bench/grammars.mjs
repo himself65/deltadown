@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { Marked, marked } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
+import { createIncrementalLexer } from 'deltadown';
 import { cases } from '../fixtures/cases.ts';
 import { engines } from './baselines/grammars/engines.mjs';
 import { fingerprint } from './fingerprint.mjs';
@@ -165,7 +165,7 @@ const report = [
   '# Streaming with different output contracts', '',
   '[Engines and configuration](../bench/baselines/grammars/README.md) · [Samples](grammars.json) · [Driver](../bench/grammars.mjs)', '',
   info.node + ' · ' + info.cpu + ' · ' + total + ' synthetic updates per pass.', '',
-  'Complete tokens and complete HTML are separate runs of marked-incremental. Every update matched fresh Marked ' +
+  'Complete tokens and complete HTML are separate runs of deltadown. Every update matched fresh Marked ' +
   protocol.marked + ', including links and retained token snapshots. Incremark produces an AST. ' +
   'streaming-markdown emits events consumed by counters. MD4C rebuilds HTML from the source on each update. ' +
   'It differed from Marked on ' + different + '/' + total + ' updates. Differences in grammar, output format and ' +

@@ -61,7 +61,7 @@ if (mode !== '--check') {
       info.rounds + ' alternating pairs per eligible document.', '',
     'Both arms consume deltas and return complete HTML. The upstream port matched ' + totals.exact + '/' + totals.updates +
       ' prefixes. This library matched all prefixes and had a lower paired median on ' + totals.wins + '/' +
-      totals.eligible + ' eligible documents. Each pair shows marked-incremental first. The ratio is the median of ' +
+      totals.eligible + ' eligible documents. Each pair shows deltadown first. The ratio is the median of ' +
       'control time divided by candidate time per round. Mismatches exclude the document. Write numbers start at one.', '',
     '| Input | Updates | Raw fallbacks | Wall ms | CPU ms | Write p95 µs | Ratio | Pairs won | First mismatch |',
     '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',

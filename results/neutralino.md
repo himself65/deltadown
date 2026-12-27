@@ -4,7 +4,7 @@
 
 v26.15.1 · Apple M5 Max · Marked 18.1.2 · 4 warmups · 12 alternating pairs per eligible document.
 
-Both arms consume deltas and return complete HTML. The upstream port matched 1201/1267 prefixes. This library matched all prefixes and had a lower paired median on 13/13 eligible documents. Each pair shows marked-incremental first. The ratio is the median of control time divided by candidate time per round. Mismatches exclude the document. Write numbers start at one.
+Both arms consume deltas and return complete HTML. The upstream port matched 1201/1267 prefixes. This library matched all prefixes and had a lower paired median on 13/13 eligible documents. Each pair shows deltadown first. The ratio is the median of control time divided by candidate time per round. Mismatches exclude the document. Write numbers start at one.
 
 | Input | Updates | Raw fallbacks | Wall ms | CPU ms | Write p95 µs | Ratio | Pairs won | First mismatch |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

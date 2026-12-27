@@ -4,7 +4,7 @@
 
 v26.15.1 · Apple M5 Max · 1267 synthetic updates per pass.
 
-Complete tokens and complete HTML are separate runs of marked-incremental. Every update matched fresh Marked 18.1.2, including links and retained token snapshots. Incremark produces an AST. streaming-markdown emits events consumed by counters. MD4C rebuilds HTML from the source on each update. It differed from Marked on 1112/1267 updates. Differences in grammar, output format and how much work is deferred until close prevent a common ranking.
+Complete tokens and complete HTML are separate runs of deltadown. Every update matched fresh Marked 18.1.2, including links and retained token snapshots. Incremark produces an AST. streaming-markdown emits events consumed by counters. MD4C rebuilds HTML from the source on each update. It differed from Marked on 1112/1267 updates. Differences in grammar, output format and how much work is deferred until close prevent a common ranking.
 
 The same deltas go to each implementation. After six warmups, twelve measured rounds rotate starting order and direction. Timers include appending, consuming output sizes or events and finalization. They exclude stream construction, module and Wasm loading, validation, sanitization and the DOM. Raw samples include per-write nanoseconds. Stream totals and close use medians. Write p95 is the pooled nearest rank, excluding close.
 

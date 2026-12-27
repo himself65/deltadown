@@ -1,7 +1,7 @@
 // node test/span-edges.ts [uint32-seed] [stream-count]
 import assert from 'node:assert/strict';
+import { createIncrementalLexer } from 'deltadown';
 import { Marked, marked, type TokensList } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
 
 const seed = Number(process.argv[2] ?? 572983);
 const count = Number(process.argv[3] ?? 1000);

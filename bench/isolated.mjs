@@ -58,7 +58,7 @@ function phaseSamples() {
 const inputs = phase ? phaseSamples()
   : local ? suite() : fences ? codeSamples() : replies();
 const engines = {
-  current: async () => (await import('marked-incremental')).createIncrementalLexer,
+  current: async () => (await import('deltadown')).createIncrementalLexer,
   [prior]: async () => (await import('./baselines/.' + prior + '/dist/index.js')).createIncrementalLexer,
 };
 if (local) engines.p1 = async () => (await import('./baselines/.prior/dist/index.js')).createIncrementalLexer;

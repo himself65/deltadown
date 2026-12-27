@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createIncrementalLexer } from 'deltadown';
 import { marked, type Token, type Tokens, type TokensList } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
 import { tokenAt } from './tokens.ts';
 
 type ListCase = {

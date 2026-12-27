@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual as eq } from 'node:util';
+import { createIncrementalLexer } from 'deltadown';
 import { marked } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
 
 const initial = Number(process.argv[2] ?? 1281);
 const streams = Number(process.argv[3] ?? 800000);

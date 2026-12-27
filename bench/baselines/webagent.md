@@ -31,4 +31,4 @@ The audit also records WebAgent's total skipped prefix groups, UTF-16 units sent
 
 The [shared timer](../snapshot.mjs) alternates order for four warmups and twelve measured pairs per eligible document. Fresh streams and full input prefixes are prepared outside timing. The loop calls `update(source)` and consumes each array's length. Natural garbage collection is included. Samples record elapsed wall time, process CPU and per-update latency in milliseconds. Summaries give median stream wall and CPU times and pooled nearest-rank p95 update latency.
 
-Speedup is the median of the twelve paired ratios of adapter wall time divided by marked-incremental wall time. A value below one favors the adapter. Each document records how many rounds favored marked-incremental. The overall win count is the number of eligible documents with a median above one.
+Speedup is the median of the twelve paired ratios of adapter wall time divided by deltadown wall time. A value below one favors the adapter. Each document records how many rounds favored deltadown. The overall win count is the number of eligible documents with a median above one.

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { cpus } from 'node:os';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { marked } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
+import { createIncrementalLexer } from 'deltadown';
 import { create } from './baselines/vecto-main.mjs';
 import { docs, targets, seeds, split } from './replies.mjs';
 import { fingerprint, scheduleHash } from './fingerprint.mjs';

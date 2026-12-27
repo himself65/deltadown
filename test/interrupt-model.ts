@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createIncrementalLexer } from 'deltadown';
 import { Marked, marked, type TokensList } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
 
 interface Example {
   above: 'paragraph' | 'list' | 'table' | 'heading' | 'hr' | 'code';

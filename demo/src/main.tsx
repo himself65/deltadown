@@ -164,7 +164,7 @@ function App() {
         <div className="wrap">
           <div className="brand">
             <img src={`${import.meta.env.BASE_URL}mark.svg`} width="29" height="29" alt="" />
-            marked-incremental
+            deltadown
           </div>
           <nav>
             <button type="button" aria-label="Methodology" onClick={() => setModal('method')}>
@@ -197,7 +197,7 @@ function App() {
         <Benchmark settings={settings} change={change} edit={() => setModal('input')} />
       </main>
       <footer className="wrap">
-        <span>marked-incremental</span>
+        <span>deltadown</span>
         <span>Marked {__MARKED_VERSION__}</span>
       </footer>
       {modal === 'input' ? (

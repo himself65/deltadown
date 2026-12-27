@@ -77,7 +77,7 @@ export function Guide({ type, close }: { type: 'api' | 'method'; close: () => vo
         </p>
         <pre>
           <code>{`import { createIncrementalLexer }
-  from 'marked-incremental';
+  from 'deltadown';
 
 const stream = createIncrementalLexer();
 stream.write('A **stream');

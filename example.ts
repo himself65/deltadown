@@ -1,5 +1,5 @@
+import { createIncrementalLexer } from 'deltadown';
 import { Marked, type Token, type Tokens } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
 
 const stream = createIncrementalLexer();
 const header = '| Place | Count |\n| :--- | ---: |\n';

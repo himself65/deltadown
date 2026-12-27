@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { marked } from 'marked';
 import { isDeepStrictEqual } from 'node:util';
-import { createIncrementalLexer } from 'marked-incremental';
+import { createIncrementalLexer } from 'deltadown';
 import { cases } from '../fixtures/cases.ts';
 import { fingerprint } from './fingerprint.mjs';
 
@@ -32,7 +32,7 @@ const lines = [
     'Medians include every round at the given position. Offsets count UTF-16 units after each update. Token types show the last block before and after the update. ' +
     'The candidate block counters come from one separate untimed replay. Concentration at a position does not identify how much time belongs to each operation.', '',
 ];
-for (const [key, name] of [['incremental', 'marked-incremental'], ['vecto-main', 'VectoJS main']]) {
+for (const [key, name] of [['incremental', 'deltadown'], ['vecto-main', 'VectoJS main']]) {
   const series = runs[key];
   assert.equal(series.length, info.rounds);
   for (const { writes } of series) assert.equal(writes.length, positions.length);

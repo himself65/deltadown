@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { isDeepStrictEqual as same } from 'node:util';
 import { marked } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
+import { createIncrementalLexer } from 'deltadown';
 import { cases } from '../fixtures/cases.ts';
 import { html, payload, revisions, tokens } from './baselines/mango.mjs';
 import { auditHtml, pair, writeResults } from './snapshot.mjs';
@@ -82,7 +82,7 @@ if (mode !== '--check') {
       info.rounds + ' alternating pairs per eligible document and output.', '',
     'Both implementations receive the same full prefix. MangoStudio uses the benchmark’s version of Marked. ' +
       'Only the adapted token comparison rebuilds links. Payload timing omits links for MangoStudio alone and is excluded from full-output wins.', '',
-    '| Output | Matching prefixes | Eligible documents | Faster medians for marked-incremental |',
+    '| Output | Matching prefixes | Eligible documents | Faster medians for deltadown |',
     '| --- | ---: | ---: | ---: |',
   ];
   const labels = { html: 'Complete HTML', tokens: 'Adapted complete tokens', payload: 'Payload only (diagnostic)' };
@@ -93,7 +93,7 @@ if (mode !== '--check') {
   }
   for (const key of keys) {
     lines.push('', '## ' + labels[key], '',
-      'The first number is marked-incremental and the second is MangoStudio. Ratios are median paired MangoStudio time divided by this library’s time. ' +
+      'The first number is deltadown and the second is MangoStudio. Ratios are median paired MangoStudio time divided by this library’s time. ' +
       'A dash excludes a document and the last column gives its first differing write, starting at one.', '',
       '| Input | Wall ms | CPU ms | Write p95 µs | Ratio | Pairs won | First mismatch |',
       '| --- | ---: | ---: | ---: | ---: | ---: | ---: |');

@@ -94,7 +94,7 @@ test('copies the one-sentence prompt and offers a fallback when clipboard access
   await page.getByRole('button', { name: 'Copy install prompt' }).click();
   await expect(page.getByText('Prompt copied')).toBeVisible();
   const text = await page.evaluate(() => navigator.clipboard.readText());
-  expect(text).toContain('https://github.com/himself65/marked-incremental');
+  expect(text).toContain('https://github.com/himself65/deltadown');
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
   await page.getByRole('button', { name: /Prompt copied|Copy install prompt/ }).click();
   await expect(page.getByRole('textbox', { name: 'Install prompt' })).toHaveValue(text);

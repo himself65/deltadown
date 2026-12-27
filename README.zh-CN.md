@@ -1,4 +1,4 @@
-# marked-incremental
+# deltadown
 
 给 LLM 对话、实时预览等逐段追加 Markdown 的界面用。每次只传新文字，取回当前**完整**的 Marked token 列表。已完成的块、表格行、列表项和部分行内格式可以复用，语法还可能变化的部分交回 Marked 解析。
 
@@ -7,7 +7,7 @@
 ## 复制给你的编程助手
 
 ```text
-请按 https://github.com/himself65/marked-incremental 的 README 安装并接入 marked-incremental，加速项目里的 Marked 流式解析，逐块验证输出一致并报告优化前后耗时。
+请按 https://github.com/himself65/deltadown 的 README 安装并接入 deltadown，加速项目里的 Marked 流式解析，逐块验证输出一致并报告优化前后耗时。
 ```
 
 ## 先看效果
@@ -24,7 +24,7 @@
 在本仓库运行 `npm run test:package -- ./artifacts`。在使用方项目中检查兼容性，然后安装 `marked@18.1.2` 和刚生成的 `.tgz` 文件。详见[安装步骤](README.md#try-it)。
 
 ```ts
-import { createIncrementalLexer } from 'marked-incremental';
+import { createIncrementalLexer } from 'deltadown';
 
 const stream = createIncrementalLexer();
 stream.write('今天的**观');
@@ -43,7 +43,7 @@ const tokens = stream.write('察**记录');
 
 ```ts
 import { Marked } from 'marked';
-import { createIncrementalLexer, createMarkdownExtension } from 'marked-incremental';
+import { createIncrementalLexer, createMarkdownExtension } from 'deltadown';
 
 const options = { tags: { stock: {}, reference: { attributes: ['url', 'href'] } } };
 const stream = createIncrementalLexer(options);
@@ -90,11 +90,11 @@ const options = {
 
 ## 实测效果
 
-以下数字来自 [P7](https://github.com/himself65/marked-incremental/tree/d854db2ec79c30f193406b3b11f487429763cd85)。后续优化仍在复核，尚未重新计时。
+以下数字来自 [P7](https://github.com/himself65/deltadown/tree/d854db2ec79c30f193406b3b11f487429763cd85)。后续优化仍在复核，尚未重新计时。
 
 [Node 对照实验](results/README.md)使用合成输入。每次追加都生成完整 HTML 并计算 UTF-8 字节数，取 12 轮配对加速比的中位数。倍数越高越快，低于 1 表示变慢。
 
-| 完整 HTML 输出 | 相对[P1](https://github.com/himself65/marked-incremental/tree/bc84fdff0a9c0bed57b880753447e4c622f13448) | 相对原版 Marked |
+| 完整 HTML 输出 | 相对[P1](https://github.com/himself65/deltadown/tree/bc84fdff0a9c0bed57b880753447e4c622f13448) | 相对原版 Marked |
 | --- | ---: | ---: |
 | 500 行表格 | 1.05× | 23.22× |
 | 多语言密集富文本 | 1.00× | 12.85× |

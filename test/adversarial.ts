@@ -2,8 +2,8 @@
 // node test/adversarial.ts --chunks '["first","second"]'
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
+import { createIncrementalLexer } from 'deltadown';
 import { marked, type TokensList } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
 
 const lead = '# One\n\nA *small* prefix.\n\n## Two\n\n';
 const header = '| Left | Right |\n| :--- | ---: |\n';

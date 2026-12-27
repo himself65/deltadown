@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
+import { createIncrementalLexer } from 'deltadown';
 import { marked } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
 import { test } from 'vitest';
 
 // Every two-part split and every single-unit write, with an earlier snapshot kept.

@@ -2,8 +2,8 @@
 // any "<a", any "]:", and any digit, "*", "-" or ">" after a list.
 // The first group bounds the work. The others protect the cases where waiting is still required.
 import assert from 'node:assert/strict';
+import { createIncrementalLexer } from 'deltadown';
 import { Marked, marked } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
 import { describe, test } from 'vitest';
 
 function everyPrefix(chunks: string[]) {

@@ -1,4 +1,4 @@
-name = "marked-incremental-proofs"
+name = "deltadown-proofs"
 version = "0.1.0"
 defaultTargets = ["Incremental"]
 

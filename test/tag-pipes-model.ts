@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createIncrementalLexer, createMarkdownExtension, isTag } from 'deltadown';
 import { Lexer, Marked, marked, type TokensList } from 'marked';
-import { createIncrementalLexer, createMarkdownExtension, isTag } from 'marked-incremental';
 import { tokenAt } from './tokens.ts';
 
 interface Example {

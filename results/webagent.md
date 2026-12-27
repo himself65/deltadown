@@ -6,7 +6,7 @@ Node v26.15.1 · Apple M5 Max · Marked 18.1.2 · 4 warmups · 12 measured pairs
 
 [Method and pinned source](../bench/baselines/webagent.md) · [Driver](../bench/webagent.mjs) · [Samples](webagent.json)
 
-Against stock Marked, marked-incremental matched 1267/1267 prefixes and the WebAgent adapter matched 1201/1267. Of the 15 documents, 13 qualified for timing. On 13 of those, marked-incremental had a median paired speedup above 1×.
+Against stock Marked, deltadown matched 1267/1267 prefixes and the WebAgent adapter matched 1201/1267. Of the 15 documents, 13 qualified for timing. On 13 of those, deltadown had a median paired speedup above 1×.
 
 ## Prefix checks
 
@@ -32,7 +32,7 @@ Exact counts include the entire token graph and links. The next two columns chec
 
 ## Eligible documents
 
-Times in milliseconds show the median wall and process CPU time per stream and the pooled p95 per update. Each time column lists marked-incremental first and the WebAgent adapter second. Speedup is the median of paired adapter wall time divided by marked-incremental wall time. Wins count pairs above 1×. Values below 1× favor the WebAgent adapter.
+Times in milliseconds show the median wall and process CPU time per stream and the pooled p95 per update. Each time column lists deltadown first and the WebAgent adapter second. Speedup is the median of paired adapter wall time divided by deltadown wall time. Wins count pairs above 1×. Values below 1× favor the WebAgent adapter.
 
 | Document | Wall | CPU | Update p95 | Speedup | Wins |
 | --- | ---: | ---: | ---: | ---: | ---: |

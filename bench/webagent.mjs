@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { isDeepStrictEqual as same } from 'node:util';
 import { marked } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
+import { createIncrementalLexer } from 'deltadown';
 import { cases } from '../fixtures/cases.ts';
 import { revisions, webagentTokens } from './baselines/webagent.mjs';
 import { pair, writeResults } from './snapshot.mjs';
@@ -43,7 +43,7 @@ function report({ info, totals, output }) {
     'Both implementations receive the entire source so far. The WebAgent adapter retains tokens for skipped blocks and flattens the groups returned by its internal lexer. Timing includes that conversion. This comparison excludes HTML and DOM work and does not measure the public WebAgent renderer.', '',
     'Node ' + info.node + ' · ' + info.cpu + ' · Marked ' + info.marked + ' · ' + info.warmups + ' warmups · ' + info.rounds + ' measured pairs per eligible document.', '',
     '[Method and pinned source](../bench/baselines/webagent.md) · [Driver](../bench/webagent.mjs) · [Samples](webagent.json)', '',
-    'Against stock Marked, marked-incremental matched ' + totals.incrementalExact + '/' + updates + ' prefixes and the WebAgent adapter matched ' + webagentExact + '/' + updates + '. Of the ' + documents + ' documents, ' + eligible + ' qualified for timing. On ' + incrementalWins + ' of those, marked-incremental had a median paired speedup above 1×.', '',
+    'Against stock Marked, deltadown matched ' + totals.incrementalExact + '/' + updates + ' prefixes and the WebAgent adapter matched ' + webagentExact + '/' + updates + '. Of the ' + documents + ' documents, ' + eligible + ' qualified for timing. On ' + incrementalWins + ' of those, deltadown had a median paired speedup above 1×.', '',
     '## Prefix checks', '',
     'Exact counts include the entire token graph and links. The next two columns check array elements and the links dictionary separately. Write numbers start at one. A single mismatch excludes the entire document from timing.', '',
     '| Document | WebAgent exact | Elements | Links | First differing write |',
@@ -56,7 +56,7 @@ function report({ info, totals, output }) {
       mismatches.length ? mismatches[0] + 1 : '—'].join(' | ') + ' |');
   }
   lines.push('', '## Eligible documents', '',
-    'Times in milliseconds show the median wall and process CPU time per stream and the pooled p95 per update. Each time column lists marked-incremental first and the WebAgent adapter second. Speedup is the median of paired adapter wall time divided by marked-incremental wall time. Wins count pairs above 1×. Values below 1× favor the WebAgent adapter.', '',
+    'Times in milliseconds show the median wall and process CPU time per stream and the pooled p95 per update. Each time column lists deltadown first and the WebAgent adapter second. Speedup is the median of paired adapter wall time divided by deltadown wall time. Wins count pairs above 1×. Values below 1× favor the WebAgent adapter.', '',
     '| Document | Wall | CPU | Update p95 | Speedup | Wins |',
     '| --- | ---: | ---: | ---: | ---: | ---: |');
   for (const [id, { tokens }] of Object.entries(output)) {

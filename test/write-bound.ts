@@ -3,8 +3,8 @@
 // have a two-pass budget. Prototype input includes Marked's recursive
 // inline jobs, whereas stats.inlineUnits counts direct submissions only.
 import assert from 'node:assert/strict';
+import { createIncrementalLexer, type IncrementalLexer } from 'deltadown';
 import { Lexer, marked, type TokensList } from 'marked';
-import { createIncrementalLexer, type IncrementalLexer } from 'marked-incremental';
 
 const peaks = { block: 0, blockAndProbe: 0, direct: 0, prototype: 0 };
 let writes = 0;

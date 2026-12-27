@@ -4,9 +4,9 @@
 
 ## What is compared
 
-The last recorded run is [P7 at d854db2](https://github.com/himself65/marked-incremental/tree/d854db2ec79c30f193406b3b11f487429763cd85). Use that checkout for the saved-run verification below. Later parser changes are under review and have no new timed recording.
+The last recorded run is [P7 at d854db2](https://github.com/himself65/deltadown/tree/d854db2ec79c30f193406b3b11f487429763cd85). Use that checkout for the saved-run verification below. Later parser changes are under review and have no new timed recording.
 
-[The P7 library revision](https://github.com/himself65/marked-incremental/tree/32f954a035b61190471e5424b77833f93375ab31) was frozen before the first run on [14 non-README documents](results/other-docs.md). On each prefix the contract is the complete stock Marked 18.1.2 token graph including links or, in the HTML track, the exact Marked string. Controls must match every prefix to qualify for a comparison. The separate [other outputs](results/grammars.md) diagnostics include Incremark with two engines, streaming-markdown events and MD4C compiled to Wasm. They have different grammars or return different information.
+[The P7 library revision](https://github.com/himself65/deltadown/tree/32f954a035b61190471e5424b77833f93375ab31) was frozen before the first run on [14 non-README documents](results/other-docs.md). On each prefix the contract is the complete stock Marked 18.1.2 token graph including links or, in the HTML track, the exact Marked string. Controls must match every prefix to qualify for a comparison. The separate [other outputs](results/grammars.md) diagnostics include Incremark with two engines, streaming-markdown events and MD4C compiled to Wasm. They have different grammars or return different information.
 
 ## Run from a fresh checkout
 
@@ -73,7 +73,7 @@ The [recording manifest](results/recording.json) identifies the bundled library,
 | Arm          | Contract                                                                                                                                                                                                      |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | full         | Stock `marked.lexer` on the complete prefix                                                                                                                                                                   |
-| previous | The [pre-optimization build](https://github.com/himself65/marked-incremental/commit/bc84fdff0a9c0bed57b880753447e4c622f13448) extracted from Git and rebuilt with the same tsdown version and installed Marked |
+| previous | The [pre-optimization build](https://github.com/himself65/deltadown/commit/bc84fdff0a9c0bed57b880753447e4c622f13448) extracted from Git and rebuilt with the same tsdown version and installed Marked |
 | incremental  | This project's `write(chunk)` with the whole TokensList returned                                                                                                                                              |
 | vecto        | VectoJS PR 338's full pass followed by lexAppend                                                                                                                                                              |
 | vecto-main   | A later pinned VectoJS snapshot that includes additional guards                                                                                                                                               |
@@ -109,9 +109,9 @@ Additional full-source comparisons use the [Iris token adapter](bench/baselines/
 
 ## Mixed Markdown
 
-[19 additional package READMEs](results/unseen.md) · [P7 vs P6](results/phase.md) · [Unmodified package READMEs](results/readmes.md) · [Earlier P2 report](https://github.com/himself65/marked-incremental/blob/7b89759a93111d5c22c916bbcf26a1d8435ccc26/BENCHMARK.md#mixed-markdown) · [All 15 documents](results/README.md) · [Full-source comparisons](results/cross-project.md)
+[19 additional package READMEs](results/unseen.md) · [P7 vs P6](results/phase.md) · [Unmodified package READMEs](results/readmes.md) · [Earlier P2 report](https://github.com/himself65/deltadown/blob/7b89759a93111d5c22c916bbcf26a1d8435ccc26/BENCHMARK.md#mixed-markdown) · [All 15 documents](results/README.md) · [Full-source comparisons](results/cross-project.md)
 
-We pinned [P1 at bc84fdf](https://github.com/himself65/marked-incremental/tree/bc84fdff0a9c0bed57b880753447e4c622f13448), P2 at 7b89759, P6 at 33aed7c and [VectoJS main at 571430d](bench/baselines/vecto-hawk.md). P1 is the previous version in the ten-arm benchmark. The isolated process tests compare P2 and P6 directly with this build. This is a shared machine. Timings from separate runs have different load and warmup histories.
+We pinned [P1 at bc84fdf](https://github.com/himself65/deltadown/tree/bc84fdff0a9c0bed57b880753447e4c622f13448), P2 at 7b89759, P6 at 33aed7c and [VectoJS main at 571430d](bench/baselines/vecto-hawk.md). P1 is the previous version in the ten-arm benchmark. The isolated process tests compare P2 and P6 directly with this build. This is a shared machine. Timings from separate runs have different load and warmup histories.
 
 **Target.** The median paired ratio of VectoJS main time to our time must exceed 1.20 on the original 61 updates in the full suite and separately in each of six fresh processes. Each process keeps the same two warmups, ten implementations, forced GC, per-write timers and 20 measured rounds. Run `npm run bench:target` on the recorded results after building. The check compares unrounded medians and verifies that the bundle and input fingerprints agree. A ratio of 1.20 means 16.7% less elapsed time.
 
@@ -160,7 +160,7 @@ Each target size uses six seeded schedules without hints, sampling between half 
 
 ### Long lines
 
-[Raw timings](results/tails.json) · [Run before these two additional paths](https://github.com/himself65/marked-incremental/blob/4e1d99d340c2fe7e4b766ce2105101683b75ede9/BENCHMARK.md#mixed-markdown)
+[Raw timings](results/tails.json) · [Run before these two additional paths](https://github.com/himself65/deltadown/blob/4e1d99d340c2fe7e4b766ce2105101683b75ede9/BENCHMARK.md#mixed-markdown)
 
 After the mixed benchmark, the same warm driver streams a literal ATX heading and a paragraph with one still-open strong delimiter. Each ends with a closer. The six seeded schedules target 32 UTF-16 units per write. The driver checks complete tokens at each prefix, then measures 16 rounds per schedule.
 
@@ -230,7 +230,7 @@ The mixed run covers 1,131 prefixes. The local comparison repeats all 1,267 pref
 
 ### Changes since P6
 
-[All 24 isolated comparisons, individual wins and list reuse](results/phase.md) · [Raw samples](results/isolated-phase.json) · [P6](https://github.com/himself65/marked-incremental/tree/33aed7c96eb19a724b24493b14f76c40082588ee)
+[All 24 isolated comparisons, individual wins and list reuse](results/phase.md) · [Raw samples](results/isolated-phase.json) · [P6](https://github.com/himself65/deltadown/tree/33aed7c96eb19a724b24493b14f76c40082588ee)
 
 The phase run uses the same six orders, the 15 suite inputs, four fence examples, two alternate splits and three task lists. P7 and P6 matched all 2,101 full prefixes. The VectoJS snapshot had one mismatch on the last write of `refs`, excluding that document. In this run P7 had lower medians on 14/24 inputs vs P6 and 23/23 eligible inputs vs VectoJS. Inputs with two schedules count twice. The earlier P2 comparisons used separate processes.
 
@@ -252,7 +252,7 @@ In the 13-input reply comparison, P6 time divided by P7 time on mixed Markdown w
 
 P7 keeps completed siblings when the list remains tight or loose. An existing blank gap can establish that new items must be loose. The implementation also recognizes completed ATX headings, horizontal rules and list boundaries earlier. It checks whether a colon can actually end a reference label and whether fenced code inside a list accounts for every marker. Link labels restore the surrounding anchor state. Lazy quotes and changes to the link dictionary can require a full pass. The [Lean models](proofs/README.md) state their grammar assumptions. Runtime work counters exclude local scans and token construction.
 
-P7 keeps the earlier [recovery and retained slice fixes](https://github.com/himself65/marked-incremental/commit/53671004ea14261539c69c74b31fafaecc3f6e02). A thrown lex triggers exactly one fresh read at the next write. A real reference marker can independently require further recovery. A committed code token whose markers all have local unescaped brackets can be skipped during the recovery check. The [Lean models and executable checks](proofs/README.md) spell out those preconditions.
+P7 keeps the earlier [recovery and retained slice fixes](https://github.com/himself65/deltadown/commit/53671004ea14261539c69c74b31fafaecc3f6e02). A thrown lex triggers exactly one fresh read at the next write. A real reference marker can independently require further recovery. A committed code token whose markers all have local unescaped brackets can be skipped during the recovery check. The [Lean models and executable checks](proofs/README.md) spell out those preconditions.
 
 ### Unmodified package READMEs
 

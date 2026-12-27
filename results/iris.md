@@ -6,11 +6,11 @@ Node v26.15.1 · Apple M5 Max · Marked 18.1.2 · 4 warmups · 12 measured pairs
 
 Both arms took full source prefixes. The Iris adapter restores omitted whitespace tokens from block offsets. Both use stock Marked 18.1.2. Iris declares ^15.0.12 upstream. This measures adapted token output only.
 
-marked-incremental matched 1267/1267 prefixes. Iris matched 1267/1267 including links and retained snapshots. 15/15 documents qualified for timing. The median paired ratio favored marked-incremental on 15/15.
+deltadown matched 1267/1267 prefixes. Iris matched 1267/1267 including links and retained snapshots. 15/15 documents qualified for timing. The median paired ratio favored deltadown on 15/15.
 
 ## Parity and identity
 
-The HTML check renders the tokens with stock Marked outside timing. First differing writes start at one. Reuse columns count identical objects for marked-incremental and Iris, then the number of unchanged values. Rows count only tables whose source changed. Both adjacent snapshots must match Marked.
+The HTML check renders the tokens with stock Marked outside timing. First differing writes start at one. Reuse columns count identical objects for deltadown and Iris, then the number of unchanged values. Rows count only tables whose source changed. Both adjacent snapshots must match Marked.
 
 | Document | Iris exact | Iris HTML | First mismatch | Blocks | Rows |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -32,7 +32,7 @@ The HTML check renders the tokens with stock Marked outside timing. First differ
 
 ## Eligible documents
 
-Each timing column shows marked-incremental first and the Iris adapter second. Wall and process CPU are medians per stream. The p95 pools measured updates. Ratios are the median of paired Iris wall times divided by marked-incremental times. Values below 1× favor Iris. Wins count pairs above 1×.
+Each timing column shows deltadown first and the Iris adapter second. Wall and process CPU are medians per stream. The p95 pools measured updates. Ratios are the median of paired Iris wall times divided by deltadown times. Values below 1× favor Iris. Wins count pairs above 1×.
 
 | Document | Wall ms | CPU ms | Write p95 µs | Ratio | Wins |
 | --- | ---: | ---: | ---: | ---: | ---: |
