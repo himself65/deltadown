@@ -1,0 +1,163 @@
+import { createIncrementalLexer } from 'deltadown';
+import { Marked } from 'marked';
+import { act, type ReactNode } from 'react';
+import { createRoot, hydrateRoot } from 'react-dom/client';
+import { renderToStaticMarkup, renderToString } from 'react-dom/server';
+import { afterEach, expect, test, vi } from 'vitest';
+import { Markdown, type TagProps } from '../src/index.js';
+import { normal } from './html.js';
+import { cjk, cjkOptions, page } from './samples.js';
+
+vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+
+const html = (node: ReactNode) => renderToStaticMarkup(node);
+
+function mount() {
+  const element = document.createElement('div');
+  const root = createRoot(element);
+  return { element, draw: (node: ReactNode) => act(() => root.render(node)) };
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+test('draws what Marked draws', () => {
+  const drawn = html(<Markdown components={{ img: 'img' }}>{page}</Markdown>);
+  expect(normal(drawn)).toBe(normal(new Marked().parse(page) as string));
+});
+
+test.each([
+  ['page', page, {}],
+  ['cjk', cjk, cjkOptions],
+])('draws every prefix of %s like a new component would', (_, text, options) => {
+  const stream = mount();
+  for (let end = 1; end <= text.length; end += 3) {
+    const part = text.slice(0, end);
+    for (const incomplete of [false, true]) {
+      const node = (
+        <Markdown options={options} parseIncompleteMarkdown={incomplete}>
+          {part}
+        </Markdown>
+      );
+      stream.draw(node);
+      expect(normal(stream.element.innerHTML)).toBe(normal(html(node)));
+    }
+  }
+});
+
+const counts = new Map<string, number>();
+const count = (name: string) => counts.set(name, (counts.get(name) ?? 0) + 1);
+
+function P(props: { children?: ReactNode }) {
+  count('p');
+  return <p {...props} />;
+}
+
+function Tr(props: { children?: ReactNode }) {
+  count('tr');
+  return <tr {...props} />;
+}
+
+function Li(props: { children?: ReactNode }) {
+  count('li');
+  return <li {...props} />;
+}
+
+test('does not draw a finished part again', () => {
+  const start = 'One.\n\nTwo.\n\n- a\n- b\n\n| a |\n| - |\n| 1 |\n| 2 |\n';
+  const stream = mount();
+  // Objects written in place are new in each render. Their entries are not.
+  const show = (text: string) =>
+    stream.draw(<Markdown components={{ p: P, tr: Tr, li: Li }}>{text}</Markdown>);
+  show(start);
+  const nodes = [...stream.element.querySelectorAll('p, tr, li')];
+  counts.clear();
+  let text = start;
+  for (const chunk of ['| 3', ' |\n', '\nThe', ' end', ' of **it']) {
+    text += chunk;
+    show(text);
+  }
+  expect([...counts]).toEqual([
+    ['tr', 1],
+    ['p', 3],
+  ]);
+  expect([...stream.element.querySelectorAll('p, tr, li')].slice(0, nodes.length)).toEqual(nodes);
+});
+
+test('keeps the element when its closing marks arrive', () => {
+  const stream = mount();
+  stream.draw(<Markdown>{'a **bold'}</Markdown>);
+  const strong = stream.element.querySelector('strong');
+  expect(strong?.textContent).toBe('bold');
+  stream.draw(<Markdown>{'a **bold** move'}</Markdown>);
+  expect(stream.element.querySelector('strong')).toBe(strong);
+});
+
+test('takes the tokens of a stream', () => {
+  const stream = createIncrementalLexer();
+  stream.write('a **b');
+  expect(html(<Markdown tokens={stream.write('** c')} />)).toBe('<p>a <strong>b</strong> c</p>');
+});
+
+test('follows text that is replaced', () => {
+  const stream = mount();
+  for (const text of ['# One\n\ntwo', '# One\n\n2', '', 'Three', '# One\n\ntwo']) {
+    stream.draw(<Markdown>{text}</Markdown>);
+    expect(stream.element.innerHTML).toBe(html(<Markdown>{text}</Markdown>));
+  }
+});
+
+test('works on the server', () => {
+  const error = vi.spyOn(console, 'error');
+  const element = document.createElement('div');
+  element.innerHTML = renderToString(<Markdown>{page}</Markdown>);
+  act(() => void hydrateRoot(element, <Markdown>{page}</Markdown>));
+  expect(error).not.toHaveBeenCalled();
+});
+
+function Stock({ text, done }: TagProps) {
+  return <b data-done={done}>{text}</b>;
+}
+
+function Reference({ text, attributes }: TagProps) {
+  return <cite title={attributes.url}>{text}</cite>;
+}
+
+test('draws your tags with your components', () => {
+  const show = (text: string) =>
+    html(
+      <Markdown
+        tags={{ stock: Stock, reference: Reference }}
+        options={{ tags: { reference: { attributes: ['url'] } } }}
+      >
+        {text}
+      </Markdown>,
+    );
+  expect(show('Buy <sto')).toBe('<p>Buy </p>');
+  expect(show('Buy <stock>AA')).toBe('<p>Buy <b data-done="false">AA</b></p>');
+  expect(show('Buy <stock>A&amp;B</stock>.')).toBe('<p>Buy <b data-done="true">A&amp;B</b>.</p>');
+  expect(show('<reference url="/a?b=1&amp;c=2">*1*</reference>')).toBe(
+    '<p><cite title="/a?b=1&amp;c=2">*1*</cite></p>',
+  );
+});
+
+test('shows the text of a tag that has no component', () => {
+  const options = { tags: { stock: {} } };
+  expect(html(<Markdown options={options}>{'<stock>AAPL</stock>'}</Markdown>)).toBe('<p>AAPL</p>');
+});
+
+test.each([
+  ['[a](javascript:alert(1))', '<p>a</p>'],
+  ['[a](&#106;avascript:alert(1))', '<p>a</p>'],
+  ['[a](data:text/html,x)', '<p>a</p>'],
+  ['[a](vbscript:x)', '<p>a</p>'],
+  ['[a](HTTPS://example.com)', '<p><a href="HTTPS://example.com">a</a></p>'],
+  ['[a](/b:c)', '<p><a href="/b:c">a</a></p>'],
+  ['[a](#b)', '<p><a href="#b">a</a></p>'],
+  ['<me@example.com>', '<p><a href="mailto:me@example.com">me@example.com</a></p>'],
+  ['![a *b*](https://example.com/c.png)', '<p>a b</p>'],
+  ['a <img src=x onerror=alert(1)>', '<p>a &lt;img src=x onerror=alert(1)&gt;</p>'],
+  ['<script>alert(1)</script>', '<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>'],
+  ['a<br/>b', '<p>a<br/>b</p>'],
+])('is safe with %s', (text, expected) => {
+  expect(html(<Markdown parseIncompleteMarkdown={false}>{text}</Markdown>)).toBe(expected);
+});

@@ -1,0 +1,133 @@
+import { createIncrementalLexer } from 'deltadown';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { expect, test } from 'vitest';
+import { closeOpen, ready } from '../src/close.js';
+import { Markdown } from '../src/index.js';
+import { cjk, cjkOptions, page } from './samples.js';
+
+const html = (text: string, options = {}) =>
+  renderToStaticMarkup(<Markdown options={options}>{text}</Markdown>);
+
+test.each([
+  // Marks that are open
+  ['a **b', '<p>a <strong>b</strong></p>'],
+  ['a **b*', '<p>a <strong>b</strong></p>'],
+  ['***a** b', '<p><em><strong>a</strong> b</em></p>'],
+  ['**a *b', '<p><strong>a <em>b</em></strong></p>'],
+  ['__a', '<p><strong>a</strong></p>'],
+  ['~~a', '<p><del>a</del></p>'],
+  ['a `b **c', '<p>a <code>b **c</code></p>'],
+  ['# a *b', '<h1>a <em>b</em></h1>'],
+  ['> - a **b', '<blockquote><ul><li>a <strong>b</strong></li></ul></blockquote>'],
+  ['| a |\n| - |\n| **b', cell('<strong>b</strong>')],
+  ['[a **b', '<p>a <strong>b</strong></p>'],
+  ['[a](https://exa', '<p>a</p>'],
+  ['[**a**](https://exa', '<p><strong>a</strong></p>'],
+  ['![a **b', '<p>a b</p>'],
+  ['[a](https://exa.com "Ti', '<p>a</p>'],
+  ['![a](https://exa', '<p>a</p>'],
+  ['a <https://exa', '<p>a </p>'],
+  ['a <b class="x', '<p>a </p>'],
+  // Marks that are signs
+  ['2 * 3', '<p>2 * 3</p>'],
+  ['2*3', '<p>2*3</p>'],
+  ['snake_case', '<p>snake_case</p>'],
+  ['a[0', '<p>a[0</p>'],
+  ['[1] a', '<p>[1] a</p>'],
+  ['a <b and c', '<p>a &lt;b and c</p>'],
+  ['x < y', '<p>x &lt; y</p>'],
+  ['| a |\n| - |\n| **b |', cell('**b')],
+  ['**a\n\nb', '<p>**a</p><p>b</p>'],
+  ['Name: ____', '<p>Name: ____</p>'],
+  // Marks that wait for the next character
+  ['a **', '<p>a </p>'],
+  ['a\n-', '<p>a</p>'],
+  ['a\n\n---', '<p>a</p>'],
+  ['- a\n- ', '<ul><li>a</li></ul>'],
+  ['- [x', ''],
+  ['1. a\n2', '<ol><li>a</li></ol>'],
+  ['1. a\n2.', '<ol><li>a</li></ol>'],
+  ['9. a\n1', '<ol start="9"><li>a</li></ol>'],
+  ['```j', ''],
+  ['```\na\n``', '<pre><code>a\n</code></pre>'],
+  ['| a | b', ''],
+  ['| a | b |\n| -', ''],
+  // Text that ends here
+  ['42', '<p>42</p>'],
+  ['Total:\n42', '<p>Total:\n42</p>'],
+  ['See [1]', '<p>See [1]</p>'],
+  ['AT&T', '<p>AT&amp;T</p>'],
+])('shows %j as %s', (text, expected) => {
+  expect(html(text)).toBe(expected);
+});
+
+function cell(content: string) {
+  return `<table><thead><tr><th>a</th></tr></thead><tbody><tr><td>${content}</td></tr></tbody></table>`;
+}
+
+test('opens emphasis next to Chinese text when the grammar does', () => {
+  expect(html('这是**“引号', cjkOptions)).toBe('<p>这是<strong>“引号</strong></p>');
+  expect(html('这是**“引号')).toBe('<p>这是**“引号</p>');
+  expect(html('这是**重点')).toBe('<p>这是<strong>重点</strong></p>');
+});
+
+/** Every character that is shown, with the elements around it. */
+function shown(html: string): string[] {
+  const out: string[] = [];
+  const path: { label: string; children: number }[] = [{ label: '', children: 0 }];
+  for (const [all, close, name] of html.matchAll(/<(\/?)([a-z0-9]+)[^>]*>|&[a-z#0-9]+;|[\s\S]/g)) {
+    const place = path
+      .map(({ label }) => label)
+      .filter(Boolean)
+      .join('/');
+    if (!name) {
+      if (all.trim()) out.push(all + place);
+    } else if (/^(?:br|hr|input)$/.test(name)) out.push(name + place);
+    else if (close) path.pop();
+    else {
+      const parent = path.at(-1);
+      if (parent) parent.children++;
+      // A link is plain text until its address is there, and an item gets paragraphs late.
+      const label = /^(?:a|p|tbody)$/.test(name) ? '' : name;
+      const nth = /^(?:li|tr|td|th)$/.test(name) ? parent?.children : '';
+      path.push({ label: `${label}${nth}`, children: 0 });
+    }
+  }
+  return out;
+}
+
+test.each([
+  ['page', page, {}],
+  ['cjk', cjk, cjkOptions],
+])('what is shown of %s stays as it is', (_, text, options) => {
+  const final = shown(html(text, options));
+  const changed: string[] = [];
+  for (let end = 1; end < text.length; end++) {
+    const now = shown(html(text.slice(0, end), options));
+    if (now.some((character, i) => character !== final[i]))
+      changed.push(text.slice(0, end).slice(-12));
+  }
+  // Marked itself cannot know these before the next character or line.
+  const known = /(?:^|\n)(?:S|Se|Set|Setu|Setup\n?=*)$|\n1$|\]$|!\[?$|&[a-z]*$/;
+  expect(changed.filter((end) => !known.test(end))).toEqual([]);
+});
+
+test('keeps the tokens of a text that has nothing open', () => {
+  const stream = createIncrementalLexer();
+  const tokens = stream.update(page);
+  expect(ready(page)).toBe(page.length);
+  expect(closeOpen(tokens)).toBe(tokens);
+});
+
+test('changes only the last block, and only on the way to the open mark', () => {
+  const stream = createIncrementalLexer();
+  const tokens = stream.write('# A\n\n- one *1*\n- two *2* and **three');
+  const closed = closeOpen(tokens);
+  expect(closed.slice(0, -1)).toEqual(tokens.slice(0, -1));
+  expect(closed[0]).toBe(tokens[0]);
+  const [before, after] = [tokens, closed].map((list) => list.at(-1) as (typeof tokens)[0]);
+  if (before?.type !== 'list' || after?.type !== 'list') throw new Error('Expected lists');
+  expect(after.items[0]).toBe(before.items[0]);
+  expect(after.items[1].tokens[0].tokens[1]).toBe(before.items[1].tokens[0].tokens[1]);
+  expect(stream.end()).toBe(tokens);
+});
