@@ -2,6 +2,8 @@
 
 给 LLM 对话、实时预览等逐段追加 Markdown 的界面用。每次只传新文字，取回当前**完整**的 Marked token 列表。已完成的块、表格行、列表项和部分行内格式可以复用，语法还可能变化的部分交回 Marked 解析。
 
+**一致性约定**是每次成功追加后，token 和 `links` 与 Marked 18.1.2 对完整前缀的 `marked.lexer` 输出深度一致。默认 HTML 路径与 `marked.parse` 逐字符一致。
+
 ## 复制给你的编程助手
 
 ```text
@@ -41,15 +43,17 @@ const tokens = stream.write('察**记录');
 
 | 完整 HTML 输出 | 相对[P1](https://github.com/himself65/marked-incremental/tree/bc84fdff0a9c0bed57b880753447e4c622f13448) | 相对原版 Marked |
 | --- | ---: | ---: |
-| 500 行表格 | 1.03× | 22.59× |
-| 多语言密集富文本 | 1.03× | 12.26× |
-| 长嵌套列表 | 0.83× | 9.84× |
-| 长代码块 | 1.08× | 4.33× |
-| 混合 GFM | 1.44× | 13.43× |
-| 长纯文本 | 1.00× | 16.08× |
-| 含嵌套列表的短回复 | 1.28× | 3.22× |
+| 500 行表格 | 1.05× | 23.22× |
+| 多语言密集富文本 | 1.00× | 12.85× |
+| 长嵌套列表 | 0.82× | 10.36× |
+| 长代码块 | 1.09× | 4.37× |
+| 混合 GFM | 1.26× | 12.67× |
+| 长纯文本 | 0.99× | 16.23× |
+| 含嵌套列表的短回复 | 1.78× | 4.49× |
 
-混合 GFM 每次输出完整 token，相对 P1 为 1.85×，相对固定版本的 VectoJS main 为 2.11×。六个进程复测时，相对 VectoJS 的配对中位数范围为 1.96–2.27×。相对 P5 的两组隔离测试分别为 1.14× 和 1.02×。[逐项比较与回退](results/phase.md)列出了未领先的场景。详见[分块、代码围栏和隔离实验](BENCHMARK.md#mixed-markdown)及[同等输出对照](results/cross-project.md)。 [额外的 19 份 README](results/unseen.md) 按三种分块回放，整条流用时在 48/57 组可比测试中领先 VectoJS。`yaml` 和 `csstype` 三种分块均落后。[保留内存和引用恢复](results/retained.md)单独测量。
+相同分块下，混合 GFM 生成完整 token 的速度是 VectoJS main 的 **1.99×**。六个独立进程的配对中位数为 1.75–2.15×。两者单次写入 p95 分别为 24.08 和 22.83 微秒。
+
+按三种大小分块，在[19 份 README 回归样本](results/unseen.md)中，本版整条流的用时在 56/57 组可比测试中领先。在实现冻结后首次测试的 [14 份其他文档](results/other-docs.md)中为 39/42。可查看[相对上一版的退步](results/phase.md)、[复现方法](BENCHMARK.md#mixed-markdown)和[其他输出类型](results/grammars.md)。
 
 ## 正确性和边界
 

@@ -2,6 +2,8 @@
 
 Stream Markdown into [Marked](https://marked.js.org) without starting from the first character on every update. Each write returns the **complete token list so far**. Reuse stable blocks, completed table rows, list items and simple inline spans while the last part is still changing.
 
+**Prefix contract.** After each successful write, tokens and `links` must deep-equal stock Marked 18.1.2 on the complete input so far. With the stock HTML integration the string must match `marked.parse` exactly.
+
 [中文](README.zh-CN.md) · [Demo](#try-it) · [Measurements](BENCHMARK.md) · [Proofs](proofs/README.md) · [Agent guide](AGENTS.md)
 
 ## Give your coding agent one sentence
@@ -84,15 +86,17 @@ A long, growing table is a good fit. A late reference can change earlier paragra
 
 | Full HTML output | vs [P1](https://github.com/himself65/marked-incremental/tree/bc84fdff0a9c0bed57b880753447e4c622f13448) | vs stock Marked |
 | --- | ---: | ---: |
-| 500-row table | 1.03× | 22.59× |
-| Dense multilingual markup | 1.03× | 12.26× |
-| Long nested list | 0.83× | 9.84× |
-| Long code fence | 1.08× | 4.33× |
-| Mixed GFM | 1.44× | 13.43× |
-| Long plain text | 1.00× | 16.08× |
-| Short reply with nested lists | 1.28× | 3.22× |
+| 500-row table | 1.05× | 23.22× |
+| Dense multilingual markup | 1.00× | 12.85× |
+| Long nested list | 0.82× | 10.36× |
+| Long code fence | 1.09× | 4.37× |
+| Mixed GFM | 1.26× | 12.67× |
+| Long plain text | 0.99× | 16.23× |
+| Short reply with nested lists | 1.78× | 4.49× |
 
-On mixed GFM, full token snapshots measured 1.85× vs P1 and 2.11× vs the pinned VectoJS main. Paired medians across six processes ranged from 1.96–2.27× vs VectoJS. The two isolated comparisons with P5 on this input measured 1.14× and 1.02×. [See per-input comparisons and regressions](results/phase.md). See [chunk sizes, fences and isolated processes](BENCHMARK.md#mixed-markdown) and [full-source controls](results/cross-project.md). On [19 additional package READMEs](results/unseen.md) at three chunk sizes, this build had lower elapsed medians than VectoJS on 48/57 eligible schedules. It was slower on every split of `yaml` and `csstype`. [Retained heap and recovery work](results/retained.md) are measured separately.
+Returning complete tokens for mixed GFM measured **1.99×** vs VectoJS main. Paired medians across six processes ranged from 1.75–2.15×. Write p95 was 24.08 µs for this build and 22.83 µs for VectoJS.
+
+Across three chunk sizes this build had lower paired wall medians on 56/57 eligible schedules for [19 regression READMEs](results/unseen.md) and 39/42 for [14 other documents](results/other-docs.md) first tested after freezing the implementation. See [regressions against P6](results/phase.md), [reproduction steps](BENCHMARK.md#mixed-markdown) and [other output contracts](results/grammars.md).
 
 ## Development
 

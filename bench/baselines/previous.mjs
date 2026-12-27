@@ -6,7 +6,8 @@ import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const builds = {
-  '--p6': ['.p6', 'd8692f469b3d8fd7c40c1645153dc36fb2c92701'],
+  '--p6': ['.p6', '33aed7c96eb19a724b24493b14f76c40082588ee'],
+  '--pre-fix': ['.pre-fix', 'd8692f469b3d8fd7c40c1645153dc36fb2c92701'],
   '--p5': ['.p5', '58f0f299f8e957d53a297ae57c6c82f4e2f422f2'],
   '--p4': ['.p4', 'e79c5aef8f17817ed46330ab0682bb7a0cafa434'],
   '--p1': ['.prior', 'bc84fdff0a9c0bed57b880753447e4c622f13448'],

@@ -2,22 +2,22 @@
 
 [Results](../results/unseen.md) · [Input manifest and raw samples](../results/unseen.json) · [Driver](unseen.mjs) · [VectoJS source and license](baselines/vecto-hawk.md)
 
-This set tests whether performance on the [earlier README corpus](readmes.md) carries over to other projects and chunk sizes. The 19 documents were selected before running the lexers on this set. They represent developer documentation from one npm dependency graph. They do not estimate the distribution of chat messages. Treat the set as a regression suite once its results have informed implementation choices.
+This set tests whether performance on the [earlier README corpus](readmes.md) carries over to other projects and chunk sizes. The 19 documents were selected before running the lexers on this set. They represent developer documentation from one npm dependency graph. They do not estimate the distribution of chat messages. P7 uses this set for regression testing after the first measurements informed implementation choices. The [other documents](other-docs.md) are a separate sample.
 
 ## Reproduction
 
-Use Node 26.15.1 and a full checkout containing [P5 at 58f0f29](https://github.com/himself65/marked-incremental/tree/58f0f299f8e957d53a297ae57c6c82f4e2f422f2). From the repository root run
+Use Node 26.15.1 and a full checkout containing [P6 at 33aed7c](https://github.com/himself65/marked-incremental/tree/33aed7c96eb19a724b24493b14f76c40082588ee). From the repository root run
 
 ```sh
 npm ci
 npm run build:lib
 node bench/baselines/fetch-vecto-hawk.mjs
-node bench/baselines/previous.mjs --p5
+node bench/baselines/previous.mjs --p6
 node bench/unseen.mjs --check
 node bench/unseen.mjs
 ```
 
-Setup verifies upstream source digests and rebuilds P5 locally. The driver works offline after setup. `--check` runs only the audit and writes no files. Omit the flag to run the audit and measurements and replace both result files. Use `node bench/unseen.mjs --report` to repeat the audit, check the recorded build, controls, driver, inputs and order, recompute summaries and regenerate Markdown without timing.
+Setup verifies upstream source digests and rebuilds P6 locally. The driver works offline after setup. `--check` runs only the audit and writes no files. Omit the flag to run the audit and measurements and replace both result files. Use `node bench/unseen.mjs --report` to repeat the audit, check the recorded build, controls, driver, inputs and order, recompute summaries and regenerate Markdown without timing.
 
 ## Selection
 
@@ -36,7 +36,7 @@ The [chunk generator](replies.mjs) restarts at the stated seed for every file. E
 
 ## Eligibility and timing
 
-The candidate, P5 and VectoJS main at `571430d` use stock Marked 18.1.2. Before timing, compare every returned token list, including its links dictionary, with a fresh `marked.lexer(sourceSoFar)` by deep strict equality. Check each final result and recheck every previously matching snapshot after close. A candidate failure stops timing. A control failure excludes only that control on that document and schedule. Mismatches include the write number, cumulative UTF-16 offset and separate payload and links checks. The audit records final parity, changed snapshots, both builds' lexer counters and VectoJS degradation reasons. Reference recoveries and degraded writes count different events.
+The candidate, P6 and VectoJS main at `571430d` use stock Marked 18.1.2. Before timing, compare every returned token list, including its links dictionary, with a fresh `marked.lexer(sourceSoFar)` by deep strict equality. Check each final result and recheck every previously matching snapshot after close. A candidate failure stops timing. A control failure excludes only that control on that document and schedule. Mismatches include the write number, cumulative UTF-16 offset and separate payload and links checks. The audit records final parity, changed snapshots, both builds' lexer counters and VectoJS degradation reasons. Reference recoveries and degraded writes count different events.
 
 Each document and schedule gets six warmup rounds and twelve measured rounds in a single Node process with natural garbage collection. The driver rotates the starting order across streams and balances all six three-engine orders twice during measurement. If only one control qualifies, it alternates the two orders. Each engine starts every round with a fresh stream. The wall and process CPU timers cover writing identical chunks and consuming the length of each returned list. Individual write timers cover the call alone. Timings exclude construction, close, audits, input preparation, serialization and rendering.
 

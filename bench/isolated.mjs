@@ -9,13 +9,13 @@ import { marked } from 'marked';
 import { cases } from '../fixtures/cases.ts';
 import { docs, targets, seeds, split } from './replies.mjs';
 
-// Mixed replies and the phase suite compare against P5. The local and
+// Mixed replies and the phase suite compare against P6. The local and
 // fence tracks keep P2, with P1 as the third engine on the local track.
 const flags = process.argv.slice(2).filter((arg) => arg.startsWith('--'));
 const local = flags.includes('--local');
 const fences = flags.includes('--fences');
 const phase = flags.includes('--phase');
-const prior = local || fences ? 'p2' : 'p5';
+const prior = local || fences ? 'p2' : 'p6';
 function codeSamples(seed = 1978823) {
   const js = '```js\n' + Array.from({ length: 144 }, (_, i) =>
     'const label' + i + ' = `row ${index} of ${count}`;\n').join('') + '```\n\nDone.';

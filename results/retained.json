@@ -53,10 +53,10 @@
         "sha256": "512d6b380828da6abcd6bc292eba796f7b1e3d04a04f920a76bc5d308f3b150a"
       }
     ],
-    "driver": "ab41bf77fc800ef7b9b04ba5d6185689fd448274095cd2b581e80abf63ff65cb",
+    "driver": "0ed473e7f84703038706c339328e0c6f1c573f4c629b0cb4f12759b148082657",
     "previousCommit": "d8692f469b3d8fd7c40c1645153dc36fb2c92701",
     "previous": "4f0ebc4e53d35402258dc689e6b5e58076097f7858871be5ddb311133e84e7ed",
-    "current": "9a5c664b91f0452b1aec3ebf45aa908c1d33c5c20ded27b567557a86f0e69767",
+    "current": "f1a0770d64387d3a04dd85772dd17bc2eba714ea6b247ca2640bad77b53a823b",
     "marked": "18.1.2",
     "stock": "e7b0919876c54c2d9ca6b927db18420a081f6fee8cf1ecfd7cb6ea97a3b55309"
   },
@@ -66,11 +66,11 @@
       "api": "write",
       "samples": {
         "previous": {
-          "wallMs": 41.615916999999996,
-          "cpuMs": 55.614,
-          "before": 5614288,
-          "after": 53900848,
-          "retained": 48286560,
+          "wallMs": 42.835291999999995,
+          "cpuMs": 57.057,
+          "before": 5614328,
+          "after": 53900824,
+          "retained": 48286496,
           "stats": {
             "writes": 2731,
             "lexCalls": 1709,
@@ -93,11 +93,11 @@
           "bundle": "4f0ebc4e53d35402258dc689e6b5e58076097f7858871be5ddb311133e84e7ed"
         },
         "current": {
-          "wallMs": 34.513459,
-          "cpuMs": 44.875,
-          "before": 5612656,
-          "after": 7828680,
-          "retained": 2216024,
+          "wallMs": 38.939834,
+          "cpuMs": 49.986,
+          "before": 5623384,
+          "after": 7857808,
+          "retained": 2234424,
           "stats": {
             "writes": 2731,
             "lexCalls": 1709,
@@ -117,14 +117,14 @@
           "amplification": 1.5161895751953125,
           "finalLength": 1,
           "lengths": "e5ec83d845b893cff077b392afb641e6d8e6f12a73dd784dd5b30c5507cfb098",
-          "bundle": "9a5c664b91f0452b1aec3ebf45aa908c1d33c5c20ded27b567557a86f0e69767"
+          "bundle": "f1a0770d64387d3a04dd85772dd17bc2eba714ea6b247ca2640bad77b53a823b"
         },
         "stock": {
-          "wallMs": 2575.265458,
-          "cpuMs": 2640.987,
-          "before": 5437792,
-          "after": 7360208,
-          "retained": 1922416,
+          "wallMs": 2420.7736250000003,
+          "cpuMs": 2480.725,
+          "before": 5437800,
+          "after": 7360184,
+          "retained": 1922384,
           "stats": {
             "lexCalls": 2731,
             "lexUnits": 89533096,
@@ -142,10 +142,10 @@
       "api": "write",
       "samples": {
         "previous": {
-          "wallMs": 198.579209,
-          "cpuMs": 211.661,
-          "before": 5614288,
-          "after": 45775352,
+          "wallMs": 186.542042,
+          "cpuMs": 200.287,
+          "before": 5614328,
+          "after": 45775392,
           "retained": 40161064,
           "stats": {
             "writes": 2731,
@@ -169,11 +169,11 @@
           "bundle": "4f0ebc4e53d35402258dc689e6b5e58076097f7858871be5ddb311133e84e7ed"
         },
         "current": {
-          "wallMs": 183.066625,
-          "cpuMs": 193.061,
-          "before": 5612656,
-          "after": 7536800,
-          "retained": 1924144,
+          "wallMs": 172.162625,
+          "cpuMs": 183.259,
+          "before": 5623384,
+          "after": 7553144,
+          "retained": 1929760,
           "stats": {
             "writes": 2731,
             "lexCalls": 499,
@@ -193,14 +193,14 @@
           "amplification": 0.4933624267578125,
           "finalLength": 1,
           "lengths": "e5ec83d845b893cff077b392afb641e6d8e6f12a73dd784dd5b30c5507cfb098",
-          "bundle": "9a5c664b91f0452b1aec3ebf45aa908c1d33c5c20ded27b567557a86f0e69767"
+          "bundle": "f1a0770d64387d3a04dd85772dd17bc2eba714ea6b247ca2640bad77b53a823b"
         },
         "stock": {
-          "wallMs": 9319.530917,
-          "cpuMs": 9371.687,
-          "before": 5437792,
-          "after": 7584496,
-          "retained": 2146704,
+          "wallMs": 9821.500624999999,
+          "cpuMs": 9769.783,
+          "before": 5437872,
+          "after": 7584400,
+          "retained": 2146528,
           "stats": {
             "lexCalls": 2731,
             "lexUnits": 89533096,
@@ -218,10 +218,10 @@
       "api": "write",
       "samples": {
         "previous": {
-          "wallMs": 172.392667,
-          "cpuMs": 186.377,
-          "before": 5614288,
-          "after": 46770848,
+          "wallMs": 179.78608300000002,
+          "cpuMs": 195.514,
+          "before": 5614328,
+          "after": 46770888,
           "retained": 41156560,
           "stats": {
             "writes": 2731,
@@ -245,11 +245,11 @@
           "bundle": "4f0ebc4e53d35402258dc689e6b5e58076097f7858871be5ddb311133e84e7ed"
         },
         "current": {
-          "wallMs": 159.725125,
-          "cpuMs": 172.082,
-          "before": 5612728,
-          "after": 7724360,
-          "retained": 2111632,
+          "wallMs": 162.256792,
+          "cpuMs": 174.907,
+          "before": 5623408,
+          "after": 7731912,
+          "retained": 2108504,
           "stats": {
             "writes": 2731,
             "lexCalls": 811,
@@ -269,13 +269,13 @@
           "amplification": 0.8486175537109375,
           "finalLength": 2,
           "lengths": "07a4756c612d27d025d653f7c55ebb877d923ef9b60ff58cd1e5ef6d39476ada",
-          "bundle": "9a5c664b91f0452b1aec3ebf45aa908c1d33c5c20ded27b567557a86f0e69767"
+          "bundle": "f1a0770d64387d3a04dd85772dd17bc2eba714ea6b247ca2640bad77b53a823b"
         },
         "stock": {
-          "wallMs": 8849.335625,
-          "cpuMs": 8941.295,
-          "before": 5437792,
-          "after": 7731752,
+          "wallMs": 9050.372125,
+          "cpuMs": 9140.208,
+          "before": 5437800,
+          "after": 7731760,
           "retained": 2293960,
           "stats": {
             "lexCalls": 2731,
@@ -294,11 +294,11 @@
       "api": "write",
       "samples": {
         "previous": {
-          "wallMs": 189.54475000000002,
-          "cpuMs": 202.408,
-          "before": 5614288,
+          "wallMs": 196.843291,
+          "cpuMs": 206.389,
+          "before": 5614328,
           "after": 34953824,
-          "retained": 29339536,
+          "retained": 29339496,
           "stats": {
             "writes": 2731,
             "lexCalls": 2,
@@ -321,11 +321,11 @@
           "bundle": "4f0ebc4e53d35402258dc689e6b5e58076097f7858871be5ddb311133e84e7ed"
         },
         "current": {
-          "wallMs": 176.695,
-          "cpuMs": 186.088,
-          "before": 5608360,
-          "after": 7307232,
-          "retained": 1698872,
+          "wallMs": 178.431541,
+          "cpuMs": 184.681,
+          "before": 5623456,
+          "after": 7325768,
+          "retained": 1702312,
           "stats": {
             "writes": 2731,
             "lexCalls": 2,
@@ -345,13 +345,13 @@
           "amplification": 0.0010986328125,
           "finalLength": 1,
           "lengths": "e5ec83d845b893cff077b392afb641e6d8e6f12a73dd784dd5b30c5507cfb098",
-          "bundle": "9a5c664b91f0452b1aec3ebf45aa908c1d33c5c20ded27b567557a86f0e69767"
+          "bundle": "f1a0770d64387d3a04dd85772dd17bc2eba714ea6b247ca2640bad77b53a823b"
         },
         "stock": {
-          "wallMs": 1528.761083,
-          "cpuMs": 1566.183,
-          "before": 5437816,
-          "after": 6980168,
+          "wallMs": 1587.935458,
+          "cpuMs": 1604.762,
+          "before": 5433256,
+          "after": 6975608,
           "retained": 1542352,
           "stats": {
             "lexCalls": 2731,
@@ -370,11 +370,11 @@
       "api": "parse",
       "samples": {
         "previous": {
-          "wallMs": 100.477125,
-          "cpuMs": 119.353,
-          "before": 5614312,
-          "after": 97302904,
-          "retained": 91688592,
+          "wallMs": 107.722,
+          "cpuMs": 125.828,
+          "before": 5614328,
+          "after": 97302720,
+          "retained": 91688392,
           "stats": {
             "writes": 2731,
             "lexCalls": 1,
@@ -397,11 +397,11 @@
           "bundle": "4f0ebc4e53d35402258dc689e6b5e58076097f7858871be5ddb311133e84e7ed"
         },
         "current": {
-          "wallMs": 89.76666700000001,
-          "cpuMs": 101.31,
-          "before": 5612656,
-          "after": 7931056,
-          "retained": 2318400,
+          "wallMs": 91.20125000000002,
+          "cpuMs": 103.601,
+          "before": 5623456,
+          "after": 7946648,
+          "retained": 2323192,
           "stats": {
             "writes": 2731,
             "lexCalls": 1,
@@ -421,14 +421,14 @@
           "amplification": 0.0003662109375,
           "finalLength": 100760,
           "lengths": "2db00966e347131e2c84bed1f90776080ca1d93768226de8a9e5f4077ed161cc",
-          "bundle": "9a5c664b91f0452b1aec3ebf45aa908c1d33c5c20ded27b567557a86f0e69767"
+          "bundle": "f1a0770d64387d3a04dd85772dd17bc2eba714ea6b247ca2640bad77b53a823b"
         },
         "stock": {
-          "wallMs": 2055.641541,
-          "cpuMs": 2106.929,
-          "before": 5437784,
-          "after": 6342456,
-          "retained": 904672,
+          "wallMs": 2311.9167500000003,
+          "cpuMs": 2283.662,
+          "before": 5437720,
+          "after": 6342360,
+          "retained": 904640,
           "stats": {
             "lexCalls": 2731,
             "lexUnits": 89533096,
@@ -446,11 +446,11 @@
       "api": "parse",
       "samples": {
         "previous": {
-          "wallMs": 60.544582999999996,
-          "cpuMs": 74.329,
-          "before": 5614288,
-          "after": 95899272,
-          "retained": 90284984,
+          "wallMs": 74.451333,
+          "cpuMs": 85.05,
+          "before": 5609864,
+          "after": 95894992,
+          "retained": 90285128,
           "stats": {
             "writes": 2731,
             "lexCalls": 0,
@@ -473,11 +473,11 @@
           "bundle": "4f0ebc4e53d35402258dc689e6b5e58076097f7858871be5ddb311133e84e7ed"
         },
         "current": {
-          "wallMs": 47.234083,
-          "cpuMs": 54.93,
-          "before": 5612656,
-          "after": 6525400,
-          "retained": 912744,
+          "wallMs": 49.49916700000001,
+          "cpuMs": 58.487,
+          "before": 5618920,
+          "after": 6535152,
+          "retained": 916232,
           "stats": {
             "writes": 2731,
             "lexCalls": 0,
@@ -497,14 +497,14 @@
           "amplification": 0,
           "finalLength": 76865,
           "lengths": "40ccf0c96f434a8d1674f230f93032afa4b8b4b4305ca6fe7d3a26ee322bb88f",
-          "bundle": "9a5c664b91f0452b1aec3ebf45aa908c1d33c5c20ded27b567557a86f0e69767"
+          "bundle": "f1a0770d64387d3a04dd85772dd17bc2eba714ea6b247ca2640bad77b53a823b"
         },
         "stock": {
-          "wallMs": 190.982292,
-          "cpuMs": 197.757,
-          "before": 5437816,
-          "after": 5864568,
-          "retained": 426752,
+          "wallMs": 199.45333399999998,
+          "cpuMs": 206.183,
+          "before": 5437800,
+          "after": 5864448,
+          "retained": 426648,
           "stats": {
             "lexCalls": 2731,
             "lexUnits": 89533096,
@@ -522,10 +522,10 @@
       "api": "write",
       "samples": {
         "previous": {
-          "wallMs": 1142.078584,
-          "cpuMs": 1180.33,
-          "before": 5614368,
-          "after": 7516032,
+          "wallMs": 1175.025042,
+          "cpuMs": 1217.107,
+          "before": 5614408,
+          "after": 7516072,
           "retained": 1901664,
           "stats": {
             "writes": 2731,
@@ -549,38 +549,38 @@
           "bundle": "4f0ebc4e53d35402258dc689e6b5e58076097f7858871be5ddb311133e84e7ed"
         },
         "current": {
-          "wallMs": 17.593790999999996,
-          "cpuMs": 24.093,
-          "before": 5612736,
-          "after": 7301488,
-          "retained": 1688752,
+          "wallMs": 9.580999999999996,
+          "cpuMs": 16.338,
+          "before": 5623464,
+          "after": 6994680,
+          "retained": 1371216,
           "stats": {
             "writes": 2731,
-            "lexCalls": 1,
-            "lexUnits": 48,
-            "plainJobs": 1,
+            "lexCalls": 0,
+            "lexUnits": 0,
+            "plainJobs": 0,
             "spanJobs": 0,
             "inlineCalls": 16,
             "inlineUnits": 879,
-            "paragraphs": 475,
-            "full": 1,
-            "fallback": 1,
+            "paragraphs": 476,
+            "full": 0,
+            "fallback": 0,
             "rebindings": 0,
             "tables": 0,
             "tableUnits": 0,
             "literals": 952
           },
-          "amplification": 0.000732421875,
+          "amplification": 0,
           "finalLength": 1902,
           "lengths": "0fbcb790eb64a0c7e18890d9a045f562a7220655b026928e169ef43da483872f",
-          "bundle": "9a5c664b91f0452b1aec3ebf45aa908c1d33c5c20ded27b567557a86f0e69767"
+          "bundle": "f1a0770d64387d3a04dd85772dd17bc2eba714ea6b247ca2640bad77b53a823b"
         },
         "stock": {
-          "wallMs": 2395.2525,
-          "cpuMs": 2457.019,
-          "before": 5437712,
-          "after": 7391376,
-          "retained": 1953664,
+          "wallMs": 2383.85225,
+          "cpuMs": 2448.05,
+          "before": 5437744,
+          "after": 7391504,
+          "retained": 1953760,
           "stats": {
             "lexCalls": 2731,
             "lexUnits": 89533096,
@@ -598,11 +598,11 @@
       "api": "write",
       "samples": {
         "previous": {
-          "wallMs": 7.164207999999995,
-          "cpuMs": 13.495,
-          "before": 5614392,
-          "after": 6825872,
-          "retained": 1211480,
+          "wallMs": 7.339708999999999,
+          "cpuMs": 13.571,
+          "before": 5614432,
+          "after": 6816112,
+          "retained": 1201680,
           "stats": {
             "writes": 2731,
             "lexCalls": 1,
@@ -625,37 +625,37 @@
           "bundle": "4f0ebc4e53d35402258dc689e6b5e58076097f7858871be5ddb311133e84e7ed"
         },
         "current": {
-          "wallMs": 6.971250000000005,
-          "cpuMs": 13.1,
-          "before": 5612736,
-          "after": 6830240,
-          "retained": 1217504,
+          "wallMs": 6.769582999999997,
+          "cpuMs": 13.343,
+          "before": 5623680,
+          "after": 6862912,
+          "retained": 1239232,
           "stats": {
             "writes": 2731,
-            "lexCalls": 1,
-            "lexUnits": 24,
+            "lexCalls": 0,
+            "lexUnits": 0,
             "plainJobs": 0,
             "spanJobs": 0,
             "inlineCalls": 0,
             "inlineUnits": 0,
             "paragraphs": 703,
-            "full": 1,
-            "fallback": 1,
+            "full": 0,
+            "fallback": 0,
             "rebindings": 0,
             "tables": 0,
             "tableUnits": 0,
             "literals": 1057
           },
-          "amplification": 0.0003662109375,
+          "amplification": 0,
           "finalLength": 1902,
           "lengths": "da1e3b8566c1992e6953b17825027944193abb134088cec0675a2c8372f604b9",
-          "bundle": "9a5c664b91f0452b1aec3ebf45aa908c1d33c5c20ded27b567557a86f0e69767"
+          "bundle": "f1a0770d64387d3a04dd85772dd17bc2eba714ea6b247ca2640bad77b53a823b"
         },
         "stock": {
-          "wallMs": 2413.320958,
-          "cpuMs": 2473.126,
-          "before": 5437712,
-          "after": 7388304,
+          "wallMs": 2430.332125,
+          "cpuMs": 2492.855,
+          "before": 5437720,
+          "after": 7388312,
           "retained": 1950592,
           "stats": {
             "lexCalls": 2731,
