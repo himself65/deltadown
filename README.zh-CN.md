@@ -35,6 +35,8 @@ const tokens = stream.write('察**记录');
 
 如果解析抛出异常，当前块已计入原文。直接发送下一块、调用 `write('')` 或用 `update` 再传一次完整原文即可重试。用 `write` 重发失败的块会造成重复。追加失败后，`end()` 仍可读取上次成功的快照。替换原文失败后快照为空，下次写入从完整的新原文重试。过深的嵌套可能持续报错，直到后续输入改变语法。
 
+用 React 渲染的话，可以直接用 [`@deltadown/react`](packages/react/README.md)：每次把到目前为止的完整文字传给 `<Markdown>`，它只重画变了的部分。
+
 已经在用 `Marked.parse` 的项目可以[直接接入 hook](README.md#pick-one-integration)。它接收完整前缀，`lexer()` 不触发该 hook。默认渲染器会复用稳定的块、表格行、列表项、行内片段和已转义的代码，每次返回完整 HTML。渲染用户输入前仍须清理 HTML。
 
 ## 声明式行内标签（预览）

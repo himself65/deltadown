@@ -1,0 +1,80 @@
+{
+  "about": {
+    "date": "2026-12-27",
+    "machine": "Apple M5 Max",
+    "characters": 33198,
+    "step": 24
+  },
+  "results": [
+    {
+      "engine": "V8",
+      "version": "Node.js v26.15.1",
+      "write": {
+        "p50": 0.000875,
+        "p95": 0.00646,
+        "max": 0.00913
+      },
+      "again": {
+        "p50": 0.418,
+        "p95": 0.791,
+        "max": 0.826
+      }
+    },
+    {
+      "engine": "SpiderMonkey",
+      "version": "Mozilla Firefox 155.0.1",
+      "write": {
+        "p50": 0.0005,
+        "p95": 0.005,
+        "max": 0.0065
+      },
+      "again": {
+        "p50": 0.32,
+        "p95": 0.62,
+        "max": 0.66
+      }
+    },
+    {
+      "engine": "JavaScriptCore",
+      "version": "macOS 27.3",
+      "write": {
+        "p50": 0.000977,
+        "p95": 0.00708,
+        "max": 0.00903
+      },
+      "again": {
+        "p50": 0.548,
+        "p95": 1.02,
+        "max": 1.05
+      }
+    },
+    {
+      "engine": "JavaScriptCore, no JIT",
+      "version": "macOS 27.3",
+      "write": {
+        "p50": 0.00781,
+        "p95": 0.062,
+        "max": 0.0859
+      },
+      "again": {
+        "p50": 4.01,
+        "p95": 7.49,
+        "max": 7.89
+      }
+    },
+    {
+      "engine": "Hermes",
+      "version": "React Native 0.86.2",
+      "write": {
+        "p50": 0.0115,
+        "p95": 0.0662,
+        "max": 0.0923
+      },
+      "again": {
+        "p50": 4.44,
+        "p95": 8.79,
+        "max": 9.17
+      }
+    }
+  ]
+}

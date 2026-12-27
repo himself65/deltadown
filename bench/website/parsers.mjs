@@ -1,8 +1,9 @@
 // How long one write takes in parsers, without drawing anything, in Node. Each parser has its own
-// process. Only the writes at the end of a text are measured: the last of 1, 5 and 20 answers, and
-// the last 20 rows of a table.
+// process, warmed up with a second of answers. Only the writes at the end of a text are measured:
+// the last of 1, 5 and 20 answers, and the last 20 rows of a table. Each write counts with the
+// median of at least 5 rounds.
 //
-//   node parsers.mjs [rounds] [characters per write]
+//   node parsers.mjs [characters per write]
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -129,7 +130,7 @@ const parsers = {
   },
 };
 
-const [rounds = 7, step = 24] = process.argv.slice(2, 4).map(Number);
+const step = Number(process.argv[2] ?? 24);
 const { text: table } = texts.table;
 const cases = {
   ...Object.fromEntries([1, 5, 20].map((n) => [answer.length * n, [answer.repeat(n), answer.length * (n - 1)]])),
@@ -142,17 +143,23 @@ const quantile = (values, q) => {
 
 async function measure({ load, same }) {
   const start = await load();
+  const begin = performance.now();
+  while (performance.now() - begin < 1000) {
+    const write = start();
+    for (let end = step; end < answer.length + step; end += step)
+      write(answer.slice(end - step, end), answer.slice(0, end));
+  }
   const times = {};
   for (const [name, [text, from]] of Object.entries(cases)) {
     const runs = [];
-    for (let i = 0; i <= rounds; i++) {
+    const begin = performance.now();
+    while (runs.length < 5 || (runs.length < 50 && performance.now() - begin < 1000)) {
       const write = start();
       // A parser that starts over does not need the earlier writes.
       let end = from % step;
       if (!same) end = from;
       else write(text.slice(0, end), text.slice(0, end));
       for (; end < from; end += step) write(text.slice(end, end + step), text.slice(0, end + step));
-      gc();
       const run = [];
       for (; end < text.length; end += step) {
         const chunk = text.slice(end, end + step);
@@ -161,7 +168,7 @@ async function measure({ load, same }) {
         write(chunk, all);
         run.push(performance.now() - before);
       }
-      if (i) runs.push(run);
+      runs.push(run);
     }
     const medians = runs[0].map((_, i) => quantile(runs.map((run) => run[i]), 0.5));
     times[name] = { p50: quantile(medians, 0.5), p95: quantile(medians, 0.95) };
@@ -184,7 +191,7 @@ if (process.env.PARSER) {
 } else {
   const results = {};
   for (const [name, { output }] of Object.entries(parsers)) {
-    const args = ['--expose-gc', import.meta.filename, String(rounds), String(step)];
+    const args = [import.meta.filename, String(step)];
     const env = { ...process.env, PARSER: name };
     results[name] = { output, ...JSON.parse(execFileSync(process.execPath, args, { env })) };
     const { times, different, writes } = results[name];
@@ -197,7 +204,6 @@ if (process.env.PARSER) {
     machine: cpus()[0].model,
     node: process.version,
     versions: dependencies,
-    rounds,
     step,
     cases: Object.keys(cases),
     sizes: JSON.parse(readFileSync(`${import.meta.dirname}/results/sizes.json`, 'utf8')).parsers,

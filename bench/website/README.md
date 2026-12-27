@@ -11,18 +11,22 @@ node build.mjs                 # one page per library, and the sizes
 node react.mjs                 # one update of a message, from the text to the DOM
 node stays.mjs                 # how often text on screen is taken back
 node parsers.mjs               # one write, without drawing
+node engines.mjs               # the library alone, in each JavaScript engine on this machine
 ```
 
-`react.mjs` and `parsers.mjs` take a minute at most. Close other programs first: both measure time.
+Each takes about a minute or less. Close other programs first: all but `stays.mjs` measure time.
 
 - The versions in `package.json` are exact, and `package-lock.json` is part of the repository.
 - All libraries get the same text (`texts.mjs`) in the same steps of 24 characters.
-- Each library runs in a browser or process of its own. They take turns, the first round is dropped,
-  and each update counts with the median of the other rounds.
+- Each library runs in a browser or process of its own, which is warm before the first measurement.
+  In the browser they take turns, and each update counts with the median of all rounds.
 - Streamdown is measured twice: as it is after installing, and with `streamdown/core`, no buttons
   and no line numbers. The second is closer to what the other libraries draw.
 - Style, layout and paint are not part of the time. They depend on the CSS of the page.
 - `parsers.mjs` compares the result of every write of the incremental parsers with the result for all
   text at once.
+- `engines.mjs` uses Firefox from `/Applications` or `FIREFOX`, the `jsc` of macOS or `JSC`, and a
+  Hermes named by `HERMES`. Engines that are missing are left out. Firefox starts with an empty
+  profile in a temporary folder and without a network.
 
 `markstream-react` is missing: it spreads its work over later frames, which `react.mjs` would not see.
