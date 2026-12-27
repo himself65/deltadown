@@ -1,6 +1,6 @@
 // Optional sensitivity check. Run on Node 26 separately from performance measurements.
 // Baseline and each one-guard mutant build in separate temporary directories.
-// The original assertion bodies are read from finding 4, no Vitest cache needed.
+// Use the original assertions from the two regression files without any Vitest cache.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -13,8 +13,12 @@ const guards = [
   ['inline', "!/[[\\]\\\\`<]/.test(token.text) &&", '', 'markup inside a link label'],
   ['inline', String.raw`/^<\/?[a-zA-Z][a-zA-Z0-9-]*>$/.test(token.raw)`, 'true', 'a comment holding > and a backtick'],
   ['inline', 'if (!prose(span.raw)) break;', '', 'emphasis inside an unfinished link target'],
-  ['list', " || src.includes('<')) return;", ') return;', 'an open <a > in an earlier sibling'],
-  ['boundaries', "type !== 'def' || raw.includes", 'raw.includes', 'a title crossing a blank line and a quote marker'],
+  ['list', ' || /<a/i.test(src)) return;', ') return;', 'an open <a > in an earlier sibling'],
+  ['list', 'if (recovering && Object.keys(suffix.links).length) return;', '', 'a definition after a sibling changes a retained link'],
+  ['list', "if (child.type === 'text') child.type = 'paragraph';", '', 'an earlier gap promotes only direct text children'],
+  ['list', 'if (list.loose !== fresh.loose)', 'if (list.loose && !fresh.loose)', 'a new blank changes earlier items as well'],
+  ['boundaries', 'opensAnchor(t)', 'false', 'an earlier anchor is still open after a code span'],
+  ['boundaries', "if (type !== 'def') {", 'if (false) {', 'a title crossing a blank line and a quote marker'],
   ['boundaries', 'let local = false;', 'let local = true;', 'a label that opens before a finished code block'],
   ['boundaries', String.raw`local = raw[i - 1] !== '\\';`, 'local = true;', 'the same with an escaped bracket inside the code'],
   ['render', 'last && last.rows.length <= rows.length', 'last', 'a table row that turns into a fence'],
@@ -24,14 +28,31 @@ const guards = [
   ['hook', 'o.extensions ||', '', 'custom extensions uses stock Marked'],
   ['hook', 'o.hooks.emStrongMask !== Hooks.prototype.emStrongMask', 'false', 'custom emStrongMask uses stock Marked'],
 ];
-const names = guards.map(g => g[3]);
+const narrow = [
+  ['boundaries', "if (isToken(node, 'link') || isToken(node, 'image')) return false;", '', 'a closing tag in a link label restores the outer state'],
+  ['boundaries', "if (isToken(node, 'blockquote')) return true;", '', 'a replaced blockquote can leave earlier inline jobs in the queue'],
+  ['boundaries', 'node.rows.some((row) => row.some(uncertain))', 'false', 'a link or a second tag decides the state a block leaves behind'],
+  ['references', 'if (/<a/i.test(block.raw)) return;', '', 'it can open in one list item and close in another before a late definition'],
+  ['index', 'bracket && chunk[0] ===', 'false && chunk[0] ===', 'with escapes, a blank line in the label or a split marker'],
+  ['boundaries', 'i < 0 || src[i - 1]', 'src[i - 1]', 'with escapes, a blank line in the label or a split marker'],
+  ['boundaries', String.raw`src[i - 1] === '\\' || `, '', 'with escapes, a blank line in the label or a split marker'],
+  ['boundaries', String.raw`[\s>*+\-\d.)]`, String.raw`[\s*+\-\d.)]`, 'in every container that can hold one'],
+  ['boundaries', String.raw`\d{1,9}(?:$|`, String.raw`\d{1,9}(?:`, JSON.stringify('10. b')],
+  ['boundaries', String.raw`\d{1,9}`, String.raw`\d{1,8}`, JSON.stringify('123456789. b')],
+  ['boundaries', String.raw`[*+-](?:\s|$)|`, '', 'text that only starts like a marker ends it'],
+  ['boundaries', "if (src[i] === ']') return false;", "if (src[i] === ']') return true;", 'a link followed by a colon'],
+];
+const names = [...new Set([...guards, ...narrow].map(g => g[3]))];
 const suite = readFileSync(join(root, 'test/review-regressions.test.ts'), 'utf8');
+const next = readFileSync(join(root, 'test/narrow-rules.test.ts'), 'utf8');
 const helperEnd = suite.indexOf('function failOnce(');
 const casesStart = suite.indexOf("describe('finding 4:");
-assert.ok(helperEnd > 0 && casesStart > helperEnd);
-const assertBodies = (suite.slice(0, helperEnd) + suite.slice(casesStart))
-  .replace("import { describe, test } from 'vitest';", '');
+const narrowStart = next.indexOf('function everyPrefix(');
+assert.ok(helperEnd > 0 && casesStart > helperEnd && narrowStart > 0);
+const assertBodies = (suite.slice(0, suite.indexOf('function everyPrefix(')) + suite.slice(casesStart) +
+  '\n' + next.slice(narrowStart)).replace("import { describe, test } from 'vitest';", '');
 assert.ok(!assertBodies.includes("from 'vitest'"));
+guards.push(...narrow);
 const probe = `
 const cases = new Map<string, () => void>();
 function test(name: string, run: () => void) {
@@ -41,10 +62,12 @@ function test(name: string, run: () => void) {
 function describe(name: string, run: () => void) { run(); }
 ${assertBodies}
 assert.equal(import.meta.resolve('marked-incremental'), new URL('./dist/index.js', import.meta.url).href);
-assert.deepStrictEqual([...cases.keys()], ${JSON.stringify(names)});
+const names = ${JSON.stringify(names)};
+for (const key of names) assert.ok(cases.has(key), key);
 const selected = process.argv[2];
 const results = [];
-for (const [name, run] of cases) {
+for (const name of names) {
+  const run = cases.get(name)!;
   if (selected && selected !== name) continue;
   try {
     run();
@@ -74,7 +97,7 @@ function node(cwd, args) {
   return proc.stdout;
 }
 function run(guard) {
-  const cwd = mkdtempSync(join(tmpdir(), 'p6-guard-'));
+  const cwd = mkdtempSync(join(tmpdir(), 'mi-guard-'));
   try {
     for (const path of ['package.json', 'tsconfig.json', 'tsconfig.lib.json', 'tsdown.config.ts', 'src']) {
       cpSync(join(root, path), join(cwd, path), { recursive: true });
@@ -92,7 +115,7 @@ function run(guard) {
 }
 
 const baseline = run();
-assert.deepEqual(baseline.filter(r => r.status !== 'PASS'), [], 'Unmodified finding 4 control failed');
+assert.deepEqual(baseline.filter(r => r.status !== 'PASS'), [], 'Unmodified regression control failed');
 console.log('Unmodified control passed ' + baseline.length + '/' + names.length);
 let detected = 0, errors = 0;
 for (const guard of guards) {

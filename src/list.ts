@@ -1,4 +1,5 @@
 import type { Links, Tokens, TokensList } from 'marked';
+import { localMarkers } from './boundaries.js';
 import { literalLine, literalTail } from './literals.js';
 import { detach, isToken, withLinks } from './snapshot.js';
 
@@ -79,33 +80,50 @@ export function extendList(state: OpenList, chunk: string, links: Links) {
   return { tokens, next };
 }
 
-// A sibling with a confirmed bullet and a letter cannot turn into a
+const sibling = /^ {0,3}(?:[-*+]|\d{1,9}[.)]) +(?:\p{L}|\[|\x60|\*\*[\p{L}\x60])/u;
+
+// A confirmed sibling with a non-rule body cannot turn into a
 // thematic break or be absorbed into the preceding item. Start Marked
 // there, including any trailing whitespace from the original source.
-// Keep tasks and inline HTML together because their parsing can depend
+// Keep tasks and possible HTML anchors together because they can depend
 // on the queue or inline state from earlier items.
 export function resumeList(
   list: Tokens.List,
   src: string,
   lex: (text: string) => TokensList,
+  recovering = false,
 ): TokensList | undefined {
-  if (list.loose || list.items.length < 2 || src.includes('[') || src.includes('<')) return;
+  if (list.items.length < 2 || /\[[ xX]\]/.test(src) || /<a/i.test(src)) return;
   let offset = list.raw.trimEnd().length;
   for (let i = list.items.length - 1; i > 0; i--) {
     const item = list.items[i];
     if (!item) return;
     offset -= item.raw.length;
-    if (!startsItem.test(item.raw)) continue;
+    if (!sibling.test(item.raw)) continue;
     if (offset <= 0 || src[offset - 1] !== '\n' || !src.startsWith(item.raw, offset)) return;
+    if (recovering && (src.indexOf(']:') < offset || !localMarkers(src.slice(offset)))) return;
     const suffix = lex(detach(src.slice(offset)));
+    if (recovering && Object.keys(suffix.links).length) return;
     const fresh = suffix[0];
-    // A blank line can convert every earlier item to a paragraph.
-    if (!isToken(fresh, 'list') || fresh.loose || fresh.ordered !== list.ordered) return;
+    if (!isToken(fresh, 'list') || fresh.ordered !== list.ordered) return;
+    const kept = list.items.slice(0, i);
+    if (list.loose !== fresh.loose) {
+      // A completed blank between siblings still makes the whole list
+      // loose. Match Marked's final pass on the newly lexed items only.
+      if (!list.loose || !kept.some((item) => item.raw.endsWith('\n\n'))) return;
+      fresh.loose = true;
+      for (const next of fresh.items) {
+        next.loose = true;
+        for (const child of next.tokens) {
+          if (child.type === 'text') child.type = 'paragraph';
+        }
+      }
+    }
     suffix[0] = {
       ...fresh,
       start: list.start,
       raw: src.slice(0, offset) + fresh.raw,
-      items: list.items.slice(0, i).concat(fresh.items),
+      items: kept.concat(fresh.items),
     };
     return suffix;
   }

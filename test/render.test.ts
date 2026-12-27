@@ -388,7 +388,7 @@ test('index signatures stay local in open fences with no possible earlier label'
     const header = `${prefix}~~~ts\n`;
     for (const start of [header, header + row]) {
       const { stats } = replay([start, '[x]', ': value\n', row, row]);
-      const delegated = start.includes(']:') || prefix.startsWith('🛤');
+      const delegated = prefix.startsWith('🛤');
       assert.equal(stats.lexCalls, Number(delegated));
       assert.equal(stats.literals, 4);
       replay([start, row, '~~~\n\n[ref]: /last', '\n\nSee [ref]']);

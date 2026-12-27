@@ -8,6 +8,11 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 
 | 模型和定理 | 保证 | 前提 |
 | --- | --- | --- |
+| [Anchor.traversal_correct、final_reset、unchanged、rebind_safe、neutral_prefix、resume_correct、preserves_cut](Incremental/Anchor.lean) | 计算可见行内任务的最终链接状态。链接和图片的标签退出时恢复外部状态。存在锚点和引用的块在字典改变时回退 | 任务顺序与标签状态可信。遇到可能隐藏旧任务的引用块保守处理。块输入稳定，不含 `[` 的行内投影不依赖引用字典 |
+| [LabelEnd.ends_complete、range_safe、detect_new](Incremental/LabelEnd.lean) | 检查最近的方括号和起点所在行的前缀，可以排除不会形成定义的 `]:`，含两次写入之间切开的标记 | 原文按 UTF-16 归一化，切点有效，容器只剥离允许的前缀，保留标签的括号和转义 |
+| [BlockCuts.no_extension、fixed_line、resume_correct](Incremental/BlockCuts.lean) | 空行后看最多 12 个单元，若已不可能接续列表，追加也不会使其成为可接续的起点。ATX 标题或分隔线行已结束且后面已有非空白字符时可以切开 | 按 Marked 的项目符号和缩进规则，顶层块原文和行分类稳定，锚点与引用不跨过该边界 |
+| [MarkerOwnership.claimed_length、all_owned、after_opener、resume_safe、tail_safe、sibling_safe、sibling_links](Incremental/MarkerOwnership.lean) | 嵌套列表中的围栏正文可以覆盖所有 `]:`。若每处标记都有局部起点，则旧标签无法跨过切点。引用恢复时通过双重边界与空字典检查可保留先前条目 | 去缩进后的位置必须来自原文且不重复，围栏正文不产生定义，已排除跨界标题，引用来源符合模型中的 `origin` 假设 |
+| [Siblings.clear_context、rewind_correct、same_mode、retained_loose、promote_correct、resume_correct](Incremental/Siblings.lean) | 逆推兄弟项的起点，拼合时保留原始起始序号、原文和列表松紧状态。旧项之间已确认的空行可使新项的直接文本转为段落 | 兄弟项边界和原文分割稳定，空行的归属不变，已排除任务框与未闭合锚点的影响。中性引用环境，直接子项的转换满足 `PromotionLaw` |
 | [Retry.failed_write、retry_correct、repeated_update、replacement、every_prefix](Incremental/Retry.lean) | 接受原文后解析失败，下一次写入从完整原文恢复。空写入和重复输入也会重试，替换输入丢弃旧缓存 | 异常发生在接收输入后。完整解析是参考函数，普通成功更新以增量拼接正确为前提 |
 | [CodeLabels.step_inv、no_crossing、local_markers、copy_units](Incremental/CodeLabels.lean) | 每个 `]:` 都有块内未转义的左括号时，较早开始的标签不能在这些位置闭合。补一个单元再删除它不改变 UTF-16 序列 | 已确认稳定代码块和未转义起点，调用方排除未闭合的定义标题。字符串复制和堆内存由运行时决定 |
 | [Normalize.every_prefix](Incremental/Normalize.lean) | 逐块处理 CR、LF、CRLF 后的文本等于一次性归一化的结果 | 任意 UTF-16 输入 |
@@ -36,7 +41,7 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 | [Lines.partition、terminal、gap](Incremental/Lines.lean) | 单行块和分隔符的原文完整还原输入，块内容等于对各非空行分别解析。结尾单个 LF 只进入外层原文，两个 LF 形成独立的空白 token | 输入已归一化，块之间恰好由两个 LF 分隔。哪些行可接受、行内如何解析由参数指定 |
 | [Literal.screen_parts、early_reject、markup_correct](Incremental/Literal.lean) | 在按空行拆分前检查 13 个 ASCII 字符，提前拒绝不改变原有纯文本识别结果 | 原识别器接受的原文能由合法片段用两个 LF 拼回，每个片段的字符符合模型上界 |
 | [Checkpoint.no_anchor、neutral_jobs、indented_label](Incremental/Checkpoint.lean) | 原文没有大小写两种 `<a` 前缀时，行内任务从中性链接状态出发，最终仍是中性状态。定义后缩进的 `[` 不能因后续追加变成标题开头 | 打开锚点要求连续的 `<a ` 或 `<A `。每个任务开始时重置原始 HTML 状态。定义标题在缩进后只能以单引号、双引号或左括号起始 |
-| [Boundary.no_separator、stop、optimized_correct](Incremental/Boundary.lean) | 没有连续两个 LF 时跳过扫描，或下一个 token 到达或越过原文末尾时停止扫描，所得切点与扫描所有候选位置一致 | 对同一位置，列表、HTML 等其他约束保持一致。无需假定 token 的原文恰好覆盖输入 |
+| [Boundary.no_separator、stop、optimized_correct](Incremental/Boundary.lean) | 仅考虑空行切点时，没有连续两个 LF 可以跳过空行扫描，或下一个 token 到达或越过原文末尾时停止扫描，所得切点与扫描所有候选位置一致 | 对同一位置，列表、HTML 等其他约束保持一致。无需假定 token 的原文恰好覆盖输入 |
 | [Render.write_correct、every_prefix](Incremental/Render.lean) | 任意一系列表格快照中，每次复用或回退后，HTML 都与逐行重绘一致。只有存在数据行时才输出 `<tbody>` | 同一个表头、渲染环境固定，行标识相同的行产生相同且非空的 HTML |
 | [Render.escape_suffix、code_append](Incremental/Render.lean) | 只转义代码文本新增的后缀，拼接缓存后再处理末尾换行，与整段代码先处理换行再转义的结果一致 | 沿用 Fence 模型，按 UTF-16 单元独立转义。每个单元的输出非空，LF 保持原样，其他单元的输出均不以 LF 结尾 |
 | [Lookback.update、www、reference](Incremental/Lookback.lean) | 更新有限后缀等价于重新取后缀。回看三个单元足以发现新出现的 `www.`，一个单元足以发现新完成的 `]:` | URL 判断对 W 作 ASCII 大小写折叠，原文字段不含该模式。引用判断允许已有定义 |
@@ -87,9 +92,19 @@ npm run test:proofs
 
 The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.lean) checks transitive axiom dependencies of the listed theorems, permitting only `propext`, `Classical.choice` and `Quot.sound`. There are no external proof dependencies.
 
+[Anchor vectors](AnchorVectors.lean) and the [consumer](../test/anchor-model.ts) check 478 prefixes of 108 streams, with link and image label scope, tables, lists, quotes and late definitions. A lazy quote can retain inline jobs absent from the token tree. A possible anchor in a block containing a quote keeps that block live. A changed dictionary forces full recovery when a retained block has both an anchor candidate and a bracket.
+
+[Block cut vectors](BlockCutVectors.lean) and the [consumer](../test/block-cut-model.ts) check 660 prefixes of 330 streams. This includes 116 cuts after lists, 80 after single lines and 134 rejected cuts. The earlier Boundary model concerns blank gaps. A separate decision admits an ATX heading or rule ending in LF only after non-whitespace lookahead.
+
+[Label end vectors](LabelEndVectors.lean) and the [consumer](../test/label-end-model.ts) check 1,960 prefixes of 980 streams across split markers, escaped brackets and container prefixes. Absence of a recent bracket is ambiguous, so an older label is still possible.
+
+[Marker vectors](MarkerVectors.lean) and the [consumer](../test/marker-model.ts) check 660 prefixes of 220 streams with nested fences, repeated bodies, opener-line markers, escaped brackets, multiline labels, late definitions and earlier titles. The proof assumes a faithful mapping of child markers to distinct raw positions. The runtime checks counts and uses only list paths to fenced code.
+
+[Sibling vectors](SiblingVectors.lean) and the [consumer](../test/sibling-model.ts) replay 1,240 prefixes of 620 streams, including 454 successful joins and 152 promotions. A promotion changes text children directly inside fresh items. The nested list in a promoted item can still be tight. The caller establishes an immutable cut and an independent inline context. [Randomized list tests](../test/list-edges.ts) also combine those decisions with recovery, CRLF and late definitions.
+
 [Retry vectors](RetryVectors.lean) and the [consumer](../test/retry-model.ts) exercise recovery after an injected failure. Each API replays 84 streams with 120 injected failures, 96 full retries and 312 successful operations. The stream accepts the input before lexing. A retry rebuilds normalization and ignores stale lexer state even if the normalized delta is empty. The proof assumes correct ordinary incremental transitions. It does not assert that a runtime with a bounded stack can parse arbitrarily nested input.
 
-[Code label vectors](CodeLabelVectors.lean) and the [consumer](../test/code-label-model.ts) test 84 code bodies under LF and CRLF. Thirty qualify for resuming after the code. The reference tracks whether a label from before the code is still active and whether the preceding backslash quotes this unit. Open titles and identification of a stable code block remain outside this model. `copy_units` proves value preservation only. The [heap benchmark](../bench/retained.md) separately checks which substrings remain live in V8.
+[Code label vectors](CodeLabelVectors.lean) and the [consumer](../test/code-label-model.ts) test 84 code bodies under LF and CRLF. The detector skips recovery for 22 bodies. Another 16 resume using local witnesses. The remaining 46 stay in recovery. The reference tracks whether a label from before the code is still active and whether the preceding backslash quotes this unit. Open titles and identification of a stable code block remain outside this model. `copy_units` proves value preservation only. The [heap benchmark](../bench/retained.md) separately checks which substrings remain live in V8.
 
 [Pipe vectors](PipeVectors.lean) check 228 updates of 50 streams after the header, including 208 skipped probes and eight interruptions with Unicode line separators. [Cell vectors](CellVectors.lean) cover 387 prefixes of 39 streams. The [pipe](../test/pipe-model.ts) and [cell](../test/cell-model.ts) tests compare the projected cells, full tokens and links. The TypeScript checks also exercise object identity, eviction and late definitions. The proofs do not derive the interruption rule from Marked or model JavaScript object allocation.
 

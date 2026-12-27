@@ -15,6 +15,11 @@ import './closing-model.ts';
 import './cell-model.ts';
 import './code-label-model.ts';
 import './retry-model.ts';
+import './anchor-model.ts';
+import './block-cut-model.ts';
+import './label-end-model.ts';
+import './marker-model.ts';
+import './sibling-model.ts';
 import { tokenAt } from './tokens.ts';
 
 interface Step {

@@ -1,5 +1,5 @@
 import Lean
-import Incremental.CodeLabels
+import Incremental.LabelEnd
 
 open Lean Incremental.CodeLabels
 
@@ -12,4 +12,5 @@ def main : IO Unit := do
       let raw := bmp ("~~~ts\n" ++ left ++ right ++ "\n~~~")
       IO.println (Json.mkObj [
         ("raw", toJson (raw.map UInt16.toNat)),
+        ("detect", toJson (Incremental.LabelEnd.detect [] raw)),
         ("accept", toJson (check ⟨false, false⟩ raw))]).compress

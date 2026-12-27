@@ -21,3 +21,8 @@ import Incremental.Pipes
 import Incremental.Label
 import Incremental.CodeLabels
 import Incremental.Retry
+import Incremental.Anchor
+import Incremental.MarkerOwnership
+import Incremental.Siblings
+import Incremental.BlockCuts
+import Incremental.LabelEnd
