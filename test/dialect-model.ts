@@ -40,12 +40,14 @@ for (const row of rows) {
     fences++;
   } else {
     assert.equal(input, (replay ? tail : pending) + chunk, row);
-    assert.equal(units, input.length, row);
+    // A rejected cut in an item re-reads the item, but not its marker.
+    if (kind === 'list' && replay) assert.ok(units > 0 && units < input.length, row);
+    else assert.equal(units, input.length, row);
     assert.equal(after.lexCalls - before.lexCalls + after.inlineCalls - before.inlineCalls, 1, row);
     if (replay) discarded++;
   }
 }
-assert.deepStrictEqual([rows.length, discarded, fences], [62, 23, 4]);
+assert.deepStrictEqual([rows.length, discarded, fences], [70, 25, 4]);
 console.log(
-  `Lean / JS / configured Marked agree on ${rows.length} cursor decisions, including ${discarded} withdrawn cursors and ${fences} fence appends.`,
+  `Lean / JS / configured Marked agree on ${rows.length} cursor decisions, including ${discarded} rejected cuts and ${fences} fence appends.`,
 );

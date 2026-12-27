@@ -12,6 +12,7 @@ import {
   canResume,
   definitionRun,
   endsLabel,
+  leavesItem,
   localMarkers,
   preservesCut,
   splitAt,
@@ -31,43 +32,34 @@ import {
 } from './literals.js';
 import { classifyQuote, extendQuote, type OpenQuote } from './quote.js';
 import { labelsClosed, rebind, startsLocally } from './references.js';
-import { appendPrefix, detach, isToken, retain, withLinks } from './snapshot.js';
+import { appendPrefix, detach, isToken, type Prose, retain, withLinks } from './snapshot.js';
 import { BlockLexer, simpleBlocks } from './spans.js';
 import { classifyTable, extendTable, type OpenTable } from './table.js';
 import { inlineReader } from './tag-inline.js';
-import { isTag } from './tags.js';
 import type { IncrementalLexer, LexerStats } from './types.js';
 
 export { createMarkdownExtension, type MarkdownOptions } from './grammar.js';
 export { isPendingTag, isTag, type PendingTag, type TagRules, type TagToken } from './tags.js';
 export type { IncrementalLexer, LexerStats } from './types.js';
 
-const cjkLookbehind = /_|[\uFE00-\uFE0F]/;
-
-// An underscore in a tag name, attribute or literal payload never
-// reaches the CJK flank rules. Check the committed prefix only when
-// resuming from an atomic tag. All later text will be tokenized again.
-function afterLiteral(open: OpenInline) {
-  if (open.head && (!open.head.raw.endsWith(' ') || cjkLookbehind.test(open.head.raw)))
-    return false;
-  if (!open.index) return !!open.literal;
-  const last = open.token.tokens[open.index - 1];
-  if (!last || !isTag(last)) return false;
-  for (let i = 0; i < open.index; i++) {
-    const span = open.token.tokens[i];
-    if (span && !isTag(span) && cjkLookbehind.test(span.raw)) return false;
-  }
-  return true;
-}
-
 type OpenBlock = OpenItemBody | OpenQuote | OpenLiteral | OpenTable | OpenInline | OpenList;
 
-function classify(token: Token, links: Links | undefined, tags: boolean): OpenBlock | undefined {
+function classify(
+  token: Token,
+  links: Links | undefined,
+  grammar: Grammar | undefined,
+): OpenBlock | undefined {
   if (!links && isToken(token, 'blockquote')) return classifyQuote(token);
-  if (isToken(token, 'table')) return classifyTable(token, !!links, tags);
-  if (isToken(token, 'list'))
-    return classifyList(token, !!links) ?? (!links ? classifyItemBody(token) : undefined);
-  return classifyLiteral(token) ?? (!links ? classifyInline(token) : undefined);
+  if (isToken(token, 'table')) return classifyTable(token, !!links, !!grammar?.tags);
+  if (isToken(token, 'list')) {
+    // The end of a plain line has a cheaper path, but gives up at a line feed.
+    const body = !links && token.items.at(-1)?.raw.includes('\n') && classifyItemBody(token);
+    if (body) return body;
+    return (
+      classifyList(token, !!links, grammar?.cjk) ?? (links ? undefined : classifyItemBody(token))
+    );
+  }
+  return classifyLiteral(token) ?? (!links ? classifyInline(token, grammar) : undefined);
 }
 
 /** Create an isolated stream for stock GFM or a declarative grammar. Snapshots share immutable subtrees. */
@@ -75,9 +67,19 @@ export function createIncrementalLexer(settings?: MarkdownOptions): IncrementalL
   return createStream(undefined, settings && compileGrammar(settings));
 }
 
-// A projected child never lexes on the same write as its parent. Include
-// its lexer work in the parent's counters, but count the write only once.
-function createStream(parentStats?: LexerStats, grammar?: Grammar): IncrementalLexer {
+/** What a child stream continues: the body of a quote or of a list item. */
+interface Parent {
+  stats: LexerStats;
+  options: MarkedOptions;
+  item: boolean;
+  text: string;
+  blocks: Token[];
+}
+
+// A projected child never lexes on the same write as its parent, so both can
+// use one tokenizer. Include the child's lexer work in the parent's counters,
+// but count the write only once.
+function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
   let options: MarkedOptions;
   let stats: LexerStats;
   let source: string;
@@ -88,6 +90,9 @@ function createStream(parentStats?: LexerStats, grammar?: Grammar): IncrementalL
   // to tail after newline normalization. Only one block can be open.
   let count: number;
   let tail: string;
+  // Marked's block mode at the cut. An item starts in the other mode, in which
+  // each line of prose is a block of its own, and leaves it at a nested list.
+  let top: boolean;
   let open: OpenBlock | undefined;
   // Candidate exact closer without any following LF. Tail retains
   // the complete source in case the next write reopens the code.
@@ -98,10 +103,10 @@ function createStream(parentStats?: LexerStats, grammar?: Grammar): IncrementalL
   let previousCR: boolean;
   let bracket: boolean;
 
-  function lex(text: string, top = true): TokensList {
+  function lex(text: string): TokensList {
     // All block calls receive a subset of the normalized input. A
     // table interruption can include the whole header and every row.
-    if (!parentStats && text.length === normalizedLength) stats.full++;
+    if (!parent && text.length === normalizedLength) stats.full++;
     stats.lexCalls++;
     stats.lexUnits += text.length;
     const lexer = new BlockLexer(options);
@@ -127,18 +132,19 @@ function createStream(parentStats?: LexerStats, grammar?: Grammar): IncrementalL
   }
 
   function clearCursor(): void {
-    options = grammar ? new Marked(grammar.extension).defaults : getDefaults();
+    options = parent?.options ?? (grammar ? new Marked(grammar.extension).defaults : getDefaults());
     source = tail = '';
     normalizedLength = 0;
     firstBracket = Infinity;
     count = 0;
+    top = !parent?.item;
     open = provisional = links = undefined;
     failed = recovering = previousCR = bracket = false;
   }
 
   function reset(): void {
     clearCursor();
-    stats = parentStats ?? {
+    stats = parent?.stats ?? {
       writes: 0,
       lexCalls: 0,
       lexUnits: 0,
@@ -172,11 +178,20 @@ function createStream(parentStats?: LexerStats, grammar?: Grammar): IncrementalL
     chunk: string,
   ): { tokens: TokensList; next?: OpenBlock } | undefined {
     if (state.kind === 'quote') {
-      const next = extendQuote(state, chunk, () => createStream(stats, grammar));
+      const next = extendQuote(state, chunk, (text, blocks) =>
+        createStream({ stats, options, item: false, text, blocks }, grammar),
+      );
       if (next) return { tokens: withLinks([next.token], snapshot.links), next };
       return;
     }
-    if (state.kind === 'item-body') return extendItemBody(state, chunk, snapshot.links, lex);
+    if (state.kind === 'item-body') {
+      const result = extendItemBody(state, chunk, snapshot.links, (text, blocks) =>
+        createStream({ stats, options, item: true, text, blocks }, grammar),
+      );
+      // The child counts its own writes, but it does not see a gap yet.
+      if (result && !chunk.trim()) stats.literals++;
+      return result;
+    }
     if (state.kind === 'list') {
       const result = extendList(state, chunk, snapshot.links, lexInline);
       if (result && !state.inline) stats.literals++;
@@ -243,7 +258,7 @@ function createStream(parentStats?: LexerStats, grammar?: Grammar): IncrementalL
   }
 
   function apply(chunk: string, retry: boolean): TokensList {
-    if (!parentStats) stats.writes++;
+    if (!parent) stats.writes++;
     // Match Marked's normalization before using offsets. Keep the raw
     // source separately for update() and document-wide recovery.
     source += chunk;
@@ -256,13 +271,14 @@ function createStream(parentStats?: LexerStats, grammar?: Grammar): IncrementalL
       if (index >= 0) firstBracket = normalizedLength + index;
     }
     normalizedLength += chunk.length;
-    recovering ||= defines(chunk);
+    // Definitions belong to the whole document, so only its stream looks for them.
+    recovering ||= !parent && defines(chunk);
     bracket = chunk.endsWith(']');
 
     // Keep one block pass in reserve for the final fallback. Never
     // stack a second speculative pass on a rejected table or list.
     const initialCalls = stats.lexCalls;
-    let closed: Tokens.Paragraph | Tokens.Code | undefined;
+    let closed: Prose | Tokens.Code | undefined;
     let skip = 0;
     if (provisional) {
       const code = provisional;
@@ -277,15 +293,6 @@ function createStream(parentStats?: LexerStats, grammar?: Grammar): IncrementalL
         }
       }
     }
-    // CJK flanking can look behind an underscore or a variation selector.
-    // A word boundary established under the stock rules can be too late.
-    if (
-      grammar?.extension.tokenizer?.emStrong &&
-      (open?.kind === 'inline' || open?.kind === 'list') &&
-      (cjkLookbehind.test(tail) || cjkLookbehind.test(chunk)) &&
-      !(grammar.tags && open.kind === 'inline' && afterLiteral(open))
-    )
-      open = undefined;
     // A reference label can cross a blank line and swallow a fence.
     // Skip recovery for e.g. TypeScript index signatures only if no
     // earlier label can cross the fence and no closer is possible.
@@ -354,7 +361,7 @@ function createStream(parentStats?: LexerStats, grammar?: Grammar): IncrementalL
         (open.kind === 'inline' || open.kind === 'plain') &&
         ((open.kind === 'inline' && open.lines) || chunk.includes('\n'))
       ) {
-        const progress = continueParagraph(open, chunk, lexInline);
+        const progress = continueParagraph(open, chunk, lexInline, grammar);
         if (progress?.kind === 'closed') {
           closed = progress.token;
           skip = progress.skip;
@@ -382,9 +389,9 @@ function createStream(parentStats?: LexerStats, grammar?: Grammar): IncrementalL
       if (list && !list.items[0]?.task) {
         local = resumeList(list, tail, lex);
       } else {
-        local = paragraphs(tail, closed !== undefined);
+        if (top) local = paragraphs(tail, closed !== undefined);
         if (local) stats.paragraphs++;
-        else local = simpleBlocks(tail, lex, lexInline, first);
+        else if (top) local = simpleBlocks(tail, lex, lexInline, first);
         if (!local && list && stats.lexCalls === initialCalls)
           local = resumeNestedTasks(list, tail, lex);
       }
@@ -395,7 +402,7 @@ function createStream(parentStats?: LexerStats, grammar?: Grammar): IncrementalL
     if (!recovering && !closed && !retry) retain(snapshot, count, local);
     snapshot = rebound ?? appendPrefix(snapshot, count, local, closed);
     if (closed) count += 2;
-    const cut = splitAt(local, tail);
+    const cut = findCut(local);
     if (recovering) {
       if (!canResume(local, cut, tail)) {
         if (local[0]?.type === 'def' && local.length > 1) {
@@ -442,14 +449,27 @@ function createStream(parentStats?: LexerStats, grammar?: Grammar): IncrementalL
       recovering = false;
       if (Object.keys(snapshot.links).length) links = snapshot.links;
     }
+    settle(cut);
+    return snapshot;
+  }
+
+  function findCut(local: TokensList) {
+    const cut = splitAt(local, tail);
+    if (top) return cut;
+    const mode = leavesItem(local, cut.index);
+    if (mode === undefined) return { offset: 0, index: 0 };
+    top = mode;
+    return cut;
+  }
+
+  function settle(cut: { offset: number; index: number }): void {
     count += cut.index;
     tail = tail.slice(cut.offset);
     const last = snapshot.at(-1);
     open =
       snapshot.length === count + 1 && last?.raw === tail
-        ? classify(last, links, !!grammar?.tags)
+        ? classify(last, links, grammar)
         : undefined;
-    return snapshot;
   }
 
   function replace(input: string): TokensList {
@@ -491,6 +511,12 @@ function createStream(parentStats?: LexerStats, grammar?: Grammar): IncrementalL
   }
 
   reset();
+  if (parent) {
+    source = tail = parent.text;
+    normalizedLength = tail.length;
+    snapshot = withLinks(parent.blocks, {});
+    settle(findCut(snapshot));
+  }
   return {
     write,
     update,

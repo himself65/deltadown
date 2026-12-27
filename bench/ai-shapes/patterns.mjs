@@ -110,7 +110,10 @@ const ai = {
   'bold label, bullets, no blank lines': (n) =>
     fill(n, (i) => `**${w(i)}:**\n- ${s(i)}\n- ${s(i + 1)}\n`),
   'numbered steps, wrapped text': (n) =>
-    fill(n, (i) => `${i + 1}. **${w(i)}**\n   ${s(i)}\n   ${s(i + 1)}\n`),
+    fill(n, (i) => {
+      const indent = ' '.repeat(`${i + 1}. `.length);
+      return `${i + 1}. **${w(i)}**\n${indent}${s(i)}\n${indent}${s(i + 1)}\n`;
+    }),
   'numbered steps, own paragraphs': (n) =>
     fill(n, (i) => `${i + 1}. **${w(i)}**\n\n   ${s(i)} Use \`${words[i % 12]}()\`.\n\n`),
   'one bullet, very long text': (n) =>

@@ -9,6 +9,13 @@ export function isToken<T extends MarkedToken['type']>(
   return token?.type === type;
 }
 
+/** A block of prose. An item calls it text up to its first nested list, unless the list is loose. */
+export type Prose = Tokens.Paragraph | (Tokens.Text & { tokens: Token[] });
+
+export function isProse(token: Token | undefined): token is Prose {
+  return isToken(token, 'paragraph') || (isToken(token, 'text') && !!token.tokens);
+}
+
 export function withLinks(tokens: Token[], links: Links): TokensList {
   attachLinks(tokens, links);
   return tokens;
@@ -30,7 +37,7 @@ export function appendPrefix(
   previous: TokensList,
   count: number,
   suffix: TokensList,
-  closed?: Tokens.Paragraph | Tokens.Code,
+  closed?: Prose | Tokens.Code,
 ): TokensList {
   if (!count && !closed) return suffix;
   if (!closed && suffix.length === 1 && suffix[0]) {

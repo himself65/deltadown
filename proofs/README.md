@@ -16,8 +16,8 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 | [ProseBreak.raw_correct、replace_last、write_correct](Incremental/ProseBreak.lean) | 证明纯文字后缀复原、仅重算最后的文字 token 和末尾 LF 投影，已完成的硬换行可复用 | 续行以字母开头，只允许普通文字和 ASCII 空格，URL、转义和新标记仍用保留的后缀重新解析 |
 | [DefinitionRun.partition、no_title、first_wins、suffix_links](Incremental/DefinitionRun.lean) | 下一行出现新标签时，保留连续定义的原文与第一条绑定，证明重新组合的字典与完整后缀一致 | 假设 Marked 给出的定义、归一化标签和目标有效，受保护的定义只能因新的标题改变，切分保持后缀解析不变 |
 | [ReadBudget.write_bound、stream_bound](Incremental/ReadBudget.lean) | 每次写入的块解析输入最多为两个规范化前缀长度，整条流按各次前缀长度累加 | 分派最多一次试探和一次最终解析，子解析替代父调用，表头与活跃行不重叠。行内、规则探测及 CPU 成本不在模型内 |
-| [QuoteLines.scan_append、projection、write_correct](Incremental/QuoteLines.lean) | 任意分块剥离显式引用标记与至多一个空格，暂存末尾换行。子流即使重判旧 token，组合结果仍与完整投影一致 | 只接纳逐行从首列开始的单层引用，不含制表符、左方括号、尖括号或 Unicode 行分隔符。假设子流追加等价且没有外部链接上下文 |
-| [ItemBody.restore、visible_delta、strip_indent、short_line、project_append、write_correct、every_prefix、snapshot_fields、fence_correct、suffix_correct](Incremental/ItemBody.lean) | 证明续行缩进投影、尾空白复原、列表与末项快照、未闭合围栏增量以及松散列表末段拼接 | 列表前缀与内容列已确认，空行以外的续行有足够空格。围栏未闭合，或已确认空行两侧独立且末段使用非顶层语法。排除制表符和跨段行内状态 |
+| [QuoteLines.scan_append、projection、write_correct](Incremental/QuoteLines.lean) | 任意分块剥离显式引用标记与至多一个空格，暂存末尾换行。子流即使重判旧 token，组合结果仍与完整投影一致 | 只接纳逐行从首列开始的引用，不含制表符或 Unicode 行分隔符，内层引用由子流读取。假设子流追加等价，可能的链接定义已由外层处理 |
+| [ItemBody.restore、visible_delta、strip_indent、short_line、project_append、write_correct、every_prefix、snapshot_fields、fence_correct、suffix_correct](Incremental/ItemBody.lean) | 证明续行缩进投影、尾空白复原、列表与末项快照、未闭合围栏增量以及松散列表末段拼接 | 列表前缀与内容列已确认，空行以外的续行有足够空格。假设子流读取去缩进后的正文时追加等价，并使用非顶层语法，松散列表再统一转换。排除制表符和跨项行内状态 |
 | [Adjacent.opener_append、different、partition](Incremental/Adjacent.lean) | 证明后继列表的缩进、类别与首个正文字符不因追加改变，两种换行归属给出一致切点 | 前列表始于已确认切点，Marked 已识别两个独立顶层列表，有序与无序不同。引用与 HTML 状态需单独处理 |
 | [Settles.includes_cjk、observe_stable、email_barrier、append_correct](Incremental/Cjk.lean) | 完整字符的见证在追加后保留，切点两侧不同时属于邮箱字符集 | 需要独立的行内片段、稳定的分隔符和可从此处重新解析的后缀。裸网址单独处理 |
 | [Cjk.partition、ascii_barrier、append_correct、advance_correct](Incremental/Cjk.lean) | 证明已闭合行内片段与后续中日韩文字分区及推进，指定字符不能跨接 ASCII 模式 | 只在已确认可独立复用的强调、删除线、代码之后切分。网址路径本身能包含中文，仍由 Marked 判断旧片段稳定性 |
@@ -27,7 +27,7 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 | [Tilde.scan_append、marker_guard、step_exact、write_correct](Incremental/Tilde.lean) | 追加后重现完整扫描结果，保留可能闭合的原始文字 | 受限 ASCII 串在 Marked 中为单个文字段落，遇到可能闭合的波浪线、URL 或其它语法时回退 |
 | [TextHead.advance_source、advance_twice、pending_length、resume_text、replay_source、resume_correct](Incremental/TextHead.lean) | 切点推进不丢原文，合并相邻文字时保留第一个 token 的 escaped 字段 | 词首可以独立重读，前段不受迟到的实体、分隔符、链接或换行影响。具体准入规则在 TypeScript 中对照验证 |
 | [Tag.project_iff、partition、held_prefix、longest、push_exact、closed_stable、finish](Incremental/Tag.lean) | 属性投影与原文重组，暂存闭合符号的最长未完成后缀，仅重读该后缀和增量，完整闭合后首次匹配稳定 | 已知固定开标签、已解析属性和字面闭合符号。独立行、代码范围与跨块语法由调用方负责 |
-| [Dialect.withdraw_iff、discard_cut、replay_independent、resolve_correct](Incremental/Dialect.lean) | 中日韩语法的下划线或变体选择符可撤销行内切点，完整当前块仍能重读 | 假设分块与游标分类正确，接纳的其它续写符合当前语法。未对第三方插件或正则作完整证明 |
+| [Dialect.reject_iff、discard_cut、append_keeps、resume_all、resolve_correct](Incremental/Dialect.lean) | 中日韩语法下，已确认的正文含下划线，或切点分开变体选择符与它前面的标点时，不建立行内切点，完整重读当前块。其余切点不受后续写入影响 | 假设分块与游标分类正确，接纳的续写符合当前语法。已完成的标签和链接视为整体，内部的下划线不计入正文。未对第三方插件或正则作完整证明 |
 | [TagPipes.source_exact、inside_pipe、outside_pipe、scan_mask、restore_exact、cells_correct](Incremental/TagPipes.lean) | 证明标签内的竖线保留，外部竖线保持 GFM 分列与转义行为，解码后还原单元格 | 已知标签区间、单字符占位及还原位置。JS 对标签范围的识别、表格成立条件与多字符占位由测试覆盖 |
 | [TagMask.restore_exact、nested](Incremental/TagMask.lean) | 证明在嵌套行内树中恢复字面标签和所有外层的原文、正文与子节点 | 假定替换标记新鲜、互不跨界，并由 Marked 识别为原子。行内语法、链接目标及标题仍由 JS 处理 |
 | [TagCursor.source_exact、push_exact、every_prefix、open_step、stable_prefix、begin_exact](Incremental/TagCursor.lean) | 证明单行中已确认的标签序列保持稳定，正文只需检查闭合前缀和新输入，下一标签接手时原文可重组 | 已识别稳定的标签与所在段落，未决行内语法不会越过切点。JS 验证 token 引用和词法调用次数 |
@@ -133,9 +133,9 @@ The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.le
 
 [ReadBudget vectors](ReadBudgetVectors.lean) and the [consumer](../test/read-budget-model.ts) compare per-write block calls against normalized prefix lengths, including a rejected list probe that formerly led to a third call. The [separate input checks](../test/write-bound.ts) instrument the installed Marked entry points and give counterexamples to broader inline and runtime claims.
 
-[QuoteLines vectors](QuoteLinesVectors.lean) and the [consumer](../test/quote-lines-model.ts) compare explicit quote projection, terminal newlines, old snapshots, reused paragraphs and list items, HTML and fallback after lazy continuations or ambiguous markers. The first nonempty child delta initializes a separate stream.
+[QuoteLines vectors](QuoteLinesVectors.lean) and the [consumer](../test/quote-lines-model.ts) compare explicit quote projection, terminal newlines, old snapshots, reused paragraphs and list items, HTML and fallback after lazy continuations or ambiguous markers. Nested quotes, brackets and inline HTML stay in the child. The first nonempty child delta initializes a separate stream.
 
-[ItemBody vectors](ItemBodyVectors.lean) and the [consumer](../test/item-body-model.ts) check projected indentation, pending spaces, unchanged earlier items, open fences, non-top-level paragraphs and rejection of short continuations. Stability of the retained child prefix and the stock Marked grammar remain implementation obligations.
+[ItemBody vectors](ItemBodyVectors.lean) and the [consumer](../test/item-body-model.ts) check projected indentation, pending spaces, unchanged earlier items, open fences, non-top-level paragraphs and rejection of short continuations. The child stream starts from the blocks that the outer pass has already read. That adoption, the change between text and paragraph, the mode after a nested list and the stock Marked grammar remain implementation obligations, which the [container tests](../test/containers.test.ts) compare with Marked for every prefix.
 
 [Adjacent vectors](AdjacentVectors.lean) and the [consumer](../test/adjacent-model.ts) compare 552 prefixes, including a change of list type, bare markers, tabs, thematic breaks and a tentative table delimiter that lets a paragraph absorb a list.
 
@@ -155,7 +155,7 @@ The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.le
 
 [Tag vectors](TagVectors.lean) and the [consumer](../test/tag-model.ts) check literal bodies, attribute filtering, closing delimiters split at each position, false alarms restored to visible text and adjacent tags inside an inline job. Outside this model the consumer replays each vector inside inline HTML code as well. Markdown code spans and fenced examples retain their original syntax.
 
-[Dialect vectors](DialectVectors.lean) and the [consumer](../test/dialect-model.ts) check the CJK lookbehind guard, complete replay input and unaffected fence appends under both option settings.
+[Dialect vectors](DialectVectors.lean) and the [consumer](../test/dialect-model.ts) check which cuts the CJK rules reject, complete replay input, cuts kept when a later write brings an underscore or a selector, and unaffected fence appends under both option settings.
 
 [TagPipes vectors](TagPipesVectors.lean) and the [consumer](../test/tag-pipes-model.ts) cover literal row separators, attributes, padding, escape parity and truncation in 27 rows. The caller identifies ranges and selects a fresh marker.
 

@@ -23,6 +23,10 @@ const continuesList = /^(?:\s|[*+-](?:\s|$)|\d{1,9}(?:$|[.)](?:\s|$)))/;
 // "- -" into a thematic break or back into an item of the list above.
 const opensBlock =
   / {0,3}(?:#{1,6}[ \t\n]|\x60{3,}[^\x60\n]*\n|~{3}[^\n]*\n|(?:[*+-]|1[.)]) +[*_]{0,3}[^\s|:*_=-])/y;
+// A line separator turns a heading back into prose. That joins a text token above
+// it, but not a paragraph, so wait there for the end of the line.
+const opensHeading = / {0,3}#{1,6}[ \t\n]/y;
+const completeHeading = / {0,3}#{1,6}(?:[ \t].*)?\n/y;
 // Any other number ends an item too, but continues a paragraph or a table.
 // Marked can still split "a\n2. b\n-" there, until the last line is complete.
 const opensNumber = / {0,3}\d{1,9}[.)] +[^\s]/y;
@@ -140,6 +144,9 @@ export function splitAt(tokens: TokensList, src: string): Boundary {
           : /\s/.test(src.charAt(cursor)))) ||
       (/^(?:paragraph|list|table|heading|hr|code)$/.test(above) &&
         starts(opensBlock, src, cursor)) ||
+      (above === 'text' &&
+        starts(opensBlock, src, cursor) &&
+        (!starts(opensHeading, src, cursor) || starts(completeHeading, src, cursor))) ||
       (list && above === 'list' && starts(opensNumber, src, cursor)) ||
       (above === 'paragraph' && tokens[i + 1]?.type === 'table' && starts(opensTable, src, cursor))
     ) {
@@ -148,6 +155,20 @@ export function splitAt(tokens: TokensList, src: string): Boundary {
     }
   }
   return index ? { offset, index } : initial;
+}
+
+// A line without a marker that continues a quote, possibly in a nested list.
+const lazyLine = /\n(?! {0,3}>)/;
+
+// Whether Marked has left the block mode in which an item starts, at this index. A
+// nested list ends it. So does a list in a quote if a lazy line continues it, which
+// the tokens do not show.
+export function leavesItem(tokens: TokensList, index: number): boolean | undefined {
+  const at = tokens.findIndex(
+    (token) => token.type === 'list' || (token.type === 'blockquote' && lazyLine.test(token.raw)),
+  );
+  if (at < 0 || at >= index) return false;
+  return tokens[at]?.type === 'list' || undefined;
 }
 
 // An edit must preserve both the settled text and the evidence that

@@ -1,5 +1,5 @@
 import type { Token, Tokens } from 'marked';
-import { detach } from './snapshot.js';
+import { detach, type Prose } from './snapshot.js';
 
 // No escapes, title, competing punctuation or nested emphasis. The
 // only allowed nesting is a link around an image with a literal label.
@@ -37,9 +37,9 @@ function readLink(text: string, start: number): Tokens.Link | Tokens.Image | und
 }
 
 type Cursor = { offset: number; count: number };
-const cursors = new WeakMap<Tokens.Paragraph, Cursor>();
+const cursors = new WeakMap<Prose, Cursor>();
 
-export function hasLinkCursor(token: Tokens.Paragraph): boolean {
+export function hasLinkCursor(token: Prose): boolean {
   return cursors.has(token);
 }
 

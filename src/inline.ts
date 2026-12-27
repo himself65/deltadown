@@ -1,13 +1,14 @@
 import type { Token, Tokens } from 'marked';
+import type { Grammar } from './grammar.js';
 import { hasLinkCursor } from './link-run.js';
 import { literalTail, type OpenLiteral } from './literals.js';
-import { isToken } from './snapshot.js';
+import { isProse, isToken, type Prose } from './snapshot.js';
 import { plainSpans, simpleSpans } from './spans.js';
-import { isPendingTag, isTag, type TagToken } from './tags.js';
+import { isOpenTag, isPendingTag, isTag, type TagToken } from './tags.js';
 
 export interface OpenInline {
   kind: 'inline';
-  token: Tokens.Paragraph;
+  token: Prose;
   /** First unsettled token, paired with the source still needed for it. */
   index: number;
   pending: string;
@@ -17,6 +18,8 @@ export interface OpenInline {
   lines?: boolean;
   /** Last three literal units for detecting a split bare URL. */
   proseTail?: string;
+  /** Emphasis follows the CJK rules, which let more underscores open a span. */
+  cjk?: boolean;
   /** An open literal at the very end, possibly followed by part of its closer. */
   literal?: { tag: TagToken; held: string };
 }
@@ -34,8 +37,11 @@ const live =
   /(?<=[\p{L}\p{N}])(?<![\u{10000}-\u{10ffff}])_+|(?:\*+|_+|~+)(?=\s)|\\(?=[\p{L}\p{N} ])|<(?= )|\[(?:[^[\]\\\x60*_~<]|(?<=[\p{L}\p{N}])(?<![\u{10000}-\u{10ffff}])_)*\](?=[^([])|([\\\x60[*_~<])/gu;
 
 /** Position of the first character that could still open a span, or the length. */
-function firstOpener(raw: string): number {
+function firstOpener(raw: string, cjk?: boolean): number {
   if (!opener.test(raw)) return raw.length;
+  // After a CJK letter an underscore can open a span before punctuation.
+  const underscore = cjk ? raw.indexOf('_') : -1;
+  if (underscore >= 0) raw = raw.slice(0, underscore);
   live.lastIndex = 0;
   for (let hit = live.exec(raw); hit; hit = live.exec(raw)) if (hit[1]) return hit.index;
   return raw.length;
@@ -43,8 +49,9 @@ function firstOpener(raw: string): number {
 
 // No URL, address or hard break crosses the start of a word. Marked also
 // looks at the character before a delimiter run: white space there is the same
-// as the start of its input, but full-width punctuation is not.
-const word = /^(?:[ \n]\S|[，。、：；！？（）《》“”][^\s\\\x60[*_~<])/;
+// as the start of its input, but full-width punctuation is not. The CJK rules
+// look past a variation selector as well.
+const word = /^(?:[ \n]\S|[，。、：；！？（）《》“”](?![\ufe00-\ufe0f])[^\s\\\x60[*_~<])/;
 
 /** Last word start in this text without a possible opener before it, or 0. */
 function lastWord(raw: string, limit: number): number {
@@ -130,10 +137,11 @@ const settles =
 // avoids merging with an earlier text token. A bare URL or an address ends
 // at white space only.
 function advance(
-  token: Tokens.Paragraph,
+  token: Prose,
   index: number,
   pending: string,
   head?: Tokens.Text,
+  cjk?: boolean,
 ): OpenInline | undefined {
   const { tokens } = token;
   let offset = 0;
@@ -145,7 +153,7 @@ function advance(
     if (!span) break;
     if (isToken(span, 'text')) {
       const raw = known ? span.raw.slice(known) : span.raw;
-      const limit = firstOpener(raw);
+      const limit = firstOpener(raw, cjk);
       const at = span.text === span.raw ? lastWord(raw, limit) : 0;
       if (at) {
         const text = span.raw.slice(0, known + at);
@@ -171,6 +179,7 @@ function advance(
             index,
             pending: pending.slice(cut),
             head,
+            cjk,
             literal: { tag: span, held: '' },
           };
         }
@@ -197,7 +206,7 @@ function advance(
     }
   }
   if (!index && !head) return;
-  return { kind: 'inline', token, index, pending: pending.slice(cut), head };
+  return { kind: 'inline', token, index, pending: pending.slice(cut), head, cjk };
 }
 
 // Marked joins adjacent text, so a settled start and the text after it are one
@@ -219,6 +228,10 @@ const partial = '(?:\\*{0,2}|_{0,2}|\\x60{0,2})$';
 const unsafeLine = new RegExp(`[\\r<\\u2028\\u2029]|\\n(?! *(?:${textLine}|${partial}))`, 'u');
 const partialLine = new RegExp(`^\\n *${partial}`);
 
+// In a text token each line starts like a block. A bare bullet and the name of an
+// HTML block count at the very end already, and an indented line joins as code.
+const startsBlock = /\n(?: {4}| *\*$| *<\/?[a-z][a-z0-9-]*$)/i;
+
 function lastLine(text: string): string {
   const lf = text.lastIndexOf('\n');
   return lf < 0 ? '' : text.slice(lf);
@@ -234,14 +247,14 @@ function pendingBreak(text: string): boolean {
 // open: a Setext underline or a table row always returns to Marked.
 function settleLines(state: OpenInline): OpenInline {
   if (state.proseTail !== undefined) return state;
-  const next = advance(state.token, state.index, state.pending, state.head);
+  const next = advance(state.token, state.index, state.pending, state.head, state.cjk);
   if (!next || next.pending.length === state.pending.length) return state;
   const proseTail = literalTail('', next.pending.replaceAll('\n', ' '));
   return { ...next, lines: true, proseTail };
 }
 
-export function classifyInline(token: Token): OpenInline | undefined {
-  if (!isToken(token, 'paragraph')) return;
+export function classifyInline(token: Token, grammar?: Grammar): OpenInline | undefined {
+  if (!isProse(token)) return;
   const lines = token.raw.includes('\n');
   const first = token.tokens[0];
   if (!startsText.test(token.raw) && !(first && isTag(first))) return;
@@ -249,7 +262,7 @@ export function classifyInline(token: Token): OpenInline | undefined {
   if (hasLinkCursor(token)) return;
   if (lines) {
     if (
-      unsafeLine.test(token.text) ||
+      unsafeLine.test(grammar?.tags ? grammar.tags.maskNames(token.text) : token.text) ||
       pendingBreak(token.text) ||
       (token.raw !== token.text && token.raw !== `${token.text}\n`)
     )
@@ -262,18 +275,23 @@ export function classifyInline(token: Token): OpenInline | undefined {
       index: 0,
       pending: token.text,
       proseTail,
+      cjk: grammar?.cjk,
     });
   }
   if (token.raw.includes('\r')) return;
-  return advance(token, 0, token.raw);
+  return advance(token, 0, token.raw, undefined, grammar?.cjk);
 }
 
 // List grammar has already selected a single text job. A completed
 // leading link or code span also establishes a stable item opener.
-export function classifyItemInline(text: string, tokens: Token[]): OpenInline | undefined {
+export function classifyItemInline(
+  text: string,
+  tokens: Token[],
+  cjk?: boolean,
+): OpenInline | undefined {
   if (/[\r\n\u2028\u2029]/.test(text)) return;
   if (!startsText.test(text)) return;
-  return advance({ type: 'paragraph', raw: text, text, tokens }, 0, text);
+  return advance({ type: 'paragraph', raw: text, text, tokens }, 0, text, undefined, cjk);
 }
 
 // The scanner has already accepted the opener. While the body
@@ -300,8 +318,22 @@ function appendTag(
   const tokens = state.token.tokens.slice();
   tokens[tokens.length - 1] = tag;
   const token = { ...state.token, raw, text: raw, tokens };
-  if (done) return { kind: 'inline', token, index: tokens.length, pending: '' };
+  if (done) return { kind: 'inline', token, index: tokens.length, pending: '', cjk: state.cjk };
   return { ...state, token, pending: state.pending + chunk, literal: { tag, held } };
+}
+
+// Marked checks the character before an opening delimiter run for
+// CommonMark rules 9–10, even after an HTML atom reset prevChar. A
+// neutral closing tag supplies the same masked punctuation without
+// bringing the settled literal (or its possibly long body) back.
+function afterTag(
+  { token, index, head }: OpenInline,
+  pending: string,
+  lexInline: (source: string) => Token[],
+): Token[] | undefined {
+  const before = token.tokens[index - 1];
+  if (head || !before || !isTag(before) || !/^[*_~]/.test(pending)) return;
+  return lexInline(`</b>${pending}`).slice(1);
 }
 
 export function extendInline(
@@ -315,19 +347,17 @@ export function extendInline(
     if (next) return next;
   }
   const pending = state.pending + chunk;
-  // Marked checks the character before an opening delimiter run for
-  // CommonMark rules 9–10, even after an HTML atom reset prevChar. A
-  // neutral closing tag supplies the same masked punctuation without
-  // bringing the settled literal (or its possibly long body) back.
-  const before = state.token.tokens[state.index - 1];
-  const tail =
-    !state.head && before && isTag(before) && /^[*_~]/.test(pending)
-      ? lexInline(`</b>${pending}`).slice(1)
-      : (simpleSpans(pending) ?? lexInline(pending));
+  const tail = afterTag(state, pending, lexInline) ?? simpleSpans(pending) ?? lexInline(pending);
   const raw = state.token.raw + chunk;
   const tokens = resume(state, tail);
   if (!tokens) return;
-  return advance({ ...state.token, raw, text: raw, tokens }, state.index, pending, state.head);
+  return advance(
+    { ...state.token, raw, text: raw, tokens },
+    state.index,
+    pending,
+    state.head,
+    state.cjk,
+  );
 }
 
 // This suffix has only literal text and letter-led newlines. A hard
@@ -366,7 +396,8 @@ export function continueParagraph(
   state: OpenInline | Extract<OpenLiteral, { kind: 'plain' }>,
   chunk: string,
   lexInline: (source: string) => Token[],
-): OpenInline | { kind: 'closed'; token: Tokens.Paragraph; skip: number } | undefined {
+  grammar?: Grammar,
+): OpenInline | { kind: 'closed'; token: Prose; skip: number } | undefined {
   const old = state.token;
   const held = old.raw.length !== old.text.length;
   const input = held ? `\n${chunk}` : chunk;
@@ -377,19 +408,26 @@ export function continueParagraph(
   const delta = close ? input.slice(0, lf) : afterLF ? input.slice(0, -1) : input;
   const line = lastLine(old.text);
   const started = partialLine.test(line) ? line : '';
+  const before = state.kind === 'inline' ? state.pending : old.text;
+  const pending = before + delta;
+  const mask = (text: string) => grammar?.tags?.maskNames(text) ?? text;
   // A line of spaces ends the paragraph once its own line feed arrives.
   if (
     /\n *\n/.test(started + (close ? `${delta}\n` : input)) ||
-    unsafeLine.test(started + delta) ||
+    unsafeLine.test(mask(started + delta)) ||
+    (old.type === 'text' && startsBlock.test(line + delta)) ||
     pendingBreak(old.text + delta) ||
-    (state.kind === 'inline' && !state.lines && unsafeLine.test(old.text))
+    (state.kind === 'inline' && !state.lines && unsafeLine.test(mask(old.text))) ||
+    // A name can also be split in the middle of a line, and a line feed
+    // completes it.
+    mask(close || afterLF ? `${pending}\n` : pending).includes('<')
   )
     return;
 
-  if (close && !held && !delta) return { kind: 'closed', token: old, skip: lf + 2 };
+  // A blank line ends an unfinished tag, which then is ordinary text.
+  if (close && !held && !delta)
+    return isOpenTag(old.tokens.at(-1)) ? undefined : { kind: 'closed', token: old, skip: lf + 2 };
   const index = state.kind === 'inline' ? state.index : 0;
-  const before = state.kind === 'inline' ? state.pending : old.text;
-  const pending = before + delta;
   const text = old.text + delta;
   const raw = afterLF ? `${text}\n` : text;
   let tokens = old.tokens;
@@ -407,12 +445,27 @@ export function continueParagraph(
     const simple = pending.includes('\n')
       ? !pending.includes('  \n') && plainSpans(pending)
       : simpleSpans(pending);
-    const suffix = simple || lexInline(pending);
+    const suffix =
+      (state.kind === 'inline' && afterTag(state, pending, lexInline)) ||
+      simple ||
+      lexInline(pending);
     const joined = state.kind === 'inline' ? resume(state, suffix) : suffix;
     if (!joined) return;
     tokens = joined;
   }
   const token = !delta && held === afterLF ? old : { ...old, raw, text, tokens };
-  if (close) return { kind: 'closed', token, skip: lf + 2 - Number(held) };
-  return settleLines({ kind: 'inline', lines: true, token, index, pending, head, proseTail });
+  if (close)
+    return isOpenTag(tokens.at(-1))
+      ? undefined
+      : { kind: 'closed', token, skip: lf + 2 - Number(held) };
+  return settleLines({
+    kind: 'inline',
+    lines: true,
+    token,
+    index,
+    pending,
+    head,
+    proseTail,
+    cjk: grammar?.cjk,
+  });
 }
