@@ -41,15 +41,15 @@ const tokens = stream.write('察**记录');
 
 | 完整 HTML 输出 | 相对[P1](https://github.com/himself65/marked-incremental/tree/bc84fdff0a9c0bed57b880753447e4c622f13448) | 相对原版 Marked |
 | --- | ---: | ---: |
-| 500 行表格 | 1.04× | 21.93× |
-| 多语言密集富文本 | 0.96× | 10.65× |
-| 长嵌套列表 | 1.21× | 13.71× |
-| 长代码块 | 1.06× | 2.96× |
-| 混合 GFM | 1.43× | 12.05× |
-| 长纯文本 | 1.02× | 13.72× |
-| 含嵌套列表的短回复 | 1.07× | 3.64× |
+| 500 行表格 | 1.03× | 22.59× |
+| 多语言密集富文本 | 1.03× | 12.26× |
+| 长嵌套列表 | 0.83× | 9.84× |
+| 长代码块 | 1.08× | 4.33× |
+| 混合 GFM | 1.44× | 13.43× |
+| 长纯文本 | 1.00× | 16.08× |
+| 含嵌套列表的短回复 | 1.28× | 3.22× |
 
-混合 GFM 每次输出完整 token，相对 P1 为 1.89×，相对固定版本的 VectoJS main 为 1.94×。六个进程复测时，相对 VectoJS 的配对中位数范围为 1.74–2.19×。相对 P4 的两组隔离测试分别为 0.85× 和 1.06×，没有稳定领先。[逐项比较与回退](results/phase.md)列出了未领先的场景。详见[分块、代码围栏和隔离实验](BENCHMARK.md#mixed-markdown)及[同等输出对照](results/cross-project.md)。 [公开 README 实测](results/readmes.md)单独报告了 10 份包文档和 12 个语言版本。
+混合 GFM 每次输出完整 token，相对 P1 为 1.85×，相对固定版本的 VectoJS main 为 2.11×。六个进程复测时，相对 VectoJS 的配对中位数范围为 1.96–2.27×。相对 P5 的两组隔离测试分别为 1.14× 和 1.02×。[逐项比较与回退](results/phase.md)列出了未领先的场景。详见[分块、代码围栏和隔离实验](BENCHMARK.md#mixed-markdown)及[同等输出对照](results/cross-project.md)。 [额外的 19 份 README](results/unseen.md) 按三种分块回放，整条流用时在 48/57 组可比测试中领先 VectoJS。`yaml` 和 `csstype` 三种分块均落后。[保留内存和引用恢复](results/retained.md)单独测量。
 
 ## 正确性和边界
 

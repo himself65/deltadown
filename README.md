@@ -84,15 +84,15 @@ A long, growing table is a good fit. A late reference can change earlier paragra
 
 | Full HTML output | vs [P1](https://github.com/himself65/marked-incremental/tree/bc84fdff0a9c0bed57b880753447e4c622f13448) | vs stock Marked |
 | --- | ---: | ---: |
-| 500-row table | 1.04× | 21.93× |
-| Dense multilingual markup | 0.96× | 10.65× |
-| Long nested list | 1.21× | 13.71× |
-| Long code fence | 1.06× | 2.96× |
-| Mixed GFM | 1.43× | 12.05× |
-| Long plain text | 1.02× | 13.72× |
-| Short reply with nested lists | 1.07× | 3.64× |
+| 500-row table | 1.03× | 22.59× |
+| Dense multilingual markup | 1.03× | 12.26× |
+| Long nested list | 0.83× | 9.84× |
+| Long code fence | 1.08× | 4.33× |
+| Mixed GFM | 1.44× | 13.43× |
+| Long plain text | 1.00× | 16.08× |
+| Short reply with nested lists | 1.28× | 3.22× |
 
-On mixed GFM, full token snapshots measured 1.89× vs P1 and 1.94× vs the pinned VectoJS main. Paired medians across six processes ranged from 1.74–2.19× vs VectoJS. The two isolated comparisons with P4 disagreed on this input (0.85× and 1.06×). [See per-input comparisons and regressions](results/phase.md). See [chunk sizes, fences and isolated processes](BENCHMARK.md#mixed-markdown) and [full-source controls](results/cross-project.md). [Real README measurements](results/readmes.md) separate ten package documents from twelve variants of one README.
+On mixed GFM, full token snapshots measured 1.85× vs P1 and 2.11× vs the pinned VectoJS main. Paired medians across six processes ranged from 1.96–2.27× vs VectoJS. The two isolated comparisons with P5 on this input measured 1.14× and 1.02×. [See per-input comparisons and regressions](results/phase.md). See [chunk sizes, fences and isolated processes](BENCHMARK.md#mixed-markdown) and [full-source controls](results/cross-project.md). On [19 additional package READMEs](results/unseen.md) at three chunk sizes, this build had lower elapsed medians than VectoJS on 48/57 eligible schedules. It was slower on every split of `yaml` and `csstype`. [Retained heap and recovery work](results/retained.md) are measured separately.
 
 ## Development
 

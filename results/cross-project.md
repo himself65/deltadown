@@ -10,55 +10,55 @@ Native Flowdown and the local composition with Marked use different parsing and 
 
 | Output | Control | Exact prefixes | Eligible documents | Wins | Minimum |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Tokens | Duya, stock GFM | 1267/1267 | 15/15 | 15/15 | 1.675× |
-| Tokens | Svelte windowing | 704/1267 | 7/15 | 7/7 | 7.935× |
+| Tokens | Duya, stock GFM | 1267/1267 | 15/15 | 15/15 | 1.246× |
+| Tokens | Svelte windowing | 704/1267 | 7/15 | 7/7 | 8.893× |
 | Tokens | OpenTUI snapshot | 0/1267 | 0/15 | — | — |
-| HTML | HaarNess, shared cache | 1267/1267 | 15/15 | 15/15 | 2.101× |
-| HTML | HaarNess, empty cache | 1267/1267 | 15/15 | 15/15 | 2.162× |
-| HTML | Keryx | 1174/1267 | 13/15 | 13/13 | 1.520× |
-| HTML | Lovia | 1267/1267 | 15/15 | 15/15 | 2.088× |
-| HTML | Svelte windowing + Marked | 1267/1267 | 15/15 | 15/15 | 1.256× |
-| HTML | Flowdown engine | 478/1267 | 1/15 | 1/1 | 3.832× |
-| HTML | Flowdown blocks + Marked | 1267/1267 | 15/15 | 15/15 | 1.472× |
+| HTML | HaarNess, shared cache | 1267/1267 | 15/15 | 15/15 | 2.019× |
+| HTML | HaarNess, empty cache | 1267/1267 | 15/15 | 15/15 | 2.100× |
+| HTML | Keryx | 1174/1267 | 13/15 | 13/13 | 1.114× |
+| HTML | Lovia | 1267/1267 | 15/15 | 15/15 | 1.339× |
+| HTML | Svelte windowing + Marked | 1267/1267 | 15/15 | 15/15 | 1.162× |
+| HTML | Flowdown engine | 478/1267 | 1/15 | 1/1 | 3.770× |
+| HTML | Flowdown blocks + Marked | 1267/1267 | 15/15 | 15/15 | 1.464× |
 
 ## Tokens
 
 | Document | Duya, stock GFM | Svelte windowing | OpenTUI snapshot |
 | --- | ---: | ---: | ---: |
-| mixed-gfm | 3.165× | — | — |
-| table-500 | 57.465× | 66.098× | — |
-| table-random-200 | 45.967× | — | — |
-| plain-long | 25.237× | 23.909× | — |
-| rich-long | 46.100× | 45.161× | — |
-| fence-long | 7.670× | — | — |
-| late-defs | 2.297× | — | — |
-| short-paragraphs | 5.060× | — | — |
-| cue-review | 18.549× | 19.459× | — |
-| last-bus | 2.693× | — | — |
-| transfer-guide | 1.675× | — | — |
-| departure-board | 50.062× | 54.767× | — |
-| dispatch-log | 6.343× | — | — |
-| display-preview | 6.168× | 7.935× | — |
-| inspections | 20.530× | 20.885× | — |
+| mixed-gfm | 4.170× | — | — |
+| table-500 | 67.180× | 70.100× | — |
+| table-random-200 | 60.192× | — | — |
+| plain-long | 26.765× | 24.009× | — |
+| rich-long | 48.315× | 45.904× | — |
+| fence-long | 7.720× | — | — |
+| late-defs | 2.366× | — | — |
+| short-paragraphs | 5.115× | — | — |
+| cue-review | 20.459× | 10.684× | — |
+| last-bus | 2.851× | — | — |
+| transfer-guide | 1.721× | — | — |
+| departure-board | 51.401× | 47.849× | — |
+| dispatch-log | 6.187× | — | — |
+| display-preview | 1.246× | 8.893× | — |
+| inspections | 11.347× | 20.612× | — |
 
 ## HTML
 
 | Document | HaarNess, shared cache | HaarNess, empty cache | Keryx | Lovia | Svelte windowing + Marked | Flowdown engine | Flowdown blocks + Marked |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| mixed-gfm | 2.101× | 2.257× | 1.928× | 2.502× | 2.999× | — | 2.082× |
-| table-500 | 26.082× | 28.871× | 22.234× | 25.545× | 23.290× | — | 23.034× |
-| table-random-200 | 24.795× | 22.728× | 21.620× | 22.864× | 20.133× | — | 22.323× |
-| plain-long | 15.719× | 16.516× | 17.489× | 19.879× | 17.595× | — | 16.233× |
-| rich-long | 21.274× | 26.064× | 25.500× | 25.165× | 24.748× | — | 23.384× |
-| fence-long | 2.852× | 5.350× | 4.679× | 5.759× | 4.854× | 3.832× | 4.688× |
-| late-defs | 2.111× | 2.275× | — | 2.088× | 1.635× | — | 1.472× |
-| short-paragraphs | 2.189× | 2.162× | 1.520× | 2.497× | 2.633× | — | 1.808× |
-| cue-review | 12.018× | 13.629× | 11.978× | 15.074× | 14.238× | — | 13.159× |
-| last-bus | 2.107× | 2.626× | 1.790× | 2.890× | 1.881× | — | 2.028× |
-| transfer-guide | 6.232× | 6.054× | — | 5.064× | 1.256× | — | 5.370× |
-| departure-board | 22.072× | 24.630× | 17.905× | 21.010× | 15.572× | — | 18.334× |
-| dispatch-log | 2.847× | 2.647× | 2.028× | 2.931× | 2.693× | — | 2.046× |
-| display-preview | 3.316× | 3.947× | 2.891× | 3.585× | 5.707× | — | 2.732× |
-| inspections | 14.057× | 18.195× | 13.603× | 22.415× | 18.390× | — | 14.745× |
+| mixed-gfm | 2.086× | 2.263× | 1.790× | 2.329× | 3.174× | — | 1.990× |
+| table-500 | 26.371× | 26.722× | 22.769× | 27.627× | 21.176× | — | 22.828× |
+| table-random-200 | 23.514× | 24.199× | 21.430× | 24.606× | 20.231× | — | 21.299× |
+| plain-long | 17.697× | 18.135× | 16.530× | 19.989× | 16.769× | — | 14.853× |
+| rich-long | 22.054× | 26.556× | 24.504× | 25.641× | 24.197× | — | 24.561× |
+| fence-long | 2.804× | 5.190× | 4.736× | 5.738× | 4.818× | 3.770× | 4.601× |
+| late-defs | 2.019× | 2.216× | — | 2.134× | 1.630× | — | 1.464× |
+| short-paragraphs | 2.091× | 2.100× | 1.580× | 1.339× | 1.337× | — | 1.787× |
+| cue-review | 11.934× | 14.098× | 13.647× | 9.356× | 9.457× | — | 13.393× |
+| last-bus | 2.266× | 2.763× | 2.114× | 3.027× | 1.823× | — | 2.011× |
+| transfer-guide | 6.001× | 6.461× | — | 4.842× | 1.162× | — | 5.592× |
+| departure-board | 25.310× | 26.024× | 20.285× | 14.324× | 20.148× | — | 22.193× |
+| dispatch-log | 3.471× | 3.581× | 1.878× | 2.876× | 2.634× | — | 1.982× |
+| display-preview | 4.285× | 5.263× | 1.114× | 3.490× | 6.840× | — | 2.562× |
+| inspections | 16.942× | 18.347× | 9.353× | 15.714× | 15.548× | — | 14.988× |
 
 Raw samples and mismatch counts are in [field.json](field.json), [extra.json](extra.json) [flowdown.json](flowdown.json) and [projection.json](projection.json). Rebuild with `npm run bench:snapshots`. Recheck existing samples with `npm run bench:cross` after building the library.
