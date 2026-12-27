@@ -1,0 +1,58 @@
+{
+  "react": {
+    "deltadown": {
+      "minified": 107616,
+      "gzip": 34952
+    },
+    "streamdown": {
+      "minified": 613784,
+      "gzip": 183396
+    },
+    "streamdown-plain": {
+      "minified": 434244,
+      "gzip": 135097
+    },
+    "react-markdown": {
+      "minified": 164368,
+      "gzip": 48175
+    },
+    "markdown-to-jsx": {
+      "minified": 74172,
+      "gzip": 28878
+    }
+  },
+  "parsers": {
+    "deltadown": {
+      "minified": 100938,
+      "gzip": 32398
+    },
+    "marked": {
+      "minified": 46766,
+      "gzip": 13801
+    },
+    "markdown-it": {
+      "minified": 102186,
+      "gzip": 40708
+    },
+    "remark": {
+      "minified": 81502,
+      "gzip": 21893
+    },
+    "stream-markdown-parser": {
+      "minified": 462355,
+      "gzip": 150235
+    },
+    "@incremark/core": {
+      "minified": 79612,
+      "gzip": 22729
+    },
+    "@lezer/markdown": {
+      "minified": 60833,
+      "gzip": 19909
+    },
+    "streaming-markdown": {
+      "minified": 10186,
+      "gzip": 2775
+    }
+  }
+}
