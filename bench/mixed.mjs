@@ -23,18 +23,18 @@ function median(values) {
   return (sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.floor(sorted.length / 2)]) / 2;
 }
 
-function chunksOf(size, state) {
+function chunksOf(size, state, text = source) {
   const chunks = [];
-  for (let i = 0; i < source.length;) {
+  for (let i = 0; i < text.length;) {
     state = (Math.imul(1664525, state) + 1013904223) >>> 0;
     const n = size / 2 + Math.floor((state / 2 ** 32) * (size + 1));
-    chunks.push(source.slice(i, i + n));
+    chunks.push(text.slice(i, i + n));
     i += n;
   }
   return chunks;
 }
 
-function verify(chunks) {
+function verify(chunks, text = source) {
   const streams = names.map((name) => arms[name]());
   let prefix = '';
   for (const chunk of chunks) {
@@ -43,11 +43,11 @@ function verify(chunks) {
     streams.forEach((stream, i) =>
       assert.deepStrictEqual(stream.write(chunk), reference, names[i] + ' at ' + prefix.length));
   }
-  assert.equal(prefix, source);
+  assert.equal(prefix, text);
 }
 
-function warm(chunks) {
-  verify(chunks);
+function warm(chunks, text = source) {
+  verify(chunks, text);
   const batch = chunks.length > 100 ? 2 : 4;
   const times = Object.fromEntries(names.map((k) => [k, []]));
   // Two warm-up rotations and four timed rotations with reversed order.
@@ -100,3 +100,17 @@ writeFileSync('results/mixed.json', JSON.stringify({ info, groups, summary, sink
 for (const k of ['rotation', 'original', ...sizes]) {
   console.log(k, names.slice(1).map((n) => n + '=' + summary[k][n].paired.toFixed(3)).join(' '));
 }
+
+// Separate stress cases. Run last so these cannot warm up the original benchmark.
+const text = 'reading a little further along the footpath '.repeat(96).trimEnd();
+const tails = {};
+for (const [label, input] of [
+  ['heading', '## ' + text + ' ###'],
+  ['unfinished', 'Text **' + text + '**'],
+]) {
+  const rows = Array.from({length: processes}, (_, i) => warm(chunksOf(32, seed + 31 * i, input), input));
+  const summary = summarize(rows);
+  tails[label] = { units: input.length, rows, summary };
+  console.log(label, 'vs VectoJS main', summary['vecto-main'].paired.toFixed(3));
+}
+writeFileSync('results/tails.json', JSON.stringify({ info, tails }, null, 2) + '\n');

@@ -80,4 +80,20 @@ theorem reference (old chunk : List UInt16) :
     obtain ⟨r,rfl⟩ := head?_eq_some_iff.mp hr
     exact ⟨[93],[58],by decide,by decide,rfl,⟨l,rfl⟩,⟨r,rfl⟩⟩
 
+/-- An absent closer cannot arise, even across the join, if its final
+unit never appears in the new chunk. The input starts after the opener.
+This concerns raw substrings only, independent of delimiter flanking. -/
+theorem unclosed {closer body chunk : List α} {last : α}
+    (ends : closer.getLast? = some last) (absent : ¬ closer <:+: body)
+    (literal : last ∉ chunk) : ¬ closer <:+: (body ++ chunk) := by
+  intro found
+  rcases infix_append_iff_ne_nil.mp found with old | new | ⟨a,b,_,hb,rfl,_,right⟩
+  · exact absent old
+  · exact literal (new.subset (mem_of_getLast? ends))
+  · have tail : b.getLast? = some last := by
+      rw [getLast?_append, getLast?_eq_some_getLast hb] at ends
+      rw [getLast?_eq_some_getLast hb]
+      exact ends
+    exact literal (right.subset (mem_of_getLast? tail))
+
 end Incremental.Lookback

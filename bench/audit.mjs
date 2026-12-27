@@ -61,13 +61,17 @@ for (const { id, chunks } of cases()) {
       lexUnits: 0,
     });
     let last;
+    let fullCalls = 0;
     for (const [i, chunk] of chunks.entries()) {
       let sawFull = false,
         value;
       // This instrument is active only in the audit process.
       Lexer.prototype.lex = function (text) {
         row.lexUnits += text.length;
-        sawFull ||= text === inputs[i] || text === normalized[i];
+        if (text === inputs[i] || text === normalized[i]) {
+          sawFull = true;
+          fullCalls++;
+        }
         return realLex.call(this, text);
       };
       try {
@@ -112,6 +116,7 @@ for (const { id, chunks } of cases()) {
       if (name === 'incremental' || name === 'previous') {
         row.stats = stream.stats;
         assert.equal(row.lexUnits, stream.stats.lexUnits);
+        if (name === 'incremental') assert.equal(stream.stats.full, fullCalls, id);
         row.lexUnits += stream.stats.inlineUnits + (stream.stats.tableUnits ?? 0);
         assert.ok(row.finalExact);
       }

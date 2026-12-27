@@ -12,6 +12,7 @@ run_cmd do
     ``Incremental.Fence.run_correct,
     ``Incremental.ListTail.write_correct,
     ``Incremental.ListTail.every_prefix,
+    ``Incremental.ListTail.heading_prefix,
     ``Incremental.Boundary.no_separator,
     ``Incremental.Boundary.stop,
     ``Incremental.Boundary.optimized_correct,
@@ -42,6 +43,7 @@ run_cmd do
     ``Incremental.Render.code_append,
     ``Incremental.Lookback.update,
     ``Incremental.Lookback.www,
+    ``Incremental.Lookback.unclosed,
     ``Incremental.Lookback.reference]
   for decl in theorems do
     let axioms ← collectAxioms decl

@@ -72,6 +72,8 @@ The [provideLexer hook](https://marked.js.org/using_pro#hooks) runs through `par
 
 Treat returned objects as immutable. Unchanged children may retain their identity across writes. Equal formatted cells can share inline tokens. Holding every old snapshot can consume quadratic space. Keep the latest one unless your UI needs history.
 
+`stats.full` counts block lexer calls on the entire normalized input. `stats.rebindings` counts recoveries that reused a stable prefix and checked earlier references. Local scans, suffix lexing and inline work still take time when `full` is zero.
+
 ## Where it helps
 
 A long, growing table is a good fit. A late reference can change earlier paragraphs, and ambiguous syntax may force a full pass. Custom tokenizers, renderers and token-consuming hooks use stock Marked. Measure the path your application uses.
@@ -80,15 +82,15 @@ A long, growing table is a good fit. A late reference can change earlier paragra
 
 | Full HTML output | vs [previous version](https://github.com/himself65/marked-incremental/tree/bc84fdff0a9c0bed57b880753447e4c622f13448) | vs stock Marked |
 | --- | ---: | ---: |
-| 500-row table | 1.02× | 20.75× |
-| Dense multilingual markup | 0.98× | 12.44× |
-| Long nested list | 0.98× | 12.54× |
-| Long code fence | 0.99× | 3.99× |
-| Mixed GFM | 1.25× | 11.99× |
-| Long plain text | 1.02× | 16.40× |
-| Short reply with nested lists | 1.11× | 2.86× |
+| 500-row table | 1.02× | 21.49× |
+| Dense multilingual markup | 1.01× | 12.51× |
+| Long nested list | 1.00× | 12.68× |
+| Long code fence | 1.01× | 3.99× |
+| Mixed GFM | 1.34× | 12.39× |
+| Long plain text | 1.02× | 17.36× |
+| Short reply with nested lists | 1.10× | 2.81× |
 
-For full tokens on mixed GFM we measured 1.74× vs the previous version and 1.84× vs the pinned VectoJS main snapshot. The six-process repeat gave 1.80× vs VectoJS, with process medians between 1.45× and 1.94×. Some other inputs were slower. See [results by document, chunk size and output type](BENCHMARK.md#mixed-markdown).
+For full tokens on mixed GFM we measured 1.73× vs the previous version and 1.83× vs the pinned VectoJS main snapshot. The six-process repeat gave 1.93× vs VectoJS, with process medians between 1.86× and 1.96×. Some inputs were slower than the previous version. See [results by document, chunk size and output type](BENCHMARK.md#mixed-markdown).
 
 ## Development
 

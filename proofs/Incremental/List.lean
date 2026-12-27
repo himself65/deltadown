@@ -1,9 +1,9 @@
 import Std
 
 /-!
-# Trailing spaces in a literal list
+# Trailing spaces in literal list items and headings
 
-Model the raw list suffix in `extendList` after the literal guard. The algebra
+Model the raw suffix after the literal guard. The algebra
 works on arbitrary UTF-16 units, treating only U+0020 as a space because the
 guard excludes other whitespace. Recognition, nested tokens and fallback
 to Marked are outside the model.
@@ -65,6 +65,22 @@ theorem every_prefix (src : Text) (chunks : List Text) (n : Nat) :
     let input := src ++ (chunks.take n).flatten
     s.body ++ s.spaces = input ∧ visible s = visible (full input) := by
   simp [stream_full, restore]
+
+/-- A literal ATX heading keeps trailing spaces in its outer raw only.
+The fixed marker includes all whitespace before the first body unit.
+Both the heading text and the sole text child's raw use the second field. -/
+def heading (marker : Text) (s : State) : Text × Text :=
+  (marker ++ s.body ++ s.spaces, s.body)
+
+theorem heading_prefix (marker src : Text) (chunks : List Text) (n : Nat) :
+    let input := src ++ (chunks.take n).flatten
+    heading marker ((chunks.take n).foldl write (full src)) =
+      (marker ++ input, (input.reverse.dropWhile space).reverse) := by
+  simp only [heading, stream_full, List.append_assoc, restore]
+  rfl
+
+example : heading [35, 35, 32] ([[32, 32], [66, 32]].foldl write (full [65])) =
+    ([35, 35, 32, 65, 32, 32, 66, 32], [65, 32, 32, 66]) := by decide
 
 example : visible (write (full [45, 32, 97]) [32]) = ([45, 32, 97, 10], none) := by decide
 example : visible (write (full [45, 32, 97, 32]) [32]) =
