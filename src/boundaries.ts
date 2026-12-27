@@ -16,6 +16,24 @@ const initial: Boundary = { offset: 0, index: 0 };
 // an item as soon as text follows it.
 const continuesList = /^(?:\s|[*+-](?:\s|$)|\d{1,9}(?:$|[.)](?:\s|$)))/;
 
+// The first line of a block that also ends the paragraph, list or table
+// above it. The paragraph and Setext rules stop at each of these lines, so
+// no later text can move this boundary. The Setext rule runs over a bullet
+// followed by a tab. "- |" can still grow into a table's delimiter row, and
+// "- -" into a thematic break or back into an item of the list above.
+const opensBlock =
+  / {0,3}(?:#{1,6}[ \t\n]|\x60{3,}[^\x60\n]*\n|~{3}[^\n]*\n|(?:[*+-]|1[.)]) +[*_]{0,3}[^\s|:*_=-])/y;
+// Any other number ends an item too, but continues a paragraph or a table.
+// Marked can still split "a\n2. b\n-" there, until the last line is complete.
+const opensNumber = / {0,3}\d{1,9}[.)] +[^\s]/y;
+// A header row and its complete delimiter row, which includes a pipe.
+const opensTable = /[^\n]+\n {0,3}\|?(?:[:\- ]*\|)+[:\- ]*\n/y;
+
+function starts(rule: RegExp, src: string, at: number): boolean {
+  rule.lastIndex = at;
+  return rule.test(src);
+}
+
 // Link and image labels restore the incoming state. Their children do
 // not determine the state of the next job. Lazy blockquotes can enqueue
 // jobs no longer visible in the final tree, so keep those blocks live.
@@ -86,6 +104,7 @@ export function splitAt(tokens: TokensList, src: string): Boundary {
   let index = 0;
   let offset = 0;
   let list = false;
+  let above = '';
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
     // A stable cut requires at least one following source unit. Once
@@ -98,18 +117,29 @@ export function splitAt(tokens: TokensList, src: string): Boundary {
     cursor += t.raw.length;
     // Marked trims Unicode whitespace from list.raw and can emit it as a
     // separate paragraph. A later item can still make that list loose.
-    if (t.type !== 'space' && (!list || t.raw.trim())) list = t.type === 'list';
-    // A single LF belongs to the heading or rule only after the first
-    // non-space unit of the next line arrives. Blank gaps use a space token.
+    if (t.type !== 'space') {
+      const blank = !t.raw.trim();
+      if (!list || !blank) list = t.type === 'list';
+      above = blank ? '' : t.type;
+    }
+    if (src[cursor - 1] !== '\n') continue;
+    // A single LF belongs to the block only after the first non-space unit
+    // of the next line arrives. Blank gaps use a space token.
     const solid =
-      (t.type === 'hr' || (t.type === 'heading' && /^ {0,3}#{1,6}(?=\s)/.test(t.raw))) &&
-      t.raw.endsWith('\n');
+      t.raw.endsWith('\n') &&
+      (t.type === 'hr' ||
+        (t.type === 'heading' && /^ {0,3}#{1,6}(?=\s)/.test(t.raw)) ||
+        (isToken(t, 'code') && !t.codeBlockStyle));
     if (
       (list && separateLists(tokens, index, i, src, cursor)) ||
       ((solid || src.endsWith('\n\n', cursor)) &&
         !(list
           ? continuesList.test(src.slice(cursor, cursor + 12))
-          : /\s/.test(src.charAt(cursor))))
+          : /\s/.test(src.charAt(cursor)))) ||
+      (/^(?:paragraph|list|table|heading|hr|code)$/.test(above) &&
+        starts(opensBlock, src, cursor)) ||
+      (list && above === 'list' && starts(opensNumber, src, cursor)) ||
+      (above === 'paragraph' && tokens[i + 1]?.type === 'table' && starts(opensTable, src, cursor))
     ) {
       offset = cursor;
       index = i + 1;

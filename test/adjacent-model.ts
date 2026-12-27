@@ -28,6 +28,7 @@ let projected = 0;
 let checked = 0;
 let kept = 0;
 let rejected = 0;
+let interruptions = 0;
 
 function replay(row: Example, newline: string) {
   const { raw, gap, next, ordered, independent, more } = row;
@@ -80,9 +81,14 @@ function replay(row: Example, newline: string) {
       }
     }
     if (!valid && separate && i === 1) {
-      // These snapshots already show two lists, but the boundary is unconfirmed.
-      assert.equal(stream.stats.full - before.full, 1, source);
-      rejected++;
+      // A confirmed interrupt can also settle a same-kind list or
+      // a decorated marker that the narrower adjacency rule declines.
+      const interrupt = /^ {0,3}(?:\d{1,9}[.)] +\S|[-*+] +[*_]{0,3}[^\s|:*_=-])/.test(next);
+      assert.equal(stream.stats.full - before.full, Number(!interrupt), source);
+      if (interrupt) {
+        assert.strictEqual(actual[0], old?.[0], source);
+        interruptions++;
+      } else rejected++;
     }
     old = actual;
     history.push([actual, full]);
@@ -96,7 +102,8 @@ assert.equal(accepted, 52);
 assert.equal(projected, 312);
 assert.equal(checked, 552);
 assert.equal(kept, accepted);
-assert.equal(rejected, 24);
+assert.equal(interruptions, 14);
+assert.equal(rejected, 10);
 // The old list is not at the last verified cut. A new character can
 // let the previous paragraph absorb what looked like the first list.
 for (const nl of ['\n', '\r\n']) {
@@ -120,5 +127,5 @@ for (const nl of ['\n', '\r\n']) {
   assert.deepStrictEqual(old, before);
 }
 console.log(
-  `Lean / bundled JS / Marked agree on ${checked} adjacent list prefixes. Checked ${projected} suffix projections, ${kept} kept and ${rejected} rejected cuts.`,
+  `Lean / bundled JS / Marked agree on ${checked} adjacent list prefixes. Checked ${projected} suffix projections, ${kept} kept cuts, ${interruptions} additional interruptions and ${rejected} rejected cuts.`,
 );
