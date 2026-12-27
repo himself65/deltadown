@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { cases } from './cases.mjs';
+import { cases, originalCases } from './cases.mjs';
 
 const read = (name) => JSON.parse(readFileSync('results/' + name + '.json', 'utf8'));
 const { samples, info } = read('timing');
@@ -18,7 +18,9 @@ const ids = cases().map((x) => x.id);
 for (const id of ids) {
   summary[id] = {};
   const { runs, updates } = samples[id];
-  assert.equal(audit[id].incremental.exact, updates);
+  for (const arm of ['incremental', 'previous', 'full', 'vecto', 'vecto-main']) {
+    assert.equal(audit[id][arm].exact, updates, arm + ' failed on ' + id);
+  }
   for (const name of names) {
     const group = runs[name];
     assert.equal(group.length, info.rounds);
@@ -59,33 +61,101 @@ lines.push(
   'Times are median cumulative milliseconds for all writes in a stream. The multiplier is the median per-round baseline time divided by incremental time. Above 1× favors incremental. Wins count rounds with a lower incremental wall time.',
   '',
 );
+const original = new Set(originalCases().map((c) => c.id));
+for (const first of [true, false]) {
+  lines.push(
+    first ? '### Original workloads' : '### Additional independently written workloads',
+    '',
+  );
+  table(
+    [
+      'Input',
+      'Bytes',
+      'Writes',
+      'Incremental',
+      'Previous',
+      'Full',
+      'Vecto PR',
+      'Vecto main',
+      'vs previous',
+      'vs full',
+      'vs PR',
+      'vs main',
+      'Wins vs main',
+    ],
+    ids
+      .filter((id) => original.has(id) === first)
+      .map((id) => {
+        const s = summary[id],
+          m = s['vecto-main'];
+        return [
+          id,
+          samples[id].bytes,
+          samples[id].updates,
+          ...['incremental', 'previous', 'full', 'vecto', 'vecto-main'].map((n) =>
+            s[n].wall.toFixed(3),
+          ),
+          ...['previous', 'full', 'vecto', 'vecto-main'].map(
+            (n) => s[n].pairedSpeedup.toFixed(2) + '×',
+          ),
+          ratio(m.wins, info.rounds),
+        ];
+      }),
+  );
+}
+const { rounds, output } = read('html');
+const htmlSummary = {};
+lines.push(
+  '## Full HTML through parse()',
+  '',
+  'The hook receives each full prefix and returns the same HTML as stock Marked. The timer includes computing the UTF-8 byte length of the entire result. Each arm ran ' +
+    rounds +
+    ' measured rounds. These timings use natural garbage collection and a separate process from the token benchmark.',
+  '',
+);
 table(
   [
     'Input',
-    'Bytes',
-    'Writes',
-    'Incremental',
-    'Full',
-    'Vecto PR',
-    'Vecto main',
-    'vs full',
-    'vs PR',
-    'vs main',
-    'Wins vs main',
+    'Verified prefixes',
+    'Stock ms',
+    'Previous ms',
+    'Current ms',
+    'vs stock',
+    'vs previous',
+    'Wins vs stock',
+    'Wins vs previous',
+    'Current p95 µs',
   ],
   ids.map((id) => {
-    const s = summary[id],
-      m = s['vecto-main'];
+    const { updates, group } = output[id];
+    assert.equal(updates, samples[id].updates);
+    const rows = (htmlSummary[id] = {});
+    for (const name of ['stock', 'previous', 'incremental']) {
+      const runs = group[name];
+      assert.equal(runs.length, rounds);
+      assert.ok(runs.every((r) => r.writes.length === updates));
+      const speeds = runs.map((trial, i) => trial.wall / group.incremental[i].wall);
+      rows[name] = {
+        wall: median(runs.map((r) => r.wall)),
+        cpu: median(runs.map((r) => r.cpu)),
+        p95: p95(runs.flatMap((r) => r.writes)),
+        pairedSpeedup: median(speeds),
+        wins: speeds.filter((x) => x > 1).length,
+      };
+    }
     return [
       id,
-      samples[id].bytes,
-      samples[id].updates,
-      ...['incremental', 'full', 'vecto', 'vecto-main'].map((n) => s[n].wall.toFixed(3)),
-      ...['full', 'vecto', 'vecto-main'].map((n) => s[n].pairedSpeedup.toFixed(2) + '×'),
-      ratio(m.wins, info.rounds),
+      updates,
+      ...Object.values(rows).map((x) => x.wall.toFixed(3)),
+      ...[rows.stock, rows.previous].map((r) => r.pairedSpeedup.toFixed(2) + '×'),
+      ratio(rows.stock.wins, rounds),
+      ratio(rows.previous.wins, rounds),
+      (1000 * rows.incremental.p95).toFixed(2),
     ];
   }),
 );
+lines.push('[Raw HTML timings](html.json) · [HTML metrics](html-summary.json)', '');
+writeFileSync('results/html-summary.json', JSON.stringify(htmlSummary, null, 2) + '\n');
 lines.push(
   '## Prefix agreement and reuse',
   '',
@@ -111,7 +181,7 @@ table(
   }),
 );
 lines.push(
-  'For incremental, the numerator is the number of identical object references on consecutive writes. The denominator counts deeply equal reference blocks or rows at the same position. Spaces are excluded. Full inputs count Marked calls that received the whole current source, including initial reads. Conservative fallback is a subset of those writes.',
+  'For incremental, the numerator is the number of identical object references on consecutive writes. The denominator counts deeply equal reference blocks or rows at the same position. Inline identity is measured within changing paragraphs at the same array position. Spaces are excluded. Full inputs count writes that sent the entire raw or newline-normalized prefix to Marked. Lexer units include direct inline suffix calls as well as block inputs. Conservative fallback is a subset of those writes.',
   '',
 );
 table(
@@ -119,10 +189,14 @@ table(
     'Input',
     'Blocks',
     'Rows',
+    'Inline spans',
     'Full inputs',
     'Fallback',
     'Table updates',
     'Literal updates',
+    'Plain groups',
+    'Inline updates',
+    'Inline units',
     'Lexer units',
     'Full units',
   ],
@@ -132,10 +206,14 @@ table(
       id,
       ratio(a.sameBlocks, a.equalBlocks),
       ratio(a.sameRows, a.equalRows),
+      ratio(a.sameInline, a.equalInline),
       a.fullInputs,
       a.stats.fallback,
       a.stats.tables,
       a.stats.literals,
+      a.stats.paragraphs,
+      a.stats.inlineCalls,
+      a.stats.inlineUnits,
       a.lexUnits,
       audit[id].full.lexUnits,
     ];

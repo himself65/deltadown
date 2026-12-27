@@ -1,3 +1,5 @@
+import { holdout } from './holdout.mjs';
+
 // Synthetic field notes. No network, clock, locale, or Markdown parser is needed.
 // Slice by source offsets so all consumers receive the same unfinished syntax.
 function fixture(id, source, count, seed) {
@@ -112,7 +114,7 @@ function lateDefinitions() {
   );
 }
 
-export function cases() {
+export function originalCases() {
   const plain = series(
     100,
     (n) =>
@@ -183,4 +185,8 @@ export function cases() {
     fixture('late-defs', lateDefinitions(), 73, 463),
     fixture('short-paragraphs', short, 52),
   ];
+}
+
+export function cases() {
+  return [...originalCases(), ...holdout()];
 }

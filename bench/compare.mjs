@@ -5,7 +5,7 @@ import { arms } from './arms.mjs';
 import { cases } from './cases.mjs';
 
 if (!global.gc) throw new Error('Run node --expose-gc bench/compare.mjs');
-const rounds = Number(process.env.ROUNDS ?? 18);
+const rounds = Number(process.env.ROUNDS ?? 20);
 if (!(Number.isInteger(rounds) && rounds > 0)) throw new Error('Bad round count');
 const info = {
   version: process.version,

@@ -13,6 +13,14 @@ function identity(row, prior, current, expected, next) {
     const t = expected[i],
       after = next[i];
     if (t.type === 'space') continue;
+    if (t.type === 'paragraph' && after.type === 'paragraph' && t.raw !== after.raw) {
+      for (let j = 0; j < Math.min(t.tokens.length, after.tokens.length); j++) {
+        if (!same(t.tokens[j], after.tokens[j])) continue;
+        row.equalInline++;
+        const a = prior[i]?.tokens?.[j];
+        if (a && a === current[i]?.tokens?.[j]) row.sameInline++;
+      }
+    }
     if (t.type === 'table' && after.type === 'table') {
       for (let j = 0; j < t.rows.length && j < after.rows.length; j++) {
         if (!same(t.rows[j], after.rows[j])) continue;
@@ -32,6 +40,7 @@ for (const { id, chunks } of cases()) {
   if (targets.length && !targets.includes(id)) continue;
   let prefix = '';
   const inputs = chunks.map((c) => (prefix += c));
+  const normalized = inputs.map((s) => s.replace(/\r\n?/g, '\n'));
   const refs = inputs.map((s) => marked.lexer(s));
   const blocks = inputs.map((s) => arms.split().write(s));
   results[id] = {};
@@ -44,6 +53,8 @@ for (const { id, chunks } of cases()) {
       links: 0,
       equalBlocks: 0,
       sameBlocks: 0,
+      equalInline: 0,
+      sameInline: 0,
       equalRows: 0,
       sameRows: 0,
       fullInputs: 0,
@@ -56,7 +67,7 @@ for (const { id, chunks } of cases()) {
       // This instrument is active only in the audit process.
       Lexer.prototype.lex = function (text) {
         row.lexUnits += text.length;
-        sawFull ||= text === inputs[i];
+        sawFull ||= text === inputs[i] || text === normalized[i];
         return realLex.call(this, text);
       };
       try {
@@ -88,6 +99,8 @@ for (const { id, chunks } of cases()) {
         'links',
         'equalBlocks',
         'sameBlocks',
+        'equalInline',
+        'sameInline',
         'equalRows',
         'sameRows',
       ])
@@ -98,6 +111,8 @@ for (const { id, chunks } of cases()) {
       row.finalExact = same(final, refs.at(-1));
       if (name === 'incremental') {
         row.stats = stream.stats;
+        assert.equal(row.lexUnits, stream.stats.lexUnits);
+        row.lexUnits += stream.stats.inlineUnits;
         assert.ok(row.finalExact);
       }
     }
