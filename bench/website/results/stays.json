@@ -13,7 +13,7 @@
     "deltadown-styled": {
       "updates": 1,
       "characters": 1,
-      "sameText": false
+      "sameText": true
     },
     "streamdown": {
       "updates": 10,

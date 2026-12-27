@@ -21,7 +21,7 @@ const all = await Promise.all(
     return page.evaluate(
       async ([text, step]) => {
         // Text of the message. The label of a code block and the buttons are not part of it.
-        const extra = '[data-streamdown="code-block-header"], button:not([data-streamdown="link"])';
+        const extra = '[data-streamdown="code-block-header"], [data-md="bar"], button:not([data-streamdown="link"])';
         const shown = () => {
           const walker = document.createTreeWalker(document.getElementById('message'), NodeFilter.SHOW_TEXT);
           let out = '';
