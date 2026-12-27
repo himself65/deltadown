@@ -84,6 +84,40 @@ private def richVector (chunks : List Text) : Json := Id.run do
     steps := steps.push (Json.mkObj [("chunk", units chunk), ("spans", toJson spans)])
   return Json.mkObj [("rich", Json.arr steps)]
 
+-- The fixture provides the current binding of [x] independently of the
+-- projection. A second definition leaves the first destination in force.
+private def projectX (href : Option String) (input : Text) : Text × Option String :=
+  (input, if input == bmp "See [x]" then href else none)
+
+private def rebindVector (isQuote : Bool) (word : String) : IO Json := do
+  let plain := bmp "Stable text"
+  let link := bmp "See [x]"
+  let first := if isQuote then bmp "> " ++ link else link
+  let child : Rebind.Forest Unit := .cons ⟨link, link⟩ () .nil .nil
+  let dependent := if isQuote then Rebind.Forest.cons ⟨first, []⟩ () child .nil else child
+  let stable := Rebind.Forest.cons ⟨plain, plain⟩ () .nil
+    (.cons ⟨[10, 10], []⟩ () .nil dependent)
+  let complete := some ("/" ++ word)
+  let writes : List (Text × Option String) := [
+    (plain ++ [10, 10] ++ first ++ bmp "\n\n[x]", none), (bmp ": ", none),
+    (bmp "/", some "/"), (bmp word, complete), ([10, 10], complete),
+    (bmp "[x]: /other", complete)]
+  let mut old : Option String := none
+  let mut cached := Rebind.resolve projectX old stable
+  let mut steps := #[]
+  for (chunk, dict) in writes do
+    cached := Rebind.rebind projectX old dict cached
+    old := dict
+    let .cons _ (unchanged, _) _ (.cons _ _ _ (.cons _ value children _)) := cached
+      | throw (IO.userError "Expected a stable prefix with two blocks")
+    let href := match children with
+      | .nil => value.2
+      | .cons _ inner _ _ => inner.2
+    steps := steps.push (Json.mkObj [
+      ("chunk", units chunk), ("plain", units unchanged),
+      ("quote", toJson isQuote), ("href", toJson href)])
+  return Json.mkObj [("rebind", Json.arr steps)]
+
 def main : IO Unit := do
   let inputs : List Text := [
     [65, 13, 10, 66, 67, 10, 68, 13],
@@ -119,3 +153,7 @@ def main : IO Unit := do
     "Try *one* then **incomplete"] do
     IO.println (richVector [bmp src]).compress
     IO.println (richVector ((bmp src).map (fun u => [u]))).compress
+
+  for isQuote in [false, true] do
+    for word in ["one", "two"] do
+      IO.println (← rebindVector isQuote word).compress

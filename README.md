@@ -80,15 +80,15 @@ A long, growing table is a good fit. A late reference can change earlier paragra
 
 | Full HTML output | vs [previous version](https://github.com/himself65/marked-incremental/tree/bc84fdff0a9c0bed57b880753447e4c622f13448) | vs stock Marked |
 | --- | ---: | ---: |
-| 500-row table | 1.02× | 21.55× |
-| Dense multilingual markup | 1.07× | 11.86× |
-| Long nested list | 0.99× | 12.45× |
-| Long code fence | 0.98× | 3.38× |
-| Mixed GFM | 1.26× | 11.96× |
-| Long plain text | 1.04× | 16.80× |
-| Short reply with nested lists | 1.06× | 2.61× |
+| 500-row table | 1.02× | 20.75× |
+| Dense multilingual markup | 0.98× | 12.44× |
+| Long nested list | 0.98× | 12.54× |
+| Long code fence | 0.99× | 3.99× |
+| Mixed GFM | 1.25× | 11.99× |
+| Long plain text | 1.02× | 16.40× |
+| Short reply with nested lists | 1.11× | 2.86× |
 
-For full tokens on mixed GFM we measured 1.51× vs the previous version and 1.70× vs the pinned VectoJS main snapshot. The six-process repeat gave 1.85× vs VectoJS, with process medians between 1.76× and 1.94×. Some other inputs were slower. See [results by document, chunk size and output type](BENCHMARK.md#mixed-markdown).
+For full tokens on mixed GFM we measured 1.74× vs the previous version and 1.84× vs the pinned VectoJS main snapshot. The six-process repeat gave 1.80× vs VectoJS, with process medians between 1.45× and 1.94×. Some other inputs were slower. See [results by document, chunk size and output type](BENCHMARK.md#mixed-markdown).
 
 ## Development
 

@@ -6,13 +6,15 @@ export interface LexerStats {
   lexCalls: number;
   /** UTF-16 units sent to Marked, including repeated table headers. */
   lexUnits: number;
-  /** Direct inline passes on a paragraph suffix. Counted separately from block calls. */
+  /** Direct inline calls for suffixes, cells and reference updates. */
   inlineCalls: number;
   inlineUnits: number;
   /** Whole-source block calls to Marked. Local scans are excluded. */
   full: number;
-  /** Writes routed to the stock lexer for cross-block state. */
+  /** Writes requiring cross-block reference recovery, including selective rebindings. */
   fallback: number;
+  /** Recoveries that reused the stable block structure. */
+  rebindings: number;
   /** Successful writes containing simple blank-separated literal paragraphs. */
   paragraphs: number;
   tables: number;

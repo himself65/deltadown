@@ -67,7 +67,11 @@ export function simpleSpans(src: string): Token[] | undefined {
 // admit simple paragraphs, ATX titles without closing hashes and quoted
 // single paragraphs. A lone final LF belongs to the outer raw only.
 // The last block stays tentative until the normal boundary check commits it.
-export function simpleBlocks(src: string): TokensList | undefined {
+export function simpleBlocks(
+  src: string,
+  lex: (source: string) => TokensList,
+  inline: (source: string) => Token[],
+): TokensList | undefined {
   if (!/^[#>\p{L}]/u.test(src)) return;
   const tokens: Token[] = [];
   let start = 0;
@@ -75,22 +79,23 @@ export function simpleBlocks(src: string): TokensList | undefined {
     const lf = src.indexOf('\n', start);
     const end = lf < 0 ? src.length : lf;
     const terminal = lf === src.length - 1;
-    if (lf >= 0 && !terminal && src[lf + 1] !== '\n') return;
+    if (lf >= 0 && !terminal && src[lf + 1] !== '\n') break;
     const raw = src.slice(start, terminal ? src.length : end);
     const line = terminal ? raw.slice(0, -1) : raw;
+    // HTML can change the anchor state for later blocks. Leave the
+    // entire remaining suffix to the same Marked instance in that case.
+    if (line.includes('<')) break;
     if (src[start] === '#') {
       const heading = /^(#{1,6}) ([^#\u2028\u2029]+)$/.exec(line);
-      if (!heading?.[1] || !heading[2]) return;
+      if (!heading?.[1] || !heading[2]) break;
       const text = heading[2].trim();
-      const spans = simpleSpans(text);
-      if (!spans) return;
+      const spans = simpleSpans(text) ?? inline(text);
       tokens.push({ type: 'heading', raw, depth: heading[1].length, text, tokens: spans });
     } else {
       const quote = line.startsWith('> ');
       const text = quote ? line.slice(2) : line;
-      if (!/^\p{L}/u.test(text) || (quote && /[\u2028\u2029]/.test(text))) return;
-      const spans = simpleSpans(text);
-      if (!spans) return;
+      if (!/^\p{L}/u.test(text) || (quote && /[\u2028\u2029]/.test(text))) break;
+      const spans = simpleSpans(text) ?? inline(text);
       const paragraph: Tokens.Paragraph = {
         type: 'paragraph',
         raw: quote ? text : raw,
@@ -100,9 +105,15 @@ export function simpleBlocks(src: string): TokensList | undefined {
       if (quote) tokens.push({ type: 'blockquote', raw, text, tokens: [paragraph] });
       else tokens.push(paragraph);
     }
-    if (lf < 0 || terminal) break;
+    if (lf < 0 || terminal) return withLinks(tokens, Object.create(null));
     tokens.push({ type: 'space', raw: '\n\n' });
     start = lf + 2;
   }
-  return withLinks(tokens, Object.create(null));
+  if (start === src.length) return withLinks(tokens, Object.create(null));
+  // A qualified gap allows reuse even when the next line opens a more
+  // complex block. Indentation can instead change ownership of the gap.
+  if (!start || /\s/.test(src.charAt(start))) return;
+  const suffix = lex(src.slice(start));
+  for (const token of suffix) tokens.push(token);
+  return withLinks(tokens, suffix.links);
 }

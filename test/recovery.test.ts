@@ -105,3 +105,48 @@ test('inline HTML can carry link state, but block HTML can be sealed', () => {
   const s = replay(['<pre>\n\ninside', '\n</pre>\n\n## Title\n\nText', ' and more']);
   assert.equal(s.stats.literals, 1);
 });
+
+test('rebind only dependent inline input under a new link dictionary', () => {
+  const stream = createIncrementalLexer();
+  const input = 'Plain text\n\n> See [map]\n\n- Details [map]\n- Other item\n\n[map]';
+  const previous = stream.write(input);
+  const prior = stream.stats;
+  const written = ': /guide\n\nNext';
+  const current = stream.write(written);
+  assert.deepStrictEqual(previous, marked.lexer(input));
+  assert.deepStrictEqual(current, marked.lexer(input + written));
+  assert.equal(current[0], previous[0]);
+  assert.notEqual(current[2], previous[2]);
+  assert.equal(tokenAt(current, 4, 'list').items[1], tokenAt(previous, 4, 'list').items[1]);
+  assert.equal(stream.stats.full, prior.full);
+  assert.equal(stream.stats.inlineCalls - prior.inlineCalls, 2);
+  assert.equal(stream.stats.rebindings, 1);
+  const later = '\n\n[map]: /duplicate';
+  const duplicate = stream.write(later);
+  assert.deepStrictEqual(duplicate, marked.lexer(input + written + later));
+  assert.equal(duplicate[2], current[2]);
+  assert.equal(stream.stats.inlineCalls - prior.inlineCalls, 2);
+});
+
+test('a multiline label or task queue returns to full recovery', () => {
+  for (const chunks of [
+    ['Look [a b]\n\n[a\n\nb]', ': /guide'],
+    ['- [x] [note]\n\n[note]', ': /note'],
+    ['Name | Label\n--- | ---\none | [x]\n\n[x]', ': /x'],
+  ]) {
+    const stream = replay(chunks);
+    assert.equal(stream.stats.rebindings, 0);
+    assert.ok(stream.stats.full);
+  }
+});
+
+test('an unrelated definition preserves bracket-bearing subtrees', () => {
+  const stream = createIncrementalLexer();
+  const text = 'Read [other]\n\n> Check [label]\n\n1. No [change]\n\n[x]';
+  const before = stream.write(text);
+  const after = stream.write(': /target');
+  assert.deepStrictEqual(after, marked.lexer(`${text}: /target`));
+  assert.deepStrictEqual(before, marked.lexer(text));
+  for (const index of [0, 2, 4]) assert.equal(after[index], before[index]);
+  assert.equal(stream.stats.rebindings, 1);
+});
