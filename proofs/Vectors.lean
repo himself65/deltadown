@@ -55,6 +55,19 @@ private def guardVector (width : Nat) (chunks : List Text) : Json := Id.run do
       ("run", toJson (state.map (·.count))), ("code", toJson (state.map (units ·.token.text)))])
   return Json.mkObj [("guard", Json.arr steps)]
 
+-- The split is a candidate index from the caller. Both sides are checked
+-- by exactClose, including the two units between the code and its sibling.
+private def closingVector (marker : UInt16) (width : Nat) (info body delta : Text) : IO Json := do
+  let some s := Fence.directOpen marker width info body
+    | throw (IO.userError "Expected direct fence open")
+  let chunk := delta ++ List.replicate width marker ++ bmp "\n\nNext"
+  let some out := Fence.exactClose marker width (fun u => [9, 10, 11, 12, 13, 32].contains u)
+      s chunk delta.length
+    | throw (IO.userError "Expected exact fence close")
+  return Json.mkObj [("closing", Json.mkObj [
+    ("first", units s.token.raw), ("visible", units s.token.text), ("chunk", units chunk),
+    ("raw", units out.raw), ("text", units out.text), ("rest", units out.rest)])]
+
 -- A fixture lexer recognizes a fixed sequence of formatted spans and
 -- treats the rest as a single text token. The live suffix starts with
 -- space or comma, so it cannot itself match the fixed prefix.
@@ -144,6 +157,17 @@ def main : IO Unit := do
   for (width, body) in guards do
     for chunks in splits body do
       IO.println (guardVector width chunks).compress
+  for marker in [96, 126] do
+    for width in [3, 4] do
+      let run := List.replicate (width - 1) marker
+      let short := run ++ [10]
+      let bodies : List (Text × Text) := [
+        ([], []), (bmp "a\n", []), ([10], [10]), (bmp "a", [10]),
+        ([10, 10], bmp "b\n"), ([0xd83d], [0xde03, 10]), (short, []), ([10], short),
+        (run, bmp "x\n")]
+      for info in [[], bmp " ts "] do
+        for (body, delta) in bodies do
+          IO.println (← closingVector marker width info body delta).compress
   for chunks in splits [32, 32, 66, 32, 0x4e00, 32, 32, 32] do
     IO.println (listVector ([] :: chunks.flatMap (fun c => [c, []]))).compress
   let formats := [

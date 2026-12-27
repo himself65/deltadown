@@ -345,7 +345,7 @@ test('short runs inside a code fence remain incremental until a possible closer 
       '\n',
       'end\n',
     ]);
-    assert.equal(stats.lexCalls, 1);
+    assert.equal(stats.lexCalls, 0);
     assert.equal(stats.literals, 10);
     for (const suffix of [fence, `  ${fence}~\`  `, `${fence}\t`, `${fence}x`, `${fence}\u2028`]) {
       replay([`${fence}lang\n`, 'first\n', ...suffix.split(''), '\n\nnext']);
@@ -388,11 +388,132 @@ test('index signatures stay local in open fences with no possible earlier label'
     const header = `${prefix}~~~ts\n`;
     for (const start of [header, header + row]) {
       const { stats } = replay([start, '[x]', ': value\n', row, row]);
-      assert.equal(stats.lexCalls, 1);
+      const delegated = start.includes(']:') || prefix.startsWith('🛤');
+      assert.equal(stats.lexCalls, Number(delegated));
       assert.equal(stats.literals, 4);
       replay([start, row, '~~~\n\n[ref]: /last', '\n\nSee [ref]']);
     }
   }
   const { stats } = replay(['[crossing\r', '\n\r\n~~~ts\n', 'x]', ': /page']);
   assert.ok(stats.fallback > 0);
+});
+
+test('simple opening and closing lines skip block lexing and keep the exact code raw', () => {
+  for (const fence of ['~~~', '```', '````']) {
+    for (const [first, rest] of [
+      ['', ''],
+      ['x\n', ''],
+      ['\n', '\n'],
+      ['x', ' & <y>\n'],
+      ['x\n', 'y\n\n'],
+      ['x\r', '\n'],
+    ] as const) {
+      const opener = `## Example\n\n${fence} jsx \t\r\n`;
+      const { stats, snapshots } = replay([
+        opener + first,
+        `${rest}${fence}\n\nNext`,
+        ' sentence.',
+      ]);
+      assert.equal(stats.lexCalls, 0);
+      assert.equal(snapshots[0]?.[0], snapshots[2]?.[0]);
+      assert.equal(snapshots[1]?.[2], snapshots[2]?.[2]);
+    }
+  }
+});
+
+test('ambiguous opening lines, marker runs and gaps return to the full block grammar', () => {
+  for (const first of ['  ~~~py', '~~~a\\+b', '~~~`info', '```a`b', '```js\nx\n```']) {
+    const { stats } = replay([`${first}\n`, 'body', '\n~~~\n\nEnd']);
+    assert.ok(stats.lexCalls > 0, first);
+  }
+  for (const tail of [
+    '~~~\n\nX',
+    '\n ~~~\n\nX',
+    '\n~~~`\n\nX',
+    '\n~~~\n\n X',
+    '\n~~~\n\n',
+    '\n~~~X\n~~~\n\nEnd',
+  ]) {
+    const { stats } = replay(['~~~js\nx', tail, 'y']);
+    assert.ok(stats.lexCalls > 0, tail);
+  }
+  replay(['~~~\nx\n~~', '~\n\nEnd']);
+  replay(['[a\n\n~~~\nx', '\n~~~\n\nEnd', ']: /dest']);
+  replay(['[ref]: /url\n\n~~~\nx', '\n~~~\n\nSee [ref]']);
+});
+
+test('tight checkbox lists keep exact separators until a loose or nested item arrives', () => {
+  for (const bullet of ['-', '+', '*']) {
+    const tasks = [
+      `# Tasks\n\n${bullet} [x] First`,
+      '\r',
+      `\n${bullet} [X] 完成\n${bullet} [ ] Pending`,
+    ];
+    const { stats } = replay([...tasks, '\n\nSee **notes**']);
+    assert.equal(stats.lexCalls, 0);
+    for (const rest of [
+      `\n\n${bullet} [x] Loose`,
+      '\n  - Child',
+      '\n    next',
+      '\n\n[ref]: /notes',
+      '\n\n> Other',
+      '  \nnext',
+      ' www.example.org',
+      '\n\nTitle\n---',
+    ])
+      replay([...tasks, rest, '\n\nend']);
+  }
+  for (const text of [
+    '* [x] x\n- [ ] y',
+    '- [x] a\n- b',
+    '+ [ ]  spaced',
+    '- [x] <a>',
+    '- [ ] [a](/b)',
+  ]) {
+    assert.ok(replay([text]).stats.lexCalls > 0, text);
+  }
+});
+
+test('only the last task can gain a separator when a sibling arrives', () => {
+  const { snapshots } = replay([
+    '## Heading\n\n- [X] First\n- [ ] Second',
+    ' part\n- [ ] Third',
+    '\n- [x] Fourth\n',
+    '\n- [ ] Loose',
+  ]);
+  const lists = snapshots.map((tokens) => tokenAt(tokens, 2, 'list'));
+  assert.equal(lists[0]?.items[0], lists[1]?.items[0]);
+  assert.notEqual(lists[0]?.items[1], lists[1]?.items[1]);
+  assert.equal(lists[1]?.items[1], lists[2]?.items[1]);
+  assert.notEqual(lists[2]?.items[0], lists[3]?.items[0]);
+  assert.equal(lists[3]?.loose, true);
+});
+
+test('a short run before a non-marker cannot interfere with an exact closer', () => {
+  for (const marker of ['~', '`']) {
+    const fence = marker.repeat(3);
+    const { stats } = replay([`${fence}lang\nlast ${marker}${marker}`, `x\n${fence}\n\nAfter`]);
+    assert.equal(stats.lexCalls, 0);
+    replay([`${fence}\nbody\n${marker}${marker}`, `${marker}\n\nAfter\n${fence}\n\nEnd`]);
+  }
+});
+
+test('a split checkbox keeps the confirmed prefix until the list becomes loose', () => {
+  const { snapshots, stats } = replay([
+    '- [x] One\n- [ ] Two',
+    '\n-',
+    ' ',
+    '[',
+    'x',
+    ']',
+    ' ',
+    'Three ',
+    'parts',
+    '\n\n- [x] Loose',
+  ]);
+  const first = tokenAt(snapshots[0] ?? [], 0, 'list').items[0];
+  for (const snapshot of snapshots.slice(1, -1))
+    assert.equal(tokenAt(snapshot, 0, 'list').items[0], first);
+  assert.notEqual(tokenAt(snapshots.at(-1) ?? [], 0, 'list').items[0], first);
+  assert.equal(stats.full, 1);
 });

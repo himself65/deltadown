@@ -6,8 +6,8 @@ import Std
 The caller has recognized the opening line, including its LF, and has
 already normalized CR and CRLF. The language tag stays fixed. For this
 restricted case the reference operation on the body removes exactly one
-final LF, if present. A full marker run anywhere in the body causes
-delegation. Marked decides if that run closes the block. The reference
+final LF, if present. A full marker run ends the append path. Only an
+exact closer and gap can proceed locally. Marked handles other runs. The reference
 guard checks for a possible earlier label opener. Recognition of labels,
 fence reclassification and the fallback lexer are outside this model.
 
@@ -252,6 +252,143 @@ theorem prefix_correct (header body : Text) (chunks : List Text)
     rw [← take_append_drop n chunks, flatten_append, ← append_assoc]
     exact infix_append_of_infix_left found
   exact ⟨prefixSafe, (run_correct marker width header body _ clean).trans (ite_eq_right prefixSafe)⟩
+
+/-- A normalized opener at a known block start. The caller splits the
+maximal marker run and the first LF. Marked trims the language tag
+separately. With no escape its value is independent of the body. -/
+def directOpen (info body : Text) : Option Guarded :=
+  if (marker = 96 ∨ marker = 126) ∧ 3 ≤ width ∧ info.head? ≠ some marker ∧
+      10 ∉ info ∧ 96 ∉ info ∧ 92 ∉ info ∧ ¬ replicate width marker <:+: body then
+    some (whole marker (replicate width marker ++ info ++ [lf]) body)
+  else none
+
+/-- Building the token directly gives the same raw, visible text, LF
+and run count as starting at the opener and streaming the body. -/
+theorem direct_open_correct (info body : Text) (s : Guarded)
+    (accepted : directOpen marker width info body = some s) :
+    run marker width (whole marker (replicate width marker ++ info ++ [lf]) []) [body] =
+      some s := by
+  unfold directOpen at accepted
+  split at accepted
+  · rename_i ok
+    obtain ⟨_, boundWidth, _, _, _, _, clearBody⟩ := ok
+    have clean : ¬ replicate width marker <:+: [] := by
+      intro h
+      have bound := h.length_le
+      simp only [length_replicate, length_nil] at bound
+      omega
+    rw [run_correct marker width _ _ _ clean]
+    simpa [clearBody] using accepted
+  · contradiction
+
+structure Closed where
+  raw : Text
+  text : Text
+  rest : Text
+
+private def lineStart (s : State) (delta : Text) : Bool :=
+  if delta = [] then s.afterLF || s.text.isEmpty else endsLF delta
+
+/-- At offset zero the opener LF counts even when the body is empty.
+A cached LF bit and a visible length are sufficient to recognize this. -/
+theorem line_start_correct (header body delta : Text) (openingLF : endsLF header) :
+    lineStart (parseOpen header body) delta = endsLF (header ++ body ++ delta) := by
+  by_cases empty : delta = []
+  · subst delta
+    by_cases nilBody : body = []
+    · simpa [lineStart, parseOpen, nilBody, trimLF, endsLF] using openingLF
+    simp only [lineStart, parseOpen, ite_true, append_nil, append_end header body nilBody]
+    by_cases last : endsLF body
+    · simp [last]
+    · simp [trimLF, last, nilBody]
+  · rw [append_end (header ++ body) delta empty]
+    simp [lineStart, empty]
+
+/-- The caller locates a candidate delimiter at offset i. Check the
+pieces on both sides. The state is already known to be open, with no
+pending reference recovery. Only the first full run can be accepted. -/
+def exactClose (space : UInt16 → Bool) (s : Guarded) (chunk : Text) (i : Nat) :
+    Option Closed :=
+  let delta := chunk.take i
+  let ending := chunk.drop i
+  let delim := replicate width marker
+  if (s.count = 0 ∨ chunk.head? ≠ some marker) ∧ ¬ delim <:+: delta ∧
+      lineStart s.token delta ∧ ending.take width = delim then
+    match ending.drop width with
+    | 10 :: 10 :: u :: rest =>
+      if space u then none
+      else
+        let text := if delta = [] then s.token.text
+          else s.token.text ++ saved s.token.afterLF ++ delta.dropLast
+        some ⟨s.token.raw ++ delta ++ delim, text, u :: rest⟩
+    | _ => none
+  else none
+
+private theorem of_guard {p : Prop} [Decidable p] {o : Option Closed} {out : Closed}
+    (h : (if p then o else none) = some out) : p ∧ o = some out := by
+  split at h
+  · exact ⟨by assumption, h⟩
+  · contradiction
+
+/-- A short saved run can only extend if the new chunk begins with a marker.
+Consequently the original guard accepts the entire pre-closer delta. -/
+private theorem preclose_safe (chunk : Text) (i count : Nat) (short : count < width)
+    (apart : count = 0 ∨ chunk.head? ≠ some marker)
+    (clean : ¬ replicate width marker <:+: chunk.take i) :
+    ∃ n, scan marker width count (chunk.take i) = some n := by
+  have across : ¬ replicate (width - count) marker <+: chunk.take i := by
+    intro found
+    rcases apart with rfl | first
+    · exact clean (by simpa using found.isInfix)
+    have part : chunk.take i <+: chunk := ⟨chunk.drop i, take_append_drop i chunk⟩
+    obtain ⟨rest, eq⟩ := found.trans part
+    apply first
+    rw [← eq]
+    cases diff : width - count with
+    | zero => omega
+    | succ n => simp [replicate_succ]
+  rw [scan_guard marker width count _ short, ite_eq_right (not_or.mpr ⟨clean, across⟩)]
+  exact ⟨_, rfl⟩
+
+/-- Every accepted close yields the same code text as trimming the whole
+body once. The returned code, two-unit separator and independent suffix
+partition the original input, even for a close at offset zero. -/
+theorem exact_close_correct (space : UInt16 → Bool) (header body chunk : Text)
+    (i : Nat) (out : Closed) (openingLF : endsLF header) (short : trailing marker body < width)
+    (accepted : exactClose marker width space (whole marker header body) chunk i = some out) :
+    endsLF (header ++ body ++ chunk.take i) ∧
+    (∃ n, scan marker width (trailing marker body) (chunk.take i) = some n) ∧
+    out.raw = header ++ (body ++ chunk.take i) ++ replicate width marker ∧
+    out.text = trimLF (body ++ chunk.take i) ∧
+    out.raw ++ [lf, lf] ++ out.rest = header ++ body ++ chunk ∧
+    ∃ u tail, out.rest = u :: tail ∧ space u = false := by
+  unfold exactClose at accepted
+  dsimp only [whole, parseOpen] at accepted
+  obtain ⟨⟨apart, clean, start, matched⟩, accepted⟩ := of_guard accepted
+  refine ⟨(line_start_correct header body (chunk.take i) openingLF).symm.trans start,
+    preclose_safe marker width chunk i _ short apart clean, ?_⟩
+  split at accepted
+  · rename_i u tail ending
+    split at accepted
+    · contradiction
+    · rename_i notSpace
+      cases Option.some.inj accepted
+      refine ⟨by simp, ?_, ?_, u, tail, rfl, Bool.eq_false_iff.mpr notSpace⟩
+      · dsimp only
+        split
+        · rename_i empty
+          simp [empty]
+        · rename_i more
+          have last := start
+          unfold lineStart at last
+          rw [ite_eq_right more] at last
+          rw [restore, append_text body _ more]
+          simp [trimLF, last]
+      · have parts := take_append_drop width (chunk.drop i)
+        rw [matched, ending] at parts
+        simp only [append_assoc, lf, cons_append, nil_append]
+        rw [parts, take_append_drop]
+  · contradiction
 
 /-- First zero-based '[' offset in normalized UTF-16. None represents infinity. -/
 def firstBracket (source : Text) : Option Nat := source.idxOf? 91
