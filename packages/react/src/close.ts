@@ -1,4 +1,4 @@
-import { isPendingTag } from 'deltadown';
+import { isFootnote, isMath, isPendingTag, type MarkdownOptions } from 'deltadown';
 import type { MarkedToken, Token, Tokens } from 'marked';
 
 // The end of an unfinished text is shown the way it will look when the rest has arrived.
@@ -9,7 +9,7 @@ import type { MarkedToken, Token, Tokens } from 'marked';
 // the end of the last block, is an open one. Neither step looks at the finished part of the text.
 
 /** How much of the text can be read already. */
-export function ready(text: string): number {
+export function ready(text: string, { math, footnotes }: MarkdownOptions = {}): number {
   const start = text.lastIndexOf('\n') + 1;
   const line = text.slice(start);
   if (onlyMarks.test(line) || openFence.test(line)) return start;
@@ -20,10 +20,36 @@ export function ready(text: string): number {
     const last = [...items].at(-1)?.[1];
     if (last && String(Number(last) + 1).startsWith(digits)) return start;
   }
+  if (footnotes) {
+    // `[^1` in the text, and `[^1]` at the start of a line, where a note can follow.
+    const label = /^\[\^[^\s[\]]{0,64}\]?$/.exec(line) ?? /\[(?:\^[^\s[\]]{0,64})?$/.exec(line);
+    if (label) return start + label.index;
+  }
+  if (text.endsWith('</')) return text.length - 2;
+  const marks = math ? '*_~`[<\\$' : '*_~`[<\\';
   let end = text.length;
-  while (end > start && '*_~`[<\\'.includes(text.charAt(end - 1))) end--;
+  while (end > start && marks.includes(text.charAt(end - 1))) end--;
   return text.length - end > 3 ? text.length : end;
 }
+
+/** Whether the marks that `ready` left out end the code or the formula before them. */
+export function ends(tokens: Token[], left: string): boolean {
+  const last = tokens.at(-1);
+  if (!last) return false;
+  if (isMath(last)) {
+    const mark = left.replace(/^[\s>]+/, '');
+    return !last.done && (mark === '$$' || mark === '$') && opening.exec(last.raw)?.[0] === mark;
+  }
+  if (last.type === 'code') {
+    const fence = openedBy.exec(last.raw)?.[1];
+    const mark = left.replace(/^[\s>]+/, '').trimEnd();
+    return !!fence && mark.startsWith(fence) && !mark.replaceAll(fence.charAt(0), '');
+  }
+  const inside = last.type === 'list' ? last.items.at(-1) : last;
+  return ends((inside as { tokens?: Token[] }).tokens ?? [], left);
+}
+const opening = /\$+/;
+const openedBy = /^ {0,3}(`{3,}|~{3,})/;
 
 // Bullets, numbers, fences, rules, the second line of a table, the box of a task.
 const onlyMarks = /^(?:[\s>#*+_=|:~`-]|\d{1,9}[.)])*(?:\[(?:[ x]\]?\s*)?)?$/i;
@@ -32,8 +58,13 @@ const openFence = /^[\s>*+\d.)-]*(?:`{3,}|~{3,})[^`]*$/;
 
 /** Closes what is open in the last block. All other tokens stay the same objects. */
 export function closeOpen(tokens: Token[], cjk = false): Token[] {
-  const last = tokens.at(-1) as MarkedToken | undefined;
-  if (!last) return tokens;
+  const end = tokens.at(-1);
+  if (!end) return tokens;
+  if (isFootnote(end)) {
+    const next = withTokens(end, closeOpen(end.tokens, cjk));
+    return next === end ? tokens : [...tokens.slice(0, -1), next];
+  }
+  const last = end as MarkedToken;
   let shown: Token = last;
   switch (last.type) {
     case 'paragraph':
