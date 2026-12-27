@@ -131,6 +131,7 @@ run_cmd do
     ``Incremental.HtmlGap.window_correct,
     ``Incremental.HtmlGap.write_correct,
     ``Incremental.HtmlGap.every_prefix,
+    ``Incremental.HtmlGap.first_line_fixed,
     ``Incremental.MarkerPrefix.absent_safe,
     ``Incremental.MarkerPrefix.closed_safe,
     ``Incremental.MarkerPrefix.normalized_offset,

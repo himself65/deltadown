@@ -1,13 +1,15 @@
 import Std
 
 /-!
-# A type-6 HTML block ending at a blank line
+# Type-6 and type-7 HTML blocks ending at a blank line
 
 Input is normalized. The caller has already recognized a stock type-6
 block with a confirmed opener followed by space, tab, '>' or '/>'.
 Bare names and names followed by LF cannot enter this path. In the
 latter case Marked consumes that LF as part of the opener. The caller
 checks matching raw, text and source, and rules out reference recovery.
+For type 7 we require the complete tag and a terminated physical line.
+The type-7 lookahead does not consume the LF.
 
 The grammar premise is that the first LF, horizontal whitespace and
 second LF stop this block. A detected gap returns the whole decision
@@ -228,4 +230,16 @@ theorem every_prefix (src : Text) (chunks : List Text) (n : Nat) (tag : 60 ∈ s
     (chunks.take n).foldl write (full src) = full (src ++ (chunks.take n).flatten) :=
   run_correct src _ tag
 
+/-- A type-7 tag can lose block status while the first line is open.
+Once a physical LF follows the tag, a later append cannot change any
+decision made on that line, including the whitespace after the tag.
+The stock grammar must independently have recognized a complete tag
+whose closing angle bracket lies before this LF. -/
+theorem first_line_fixed (line rest chunk : Text) (noLF : 10 ∉ line) :
+    ((line ++ 10 :: rest) ++ chunk).takeWhile (· != 10) = line := by
+  induction line with
+  | nil => rfl
+  | cons u tail ih =>
+    simp only [List.mem_cons, not_or] at noLF
+    simpa [Ne.symm noLF.1] using ih noLF.2
 end Incremental.HtmlGap

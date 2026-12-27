@@ -10,7 +10,7 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 | --- | --- | --- |
 | [Affected.changed_iff、skip_correct、forest_correct、table_correct](Incremental/Affected.lean) | 比较两份字典，包括新增、移除、目标与标题变化。与变化无关的行内输入保持原结果，表格按表头、行和单元格复用 | 切点稳定，实际读取的键都在保守估计内，行内结果只依赖其读取的键。锚点跨任务时回退，反斜杠或非 ASCII 内容携带方括号时重算 |
 | [Continuation.scan_append、scan_clear、line_starts、write_correct、plain_stable、inline_correct、close_correct、close_inline_correct](Incremental/Continuation.lean) | 在字母开头的续行保留末尾 LF，证明续写、精确空行和行内后缀拼接 | 假设初始段落与行内切点稳定。字母与空白谓词参数化，分隔线和 HTML 交回块解析器 |
-| [HtmlGap.pending_correct、scan_append、scan_correct、trim_safe、window_correct、write_correct、every_prefix](Incremental/HtmlGap.lean) | 证明跨写入的空行扫描、末尾 LF 状态及首次空行之前每个前缀的 raw 与 text | 假设已确定为第 6 类 HTML，起始标签未消耗 LF。名称由 Marked 的 GFM 规则判定 |
+| [HtmlGap.pending_correct、scan_append、scan_correct、trim_safe、window_correct、write_correct、every_prefix、first_line_fixed](Incremental/HtmlGap.lean) | 证明跨写入的空行扫描、末尾 LF 状态及首次空行之前每个前缀的 raw 与 text | 第 6 类标签未消耗 LF，或第 7 类标签已在首行闭合并遇到 LF。证明追加保持首行，标签分类由 Marked 判定 |
 | [MarkerPrefix.absent_safe、closed_safe、normalized_offset、split_offset、detect_new](Incremental/MarkerPrefix.lean) | 在归一化 UTF-16 坐标上排除没有起点或已被前缀中右括号关闭的标签，证明拆开的标记仍可检测 | 稳定 token 的 raw 与活跃尾部拼成全文，之前未解决的定义标题仍需恢复，容器保留方括号与转义 |
 | [Adopt.partition、no_pending、fresh_label、no_markers、inherited_exact、first_wins](Incremental/Adopt.lean) | 新定义与前一块在同一次写入到达时，保留前缀分区与已有字典。没有新标记的区域不能引入绑定，重复定义保留首次绑定 | 切点已由块解析器确认，新增定义及未决标题必须有标记。下次写入仍需重新绑定或全量回退 |
 | [ProseBreak.raw_correct、replace_last、write_correct](Incremental/ProseBreak.lean) | 证明纯文字后缀复原、仅重算最后的文字 token 和末尾 LF 投影，已完成的硬换行可复用 | 续行以字母开头，只允许普通文字和 ASCII 空格，URL、转义和新标记仍用保留的后缀重新解析 |
@@ -107,7 +107,7 @@ The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.le
 
 [Continuation vectors](ContinuationVectors.lean) and the [consumer](../test/continuation-model.ts) replay 1,482 prefixes with LF and CRLF. The consumer checks exact tokens and HTML, the pending suffix, retained spans and delegation for possible block changes. Extra cases exercise non-BMP letters and split surrogates.
 
-[HtmlGap vectors](HtmlGapVectors.lean) and the [consumer](../test/html-gap-model.ts) cover all 63 type-6 names, end tags, split whitespace, CRLF and 102 blank-line delegations across 534 prefixes. The tests also check ambiguous names, type-7 tags and an earlier label that can absorb a block.
+[HtmlGap vectors](HtmlGapVectors.lean) and the [consumer](../test/html-gap-model.ts) cover all 63 type-6 names, complete type-7 tags, end tags, split whitespace, CRLF and 126 blank-line delegations across 654 prefixes. The tests also check ambiguous names, provisional tags, multiline closing tags and an earlier label that can absorb a block.
 
 [MarkerPrefix vectors](MarkerPrefixVectors.lean) and the [consumer](../test/marker-prefix-model.ts) check 880 writes with 210 split markers, 10 split CRLFs and 10 split surrogate pairs. Compared with the local label guard, 40 markers lacked a preceding opener and 60 followed an already closed label.
 

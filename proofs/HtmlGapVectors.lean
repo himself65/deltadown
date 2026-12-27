@@ -20,7 +20,7 @@ private def emit (first : String) (chunks : List String) : IO Unit := do
     state := write state delta
     source := next
     unless state = full (Incremental.Normalize.whole original) do
-      throw (IO.userError "Type-6 HTML scan disagreed with whole input")
+      throw (IO.userError "HTML scan disagreed with whole input")
     steps := steps.push (Json.mkObj [
       ("chunk", toJson chunk), ("raw", toJson (state.map fun s => string s.raw)),
       ("text", toJson (state.map fun s => string s.text)),
@@ -52,3 +52,9 @@ def main : IO Unit := do
   emit "<div>" ["</div>", "\n", "<p>", "\n\n"]
   emit "<div>" ["\n\u2028\n\u2029\n", "\t", "\n"]
   emit "<div>" ["text", "\n", "  ", " \t", "still open"]
+
+  for tag in ["<think>", "   <think a='b' />", "<a href=\"u\">", "</a>",
+      "<MiX-ed>", "  </span  >", "<img/>", "<span t='>'>  \t"] do
+    emit (tag ++ "\n") ["body", "\n", " \t", "next", "\n\n# after"]
+    emit (tag ++ "\r") ["\n", "\t", "\r\nnext"]
+    emit (tag ++ "\nfirst") ["<tag>", "\n ", "\t", "\n"]

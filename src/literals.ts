@@ -147,9 +147,15 @@ export function classifyLiteral(token: Token): OpenLiteral | undefined {
     // the opener. Bare names can still grow, a bare LF is consumed by
     // the opener, and type 7 can stop being a block on this very line.
     const opener = /^ {0,3}<\/?[a-z][a-z0-9-]*(?:[ \t]|\/?>)/i.exec(token.raw)?.[0];
-    if (opener && Lexer.rules.block.gfm.html.exec(opener)?.[3] && token.raw === token.text) {
-      return { kind: 'html-gap', token, blank: /\n[ \t]*$/.test(token.raw) };
+    if (!opener || token.raw !== token.text) return;
+    if (!Lexer.rules.block.gfm.html.exec(opener)?.[3]) {
+      // A type-7 opener must occupy the entire first line. Marked
+      // already recognized this HTML block. The LF fixes the lookahead,
+      // provided the tag did not itself consume that LF (e.g. </a\n>).
+      const lf = token.raw.indexOf('\n');
+      if (lf < 0 || !token.raw.slice(0, lf).includes('>')) return;
     }
+    return { kind: 'html-gap', token, blank: /\n[ \t]*$/.test(token.raw) };
   }
   if (isToken(token, 'code')) {
     const delimiter = openingRun.exec(token.raw)?.[0];

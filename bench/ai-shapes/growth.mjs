@@ -30,7 +30,6 @@ const known = new Set([
   'one paragraph, line breaks and bold',
   'raw JSON without a fence',
   'log lines [INFO]: in prose',
-  'thinking tag, then prose',
   'numbered steps, nested bullets',
   'numbered steps, nested bullets, loose',
   'one long Chinese paragraph',
