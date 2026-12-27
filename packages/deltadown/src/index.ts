@@ -17,6 +17,7 @@ import {
   preservesCut,
   splitAt,
 } from './boundaries.js';
+import { createCompleteStream, noStats } from './complete.js';
 import { compileGrammar, type Grammar, type MarkdownOptions } from './grammar.js';
 import { extensionFor } from './hook.js';
 import { classifyInline, continueParagraph, extendInline, type OpenInline } from './inline.js';
@@ -37,6 +38,7 @@ import { BlockLexer, simpleBlocks } from './spans.js';
 import { classifyTable, extendTable, type OpenTable } from './table.js';
 import { inlineReader } from './tag-inline.js';
 import type { IncrementalLexer, LexerStats } from './types.js';
+import { supportsMarked } from './versions.js';
 import { syntaxExtension, syntaxOf, withSyntax } from './with-syntax.js';
 
 export {
@@ -73,7 +75,10 @@ function classify(
 
 /** Create an isolated stream for stock GFM or a declarative grammar. Snapshots share immutable subtrees. */
 export function createIncrementalLexer(settings?: MarkdownOptions): IncrementalLexer {
-  const stream = createStream(undefined, settings && compileGrammar(settings));
+  const grammar = settings && compileGrammar(settings);
+  const stream = supportsMarked()
+    ? createStream(undefined, grammar)
+    : createCompleteStream(grammar?.extension);
   const syntax = settings && syntaxOf(settings);
   if (!syntax) return stream;
   return withSyntax(stream, syntax, new Marked(syntaxExtension(settings)).defaults, () =>
@@ -178,22 +183,7 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
 
   function reset(): void {
     clearCursor();
-    stats = parent?.stats ?? {
-      writes: 0,
-      lexCalls: 0,
-      lexUnits: 0,
-      plainJobs: 0,
-      spanJobs: 0,
-      inlineCalls: 0,
-      inlineUnits: 0,
-      paragraphs: 0,
-      full: 0,
-      fallback: 0,
-      rebindings: 0,
-      tables: 0,
-      tableUnits: 0,
-      literals: 0,
-    };
+    stats = parent?.stats ?? noStats();
     snapshot = new Lexer(options).tokens;
   }
 
@@ -543,6 +533,7 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
     settle(splitAt(snapshot, tail));
   }
   return {
+    incremental: true,
     write,
     update,
     reset,

@@ -29,7 +29,7 @@ Each update handles what is new, not the whole text again.
 For React:
 
 ```sh
-npm install --save-exact marked@18.4.4 deltadown @deltadown/react
+npm install marked@18 deltadown @deltadown/react
 ```
 
 For another framework, replace `@deltadown/react`:
@@ -45,7 +45,7 @@ For another framework, replace `@deltadown/react`:
 
 For tokens or HTML, `deltadown` alone is enough.
 
-Marked has to be exactly 18.4.4.
+Every version of Marked 18 works. Only [18.4.3 and 18.4.4 are fast](https://deltadown.dev/docs/limits#marked).
 
 ## Use it
 

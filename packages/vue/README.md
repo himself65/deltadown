@@ -19,10 +19,10 @@ defineProps(['answer', 'streaming']);
 
 Give it the complete text so far with every update. The output is plain elements without a wrapper. The styles are optional and belong to the class `deltadown`.
 
-Install it with `deltadown` and exactly Marked 18.4.4:
+Install it with `deltadown` and Marked 18:
 
 ```sh
-npm install --save-exact marked@18.4.4 deltadown @deltadown/vue
+npm install marked@18 deltadown @deltadown/vue
 ```
 
 ## Props

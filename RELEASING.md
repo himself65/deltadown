@@ -26,6 +26,13 @@ Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) f
 
 The [manual workflow](.github/workflows/release.yml) verifies the selected version tag, reruns CI, checks the archives and transfers only them to a separate job with OIDC, which stages them in order. If it stops halfway, approve or reject what is staged before the next run. It requests [npm staging](https://docs.npmjs.com/staged-publishing/). No stored npm token is needed. Review the version, SHA, dist-tag and contents in npm before approving with 2FA. Reject a bad stage. For a bad published build, ship a corrected version and deprecate the affected one.
 
+## A new version of Marked
+
+`src/versions.ts` in `packages/deltadown` lists the versions of Marked with fast paths. The workflow `marked.yml` tests the newest Marked 18 every day and fails in two cases:
+
+- The version has unknown rules. It works, but gives the complete text to Marked with every write. Raise `marked` in the repository, run all checks of a grammar change from [AGENTS.md](AGENTS.md), adapt the fast paths, then add the fingerprint that `npm run test:versions` prints.
+- The version has known rules, but changed code gives other tokens. Users get wrong results with it. Exclude the version in the peer dependency until the fast paths follow it.
+
 ## The framework packages
 
 All packages are npm workspaces with versions of their own. `npm run version:packages` also raises `@deltadown/react`, `dom`, `vue`, `svelte`, `solid` and `angular` when `deltadown` gets a new version, because their peer dependency names one exact version. A package comes after those it needs: `deltadown`, `dom`, then the others. `scripts/pack.mjs` has the order.

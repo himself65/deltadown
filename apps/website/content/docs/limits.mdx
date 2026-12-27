@@ -5,7 +5,7 @@ description: Syntax that is not supported, long and untrusted text, browsers and
 
 ## Syntax that is not supported [#syntax]
 
-The grammar is that of Marked 18.4.4 with its default settings, plus [tags](./tags.mdx) and [options](./reference/options.mdx).
+The grammar is that of the Marked 18 you have installed, with its default settings, plus [tags](./tags.mdx) and [options](./reference/options.mdx).
 
 | Written | Result |
 | --- | --- |
@@ -25,13 +25,24 @@ Some text is slow in every Markdown parser. Marked needs about four seconds for 
 
 Lists and quotes with tabs or uneven indentation are read again as a whole with every write. The result is right, only slower.
 
+## Versions of Marked [#marked]
+
+| Installed | With every write |
+| --- | --- |
+| 18.4.3, 18.4.4 | Reads what is new |
+| Any other 18 | Reads the whole text again |
+
+The result is that of the version you have installed in both cases. Reading everything takes about 0.3 ms for 6,600 characters, and more as the text grows. [`stream.incremental`](./reference/lexer.mdx#incremental) says which of the two you have.
+
+A new version of Marked is slow until deltadown knows its rules. All versions are tested, and the newest one again every day.
+
 ## Browsers and versions [#versions]
 
 | | Needed |
 | --- | --- |
 | Browsers | Chrome 97, Firefox 104, Safari 16.4, or newer |
 | Node.js | 22.18 or newer |
-| `marked` | Exactly 18.4.4 |
+| `marked` | [18](#marked), best 18.4.4 |
 | React | 18 or newer |
 
 Both packages are ES modules. Their version is 0.0.0: names and options can still change.
