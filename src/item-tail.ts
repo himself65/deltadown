@@ -110,6 +110,14 @@ export function extendList(
   }
   const token = body ? appendToList(state.token, body, inline) : state.token;
   const next: OpenList = { kind: 'list', token, last, spaces, inline };
+  return listSnapshot(next, links);
+}
+
+export function listSnapshot<T extends { token: Tokens.List; spaces: string }>(
+  next: T,
+  links: Links,
+) {
+  const { token, spaces } = next;
   // The tokenizer trims the final item. Lexer.blockTokens then turns
   // one trailing space into a newline or emits a separate space token.
   // Preserve the real spaces for the next write, even across snapshots.

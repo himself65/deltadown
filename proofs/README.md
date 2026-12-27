@@ -17,6 +17,7 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 | [DefinitionRun.partition、no_title、first_wins、suffix_links](Incremental/DefinitionRun.lean) | 下一行出现新标签时，保留连续定义的原文与第一条绑定，证明重新组合的字典与完整后缀一致 | 假设 Marked 给出的定义、归一化标签和目标有效，受保护的定义只能因新的标题改变，切分保持后缀解析不变 |
 | [ReadBudget.write_bound、stream_bound](Incremental/ReadBudget.lean) | 每次写入的块解析输入最多为两个规范化前缀长度，整条流按各次前缀长度累加 | 分派最多一次试探和一次最终解析，子解析替代父调用，表头与活跃行不重叠。行内、规则探测及 CPU 成本不在模型内 |
 | [QuoteLines.scan_append、projection、write_correct](Incremental/QuoteLines.lean) | 任意分块剥离显式引用标记与至多一个空格，暂存末尾换行。子流即使重判旧 token，组合结果仍与完整投影一致 | 只接纳逐行从首列开始的单层引用，不含制表符、左方括号、尖括号或 Unicode 行分隔符。假设子流追加等价且没有外部链接上下文 |
+| [ItemBody.restore、visible_delta、strip_indent、short_line、project_append、write_correct、every_prefix、snapshot_fields、fence_correct、suffix_correct](Incremental/ItemBody.lean) | 证明续行缩进投影、尾空白复原、列表与末项快照、未闭合围栏增量以及松散列表末段拼接 | 列表前缀与内容列已确认，空行以外的续行有足够空格。围栏未闭合，或已确认空行两侧独立且末段使用非顶层语法。排除制表符和跨段行内状态 |
 | [Anchor.traversal_correct、final_reset、unchanged、rebind_safe、neutral_prefix、resume_correct、preserves_cut](Incremental/Anchor.lean) | 计算可见行内任务的最终链接状态。链接和图片的标签退出时恢复外部状态。存在锚点和引用的块在字典改变时回退 | 任务顺序与标签状态可信。遇到可能隐藏旧任务的引用块保守处理。块输入稳定，不含 `[` 的行内投影不依赖引用字典 |
 | [LabelEnd.ends_complete、range_safe、detect_new](Incremental/LabelEnd.lean) | 检查最近的方括号和起点所在行的前缀，可以排除不会形成定义的 `]:`，含两次写入之间切开的标记 | 原文按 UTF-16 归一化，切点有效，容器只剥离允许的前缀，保留标签的括号和转义 |
 | [BlockCuts.no_extension、fixed_line、resume_correct](Incremental/BlockCuts.lean) | 空行后看最多 12 个单元，若已不可能接续列表，追加也不会使其成为可接续的起点。ATX 标题或分隔线行已结束且后面已有非空白字符时可以切开 | 按 Marked 的项目符号和缩进规则，顶层块原文和行分类稳定，锚点与引用不跨过该边界 |
@@ -119,6 +120,8 @@ The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.le
 [ReadBudget vectors](ReadBudgetVectors.lean) and the [consumer](../test/read-budget-model.ts) compare per-write block calls against normalized prefix lengths, including a rejected list probe that formerly led to a third call. The [separate input checks](../test/write-bound.ts) instrument the installed Marked entry points and give counterexamples to broader inline and runtime claims.
 
 [QuoteLines vectors](QuoteLinesVectors.lean) and the [consumer](../test/quote-lines-model.ts) compare explicit quote projection, terminal newlines, old snapshots, reused paragraphs and list items, HTML and fallback after lazy continuations or ambiguous markers. The first nonempty child delta initializes a separate stream.
+
+[ItemBody vectors](ItemBodyVectors.lean) and the [consumer](../test/item-body-model.ts) check projected indentation, pending spaces, unchanged earlier items, open fences, non-top-level paragraphs and rejection of short continuations. Stability of the retained child prefix and the stock Marked grammar remain implementation obligations.
 
 [Anchor vectors](AnchorVectors.lean) and the [consumer](../test/anchor-model.ts) check 478 prefixes of 108 streams, with link and image label scope, tables, lists, quotes and late definitions. A lazy quote can retain inline jobs absent from the token tree. A possible anchor in a block containing a quote keeps that block live. A changed dictionary forces full recovery when a retained block has both an anchor candidate and a bracket.
 
