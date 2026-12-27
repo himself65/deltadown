@@ -1,29 +1,15 @@
-import { Component, Pipe, signal } from '@angular/core';
-import { createIncrementalLexer } from 'deltadown';
-import { Marked, type Token } from 'marked';
+import { Component, input } from '@angular/core';
+import { Markdown } from '@deltadown/angular';
 
-const marked = new Marked();
-
-@Pipe({ name: 'markdown' })
-export class MarkdownPipe {
-  transform(token: Token) {
-    return marked.parser([token]);
-  }
-}
-
-// Angular sanitizes what it puts into innerHTML.
+// Add @deltadown/angular/styles.css to "styles" in angular.json.
 @Component({
   selector: 'app-answer',
-  imports: [MarkdownPipe],
-  template: `@for (token of tokens(); track $index) {
-    <div [innerHTML]="token | markdown"></div>
-  }`,
+  imports: [Markdown],
+  template: `
+    <deltadown-markdown class="deltadown" [text]="text()" [streaming]="streaming()" />
+  `,
 })
 export class Answer {
-  private stream = createIncrementalLexer();
-  tokens = signal<Token[]>([]);
-
-  write(chunk: string) {
-    this.tokens.set(this.stream.write(chunk));
-  }
+  text = input.required<string>();
+  streaming = input(false);
 }

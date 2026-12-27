@@ -3,7 +3,7 @@ title: Your own renderer
 description: Draw the tokens with any framework, or without one, and touch only what changed.
 ---
 
-`stream.write(newText)` returns the Marked tokens of the whole text so far. An unchanged block is the same object as before, so one comparison tells you what to draw.
+`stream.write(newText)` returns the Marked tokens of the whole text so far. An unchanged block is the same object as before, so one comparison tells you what to draw. For vanilla JavaScript, Vue, Svelte, Solid and Angular there is [a package](./frameworks.mdx) that does this.
 
 ## Without a framework [#dom]
 
@@ -33,7 +33,7 @@ export function write(newText: string, root: HTMLElement) {
 
 ## With components [#components]
 
-One component per block, `memo`, and the position as the key. In Vue, Svelte or Solid the pattern is the same. For React there is [`@deltadown/react`](./react.mdx), which also does this inside of tables, lists and paragraphs.
+One component per block, `memo`, and the position as the key. For React there is [`@deltadown/react`](./react.mdx), which also does this inside of tables, lists and paragraphs.
 
 ```tsx twoslash
 import type { Token } from 'marked';

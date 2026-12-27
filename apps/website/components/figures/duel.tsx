@@ -133,8 +133,8 @@ export function Duel({
       </div>
       <figcaption className="mt-3 max-w-[75ch] text-sm leading-relaxed text-fd-muted-foreground">
         {t(
-          'Real components, drawn on your device right now. Both get 24 more characters with every update and the same time to work. It plays in slow motion until one is done, then the other continues at full speed. The clocks count only the work of each library.',
-          '两边都是真实的组件，现在就在你的设备上画。每次更新多给 24 个字符，两边的计算时间一样多。先用慢动作放，等一边画完，另一边再全速跑完。计时只算各自干活的时间。',
+          'Real components, drawn on your device right now. Both get 24 more characters with every update and the same time to work. It plays in slow motion until one is done, then the other continues at full speed. The clocks count only the work of each library. One update at a time costs more than many in a row, so these times are higher than in the chart above.',
+          '两边都是真实的组件，现在就在你的设备上画。每次更新多给 24 个字符，两边的计算时间一样多。先用慢动作放，等一边画完，另一边再全速跑完。计时只算各自干活的时间。隔一会儿更新一次比连续更新更费时间，所以这里的数字比上面的图大。',
         )}
       </figcaption>
     </figure>

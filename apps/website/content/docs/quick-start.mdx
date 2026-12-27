@@ -11,7 +11,7 @@ description: Install the packages, show a first answer, and check the result on 
 npm install --save-exact marked@18.1.2 deltadown @deltadown/react
 ```
 
-Leave out `@deltadown/react` if you draw the tokens yourself.
+Not React? [Vanilla JavaScript, Vue, Svelte, Solid and Angular](./frameworks.mdx) have packages too.
 
 </Released>
 <Unreleased>
@@ -24,7 +24,7 @@ cd deltadown
 npm ci
 npm run build
 mkdir artifacts
-npm pack --pack-destination artifacts ./packages/deltadown ./packages/react
+npm pack --pack-destination artifacts --workspace deltadown --workspace @deltadown/react
 ```
 
 Then install them in your project, with the path to your copy of the repository:
@@ -35,7 +35,7 @@ npm install --save-exact marked@18.1.2 \
   ../deltadown/artifacts/deltadown-react-0.0.0.tgz
 ```
 
-Leave out the second archive if you draw the tokens yourself.
+Not React? Pack [the package for your framework](./frameworks.mdx) in place of `@deltadown/react`.
 
 </Unreleased>
 

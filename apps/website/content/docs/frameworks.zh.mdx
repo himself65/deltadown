@@ -1,0 +1,149 @@
+---
+title: Vanilla JavaScript 和其他框架
+description: Vanilla JavaScript、Vue、Svelte、Solid、Angular 各有一个包，Preact 可以用 React 的包。
+---
+
+这些包读文字的代码和 `@deltadown/react` 是同一份。画出来的元素一样，链接的检查方式一样，已经画好的部分也都不会再动。按钮、代码高亮和图表目前只有 [React](./ui.mdx) 有。
+
+## Vanilla JavaScript [#vanilla]
+
+```npm
+npm install --save-exact marked@18.1.2 deltadown @deltadown/dom
+```
+
+```ts
+import { createMarkdown } from '@deltadown/dom';
+import '@deltadown/dom/styles.css';
+
+export async function show(root: HTMLElement, stream: AsyncIterable<string>) {
+  root.className = 'deltadown';
+  const answer = createMarkdown(root);
+  for await (const chunk of stream) answer.write(chunk);
+  answer.end();
+}
+```
+
+`write` 传新到的那一段。手里是到目前为止的全文，就改用 `answer.update(text, streaming)`。
+
+## Vue [#vue]
+
+Vue 3.5 以上。
+
+```npm
+npm install --save-exact marked@18.1.2 deltadown @deltadown/vue
+```
+
+```vue
+<script setup lang="ts">
+import { Markdown } from '@deltadown/vue';
+import '@deltadown/vue/styles.css';
+
+defineProps<{ text: string; streaming: boolean }>();
+</script>
+
+<template>
+  <div class="deltadown">
+    <Markdown :text="text" :streaming="streaming" />
+  </div>
+</template>
+```
+
+## Svelte [#svelte]
+
+Svelte 5。
+
+```npm
+npm install --save-exact marked@18.1.2 deltadown @deltadown/svelte
+```
+
+```svelte
+<script lang="ts">
+  import { Markdown } from '@deltadown/svelte';
+  import '@deltadown/svelte/styles.css';
+
+  let { text, streaming }: { text: string; streaming: boolean } = $props();
+</script>
+
+<div class="deltadown">
+  <Markdown {text} {streaming} />
+</div>
+```
+
+## Solid [#solid]
+
+Solid 2，不支持 Solid 1。
+
+```npm
+npm install --save-exact marked@18.1.2 deltadown @deltadown/solid
+```
+
+```tsx
+import { Markdown } from '@deltadown/solid';
+import '@deltadown/solid/styles.css';
+
+export function Answer(props: { text: string; streaming: boolean }) {
+  return (
+    <div class="deltadown">
+      <Markdown text={props.text} streaming={props.streaming} />
+    </div>
+  );
+}
+```
+
+## Angular [#angular]
+
+Angular 22。
+
+```npm
+npm install --save-exact marked@18.1.2 deltadown @deltadown/angular
+```
+
+```ts
+import { Component, input } from '@angular/core';
+import { Markdown } from '@deltadown/angular';
+
+// Add @deltadown/angular/styles.css to "styles" in angular.json.
+@Component({
+  selector: 'app-answer',
+  imports: [Markdown],
+  template: `
+    <deltadown-markdown class="deltadown" [text]="text()" [streaming]="streaming()" />
+  `,
+})
+export class Answer {
+  text = input.required<string>();
+  streaming = input(false);
+}
+```
+
+## Preact [#preact]
+
+用 `@deltadown/react`，让 `react` 和 `react-dom` 指向 `preact/compat`。多数 Preact 项目已经这样配好了。在 Vite 里是：
+
+```ts title="vite.config.ts"
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  resolve: {
+    alias: { react: 'preact/compat', 'react-dom': 'preact/compat' },
+  },
+});
+```
+
+## 设置 [#settings]
+
+名字在哪里都一样。Vanilla JavaScript 里是 `createMarkdown` 的第二个参数，其他框架里是 prop 或 input。
+
+| 名字 | 作用 |
+| --- | --- |
+| `text` | 到目前为止的全文。Vanilla JavaScript 里没有 |
+| `streaming` | 默认 `true`，最后一次更新时传 `false`。Vanilla JavaScript 里没有 |
+| `tags` | 画[自定义标签](./tags.mdx)的组件，按名字 |
+| `components` | 替换普通元素，按名字。另外还有 `codeBlock` 和 `math` |
+| `options` | 语法的[选项](./reference/options.mdx) |
+| `html` | 传同一个包导出的 `html`，就会画出文字里的 HTML，能执行的内容都会去掉 |
+| `id` | 脚注 id 的开头 |
+
+`components` 里没有 `img` 时，图片只显示文字：图片地址可以把模型知道的内容带到任何服务器。
+
+用的是别的框架？[自己写渲染器](./renderer.mdx)讲了怎么画 token。
