@@ -1,5 +1,5 @@
-import { isFootnote, isMath, isPendingTag, type MarkdownOptions } from 'deltadown';
 import type { MarkedToken, Token, Tokens } from 'marked';
+import { isFootnote, isMath, isPendingTag, type MarkdownOptions } from '../index.js';
 
 // The end of an unfinished text is shown the way it will look when the rest has arrived.
 //

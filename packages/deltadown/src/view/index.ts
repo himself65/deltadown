@@ -1,0 +1,309 @@
+import type { MarkedToken, Token, Tokens } from 'marked';
+import {
+  createIncrementalLexer,
+  type FootnoteToken,
+  isFootnote,
+  isFootnoteReference,
+  isMath,
+  isPendingTag,
+  isTag,
+  type MarkdownOptions,
+} from '../index.js';
+import { closeOpen, ends, ready } from './close.js';
+import { decode, type ElementToken, isClosed, type Props, plain, readCode, safe } from './text.js';
+
+export { closeOpen, ends, ready } from './close.js';
+export { html } from './html.js';
+export {
+  decode,
+  type ElementToken,
+  isClosed,
+  type Props,
+  plain,
+  readCode,
+  safe,
+} from './text.js';
+
+/** What to draw. A part that did not change is the same object as before. */
+export type View = TextView | ElementView | PartView;
+
+export interface TextView {
+  kind: 'text';
+  text: string;
+}
+
+export interface ElementView {
+  kind: 'element';
+  /** The name of an HTML element from a fixed list. It never comes from the text as it is. */
+  name: string;
+  /** Attributes by their names in HTML. Addresses are checked. */
+  props: Props;
+  children: readonly View[];
+}
+
+/** A part that a component of the application can draw. Without one, draw `children`. */
+export type PartView = { children: readonly View[] } & (
+  | { kind: 'tag'; props: TagProps }
+  | { kind: 'math'; props: MathProps }
+  | { kind: 'code'; props: CodeBlockProps }
+);
+
+/** What a component for one of your tags gets. */
+export interface TagProps {
+  /** The name of the tag, as you wrote it in `tags`. */
+  name: string;
+  /** The text between the tags. While the tag is open, the part that has arrived. */
+  text: string;
+  /** The attributes that `options.tags` lists for this tag. */
+  attributes: Record<string, string>;
+  /** False until the closing tag has arrived. */
+  done: boolean;
+}
+
+/** What a component for formulas gets. */
+export interface MathProps {
+  /** The formula without `$$` or `\\(`. */
+  text: string;
+  /** True for a formula on lines of its own. */
+  display: boolean;
+  /** False until the formula is complete. */
+  done: boolean;
+}
+
+/** What a component for a block of code gets. */
+export interface CodeBlockProps {
+  code: string;
+  /** The first word after the fence, or an empty string. */
+  language: string;
+  /** What follows the language. */
+  meta: string;
+  /** False until the closing fence has arrived. */
+  done: boolean;
+}
+
+export interface ViewSettings {
+  /** The grammar, as for `createIncrementalLexer`. A name in `tags` needs no rule of its own. */
+  options?: MarkdownOptions | undefined;
+  /** The names of your tags. */
+  tags?: readonly string[] | undefined;
+  /**
+   * Shows pictures. The address of a picture can carry what the model knows to any server, so
+   * without this there is only the text.
+   */
+  images?: boolean | undefined;
+  /** Draws HTML: pass `html`. Without it, HTML is text. */
+  html?: ((tokens: Token[]) => Token[]) | undefined;
+  /** The start of the ids of footnotes. Set it if one page has more than one text with footnotes. */
+  id?: string | undefined;
+}
+
+export interface MarkdownView {
+  /**
+   * Takes the complete text so far. While `streaming`, marks at the end that can still become
+   * something else wait, and what is open is closed. Pass `false` with the last text.
+   */
+  update(text: string, streaming?: boolean): readonly View[];
+}
+
+/** Turns text that is still arriving into something that any framework can draw. */
+export function createView(settings: ViewSettings = {}): MarkdownView {
+  const { options = {}, tags = [], images = false, html, id = '' } = settings;
+  const rules = Object.fromEntries(tags.map((name) => [name, {}]));
+  const stream = createIncrementalLexer({ ...options, tags: { ...rules, ...options.tags } });
+
+  // The lexer returns the same object for a part that did not change, so its views are kept with it.
+  let known = new WeakMap<object, readonly View[]>();
+  let context = '';
+  let labels = new Set<string>();
+  let open = true;
+
+  const keep = (key: object, make: () => View[]): readonly View[] => {
+    let views = known.get(key);
+    if (!views) {
+      views = make();
+      known.set(key, views);
+    }
+    return views;
+  };
+
+  const all = (tokens: Token[]): View[] => {
+    const views: View[] = [];
+    for (const token of html?.(tokens) ?? tokens)
+      for (const view of keep(token, () => draw(token))) add(views, view);
+    return views;
+  };
+
+  const draw = (token: Token): View[] => {
+    if (isTag(token)) {
+      const { name, attributes, done } = token;
+      const text = decode(token.text);
+      const values = Object.entries(attributes).map(([key, value]) => [key, decode(value)]);
+      const props = {
+        name,
+        text,
+        attributes: Object.fromEntries(values) as TagProps['attributes'],
+      };
+      return [{ kind: 'tag', props: { ...props, done }, children: string(text) }];
+    }
+    if (isMath(token)) {
+      const { text, display, done, raw } = token;
+      const code = element('code', {}, string(raw));
+      const children = [display ? element('pre', {}, [code]) : code];
+      return [{ kind: 'math', props: { text, display, done }, children }];
+    }
+    if (isFootnoteReference(token)) {
+      const { label, number, raw } = token;
+      const text = string(String(number));
+      if (labels.has(label))
+        return [element('sup', {}, [element('a', { href: `#${noteId(number)}` }, text)])];
+      // The note of a number is still to come. Other brackets may be no note at all.
+      return open && /^\d+$/.test(label) ? [element('sup', {}, text)] : string(raw);
+    }
+    if (token.type === 'element') {
+      const { name, props, tokens }: ElementToken = token as ElementToken;
+      if (name === 'img' && !images) return string(String(props.alt ?? ''));
+      return [element(name, props, all(tokens))];
+    }
+
+    const t = token as MarkedToken;
+    switch (t.type) {
+      case 'text':
+        if (t.tokens) return all(t.tokens);
+        return isPendingTag(t) ? [] : string(decode(t.text));
+      case 'escape':
+        return string(t.text);
+      case 'paragraph':
+        return [element('p', {}, all(t.tokens))];
+      case 'heading':
+        return [element(`h${String(t.depth)}`, {}, all(t.tokens))];
+      case 'strong':
+      case 'em':
+      case 'del':
+      case 'blockquote':
+        return [element(t.type, {}, all(t.tokens))];
+      case 'codespan':
+        return [element('code', {}, string(t.text))];
+      case 'br':
+      case 'hr':
+        return [element(t.type)];
+      case 'code': {
+        const props = readCode(t);
+        const { language } = props;
+        const name: Props = language ? { class: `language-${language}` } : {};
+        const code = element('code', name, string(`${props.code}\n`));
+        const children = [element('pre', {}, [code])];
+        return [{ kind: 'code', props: { ...props, done: isClosed(t) }, children }];
+      }
+      case 'link': {
+        const href = decode(t.href);
+        if (!safe.test(href)) return all(t.tokens);
+        return [element('a', { href, ...title(t.title) }, all(t.tokens))];
+      }
+      case 'image': {
+        const src = decode(t.href);
+        const alt = plain(t.tokens);
+        if (!images || !src || !safe.test(src)) return string(alt);
+        return [element('img', { src, alt, ...title(t.title) })];
+      }
+      case 'html':
+        // Models write <br> in the cells of a table. All other HTML is text.
+        if (/^<br\s*\/?>\s*$/i.test(t.raw)) return [element('br')];
+        return t.block ? [element('p', {}, string(t.raw.trimEnd()))] : string(t.raw);
+      case 'list': {
+        const props: Props = t.items.some((item) => item.task)
+          ? { class: 'contains-task-list' }
+          : {};
+        if (t.ordered && t.start !== 1) props.start = Number(t.start);
+        const items = t.items.flatMap((item) =>
+          keep(item, () => [
+            element('li', item.task ? { class: 'task-list-item' } : {}, all(item.tokens)),
+          ]),
+        );
+        return [element(t.ordered ? 'ol' : 'ul', props, items)];
+      }
+      case 'checkbox': {
+        const props: Props = { type: 'checkbox', disabled: true };
+        if (t.checked) props.checked = true;
+        return [element('input', props), { kind: 'text', text: ' ' }];
+      }
+      case 'table': {
+        const head = keep(t.header, () => [element('thead', {}, [row(t.header)])]);
+        const rows = t.rows.flatMap((cells) => keep(cells, () => [row(cells)]));
+        const body = rows.length ? [element('tbody', {}, rows)] : [];
+        return [element('table', {}, [...head, ...body])];
+      }
+      default:
+        return []; // blank lines and link definitions
+    }
+  };
+
+  const row = (cells: Tokens.TableCell[]) =>
+    element(
+      'tr',
+      {},
+      cells.flatMap((cell) =>
+        keep(cell, () => {
+          const props: Props = cell.align ? { style: `text-align:${cell.align}` } : {};
+          return [element(cell.header ? 'th' : 'td', props, all(cell.tokens))];
+        }),
+      ),
+    );
+
+  const noteId = (number: number) => `${id}note-${String(number)}`;
+  const list = (notes: FootnoteToken[]) => {
+    const items = [...notes]
+      .sort((a, b) => a.number - b.number)
+      .flatMap((note) =>
+        keep(note, () => {
+          const props = { id: noteId(note.number), value: note.number };
+          return [element('li', props, all(note.tokens))];
+        }),
+      );
+    return element('section', { 'data-footnotes': '' }, [element('ol', {}, items)]);
+  };
+
+  const read = (text: string, streaming: boolean): Token[] => {
+    if (!streaming) return stream.update(text);
+    const end = ready(text, options);
+    const tokens = stream.update(text.slice(0, end));
+    // The end of a block of code is shown at once: its diagram should not wait for the next word.
+    if (end < text.length && ends(tokens, text.slice(end))) return stream.update(text);
+    return closeOpen(tokens, options.cjkEmphasis);
+  };
+
+  return {
+    update(text, streaming = true) {
+      const tokens = read(text, streaming);
+      if (!options.footnotes) return all(tokens);
+      const notes = tokens.filter(isFootnote);
+      const names = notes.map((note) => note.label);
+      const now = JSON.stringify([streaming, names]);
+      // A reference looks different once its note is there.
+      if (now !== context) known = new WeakMap();
+      context = now;
+      labels = new Set(names);
+      open = streaming;
+      const views = all(tokens.filter((token) => !isFootnote(token)));
+      return notes.length ? [...views, list(notes)] : views;
+    },
+  };
+}
+
+const element = (name: string, props: Props = {}, children: readonly View[] = []): ElementView => ({
+  kind: 'element',
+  name,
+  props,
+  children,
+});
+
+const string = (text: string): TextView[] => (text ? [{ kind: 'text', text }] : []);
+
+const title = (title: string | null | undefined): Props => (title ? { title: decode(title) } : {});
+
+/** Text next to text becomes one, as it is in HTML. */
+function add(views: View[], view: View): void {
+  const last = views.at(-1);
+  if (view.kind === 'text' && last?.kind === 'text')
+    views[views.length - 1] = { kind: 'text', text: last.text + view.text };
+  else views.push(view);
+}

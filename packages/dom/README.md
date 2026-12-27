@@ -1,0 +1,68 @@
+# @deltadown/dom
+
+Draws Markdown that is still arriving into an element. No framework. What did not change is not touched.
+
+```js
+import { createMarkdown } from '@deltadown/dom';
+import '@deltadown/dom/styles.css';
+
+const answer = createMarkdown(document.querySelector('#answer'));
+
+for await (const chunk of stream) answer.write(chunk);
+answer.end();
+```
+
+For the styles, give the element the class `deltadown`. Without them the output is plain elements.
+
+Install it with `deltadown` and exactly Marked 18.1.2:
+
+```sh
+npm install --save-exact marked@18.1.2 deltadown @deltadown/dom
+```
+
+## The three methods
+
+| Method | What it does |
+| --- | --- |
+| `write(chunk)` | Adds the next piece of the text |
+| `update(text, streaming)` | Takes the complete text so far, in place of `write`. Pass `false` with the last one |
+| `end()` | The text is complete: a `**` that was never closed is shown as it is |
+
+## Settings
+
+`createMarkdown(element, settings)` takes:
+
+| Setting | What it does |
+| --- | --- |
+| `tags` | Functions that make the elements for your own tags, by tag name |
+| `components` | Other elements in place of the plain ones, by name. Also `codeBlock` and `math` |
+| `options` | The grammar, as for `createIncrementalLexer` |
+| `html` | Pass `html` from this package to draw the HTML in the text, without anything that can run |
+| `id` | The start of the ids of footnotes, if a page has more than one text |
+
+A function gets the values and, when they change, the element that it made before. Change that one and return it, or return a new one:
+
+```js
+createMarkdown(element, {
+  options: { tags: { reference: { attributes: ['url'] } } },
+  tags: {
+    stock: ({ text, done }, last = document.createElement('stock-price')) => {
+      last.textContent = text;
+      last.toggleAttribute('loading', !done);
+      return last;
+    },
+  },
+  components: {
+    img: 'img',
+    codeBlock: ({ code, language, done }, last) => drawCode(code, language, done, last),
+  },
+});
+```
+
+## What it leaves out
+
+- Links with a protocol other than `http`, `https`, `mailto` and `tel` are shown as text.
+- Pictures are shown as their text until you pass `components: { img: 'img' }`. The address of a picture can carry what the model knows to any server.
+- HTML in the text is shown as text, except for `<br>`, until you pass `html`.
+
+[MIT](LICENSE)
