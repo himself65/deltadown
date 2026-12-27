@@ -17,7 +17,7 @@ export function appendPrefix(
   previous: TokensList,
   count: number,
   suffix: TokensList,
-  closed?: Tokens.Paragraph,
+  closed?: Tokens.Paragraph | Tokens.Code,
 ): TokensList {
   if (!count && !closed) return suffix;
   if (!closed && suffix.length === 1 && suffix[0]) {

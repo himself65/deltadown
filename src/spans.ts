@@ -1,4 +1,6 @@
 import { Lexer, type Token, type Tokens, type TokensList } from 'marked';
+import { simpleTasks } from './list.js';
+import { openFence } from './literals.js';
 import { withLinks } from './snapshot.js';
 
 function literal(text: string): Tokens.Text {
@@ -102,18 +104,35 @@ export function simpleSpans(src: string): Token[] | undefined {
 }
 
 // A letter-led single line cannot start a container or definition. Only
-// admit simple paragraphs, ATX titles without closing hashes and quoted
-// single paragraphs. A lone final LF belongs to the outer raw only.
+// admit simple paragraphs, ATX titles without closing hashes, quoted
+// single paragraphs, tight tasks and a final open fence. A lone final LF belongs to the outer raw only.
 // The last block stays tentative until the normal boundary check commits it.
 export function simpleBlocks(
   src: string,
   lex: (source: string) => TokensList,
   inline: (source: string) => Token[],
+  previous?: Tokens.List,
 ): TokensList | undefined {
-  if (!/^[#>\p{L}]/u.test(src)) return;
+  if (!/^[#>~\x60*+\p{L}-]/u.test(src)) return;
   const tokens: Token[] = [];
   let start = 0;
   while (start < src.length) {
+    if (src[start] === '-' || src[start] === '+' || src[start] === '*') {
+      const tasks = simpleTasks(src, start, lex, start === 0 ? previous : undefined);
+      if (!tasks) break;
+      tokens.push(tasks);
+      start += tasks.raw.length;
+      if (start === src.length) break;
+      tokens.push({ type: 'space', raw: '\n\n' });
+      start += 2;
+      continue;
+    }
+    if (src[start] === '~' || src[start] === '`') {
+      const fence = openFence(src.slice(start));
+      if (!fence) break;
+      tokens.push(fence);
+      return withLinks(tokens, Object.create(null));
+    }
     const lf = src.indexOf('\n', start);
     const end = lf < 0 ? src.length : lf;
     const terminal = lf === src.length - 1;

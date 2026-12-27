@@ -65,6 +65,43 @@ function trailingRun(text: string, marker: string): number {
   return text.length - i;
 }
 
+const openingRun = /^(?:~{3,}|\x60{3,})/;
+
+// Match only unindented openers with an entire, unescaped info line.
+// A full run in the body might be an indented or extended closing fence.
+export function openFence(raw: string): Tokens.Code | undefined {
+  const delimiter = openingRun.exec(raw)?.[0];
+  if (!delimiter) return;
+  const lf = raw.indexOf('\n');
+  if (lf < 0 || raw.includes(delimiter, lf + 1)) return;
+  const info = raw.slice(delimiter.length, lf);
+  if (/[\\\x60]/.test(info)) return;
+  const text = raw.slice(lf + 1, raw.endsWith('\n') ? -1 : undefined);
+  return { type: 'code', raw, lang: info.trim(), text };
+}
+
+// The first full run must be an exact closing line followed by a stable
+// gap. Split runs, indentation and optional suffixes go back to Marked.
+export function closeFence(
+  state: Extract<OpenLiteral, { kind: 'fence' }>,
+  chunk: string,
+): Tokens.Code | undefined {
+  if (state.run && chunk[0] === state.delimiter[0]) return;
+  const start = chunk.indexOf(state.delimiter);
+  if (start < 0) return;
+  const lineStart = start ? chunk[start - 1] === '\n' : state.afterLF || !state.token.text.length;
+  if (!lineStart) return;
+  const end = start + state.delimiter.length;
+  if (!chunk.startsWith('\n\n', end) || end + 2 >= chunk.length || /\s/.test(chunk.charAt(end + 2)))
+    return;
+  // For a closer at offset zero the previous text already excludes
+  // the separating LF, which may even be the opening line's LF.
+  const text = start
+    ? state.token.text + (state.afterLF ? '\n' : '') + chunk.slice(0, start - 1)
+    : state.token.text;
+  return { ...state.token, raw: state.token.raw + chunk.slice(0, end), text };
+}
+
 export function classifyLiteral(token: Token): OpenLiteral | undefined {
   if (isToken(token, 'paragraph') && token.tokens.length === 1) {
     const first = token.tokens[0];
@@ -104,7 +141,7 @@ export function classifyLiteral(token: Token): OpenLiteral | undefined {
     }
   }
   if (isToken(token, 'code')) {
-    const delimiter = /^(?:~{3,}|\x60{3,})/.exec(token.raw)?.[0];
+    const delimiter = openingRun.exec(token.raw)?.[0];
     if (!delimiter) return;
     const body = token.raw.indexOf('\n') + 1;
     if (!body) return;

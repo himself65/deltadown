@@ -9,3 +9,4 @@ import Incremental.Rebind
 import Incremental.Render
 import Incremental.Rich
 import Incremental.Stream
+import Incremental.Tasks

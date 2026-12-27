@@ -11,7 +11,13 @@ import { canResume, splitAt } from './boundaries.js';
 import { extensionFor } from './hook.js';
 import { classifyInline, closeParagraph, extendInline, type OpenInline } from './inline.js';
 import { classifyList, extendList, type OpenList, resumeList } from './list.js';
-import { classifyLiteral, extendLiteral, type OpenLiteral, paragraphs } from './literals.js';
+import {
+  classifyLiteral,
+  closeFence,
+  extendLiteral,
+  type OpenLiteral,
+  paragraphs,
+} from './literals.js';
 import { labelsClosed, rebind, startsLocally } from './references.js';
 import { appendPrefix, isToken, retain, withLinks } from './snapshot.js';
 import { BlockLexer, simpleBlocks } from './spans.js';
@@ -138,6 +144,8 @@ export function createIncrementalLexer(): IncrementalLexer {
     recovering ||= chunk.includes(']:') || (bracket && chunk[0] === ':');
     bracket = chunk.endsWith(']');
 
+    let closed: Tokens.Paragraph | Tokens.Code | undefined;
+    let lf = -1;
     // A reference label can cross a blank line and swallow a fence.
     // Skip recovery for e.g. TypeScript index signatures only if no
     // earlier label can cross the fence and no closer is possible.
@@ -159,11 +167,14 @@ export function createIncrementalLexer(): IncrementalLexer {
         snapshot = withLinks(tokens, snapshot.links);
         return snapshot;
       }
+      if (!recovering) {
+        closed = closeFence(open, chunk);
+        if (closed) lf = closed.raw.length - tail.length;
+      }
       open = undefined;
     }
 
     let local: TokensList | undefined;
-    let closed: Tokens.Paragraph | undefined;
     let rebound: TokensList | undefined;
     if (recovering) {
       open = undefined;
@@ -180,7 +191,6 @@ export function createIncrementalLexer(): IncrementalLexer {
         tail = source.replace(/\r\n?/g, '\n');
       }
     } else {
-      let lf = -1;
       if (!links && (open?.kind === 'inline' || open?.kind === 'plain')) {
         lf = chunk.indexOf('\n');
         if (lf >= 0) closed = closeParagraph(open, chunk, lf, lexInline);
@@ -197,12 +207,13 @@ export function createIncrementalLexer(): IncrementalLexer {
     }
     if (!local && !recovering && !links) {
       const first = snapshot[count];
-      if (isToken(first, 'list')) {
-        local = resumeList(first, tail, lex);
+      const list = isToken(first, 'list') ? first : undefined;
+      if (list && !list.items[0]?.task) {
+        local = resumeList(list, tail, lex);
       } else {
         local = paragraphs(tail, closed !== undefined);
         if (local) stats.paragraphs++;
-        else local = simpleBlocks(tail, lex, lexInline);
+        else local = simpleBlocks(tail, lex, lexInline, list);
       }
     }
     local ??= lex(tail);

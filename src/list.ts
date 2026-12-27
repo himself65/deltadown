@@ -111,3 +111,114 @@ export function resumeList(
   }
   return;
 }
+
+// A tight run of literal GFM tasks. Keep the last line provisional.
+// Mixed bullets, nested items and ambiguous whitespace need the list
+// grammar. After a gap we only admit a new letter-led block or EOF.
+const taskPrefix = /^[-*+] \[[xX ]\] /;
+
+// Store the offset only on lists recognized here. The immutable snapshot
+// is the key, so no stream can accidentally resume another stream's list.
+const taskPrefixCache = new WeakMap<Tokens.List, { offset: number; count: number }>();
+
+// A partial checkbox can still be a non-task item. Let Marked see the
+// preceding complete task as well, so it decides how to split the lines
+// and handles the synthetic LF for a trailing space.
+const incomplete = /^[-*+](?: (?:\[(?:[xX ](?:\] ?)?)?)?)?$/;
+
+function pendingTask(
+  src: string,
+  start: number,
+  pos: number,
+  items: Tokens.ListItem[],
+  lex: (source: string) => TokensList,
+): Tokens.List | undefined {
+  const last = items.at(-1);
+  if (!last || items.length < 2) return;
+  const cursor = pos - last.raw.length;
+  const tail = lex(src.slice(cursor));
+  const block = tail[0];
+  if (
+    tail.length !== 1 ||
+    !isToken(block, 'list') ||
+    block.loose ||
+    block.ordered ||
+    block.items.length !== 2 ||
+    block.raw.length !== src.length - cursor
+  )
+    return;
+  items.pop();
+  const saved = { count: items.length, offset: cursor - start };
+  items.push(...block.items);
+  const list = { ...block, raw: src.slice(start, cursor) + block.raw, items };
+  taskPrefixCache.set(list, saved);
+  return list;
+}
+
+export function simpleTasks(
+  src: string,
+  start: number,
+  lex: (source: string) => TokensList,
+  previous?: Tokens.List,
+): Tokens.List | undefined {
+  const bullet = src[start];
+  const resume = previous && taskPrefixCache.get(previous);
+  // The final item's raw gains a newline only when a sibling arrives.
+  // Recheck it and any new rows before accepting the shared prefix.
+  const reuse = previous && resume && src.startsWith(previous.raw.slice(0, resume.offset), start);
+  const items: Tokens.ListItem[] = reuse ? previous.items.slice(0, resume.count) : [];
+  let pos = reuse ? start + resume.offset : start;
+  while (pos < src.length) {
+    if (src[pos] !== bullet) return;
+    const lf = src.indexOf('\n', pos);
+    const end = lf < 0 ? src.length : lf;
+    const line = src.slice(pos, end);
+    const text = line.slice(6);
+    if (!taskPrefix.test(line) || !literalLine(text)) {
+      if (lf < 0 && incomplete.test(line)) return pendingTask(src, start, pos, items, lex);
+      return;
+    }
+    if (line.endsWith(' ')) {
+      if (lf < 0 && !line.endsWith('  ')) return pendingTask(src, start, pos, items, lex);
+      return;
+    }
+    const terminal = lf === src.length - 1;
+    const gap = lf >= 0 && src[lf + 1] === '\n';
+    const last = lf < 0 || terminal || gap;
+    const checked = line[3] !== ' ';
+    items.push({
+      type: 'list_item',
+      raw: last ? line : src.slice(pos, lf + 1),
+      task: true,
+      loose: false,
+      text,
+      tokens: [
+        { type: 'checkbox', raw: line.slice(2, 6), checked },
+        {
+          type: 'text',
+          raw: text,
+          text,
+          tokens: [{ type: 'text', raw: text, text, escaped: false }],
+        },
+      ],
+      checked,
+    });
+    if (last) {
+      if (gap && lf + 2 < src.length && !/^\p{L}/u.test(src.slice(lf + 2))) return;
+      const raw = src.slice(start, terminal ? src.length : end);
+      const list: Tokens.List = {
+        type: 'list',
+        raw,
+        ordered: false,
+        start: '',
+        loose: false,
+        items,
+      };
+      if (items.length > 1)
+        taskPrefixCache.set(list, { offset: pos - start, count: items.length - 1 });
+      return list;
+    }
+    pos = lf + 1;
+  }
+  return;
+}

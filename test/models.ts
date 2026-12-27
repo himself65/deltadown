@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { marked } from 'marked';
 import { createIncrementalLexer } from 'marked-incremental';
+import './task-model.ts';
 import { tokenAt } from './tokens.ts';
 
 interface Step {
@@ -184,6 +185,39 @@ function checkRebind(steps: RebindStep[]) {
   }
 }
 
+interface ClosingStep {
+  first: number[];
+  visible: number[];
+  chunk: number[];
+  raw: number[];
+  text: number[];
+  rest: number[];
+}
+
+function checkClosing(step: ClosingStep) {
+  for (const intro of ['', '## Intro\r\n\r\n']) {
+    const stream = createIncrementalLexer();
+    const index = intro ? 2 : 0;
+    const source = intro + decode(step.first);
+    const chunk = decode(step.chunk);
+    const before = stream.write(source);
+    const reference = marked.lexer(source);
+    assert.deepStrictEqual(before, reference);
+    assert.equal(tokenAt(before, index, 'code').text, decode(step.visible));
+    assert.equal(stream.stats.lexCalls, 0);
+    const after = stream.write(chunk);
+    assert.deepStrictEqual(after, marked.lexer(source + chunk));
+    assert.deepStrictEqual(before, reference);
+    const code = tokenAt(after, index, 'code');
+    assert.equal(code.raw, decode(step.raw));
+    assert.equal(code.text, decode(step.text));
+    assert.equal(tokenAt(after, index + 1, 'space').raw, '\n\n');
+    assert.equal(tokenAt(after, index + 2, 'paragraph').raw, decode(step.rest));
+    assert.equal(stream.stats.lexCalls, 0);
+    if (intro) assert.equal(before[0], after[0]);
+  }
+}
+
 interface GuardStep {
   chunk: number[];
   width: number;
@@ -221,6 +255,7 @@ function checkGuard(steps: GuardStep[]) {
   }
 }
 
+let closingVectors = 0;
 let guardStreams = 0;
 let guardPrefixes = 0;
 let reboundStreams = 0;
@@ -237,13 +272,17 @@ const vectors = stdout.trim().split('\n');
 for (const line of vectors) {
   const steps:
     | Step[]
+    | { closing: ClosingStep }
     | { guard: GuardStep[] }
     | { rebind: RebindStep[] }
     | { list: ListStep[] }
     | { paragraph: ParagraphStep }
     | { rich: RichStep[] } = JSON.parse(line);
   if (!Array.isArray(steps)) {
-    if ('guard' in steps) {
+    if ('closing' in steps) {
+      checkClosing(steps.closing);
+      closingVectors++;
+    } else if ('guard' in steps) {
       checkGuard(steps.guard);
       guardStreams++;
       guardPrefixes += steps.guard.length;
@@ -298,7 +337,14 @@ for (const line of vectors) {
   assert.ok(changes > 0);
 }
 const tableStreams =
-  vectors.length - listStreams - paragraphStreams - richStreams - reboundStreams - guardStreams;
+  vectors.length -
+  listStreams -
+  paragraphStreams -
+  richStreams -
+  reboundStreams -
+  guardStreams -
+  closingVectors;
+assert.equal(closingVectors, 72);
 assert.equal(guardStreams, 448);
 assert.equal(guardPrefixes, 1984);
 assert.equal(reboundStreams, 4);
@@ -311,6 +357,7 @@ assert.equal(paragraphStreams, 64);
 assert.equal(tableStreams, 256);
 console.log(
   `Lean / bundled JS / Marked agree on ${prefixes} prefixes of ${tableStreams} table/fence streams, ` +
+    `${closingVectors * 4} prefixes of ${closingVectors * 2} exact fence streams, ` +
     `${guardPrefixes} prefixes of ${guardStreams} split fence guards, ` +
     `${listPrefixes} prefixes of ${listStreams} list/heading streams, ` +
     `${paragraphPrefixes} prefixes of ${paragraphStreams} paragraph streams, ` +
