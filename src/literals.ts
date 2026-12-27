@@ -12,7 +12,14 @@ export type OpenLiteral =
       width: number;
       blank: boolean;
     }
-  | { kind: 'fence'; token: Tokens.Code; identity: object; marker: string; afterLF: boolean };
+  | {
+      kind: 'fence';
+      token: Tokens.Code;
+      identity: { labelsClosed?: boolean };
+      delimiter: string;
+      run: number;
+      afterLF: boolean;
+    };
 
 const specials = /[^\p{L}\p{M}\p{N} .,，。！?？、：；’'“”()%–—-]/u;
 
@@ -52,6 +59,12 @@ export function paragraphs(src: string, afterGap: boolean): TokensList | undefin
 // parenthesis could finish a destination.
 const unfinished = /^\p{L}[\p{L}\p{N} ]* (?:\*\*?|~~|\x60)[\p{L}\p{N} ]*$/u;
 
+function trailingRun(text: string, marker: string): number {
+  let i = text.length;
+  while (i && text[i - 1] === marker) i--;
+  return text.length - i;
+}
+
 export function classifyLiteral(token: Token): OpenLiteral | undefined {
   if (isToken(token, 'paragraph') && token.tokens.length === 1) {
     const first = token.tokens[0];
@@ -90,20 +103,20 @@ export function classifyLiteral(token: Token): OpenLiteral | undefined {
       };
     }
   }
-  if (isToken(token, 'code') && /^(?:~{3,}|\x60{3,})/.test(token.raw)) {
+  if (isToken(token, 'code')) {
+    const delimiter = /^(?:~{3,}|\x60{3,})/.exec(token.raw)?.[0];
+    if (!delimiter) return;
     const body = token.raw.indexOf('\n') + 1;
-    const marker = token.raw.charAt(0);
-    if (body && !token.raw.includes(marker, body)) {
-      return {
-        kind: 'fence',
-        identity: {},
-        token,
-        marker,
-        afterLF: token.raw.length > body && token.raw.endsWith('\n'),
-      };
-    }
+    if (!body) return;
+    // In a column-zero open fence Marked removes only the final body LF.
+    // A closed token necessarily lost at least the closing delimiter.
+    const afterLF = token.raw.length > body && token.raw.endsWith('\n');
+    if (token.text.length !== token.raw.length - body - Number(afterLF)) return;
+    const run = trailingRun(token.raw, delimiter.charAt(0));
+    if (run >= delimiter.length) return;
+    return { kind: 'fence', identity: {}, token, delimiter, run, afterLF };
   }
-  return undefined;
+  return;
 }
 
 // A bare GFM URL can begin up to three characters before this write.
@@ -158,10 +171,20 @@ export function extendLiteral(state: OpenLiteral, chunk: string): OpenLiteral | 
       blank: /\n[ \t]*$/.test(lines),
     };
   }
-  if (chunk.includes(state.marker)) return;
+  // A closer needs the entire opening run, even if it is split over
+  // several writes. A shorter run in a template literal is ordinary code.
+  const { delimiter } = state;
+  let run = 0;
+  const marker = delimiter.charAt(0);
+  if (chunk.includes(marker)) {
+    if (chunk.includes(delimiter) || (state.run && chunk.startsWith(delimiter.slice(state.run))))
+      return;
+    run = trailingRun(chunk, marker);
+    if (run === chunk.length) run += state.run;
+  }
   // Marked removes exactly one trailing newline from an open code block.
   const afterLF = chunk.endsWith('\n');
   const text =
     state.token.text + (state.afterLF ? '\n' : '') + (afterLF ? chunk.slice(0, -1) : chunk);
-  return { ...state, token: { ...state.token, raw, text }, afterLF };
+  return { ...state, token: { ...state.token, raw, text }, run, afterLF };
 }

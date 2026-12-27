@@ -43,6 +43,18 @@ private def listVector (chunks : List Text) : Json := Id.run do
 
 private def bmp (s : String) : Text := s.toList.map (fun c => c.val.toUInt16)
 
+-- Each body ends at the first full run of tildes. The last step hands
+-- control to Marked, so no later step needs a reclassified state.
+private def guardVector (width : Nat) (chunks : List Text) : Json := Id.run do
+  let mut state := some (Fence.whole 126 [] [])
+  let mut steps := #[]
+  for chunk in chunks do
+    state := state.bind fun s => Fence.guardedWrite 126 width s chunk
+    steps := steps.push (Json.mkObj [
+      ("chunk", units chunk), ("width", toJson width), ("accepted", toJson state.isSome),
+      ("run", toJson (state.map (·.count))), ("code", toJson (state.map (units ·.token.text)))])
+  return Json.mkObj [("guard", Json.arr steps)]
+
 -- A fixture lexer recognizes a fixed sequence of formatted spans and
 -- treats the rest as a single text token. The live suffix starts with
 -- space or comma, so it cannot itself match the fixed prefix.
@@ -126,6 +138,12 @@ def main : IO Unit := do
   for xs in inputs do
     for chunks in splits xs do
       IO.println (vector ([] :: chunks.flatMap (fun c => [c, []]))).compress
+  let guards : List (Nat × Text) := [
+    (3, bmp "~A~~\n~~~"), (4, bmp "~~~\n~~~~"), (3, bmp "~~\n\n ~~~"),
+    (3, [0xd83d, 0xde03] ++ bmp "~\n~~~")]
+  for (width, body) in guards do
+    for chunks in splits body do
+      IO.println (guardVector width chunks).compress
   for chunks in splits [32, 32, 66, 32, 0x4e00, 32, 32, 32] do
     IO.println (listVector ([] :: chunks.flatMap (fun c => [c, []]))).compress
   let formats := [

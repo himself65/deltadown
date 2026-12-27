@@ -218,25 +218,26 @@ def run (step : Step σ τ) (s : σ) : List (Job τ) → List (List τ) × σ
     let (rest, last) := run step next jobs
     (out :: rest, last)
 
-variable (eligible : σ → Text → Bool) (literal : Text → τ) (stock : Step σ τ)
+variable (eligible : σ → Text → Bool) (localTokens : Text → List τ) (stock : Step σ τ)
 
 def fast (s : σ) (job : Job τ) : List τ × σ :=
   if job.dest.isEmpty && !job.src.isEmpty && eligible s job.src then
-    ([literal job.src], s)
+    (localTokens job.src, s)
   else stock s job
 
-/-- The caller supplies the syntax and state guard. Only accepted jobs
-with an empty destination must emit one literal and leave state intact. -/
+/-- The caller supplies the syntax and state guard. On eligible nonempty
+input with an empty destination, stock must emit the entire local token
+list and leave the prepared state intact. -/
 def OneJob : Prop :=
   ∀ s src, src ≠ [] → eligible s src = true →
-    stock s ⟨src, []⟩ = ([literal src], s)
+    stock s ⟨src, []⟩ = (localTokens src, s)
 
-theorem run_correct (law : OneJob eligible literal stock) (s : σ) (jobs : List (Job τ)) :
-    run prepare (fast eligible literal stock) s jobs = run prepare stock s jobs := by
+theorem run_correct (law : OneJob eligible localTokens stock) (s : σ) (jobs : List (Job τ)) :
+    run prepare (fast eligible localTokens stock) s jobs = run prepare stock s jobs := by
   induction jobs generalizing s with
   | nil => rfl
   | cons job jobs ih =>
-    have step (state : σ) : fast eligible literal stock state job = stock state job := by
+    have step (state : σ) : fast eligible localTokens stock state job = stock state job := by
       obtain ⟨src, dest⟩ := job
       unfold fast
       split
@@ -247,14 +248,35 @@ theorem run_correct (law : OneJob eligible literal stock) (s : σ) (jobs : List 
       · rfl
     simp only [run, step, ih]
 
+/-- When a guarded job is independent of its queue context, a scan with
+reference fallback can supply its tokens. The scanner's local law controls
+the output, while independence still requires unchanged queue state. -/
+theorem run_resolve_correct (stock : Step σ α)
+    (law : LocalLaw raw read reference)
+    (independent : OneJob eligible (reference []) stock) (s : σ) (jobs : List (Job α)) :
+    run prepare (fast eligible (resolve raw read reference []) stock) s jobs =
+      run prepare stock s jobs := by
+  apply run_correct
+  intro state src nonempty ok
+  rw [resolve_correct raw read reference law]
+  exact independent state src nonempty ok
+
 -- Toy lexer: '<' enters a mode in which 'A' emits 'B'. The second
 -- destination is already populated and must keep its initial token.
 example :
     let ref : Step Bool UInt16 := fun raw job =>
       (job.dest ++ (if raw then [66] else job.src), raw || job.src == [60])
-    run id (fast (fun raw src => !raw && src == [65]) (fun _ => 65) ref) false
+    run id (fast (fun raw src => !raw && src == [65]) (fun _ => [65]) ref) false
       [⟨[65], []⟩, ⟨[65], [99]⟩, ⟨[60], []⟩, ⟨[65], []⟩] =
       ([[65], [99, 65], [60], [66]], true) := by decide
+
+-- One eligible job for "A *B*" supplies both text and emphasis. A
+-- delegated job would instead emit no tokens and set the state.
+example :
+    let parse := resolve Simple.Span.raw Simple.next (fun _ _ => []) []
+    let ref : Step Bool Simple.Span := fun _ _ => ([], true)
+    run id (fast (fun state _ => !state) parse ref) false [⟨[65, 32, 42, 66, 42], []⟩] =
+      ([[⟨"text", [65, 32]⟩, ⟨"em", [42, 66, 42]⟩]], false) := by decide +kernel
 
 end Queue
 end Incremental.Rich

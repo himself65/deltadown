@@ -210,7 +210,7 @@ test('uses the table rule and only lexes new formatted values in a continuing ta
   const stream = createIncrementalLexer();
   stream.write(head);
   const prior = stream.stats;
-  const line = 'a \\| b | **one**\n';
+  const line = 'a \\| b | **one!**\n';
   const a = stream.write(line);
   const first = stream.stats;
   const b = stream.write(line);

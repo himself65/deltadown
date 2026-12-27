@@ -36,21 +36,24 @@ function endsInProse(list: Tokens.List): boolean {
 function appendToList(list: Tokens.List, chunk: string): Tokens.List {
   const items = list.items.slice();
   const item = items.at(-1);
-  const tokens = item?.tokens.slice();
-  const block = tokens?.at(-1);
-  if (!item || !tokens || !block) throw new Error('Expected an open list item');
+  const block = item?.tokens.at(-1);
+  if (!item || !block) throw new Error('Expected an open list item');
+  const text = item.text + chunk;
+  const last = { ...item, raw: item.raw + chunk, text };
   if (isToken(block, 'list')) {
-    tokens[tokens.length - 1] = appendToList(block, chunk);
+    last.tokens = item.tokens.slice();
+    last.tokens[last.tokens.length - 1] = appendToList(block, chunk);
   } else {
-    const raw = item.text + chunk;
-    tokens[0] = {
-      type: 'text',
-      raw,
-      text: raw,
-      tokens: [{ type: 'text', raw, text: raw, escaped: false }],
-    };
+    last.tokens = [
+      {
+        type: 'text',
+        raw: text,
+        text,
+        tokens: [{ type: 'text', raw: text, text, escaped: false }],
+      },
+    ];
   }
-  items[items.length - 1] = { ...item, raw: item.raw + chunk, text: item.text + chunk, tokens };
+  items[items.length - 1] = last;
   return { ...list, raw: list.raw + chunk, items };
 }
 

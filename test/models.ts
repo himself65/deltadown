@@ -131,7 +131,12 @@ function checkRich(steps: RichStep[]) {
     assert.deepStrictEqual(queued.write(table), marked.lexer(table));
     // Three headers and the last cell are always literal.
     assert.ok(queued.stats.plainJobs >= 4);
+    assert.ok(queued.stats.spanJobs >= 1);
     if (!spans) continue;
+    if (!source.includes('[') && spans.some(({ type }) => type !== 'text')) {
+      // The fixture's fixed first cell contributes just one formatted job.
+      assert.equal(queued.stats.spanJobs, 2);
+    }
     const expected = spans.map(({ type, raw }) => ({ type, raw: decode(raw) }));
     assert.equal(expected.map(({ raw }) => raw).join(''), source);
     assert.deepStrictEqual(
@@ -179,6 +184,45 @@ function checkRebind(steps: RebindStep[]) {
   }
 }
 
+interface GuardStep {
+  chunk: number[];
+  width: number;
+  accepted: boolean;
+  run: number | null;
+  code: number[] | null;
+}
+
+function checkGuard(steps: GuardStep[]) {
+  const stream = createIncrementalLexer();
+  const first = steps[0];
+  assert.ok(first);
+  const header = `${'~'.repeat(first.width)}text\n`;
+  stream.write(header);
+  const indexed = createIncrementalLexer();
+  const intro = first.width === 4 ? '[Types](/api)' : '# Type';
+  const start = `${intro}\r\n\r\n${header}type Row = { [name: string]: number };\n`;
+  indexed.write(start);
+  const calls = indexed.stats.lexCalls;
+  let body = '';
+  for (const { chunk, accepted, run, code } of steps) {
+    const prior = stream.stats;
+    body += decode(chunk);
+    const actual = stream.write(decode(chunk));
+    assert.deepStrictEqual(actual, marked.lexer(header + body));
+    assert.deepStrictEqual(indexed.write(decode(chunk)), marked.lexer(start + body));
+    assert.equal(indexed.stats.lexCalls, calls + Number(!accepted));
+    assert.equal(stream.stats.literals - prior.literals, Number(accepted));
+    assert.equal(stream.stats.lexCalls - prior.lexCalls, Number(!accepted));
+    if (accepted) {
+      assert.ok(code);
+      assert.equal(tokenAt(actual, 0, 'code').text, decode(code));
+      assert.equal(run, /~*$/.exec(body)?.[0].length);
+    }
+  }
+}
+
+let guardStreams = 0;
+let guardPrefixes = 0;
 let reboundStreams = 0;
 let reboundPrefixes = 0;
 let richStreams = 0;
@@ -193,12 +237,17 @@ const vectors = stdout.trim().split('\n');
 for (const line of vectors) {
   const steps:
     | Step[]
+    | { guard: GuardStep[] }
     | { rebind: RebindStep[] }
     | { list: ListStep[] }
     | { paragraph: ParagraphStep }
     | { rich: RichStep[] } = JSON.parse(line);
   if (!Array.isArray(steps)) {
-    if ('rebind' in steps) {
+    if ('guard' in steps) {
+      checkGuard(steps.guard);
+      guardStreams++;
+      guardPrefixes += steps.guard.length;
+    } else if ('rebind' in steps) {
       checkRebind(steps.rebind);
       reboundStreams++;
       reboundPrefixes += steps.rebind.length;
@@ -248,7 +297,10 @@ for (const line of vectors) {
   }
   assert.ok(changes > 0);
 }
-const tableStreams = vectors.length - listStreams - paragraphStreams - richStreams - reboundStreams;
+const tableStreams =
+  vectors.length - listStreams - paragraphStreams - richStreams - reboundStreams - guardStreams;
+assert.equal(guardStreams, 448);
+assert.equal(guardPrefixes, 1984);
 assert.equal(reboundStreams, 4);
 assert.equal(reboundPrefixes, 24);
 assert.equal(richStreams, 168);
@@ -259,6 +311,7 @@ assert.equal(paragraphStreams, 64);
 assert.equal(tableStreams, 256);
 console.log(
   `Lean / bundled JS / Marked agree on ${prefixes} prefixes of ${tableStreams} table/fence streams, ` +
+    `${guardPrefixes} prefixes of ${guardStreams} split fence guards, ` +
     `${listPrefixes} prefixes of ${listStreams} list/heading streams, ` +
     `${paragraphPrefixes} prefixes of ${paragraphStreams} paragraph streams, ` +
     `${richPrefixes} prefixes of ${richStreams} rich streams (${richAccepted} accepted by the model) and ` +

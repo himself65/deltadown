@@ -9,7 +9,10 @@ function literal(text: string): Tokens.Text {
 // inner words have no delimiter, mask or URL syntax. Require a space
 // or start of input on the left (no image prefix), and a space, ASCII
 // punctuation or end of input on the right (unambiguous closing run).
-const marker = /[\\\x60*_[~<@:&]|www\./gi;
+const marker = /[\\\x60*_[~<@&]|:\/\/|www\./gi;
+// Bare scheme URLs require ://. Both mailto and xmpp require @.
+// Recheck the entire unsettled input when the next chunk arrives.
+const hasMarker = new RegExp(marker.source, 'i');
 const phrase =
   /(?:(\*\*?|~~|\x60)([a-zA-Z0-9]+(?: [a-zA-Z0-9]+)*)\1|\[([a-zA-Z0-9]+(?: [a-zA-Z0-9]+)*)\]\((\/[a-zA-Z0-9/-]*)\))(?=[ .,!?;]|$)/y;
 
@@ -19,12 +22,9 @@ const phrase =
 const pending = /(?:(?:\*\*?|~~|\x60)[a-zA-Z0-9 ]*|\[[a-zA-Z0-9 ]*(?:\](?:\([a-zA-Z0-9/-]*)?)?)$/y;
 
 /** Table cells can inherit links. Only plain text skips their inline pass. */
-export function plainSpans(src: string, output?: Token[]): Token[] | undefined {
-  marker.lastIndex = 0;
-  if (marker.test(src)) return;
-  const tokens = output ?? [];
-  if (src) tokens.push(literal(src));
-  return tokens;
+export function plainSpans(src: string): Token[] | undefined {
+  if (hasMarker.test(src)) return;
+  return src ? [literal(src)] : [];
 }
 
 // Marked fills the arrays it attached to blocks earlier, in queue order.
@@ -32,6 +32,7 @@ export function plainSpans(src: string, output?: Token[]): Token[] | undefined {
 // an earlier HTML tag can change how subsequent inline text is parsed.
 export class BlockLexer extends Lexer {
   plainJobs = 0;
+  spanJobs = 0;
 
   override inlineTokens(src: string, tokens?: Token[]): Token[] {
     if (
@@ -40,11 +41,23 @@ export class BlockLexer extends Lexer {
       !this.state.inLink &&
       !this.state.inRawBlock &&
       !src.includes('\n') &&
-      !src.includes('\r') &&
-      plainSpans(src, tokens)
+      !src.includes('\r')
     ) {
-      this.plainJobs++;
-      return tokens;
+      if (!hasMarker.test(src)) {
+        tokens.push(literal(src));
+        this.plainJobs++;
+        return tokens;
+      }
+      // Skip links even when a definition has not yet arrived. These
+      // jobs must leave the lexer's link and anchor state untouched.
+      if (!src.includes('[')) {
+        const spans = simpleSpans(src);
+        if (spans) {
+          for (const span of spans) tokens.push(span);
+          this.spanJobs++;
+          return tokens;
+        }
+      }
     }
     return super.inlineTokens(src, tokens);
   }
