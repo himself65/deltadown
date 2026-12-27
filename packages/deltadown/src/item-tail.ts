@@ -1,7 +1,7 @@
 import type { Links, Token, Tokens, TokensList } from 'marked';
 import { classifyItemInline, extendInline, type OpenInline } from './inline.js';
 import { literalLine, literalTail } from './literals.js';
-import { isToken, withLinks } from './snapshot.js';
+import { detach, isToken, withLinks } from './snapshot.js';
 import { simpleSpans } from './spans.js';
 
 export interface OpenList {
@@ -107,7 +107,7 @@ export function spacedList(
   const spaces = tail.slice(raw.length);
   if (!/^ +$/.test(spaces) || !list.items.at(-1)?.text.startsWith('**')) return;
   if (spaces.length === 1) {
-    if (tokens.length !== at + 1 || list.raw !== `${raw}\n`) return;
+    if (tokens.length !== at + 1 || list.raw !== tail) return;
   } else {
     const spacer = tokens[at + 1];
     if (
@@ -154,6 +154,52 @@ export function extendList(
   const token = body ? appendToList(state.token, body, inline) : state.token;
   const next: OpenList = { kind: 'list', token, last, spaces, inline };
   return listSnapshot(next, links);
+}
+
+// A flush-left sibling starting with a word cannot be a thematic
+// break, a task or a continuation. Keep the old line's inline nodes
+// and give its terminating LF to the item, never to its text.
+const wordItem = /^[-*+] (?:\*\*)?[\p{L}\p{N}]/u;
+
+export function appendSibling(
+  state: OpenList,
+  chunk: string,
+  links: Links,
+  lex: (text: string) => TokensList,
+  inline: (text: string) => Token[],
+): TokensList | undefined {
+  if (!state.inline || state.token.loose || state.token.ordered) return;
+  const lf = chunk.indexOf('\n');
+  if (lf < 0 || chunk.indexOf('\n', lf + 1) >= 0 || /[<\t\r\u2028\u2029[\]\\\x60]/.test(chunk))
+    return;
+  const line = chunk.slice(lf + 1);
+  const marker = state.token.raw[0];
+  if (line[0] !== marker || !wordItem.test(line)) return;
+  const prefix = chunk.slice(0, lf);
+  if (/[*_~]/.test(prefix)) return;
+  const done = lf ? extendList(state, prefix, links, inline)?.next : state;
+  if (!done || done.spaces) return;
+  const list = done.token;
+  const last = list.items.at(-1);
+  if (
+    !last ||
+    last.raw[0] !== marker ||
+    !wordItem.test(last.raw) ||
+    last.raw.slice(2) !== last.text ||
+    /[\n\r\t\x60\\]/.test(last.text)
+  )
+    return;
+
+  const suffix = lex(detach(line));
+  const fresh = suffix[0];
+  if (!isToken(fresh, 'list') || fresh.ordered || fresh.loose || fresh.items.length !== 1) return;
+  const item = fresh.items[0];
+  if (!item || item.task) return;
+  const items = list.items.slice();
+  items[items.length - 1] = { ...last, raw: last.raw + '\n' };
+  items.push(item);
+  suffix[0] = { ...list, items, raw: list.raw + '\n' + fresh.raw };
+  return suffix;
 }
 
 export function listSnapshot<T extends { token: Tokens.List; spaces: string }>(

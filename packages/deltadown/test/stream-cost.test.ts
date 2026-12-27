@@ -101,3 +101,44 @@ test('a reopened bold label keeps the CJK underscore rule across the first cut',
     assert.equal(result.stats.lexCalls, 1);
   }
 });
+
+test('a tight sibling consumes only the independent line and keeps settled inline nodes', () => {
+  const initial = '- **价格** 上涨';
+  const line = '- **风险';
+  const stream = createIncrementalLexer(settings);
+  const before = stream.write(initial);
+  const cost = stream.stats.lexUnits;
+  const after = stream.write(`\n${line}`);
+  assert.equal(stream.stats.lexUnits - cost, line.length);
+  assert.equal(
+    tokenAt(after, 0, 'list').items[0]?.tokens,
+    tokenAt(before, 0, 'list').items[0]?.tokens,
+  );
+  assert.deepStrictEqual(after, full.lexer(`${initial}\n${line}`));
+  assert.deepStrictEqual(before, full.lexer(initial));
+  for (const next of [line, '- ***', '- [x] ok', '  - nested', '+ new', '- x\n  > q', '- b\t']) {
+    replay([initial, `\n${next}`, ' text', '\n\nend']);
+  }
+});
+
+test('a blank table exit parses the next block and keeps a rewritten list behind the gap', () => {
+  const table = '|a|b|\n|-|-|\n|x|y';
+  const stream = createIncrementalLexer(settings);
+  stream.write(table);
+  const cost = stream.stats.lexUnits;
+  const exit = stream.write(' |\n\n1');
+  assert.equal(stream.stats.lexUnits - cost, 1);
+  const prefix = `${table} |\n\n`;
+  assert.deepStrictEqual(exit, full.lexer(`${prefix}1`));
+  const first = stream.update(`${prefix}1. **A**`);
+  const units = stream.stats.lexUnits;
+  const item = '1. **ABC**';
+  const updated = stream.update(prefix + item);
+  assert.equal(stream.stats.lexUnits - units, item.length);
+  assert.equal(first[0], updated[0]);
+  assert.deepStrictEqual(updated, full.lexer(prefix + item));
+  assert.deepStrictEqual(first, full.lexer(`${prefix}1. **A**`));
+  for (const next of ['|\n\n#', '|\n\n #', ' |\n|z|w|\n\n1', ' |\n\n', ' |\n\n[ref]: /u']) {
+    replay([table, next, ' a', '\n\n[ref]']);
+  }
+});

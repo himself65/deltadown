@@ -16,7 +16,7 @@ open ItemTail (State Step full write)
 variable {α : Type}
 
 /-- Discard every provisional inline span on a visible append. Use the
-stored body, never the list's displayed raw with its synthetic newline. -/
+stored body alone. The list's displayed raw may end in a space. -/
 def reopen (lex : Text → List α) (state : State α) (chunk : Text) : State α :=
   write lex state ⟨0, state.line.body, chunk⟩
 

@@ -6,8 +6,8 @@ import Incremental.Checkpoint
 The caller recognizes an immutable cut in normalized source and a nonempty
 suffix of the same list. Its first bullet can no longer form a rule. The
 item raws partition the trimmed list and include all internal separators.
-The separately supplied ending is Marked's outer raw adjustment, which can
-be a synthetic LF. The caller verifies neutral reference context, including
+The separately supplied ending is Marked's outer raw adjustment, including
+a single trailing space. The caller verifies neutral reference context, including
 any use during recovery, and excludes task or anchor effects without
 literal source markers.
 

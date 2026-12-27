@@ -38,7 +38,7 @@ private def emit (marker : String) (loose : Bool) (initial : String)
   let sibling := marker ++ "First" ++ gap
   let frame : Frame Unit := ⟨[(bmp sibling, ())], bmp marker, loose⟩
   let mut state := full label (bmp initial)
-  -- A snapshot can display a synthetic LF or a separate spacer. Feed
+  -- A snapshot can show one trailing space or a separate spacer. Feed
   -- the literal spaces to the lexer even on its very first write.
   let mut steps := #[← encode frame state (sibling ++ marker ++ initial) false]
   for chunk in openChunks ++ [" ", "", " ", "notes"] do

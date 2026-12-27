@@ -28,7 +28,7 @@ import {
   type OpenInline,
 } from './inline.js';
 import { classifyItemBody, extendItemBody, type OpenItemBody } from './item-body.js';
-import { classifyList, extendList, type OpenList, spacedList } from './item-tail.js';
+import { appendSibling, classifyList, extendList, type OpenList, spacedList } from './item-tail.js';
 import { resumeList, resumeNestedTasks } from './list.js';
 import {
   classifyLiteral,
@@ -228,6 +228,10 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
     }
     if (state.kind === 'list') {
       const result = extendList(state, chunk, snapshot.links, lexInline);
+      if (!result && !parent && !links && firstBracket === Infinity) {
+        const tokens = appendSibling(state, chunk, snapshot.links, lex, lexInline);
+        if (tokens) return { tokens };
+      }
       if (result && !state.inline) stats.literals++;
       return result;
     }
@@ -240,6 +244,7 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
         snapshot.links,
         stats,
         !!grammar?.tags,
+        !parent && !links && firstBracket === Infinity,
       );
       if (result) stats.tables++;
       return result;
@@ -494,9 +499,9 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
     open =
       snapshot.length === count + 1 && last?.raw === tail
         ? classify(last, links, grammar)
-        : !links
-          ? spacedList(snapshot, count, tail, grammar?.cjk)
-          : undefined;
+        : undefined;
+    if (!open && !links && tail.endsWith(' '))
+      open = spacedList(snapshot, count, tail, grammar?.cjk);
   }
 
   function replace(input: string): TokensList {
@@ -521,7 +526,13 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
         return snapshot;
       }
     }
-    if (!count || failed || recovering || links || !preservesCut(source, tail, input)) {
+    if (
+      !count ||
+      failed ||
+      recovering ||
+      links ||
+      !preservesCut(source, tail, input, isToken(snapshot[count], 'list'))
+    ) {
       reset();
       return write(input);
     }

@@ -10,12 +10,14 @@ import './loose-model.ts';
 import './nested-model.ts';
 import './phrase-model.ts';
 import './pipe-model.ts';
+import './table-exit-model.ts';
 import './label-model.ts';
 import './closing-model.ts';
 import './cell-model.ts';
 import './code-label-model.ts';
 import './retry-model.ts';
 import './rewind-model.ts';
+import './list-edit-model.ts';
 import './anchor-model.ts';
 import './tag-cursor-model.ts';
 import './tag-edit-model.ts';
@@ -47,6 +49,7 @@ import './marker-model.ts';
 import './sibling-model.ts';
 import './item-tail-model.ts';
 import './item-reopen-model.ts';
+import './tight-sibling-model.ts';
 import { tokenAt } from './tokens.ts';
 
 interface Step {
