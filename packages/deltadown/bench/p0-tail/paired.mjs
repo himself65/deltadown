@@ -3,7 +3,7 @@ import {once} from 'node:events'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 for(const name of fs.readdirSync('out'))assert.ok(!name.endsWith('.bin'),'Use a clean output directory')
-const keys=['base','p0','p1','combined','same']
+const keys=['base','p0','guard','warm','off']
 const data=[]
 const order=i=>{const seq=[0,1,4,2,3].map(n=>keys[(n+i)%5]);return (i%10<5?seq:seq.reverse())}
 for(let id=0;id<5;id++){
@@ -36,5 +36,5 @@ for(let id=0;id<5;id++){
 const median=values=>{const v=values.sort((a,b)=>a-b);return (v[24]+v[25])/2}
 for(const key of keys.slice(1)){
  const diff=(metric,b)=>median(data.map(r=>100*(r[key].samples.web.all[metric]/r[b].samples.web.all[metric]-1))).toFixed(2)
- console.log(key,'web vs base: p95, p99, cpu, allocation',...['p95','p99','cpu','bytes'].map(m=>diff(m,'base')),'p99 vs A/A',diff('p99','same'))
+ console.log(key,'web vs base: p95, p99, cpu, allocation',...['p95','p99','cpu','bytes'].map(m=>diff(m,'base')))
 }

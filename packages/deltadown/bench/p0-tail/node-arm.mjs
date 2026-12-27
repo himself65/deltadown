@@ -4,7 +4,7 @@ import {getHeapStatistics} from 'node:v8'
 import {options,decks} from './data.mjs'
 import assert from 'node:assert/strict'
 const arm=process.argv[2]
-const {createIncrementalLexer}=await import('./builds/'+(arm==='same'?'base':arm)+'.js')
+const {createIncrementalLexer}=await import('./builds/'+(arm==='same'?'base':arm==='warm'?'p0':arm)+'.js')
 const examples=Object.entries(decks).flatMap(([kind,items])=>items.map(({name,seq})=>({kind,name,seq})))
 let sink=0
 const now=performance.now.bind(performance)
@@ -21,7 +21,17 @@ function loop(seq,n,times){
  }
 }
 const scratch=new Float64Array(150)
-for(let j=0;j<125;j++)for(const {seq} of examples)loop(seq,1,scratch)
+if(arm==='warm'){
+ const paths=JSON.parse(fs.readFileSync('out/paths.json'))
+ // Warm all five failed probes in their real two-update contexts.
+ const fallback=decks.web.flatMap(({name,seq})=>paths[name].filter(p=>p.probes.some(q=>!q[1])).map(p=>seq.slice(p.i-1,p.i+1)))
+ assert.equal(fallback.length,5)
+ for(let j=0;j<800;j++)for(const seq of fallback)loop(seq,1,scratch)
+ sink=0
+}
+if(process.env.TRACING)console.log('PHASE normal warmup')
+for(let j=0;j<(process.env.INTERPRET?8:125);j++)for(const {seq} of examples)loop(seq,1,scratch)
+if(process.env.TRACING)console.log('PHASE measured blocks')
 function run(i,n){
  const order=i%examples.length
 const samples={}
@@ -61,7 +71,12 @@ if (process.env.RECORD) {
 for (const group of Object.values(samples))for(const row of Object.values(group))delete row.times
 return {arm,order,n,sink,samples}
 }
-if(process.send){
+if(process.env.TRACING){
+ for(let i=0;i<12;i++){
+  console.log('PHASE block',i)
+  run(i,20)
+ }
+}else if(process.send){
  process.on('message',i=>process.send(run(i,20)))
  process.send('ready')
 }else console.log(JSON.stringify(run(+process.argv[3],70)))
