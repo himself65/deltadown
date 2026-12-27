@@ -44,7 +44,7 @@ This project uses `deltadown` and `@deltadown/react`.
   `update()` takes the complete text, for text that can change further up.
 - Both return the tokens of the whole text. Replace the list from before, never append to it.
 - Tokens are read-only. A token that did not change is the same object: compare with `===`.
-- `marked` stays at 18.1.2. `marked.use()` has no effect on a stream. Use its options.
+- `marked` stays at 18.4.4. `marked.use()` has no effect on a stream. Use its options.
 - Tags are declared in `options.tags` or `tags`. Their text and attributes come from the
   model: check them before you use them.
 - HTML from `Marked` needs a sanitizer. `<Markdown>` shows HTML as text and needs none, also

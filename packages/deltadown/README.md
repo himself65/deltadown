@@ -3,7 +3,7 @@
 Fast streaming Markdown for AI chat. Write each new piece of an answer, and get the [Marked](https://marked.js.org) tokens of the whole text so far, without reading it all again.
 
 ```sh
-npm install --save-exact marked@18.1.2 deltadown
+npm install --save-exact marked@18.4.4 deltadown
 ```
 
 Create one stream for each message and write only the new text.

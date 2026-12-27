@@ -13,10 +13,10 @@ import '@deltadown/solid/styles.css';
 
 Give it the complete text so far with every update. It finds the new part itself and keeps the elements of the parts that are finished. The output is plain elements: no wrapper and no styles of its own. The styles are for an element with the class `deltadown` around it, and you can leave them out.
 
-Install it with `deltadown` and exactly Marked 18.1.2:
+Install it with `deltadown` and exactly Marked 18.4.4:
 
 ```sh
-npm install --save-exact marked@18.1.2 deltadown @deltadown/solid
+npm install --save-exact marked@18.4.4 deltadown @deltadown/solid
 ```
 
 `solid-js` and `@solidjs/web` 2 are peer dependencies.

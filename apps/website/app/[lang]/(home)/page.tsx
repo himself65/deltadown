@@ -14,7 +14,7 @@ import { range, textLabel } from '@/lib/results';
 import { sample } from '@/lib/samples';
 import { packageName, released, repository } from '@/lib/shared';
 
-const install = 'npm i -E marked@18.1.2 deltadown @deltadown/react';
+const install = 'npm i -E marked@18.4.4 deltadown @deltadown/react';
 
 export default async function Page({ params }: PageProps<'/[lang]'>) {
   const { lang } = await params;
