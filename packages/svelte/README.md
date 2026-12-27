@@ -17,10 +17,10 @@ Draws Markdown that is still arriving, with Svelte 5. What did not change is not
 
 Give it the complete text so far with every update. The output is plain elements: no wrapper and no styles of its own. For the styles, put it in an element with the class `deltadown`.
 
-Install it with `deltadown` and exactly Marked 18.1.2:
+Install it with `deltadown` and exactly Marked 18.4.4:
 
 ```sh
-npm install --save-exact marked@18.1.2 deltadown @deltadown/svelte
+npm install --save-exact marked@18.4.4 deltadown @deltadown/svelte
 ```
 
 It needs Svelte 5.20 or later. It also draws on the server, and takes over that page in the browser.

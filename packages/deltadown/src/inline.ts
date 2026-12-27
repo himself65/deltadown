@@ -14,8 +14,9 @@ export interface OpenInline {
   pending: string;
   /** Settled start of the text token at that index. Pending excludes it. */
   head?: Tokens.Text;
-  /** The final LF, if present, belongs to raw only. */
   lines?: boolean;
+  /** The final LF belongs to raw only. */
+  held?: boolean;
   /** Last three literal units for detecting a split bare URL. */
   proseTail?: string;
   /** Emphasis follows the CJK rules, which let more underscores open a span. */
@@ -50,8 +51,9 @@ function firstOpener(raw: string, cjk?: boolean): number {
 // No URL, address or hard break crosses the start of a word. Marked also
 // looks at the character before a delimiter run: white space there is the same
 // as the start of its input, but full-width punctuation is not. The CJK rules
-// look past a variation selector as well.
-const word = /^(?:[ \n]\S|[，。、：；！？（）《》“”](?![\ufe00-\ufe0f])[^\s\\\x60[*_~<])/;
+// look past a variation selector as well. After punctuation "www." is text, but
+// at the start of an input it is a URL.
+const word = /^(?:[ \n]\S|[，。、：；！？（）《》“”](?![\ufe00-\ufe0fwW])[^\s\\\x60[*_~<])/;
 
 /** Last word start in this text without a possible opener before it, or 0. */
 function lastWord(raw: string, limit: number): number {
@@ -83,8 +85,7 @@ function selfContained(token: Token): boolean {
   }
   if (isToken(token, 'codespan') || isToken(token, 'escape') || isToken(token, 'br')) {
     // Marked masks a complete code span (including nested shorter ticks)
-    // and escaped punctuation before matching emphasis. A hard break
-    // includes the next line's indentation.
+    // and escaped punctuation before matching emphasis.
     return true;
   }
   if (isToken(token, 'html')) {
@@ -225,8 +226,8 @@ function resume(state: OpenInline, suffix: Token[]): Token[] | undefined {
 // A line can also stop after its spaces or after an incomplete delimiter
 // run. It is text for now, and the next write checks the entire line start.
 const partial = '(?:\\*{0,2}|_{0,2}|\\x60{0,2})$';
-const unsafeLine = new RegExp(`[\\r<\\u2028\\u2029]|\\n(?! *(?:${textLine}|${partial}))`, 'u');
-const partialLine = new RegExp(`^\\n *${partial}`);
+const unsafeLine = new RegExp(`[\\r<\\u2028\\u2029]|\\n(?!${textLine}|${partial})`, 'u');
+const partialLine = new RegExp(`^\\n${partial}`);
 
 // In a text token each line starts like a block. A bare bullet and the name of an
 // HTML block count at the very end already, and an indented line joins as code.
@@ -250,7 +251,7 @@ function settleLines(state: OpenInline): OpenInline {
   const next = advance(state.token, state.index, state.pending, state.head, state.cjk);
   if (!next || next.pending.length === state.pending.length) return state;
   const proseTail = literalTail('', next.pending.replaceAll('\n', ' '));
-  return { ...next, lines: true, proseTail };
+  return { ...next, lines: true, held: state.held, proseTail };
 }
 
 export function classifyInline(token: Token, grammar?: Grammar): OpenInline | undefined {
@@ -264,13 +265,14 @@ export function classifyInline(token: Token, grammar?: Grammar): OpenInline | un
     if (
       unsafeLine.test(grammar?.tags ? grammar.tags.maskNames(token.text) : token.text) ||
       pendingBreak(token.text) ||
-      (token.raw !== token.text && token.raw !== `${token.text}\n`)
+      !dedent(token, `\n${token.raw}`).startsWith(token.text, 1)
     )
       return;
     const proseTail = literalTail('', token.text.replaceAll('\n', ' '));
     return settleLines({
       kind: 'inline',
       lines: true,
+      held: token.raw.endsWith('\n'),
       token,
       index: 0,
       pending: token.text,
@@ -279,7 +281,7 @@ export function classifyInline(token: Token, grammar?: Grammar): OpenInline | un
     });
   }
   if (token.raw.includes('\r')) return;
-  return advance(token, 0, token.raw, undefined, grammar?.cjk);
+  return advance(token, 0, token.text, undefined, grammar?.cjk);
 }
 
 // List grammar has already selected a single text job. A completed
@@ -317,7 +319,7 @@ function appendTag(
   const raw = state.token.raw + chunk;
   const tokens = state.token.tokens.slice();
   tokens[tokens.length - 1] = tag;
-  const token = { ...state.token, raw, text: raw, tokens };
+  const token = { ...state.token, raw, text: state.token.text + chunk, tokens };
   if (done) return { kind: 'inline', token, index: tokens.length, pending: '', cjk: state.cjk };
   return { ...state, token, pending: state.pending + chunk, literal: { tag, held } };
 }
@@ -352,7 +354,7 @@ export function extendInline(
   const tokens = resume(state, tail);
   if (!tokens) return;
   return advance(
-    { ...state.token, raw, text: raw, tokens },
+    { ...state.token, raw, text: state.token.text + chunk, tokens },
     state.index,
     pending,
     state.head,
@@ -389,6 +391,12 @@ function appendProse(tokens: Token[], last: Tokens.Text, delta: string): Token[]
   return result;
 }
 
+// Marked drops the indentation of every line of a paragraph. In a list item, prose is a text
+// token, which keeps an indentation of up to three spaces outside a quote.
+function dedent(token: Prose, text: string): string {
+  return token.type === 'paragraph' ? text.replace(/\n[ \t]+/g, '\n') : text;
+}
+
 // Keep every line available for a future Setext underline or GFM table.
 // Only a confirmed, exact blank line closes this block. A single trailing
 // LF belongs to raw until we see the first character of the next line.
@@ -399,21 +407,23 @@ export function continueParagraph(
   grammar?: Grammar,
 ): OpenInline | { kind: 'closed'; token: Prose; skip: number } | undefined {
   const old = state.token;
-  const held = old.raw.length !== old.text.length;
+  const held = state.kind === 'inline' && !!state.held;
   const input = held ? `\n${chunk}` : chunk;
   const lf = input.indexOf('\n');
   const close = lf >= 0 && input[lf + 1] === '\n';
   if (close && (lf + 2 >= input.length || /\s/.test(input.charAt(lf + 2)))) return;
   const afterLF = !close && input.endsWith('\n');
-  const delta = close ? input.slice(0, lf) : afterLF ? input.slice(0, -1) : input;
+  const body = close ? input.slice(0, lf) : afterLF ? input.slice(0, -1) : input;
   const line = lastLine(old.text);
+  // Without a held LF, a text that ends with one has only the indentation of its last line.
+  const delta = line === '\n' ? dedent(old, `\n${body}`).slice(1) : dedent(old, body);
   const started = partialLine.test(line) ? line : '';
   const before = state.kind === 'inline' ? state.pending : old.text;
   const pending = before + delta;
   const mask = (text: string) => grammar?.tags?.maskNames(text) ?? text;
   // A line of spaces ends the paragraph once its own line feed arrives.
   if (
-    /\n *\n/.test(started + (close ? `${delta}\n` : input)) ||
+    /\n[ \t]*\n/.test(started + (close ? `${body}\n` : input)) ||
     unsafeLine.test(mask(started + delta)) ||
     (old.type === 'text' && startsBlock.test(line + delta)) ||
     pendingBreak(old.text + delta) ||
@@ -425,19 +435,18 @@ export function continueParagraph(
     return;
 
   // A blank line ends an unfinished tag, which then is ordinary text.
-  if (close && !held && !delta)
+  if (close && !held && !body)
     return isOpenTag(old.tokens.at(-1)) ? undefined : { kind: 'closed', token: old, skip: lf + 2 };
   const index = state.kind === 'inline' ? state.index : 0;
   const text = old.text + delta;
-  const raw = afterLF ? `${text}\n` : text;
+  const raw = close ? (held ? old.raw.slice(0, -1) : old.raw) + body : old.raw + chunk;
   let tokens = old.tokens;
   const last = tokens.at(-1);
   const prior = state.kind === 'inline' && state.lines ? state.proseTail : literalTail('', before);
   const proseTail =
     prior === undefined ? undefined : literalTail(prior, delta.replaceAll('\n', ' '));
   const head = state.kind === 'inline' ? state.head : undefined;
-  // A hard break also owns the indentation of the next line.
-  if (delta && proseTail !== undefined && isToken(last, 'text') && !delta.includes('\n ')) {
+  if (delta && proseTail !== undefined && isToken(last, 'text')) {
     tokens = appendProse(tokens, last, delta);
   } else if (delta) {
     // Even a letter-led continuation can complete a code span, emphasis,
@@ -455,7 +464,7 @@ export function continueParagraph(
     if (!joined) return;
     tokens = joined;
   }
-  const token = !delta && held === afterLF ? old : { ...old, raw, text, tokens };
+  const token = { ...old, raw, text, tokens };
   if (close)
     return isOpenTag(tokens.at(-1))
       ? undefined
@@ -463,6 +472,7 @@ export function continueParagraph(
   return settleLines({
     kind: 'inline',
     lines: true,
+    held: afterLF,
     token,
     index,
     pending,

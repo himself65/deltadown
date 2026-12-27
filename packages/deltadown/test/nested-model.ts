@@ -66,7 +66,7 @@ console.log(
 );
 
 // A partial child marker can retokenize the last task as a Setext
-// heading. Its matching inline job then steals the first task's turn.
+// heading. The checkbox of the first task stays its own.
 const stream = createIncrementalLexer();
 const source = '- [ ] A\n  - Child\n- [x] B';
 const before = stream.write(source);
@@ -75,7 +75,7 @@ const interrupted = stream.write('\n  -');
 assert.deepStrictEqual(interrupted, marked.lexer(`${source}\n  -`));
 assert.equal(stream.stats.full, full + 1);
 const head = tokenAt(before, 0, 'list').items[0];
-assert.notDeepStrictEqual(tokenAt(interrupted, 0, 'list').items[0], head);
+assert.deepStrictEqual(tokenAt(interrupted, 0, 'list').items[0], head);
 assert.deepStrictEqual(stream.write(' End'), marked.lexer(`${source}\n  - End`));
 assert.deepStrictEqual(before, marked.lexer(source));
 assert.deepStrictEqual(interrupted, marked.lexer(`${source}\n  -`));

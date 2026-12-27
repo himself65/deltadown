@@ -1,4 +1,4 @@
-import Incremental.Fence
+import Incremental.HeldLine
 import Incremental.Paragraph
 
 /-!
@@ -9,6 +9,10 @@ state and no reference recovery. It also checks that the initial line and
 any fixed inline prefix meet the runtime grammar. The letter predicate is a
 parameter on UTF-16 units for this model. The executable vectors use BMP
 letters. Full Unicode classification is checked separately in TypeScript.
+
+Indentation of a continuation line belongs to raw only. The caller removes
+it, so that a line here starts with its first visible unit. The executable
+vectors keep both forms.
 
 A terminal LF is part of raw but is absent from the inline job. Until an
 independent gap is known, every line stays available to the block lexer.
@@ -70,9 +74,7 @@ theorem scan_clear {lf last : Bool} {xs : Text}
       exact ⟨⟨cr, html, ls, ps⟩, ih ok⟩
     · contradiction
 
--- The same one-LF ownership rule applies to a pending inline job and
--- to a fence body. The empty header keeps every input unit in raw.
-def view (raw : Text) := Fence.parseOpen [] raw
+def view (raw : Text) := HeldLine.view raw
 
 private theorem last_bit {lf final : Bool} {xs : Text} (nonempty : xs ≠ [])
     (ok : scan letter lf xs = some final) : final = (view xs).afterLF := by
@@ -87,11 +89,11 @@ private theorem last_bit {lf final : Bool} {xs : Text} (nonempty : xs ≠ [])
   · contradiction
 
 /-- The reference runs the line guard over the entire tentative input. -/
-def full (raw : Text) : Option Fence.State :=
+def full (raw : Text) : Option HeldLine.State :=
   (scan letter false raw).map fun _ => view raw
 
-def write (s : Fence.State) (chunk : Text) : Option Fence.State :=
-  (scan letter s.afterLF chunk).map fun _ => Fence.write s chunk
+def write (s : HeldLine.State) (chunk : Text) : Option HeldLine.State :=
+  (scan letter s.afterLF chunk).map fun _ => HeldLine.write s chunk
 
 /-- Equality covers rejected transitions as well as raw, inline text and
 terminal-LF state. A rejected transition delegates the entire raw input. -/
@@ -100,9 +102,9 @@ theorem write_correct {raw : Text} {last : Bool} (nonempty : raw ≠ [])
     write letter (view raw) chunk = full letter (raw ++ chunk) := by
   unfold full write
   rw [scan_append, ok, last_bit letter nonempty ok]
-  simp [view, Fence.write_correct]
+  simp [view, HeldLine.write_correct]
 
-private def saved (s : Fence.State) : Text := if s.afterLF then [10] else []
+private def saved (s : HeldLine.State) : Text := if s.afterLF then [10] else []
 
 private theorem restore (raw : Text) : (view raw).text ++ saved (view raw) = raw := by
   change (if raw.getLast? == some (10 : UInt16) then raw.dropLast else raw) ++
@@ -155,13 +157,13 @@ theorem inline_correct {fixed pending chunk : Text} (more : pending ≠ [])
     (prior : scan letter false (fixed ++ pending) ≠ none)
     (ok : scan letter false (fixed ++ (pending ++ chunk)) ≠ none) :
     (lex (view (fixed ++ pending)).text).take (lex fixed).length ++
-      lex (Fence.write (view pending) chunk).text =
+      lex (HeldLine.write (view pending) chunk).text =
         lex (view (fixed ++ (pending ++ chunk))).text := by
   rw [visible_append fixed pending more, visible_append fixed (pending ++ chunk) (by simp [more])]
-  have eq : Fence.write (view pending) chunk = view (pending ++ chunk) :=
-    Fence.write_correct [] pending chunk
+  have eq : HeldLine.write (view pending) chunk = view (pending ++ chunk) :=
+    HeldLine.write_correct pending chunk
   have grows : (view pending).text <+: (view (pending ++ chunk)).text := by
-    rw [← eq, Fence.write]
+    rw [← eq, HeldLine.write]
     split
     · exact List.prefix_refl _
     · exact ⟨_, (List.append_assoc _ _ _).symm⟩
@@ -171,11 +173,11 @@ theorem inline_correct {fixed pending chunk : Text} (more : pending ≠ [])
 /-- Return the old LF to the undecided input before looking for an exact
 two-LF gap. This makes a gap split over two writes indistinguishable from
 one supplied in a single write. -/
-def close (space : UInt16 → Bool) (s : Fence.State) (chunk : Text) : Option (Text × Text) := do
+def close (space : UInt16 → Bool) (s : HeldLine.State) (chunk : Text) : Option (Text × Text) := do
   let (delta, rest) ← Paragraph.split space (saved s ++ chunk)
   if (scan letter false delta).isSome then some (delta, rest) else none
 
-private theorem close_split {space : UInt16 → Bool} {s : Fence.State} {chunk delta rest : Text}
+private theorem close_split {space : UInt16 → Bool} {s : HeldLine.State} {chunk delta rest : Text}
     (ok : close letter space s chunk = some (delta, rest)) :
     Paragraph.split space (saved s ++ chunk) = some (delta, rest) ∧
       scan letter false delta ≠ none := by

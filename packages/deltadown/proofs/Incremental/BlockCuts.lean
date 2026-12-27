@@ -110,11 +110,12 @@ inductive Kind where
   | heading | hr | other
   deriving DecidableEq
 
+/-- Other white space after the hashes is text and makes a paragraph. -/
 def atx (raw : Text) : Bool :=
   let hashes := raw.dropWhile (· == 32)
   let n := (hashes.takeWhile (· == 35)).length
   (raw.takeWhile (· == 32)).length ≤ 3 && 1 ≤ n && n ≤ 6 &&
-    ((hashes.drop n).head?.any space)
+    ((hashes.drop n).head?.any ([9, 10, 32] : Text).contains)
 
 def fixed (kind : Kind) (raw tail : Text) : Bool :=
   (kind == .hr || (kind == .heading && atx raw)) &&

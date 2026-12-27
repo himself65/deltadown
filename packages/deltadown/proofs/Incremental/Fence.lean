@@ -5,8 +5,8 @@ import Std
 
 The caller has recognized the opening line, including its LF, and has
 already normalized CR and CRLF. The language tag stays fixed. For this
-restricted case the reference operation on the body removes exactly one
-final LF, if present. A full marker run ends the append path. Only an
+restricted case the reference operation on the body removes one final LF,
+unless a blank line comes before it. A full marker run ends the append path. Only an
 exact closer and gap can proceed locally. Marked handles other runs. The reference
 guard checks for a possible earlier label opener. Recognition of labels,
 fence reclassification and the fallback lexer are outside this model.
@@ -23,35 +23,48 @@ abbrev Text := List UInt16
 structure State where
   raw : Text
   text : Text
+  /-- The body is empty or ends with an LF. -/
   afterLF : Bool
+  /-- The final LF belongs to raw only. -/
+  held : Bool
   deriving Repr, DecidableEq
 
 private def lf : UInt16 := 10
 
 private def endsLF (xs : Text) : Bool := xs.getLast? == some lf
 
+/-- The opening line ends with an LF, so an empty body starts a line as well. -/
+private def atLine (body : Text) : Bool := body.isEmpty || endsLF body
+
+private def holds (body : Text) : Bool := endsLF body && !atLine body.dropLast
+
 private def trimLF (xs : Text) : Text :=
-  if endsLF xs then xs.dropLast else xs
+  if holds xs then xs.dropLast else xs
 
-private def saved (afterLF : Bool) : Text := if afterLF then [lf] else []
+private def saved (held : Bool) : Text := if held then [lf] else []
 
-/-- Whole-body specification. The opening LF never contributes to afterLF. -/
+/-- Whole-body specification. -/
 def parseOpen (header body : Text) : State :=
-  ⟨header ++ body, trimLF body, endsLF body⟩
+  ⟨header ++ body, trimLF body, atLine body, holds body⟩
 
 /-- The empty write in src/index.ts and the append arithmetic in src/literals.ts. -/
 def write (s : State) (chunk : Text) : State :=
   if chunk = [] then s else
+    let blank := if chunk.dropLast = [] then s.afterLF else endsLF chunk.dropLast
+    let held := endsLF chunk && !blank
     { raw := s.raw ++ chunk
-      text := s.text ++ saved s.afterLF ++ trimLF chunk
-      afterLF := endsLF chunk }
+      text := s.text ++ saved s.held ++ (if held then chunk.dropLast else chunk)
+      afterLF := endsLF chunk
+      held := held }
 
 private theorem restore (xs : Text) :
-    trimLF xs ++ saved (endsLF xs) = xs := by
+    trimLF xs ++ saved (holds xs) = xs := by
   unfold trimLF saved
   split
   · rename_i h
-    have last : xs.getLast? = some lf := by simpa [endsLF] using h
+    have last : xs.getLast? = some lf := by
+      simp only [holds, Bool.and_eq_true] at h
+      simpa [endsLF] using h.1
     obtain ⟨ys, rfl⟩ := List.getLast?_eq_some_iff.mp last
     rw [List.dropLast_concat]
   · simp
@@ -62,19 +75,31 @@ private theorem append_end (body chunk : Text) (h : chunk ≠ []) :
   rw [List.getLast?_append, List.getLast?_eq_some_getLast h]
   rfl
 
-private theorem append_text (body chunk : Text) (h : chunk ≠ []) :
-    trimLF (body ++ chunk) = body ++ trimLF chunk := by
-  unfold trimLF
-  rw [append_end body chunk h, List.dropLast_append_of_ne_nil h]
-  split <;> rfl
+private theorem append_line (body chunk : Text) (h : chunk ≠ []) :
+    atLine (body ++ chunk) = endsLF chunk := by
+  simp [atLine, append_end body chunk h, h]
 
-/-- Appending recovers the old trailing LF before removing a possible new one. -/
+private theorem append_holds (body chunk : Text) (h : chunk ≠ []) :
+    holds (body ++ chunk) = (endsLF chunk &&
+      !(if chunk.dropLast = [] then atLine body else endsLF chunk.dropLast)) := by
+  unfold holds
+  rw [append_end body chunk h, List.dropLast_append_of_ne_nil h]
+  split
+  · rename_i none
+    rw [none, append_nil]
+  · rename_i some
+    rw [append_line body _ some]
+
+/-- Appending recovers a held LF before holding back a possible new one. -/
 theorem write_correct (header body chunk : Text) :
     write (parseOpen header body) chunk = parseOpen header (body ++ chunk) := by
   by_cases h : chunk = []
   · simp [h, write]
   · simp only [write, ite_eq_right h, parseOpen]
-    rw [restore, List.append_assoc, append_text body chunk h, append_end body chunk h]
+    rw [restore, List.append_assoc, append_line body chunk h, trimLF, append_holds body chunk h,
+      List.dropLast_append_of_ne_nil h]
+    congr 1
+    split <;> split <;> rfl
 
 variable (marker : UInt16) (width : Nat)
 
@@ -287,20 +312,16 @@ structure Closed where
   rest : Text
 
 private def lineStart (s : State) (delta : Text) : Bool :=
-  if delta = [] then s.afterLF || s.text.isEmpty else endsLF delta
+  if delta = [] then s.afterLF else endsLF delta
 
-/-- At offset zero the opener LF counts even when the body is empty.
-A cached LF bit and a visible length are sufficient to recognize this. -/
+/-- At offset zero the opener LF counts even when the body is empty. -/
 theorem line_start_correct (header body delta : Text) (openingLF : endsLF header) :
     lineStart (parseOpen header body) delta = endsLF (header ++ body ++ delta) := by
   by_cases empty : delta = []
   · subst delta
     by_cases nilBody : body = []
-    · simpa [lineStart, parseOpen, nilBody, trimLF, endsLF] using openingLF
-    simp only [lineStart, parseOpen, ite_true, append_nil, append_end header body nilBody]
-    by_cases last : endsLF body
-    · simp [last]
-    · simp [trimLF, last, nilBody]
+    · simpa [lineStart, parseOpen, nilBody, atLine] using openingLF
+    simp [lineStart, parseOpen, append_end header body nilBody, atLine, nilBody]
   · rw [append_end (header ++ body) delta empty]
     simp [lineStart, empty]
 
@@ -318,9 +339,7 @@ def exactClose (space : UInt16 → Bool) (s : Guarded) (chunk : Text) (i : Nat) 
     | 10 :: 10 :: u :: rest =>
       if space u then none
       else
-        let text := if delta = [] then s.token.text
-          else s.token.text ++ saved s.token.afterLF ++ delta.dropLast
-        some ⟨s.token.raw ++ delta ++ delim, text, u :: rest⟩
+        some ⟨s.token.raw ++ delta ++ delim, (write s.token delta).text, u :: rest⟩
     | _ => none
   else none
 
@@ -350,7 +369,7 @@ private theorem preclose_safe (chunk : Text) (i count : Nat) (short : count < wi
   rw [scan_guard marker width count _ short, ite_eq_right (not_or.mpr ⟨clean, across⟩)]
   exact ⟨_, rfl⟩
 
-/-- Every accepted close yields the same code text as trimming the whole
+/-- Every accepted close yields the same code text as reading the whole
 body once. The returned code, two-unit separator and independent suffix
 partition the original input, even for a close at offset zero. -/
 theorem exact_close_correct (space : UInt16 → Bool) (header body chunk : Text)
@@ -374,16 +393,9 @@ theorem exact_close_correct (space : UInt16 → Bool) (header body chunk : Text)
     · rename_i notSpace
       cases Option.some.inj accepted
       refine ⟨by simp, ?_, ?_, u, tail, rfl, Bool.eq_false_iff.mpr notSpace⟩
-      · dsimp only
-        split
-        · rename_i empty
-          simp [empty]
-        · rename_i more
-          have last := start
-          unfold lineStart at last
-          rw [ite_eq_right more] at last
-          rw [restore, append_text body _ more]
-          simp [trimLF, last]
+      · change (write (parseOpen header body) (chunk.take i)).text = _
+        rw [write_correct]
+        rfl
       · have parts := take_append_drop width (chunk.drop i)
         rw [matched, ending] at parts
         simp only [append_assoc, lf, cons_append, nil_append]

@@ -35,11 +35,11 @@ def main : IO Unit := do
   for (above, raw) in [(Above.paragraph, "a\nb\n"), (.list, "10) List\n"),
       (.table, "|A|\n|-|\n|v|\n"), (.heading, "Title\n===\n"), (.hr, "---\n"),
       (.code, "    code\n")] do
-    for next in ["# ", "#\t", "###\n", "   ###### Title", "~~~\n", "  ~~~~x`\n",
+    for next in ["# ", "#\t", "###\n", "   ###### Title", "  ##\tTitle\n", "~~~\n", "  ~~~~x`\n",
         " ```js\n", "   ```` js\n", "- **A", "  * __A", "   + *_*B", "  1.    C", "- [id]"] do
       emit above raw next
   for gap in ["\n \n", "\n\t\n"] do
-    emit .paragraph "a" "# Heading" (gap := gap)
+    emit .paragraph "a" "# Heading\n" (gap := gap)
     emit .list "- A" "2) **B**" (gap := gap)
   -- Same ordered status but a different marker tests the number rule
   -- independently of the separate rule for adjacent lists.
@@ -54,10 +54,11 @@ def main : IO Unit := do
     emit .paragraph "a\n" next
   -- In every negative control the very next write changes the first
   -- token, although Marked can see a separate block at this prefix.
-  emit .paragraph "a\n" "2. b\n-" (more := ["i"]) (changes := true)
-  emit .paragraph "a\n" "-\tb" (more := ["\n===\n"]) (changes := true)
-  emit .paragraph "a\n" "H\n:-\n" true (more := ["---"]) (changes := true)
+  emit .paragraph "a\n" "# A" (more := ["\u2028x"]) (changes := true)
   emit .paragraph "a\n" "|H|\n|-|" true (more := ["x"]) (changes := true)
   emit .paragraph "a\n" "```x" (more := ["`"]) (changes := true)
   -- Isolating this table lets a late definition erase the interruption.
   emit .paragraph "a\n" "[\n-|\n" true (more := ["]:>"])
+  -- These headers are rows only because they cannot interrupt the paragraph.
+  for header in ["    A", "\tA", "<b>A</b>", "[A"] do
+    emit .paragraph "a\n" (header ++ "\n-|\n") true

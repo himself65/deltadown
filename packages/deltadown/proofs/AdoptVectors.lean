@@ -39,7 +39,8 @@ def main : IO Unit := do
     (more := ["2", " \"Title\"", "x", "\n\n[ref]: /new"])
   emit ""
   emit "Literal [tag]: here"
-  -- The final quote swallows the proposed cut.
+  -- An open label or title before the cut rejects it. The final quote closes
+  -- neither, because neither crosses a blank line.
   for body in ["[open", "[open\\]"] do
     emit body (rest := "end]: /dest \"unfinished") (more := ["\""])
   emit "[a]: /u \"unfinished" (more := ["\""])

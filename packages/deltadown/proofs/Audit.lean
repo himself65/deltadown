@@ -121,6 +121,7 @@ run_cmd do
     ``Incremental.Affected.skip_correct,
     ``Incremental.Affected.forest_correct,
     ``Incremental.Affected.table_correct,
+    ``Incremental.HeldLine.write_correct,
     ``Incremental.Continuation.scan_append,
     ``Incremental.Continuation.scan_clear,
     ``Incremental.Continuation.line_starts,

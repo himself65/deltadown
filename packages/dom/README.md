@@ -14,10 +14,10 @@ answer.end();
 
 For the styles, give the element the class `deltadown`. Without them the output is plain elements.
 
-Install it with `deltadown` and exactly Marked 18.1.2:
+Install it with `deltadown` and exactly Marked 18.4.4:
 
 ```sh
-npm install --save-exact marked@18.1.2 deltadown @deltadown/dom
+npm install --save-exact marked@18.4.4 deltadown @deltadown/dom
 ```
 
 ## The three methods

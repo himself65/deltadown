@@ -20,7 +20,10 @@ export type OpenLiteral =
       identity: { labelsClosed?: boolean };
       delimiter: string;
       run: number;
+      /** The body is empty or ends with a line feed. */
       afterLF: boolean;
+      /** The final line feed belongs to raw only. */
+      held: boolean;
     };
 
 const specials = /[^\p{L}\p{M}\p{N} .,，。！?？、：；’'“”()%–—-]/u;
@@ -67,6 +70,11 @@ function trailingRun(text: string, marker: string): number {
   return text.length - i;
 }
 
+// An open code block leaves out its final line feed, unless a blank line comes before it.
+function holdsLF(body: string): boolean {
+  return body.length > 1 && body.endsWith('\n') && body[body.length - 2] !== '\n';
+}
+
 const openingRun = /^(?:~{3,}|\x60{3,})/;
 
 // Match only unindented openers with an entire, unescaped info line.
@@ -78,32 +86,36 @@ export function openFence(raw: string): Tokens.Code | undefined {
   if (lf < 0 || raw.includes(delimiter, lf + 1)) return;
   const info = raw.slice(delimiter.length, lf);
   if (/[\\\x60]/.test(info)) return;
-  const text = raw.slice(lf + 1, raw.endsWith('\n') ? -1 : undefined);
-  return { type: 'code', raw, lang: info.trim(), text };
+  const text = raw.slice(lf + 1, holdsLF(raw.slice(lf + 1)) ? -1 : undefined);
+  return { type: 'code', raw, lang: info.replace(/^[ \t]+|[ \t]+$/g, ''), text };
+}
+
+type OpenFence = Extract<OpenLiteral, { kind: 'fence' }>;
+
+function appendCode(state: OpenFence, chunk: string) {
+  const afterLF = chunk.endsWith('\n');
+  const blank = chunk.length > 1 ? chunk[chunk.length - 2] === '\n' : state.afterLF;
+  const held = afterLF && !blank;
+  // Do not slice the joined text: V8 would copy the entire body on every write.
+  const text = state.token.text + (state.held ? '\n' : '') + (held ? chunk.slice(0, -1) : chunk);
+  return { text, afterLF, held };
 }
 
 // A closing line at EOF remains provisional until a complete gap and
 // the start of another block arrive. Split runs and ambiguous suffixes
 // still go back to Marked.
-export function closeFence(
-  state: Extract<OpenLiteral, { kind: 'fence' }>,
-  chunk: string,
-): Tokens.Code | undefined {
+export function closeFence(state: OpenFence, chunk: string): Tokens.Code | undefined {
   if (state.run && chunk.startsWith(state.delimiter.charAt(0))) return;
   const start = chunk.indexOf(state.delimiter);
   if (start < 0) return;
-  const lineStart = start ? chunk[start - 1] === '\n' : state.afterLF || !state.token.text.length;
+  const lineStart = start ? chunk[start - 1] === '\n' : state.afterLF;
   if (!lineStart) return;
   const end = start + state.delimiter.length;
   if (chunk.length - end <= 2) {
     const suffix = chunk.slice(end);
     if (suffix && suffix !== '\n' && suffix !== '\n\n') return;
   } else if (!chunk.startsWith('\n\n', end) || /\s/.test(chunk.charAt(end + 2))) return;
-  // For a closer at offset zero the previous text already excludes
-  // the separating LF, which may even be the opening line's LF.
-  const text = start
-    ? state.token.text + (state.afterLF ? '\n' : '') + chunk.slice(0, start - 1)
-    : state.token.text;
+  const { text } = start ? appendCode(state, chunk.slice(0, start)) : state.token;
   return { ...state.token, raw: state.token.raw + chunk.slice(0, end), text };
 }
 
@@ -163,7 +175,7 @@ export function classifyLiteral(token: Token): OpenLiteral | undefined {
         blank: /\n[ \t]*$/.test(token.raw),
       };
     }
-    // Capture 3 of Marked 18.1.2's GFM rule selects type 6. Probe only
+    // Capture 3 of Marked's GFM rule selects type 6. Probe only
     // the opener. Bare names can still grow, a bare LF is consumed by
     // the opener, and type 7 can stop being a block on this very line.
     const opener = /^ {0,3}<\/?[a-z][a-z0-9-]*(?:[ \t]|\/?>)/i.exec(token.raw)?.[0];
@@ -182,13 +194,13 @@ export function classifyLiteral(token: Token): OpenLiteral | undefined {
     if (!delimiter) return;
     const body = token.raw.indexOf('\n') + 1;
     if (!body) return;
-    // In a column-zero open fence Marked removes only the final body LF.
     // A closed token necessarily lost at least the closing delimiter.
-    const afterLF = token.raw.length > body && token.raw.endsWith('\n');
-    if (token.text.length !== token.raw.length - body - Number(afterLF)) return;
+    const held = holdsLF(token.raw.slice(body));
+    if (token.text.length !== token.raw.length - body - Number(held)) return;
     const run = trailingRun(token.raw, delimiter.charAt(0));
     if (run >= delimiter.length) return;
-    return { kind: 'fence', identity: {}, token, delimiter, run, afterLF };
+    const afterLF = token.raw.endsWith('\n');
+    return { kind: 'fence', identity: {}, token, delimiter, run, afterLF, held };
   }
   return;
 }
@@ -268,9 +280,6 @@ export function extendLiteral(state: OpenLiteral, chunk: string): OpenLiteral | 
     run = trailingRun(chunk, marker);
     if (run === chunk.length) run += state.run;
   }
-  // Marked removes exactly one trailing newline from an open code block.
-  const afterLF = chunk.endsWith('\n');
-  const text =
-    state.token.text + (state.afterLF ? '\n' : '') + (afterLF ? chunk.slice(0, -1) : chunk);
-  return { ...state, token: { ...state.token, raw, text }, run, afterLF };
+  const { text, afterLF, held } = appendCode(state, chunk);
+  return { ...state, token: { ...state.token, raw, text }, run, afterLF, held };
 }

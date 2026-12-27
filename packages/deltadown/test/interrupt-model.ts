@@ -41,15 +41,16 @@ function replay(row: Example, newline: string) {
   assert.ok(initial[count], fixed + tail);
   assert.equal(initial[count].type === 'table', table, fixed + tail);
   assert.ok((raw + gap).endsWith('\n'));
+  // A heading after a paragraph needs its complete line.
+  const heading = above === 'paragraph' ? /^ {0,3}#{1,6}(?:[ \t].*)?\n/ : /^ {0,3}#{1,6}[ \t\n]/;
   const block =
-    /^ {0,3}(?:#{1,6}[ \t\n]|\x60{3,}[^\x60\n]*\n|~{3}[^\n]*\n|(?:[*+-]|1[.)]) +[*_]{0,3}[^\s|:*_=-])/.test(
-      next,
-    );
+    heading.test(next) ||
+    /^ {0,3}(?:\x60{3,}[^\x60\n]*\n|~{3}[^\n]*\n|(?:[*+-]|1[.)]) +[*_]{0,3}[^\s|:*_=-])/.test(next);
   const number = above === 'list' && /^ {0,3}\d{1,9}[.)] +\S/.test(next);
   const grid =
     above === 'paragraph' &&
     table &&
-    !/^ {0,3}\[/.test(next) &&
+    !/^(?: {4}| {0,3}(?:[\t[<]|(?:[*+-]|\d{1,9}[.)])[ \t]))/.test(next) &&
     /^[^\n]+\n {0,3}\|?(?:[:\- ]*\|)+[:\- ]*\n/.test(next);
   assert.equal(accepted, block || number || grid, fixed + tail);
   cuts[block ? 'block' : number ? 'number' : grid ? 'table' : 'rejected']++;
@@ -104,12 +105,12 @@ for (const line of rows) {
   replay(row, '\n');
   replay(row, '\r\n');
 }
-assert.equal(rows.length, 104);
-assert.equal(prefixes, 1200);
-assert.deepStrictEqual(cuts, { block: 160, number: 16, table: 10, rejected: 22 });
-assert.equal(projected, 1116);
-assert.equal(kept, 186);
-assert.equal(changed, 10);
+assert.equal(rows.length, 112);
+assert.equal(prefixes, 1312);
+assert.deepStrictEqual(cuts, { block: 166, number: 16, table: 10, rejected: 32 });
+assert.equal(projected, 1152);
+assert.equal(kept, 192);
+assert.equal(changed, 6);
 console.log(
   `Lean / bundled JS / Marked agree on ${String(prefixes)} interruption prefixes. Checked ${String(projected)} ` +
     `suffix projections, ${String(kept)} retained cuts and ${String(changed)} counterexamples to broader cuts.`,

@@ -72,7 +72,8 @@ def main : IO Unit := do
   let start := "- outer\n\n  "
   let indented := "    first\n    [a]: k"
   emit (start ++ indented.replace "\n" "\n  ") [.other, code indented start.length 2 true]
-  -- The next quote may complete a definition that swallows the list.
+  -- Marked no longer lets a label or a title cross a blank line. The guard
+  -- still treats both as open, which only costs a second pass.
   fence s "[x\n\n"
   fence "~~~ts\nend]: /u \"title\n~~~" "[x\n\n"
   fence "~~~ts\n\\[end]: /u \"title\n~~~" "[x\n\n"

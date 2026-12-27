@@ -150,13 +150,13 @@ def snapshot (prior marker : Text) (s : State) : Snapshot :=
   let (shown, spacer) := ListTail.visible s.outer
   ⟨prior ++ marker ++ shown, marker ++ s.outer.body, s.text, spacer⟩
 
-/-- A one-unit gap is shown as a synthetic outer LF, even if it was a
-space. The unmodified gap, never the synthetic LF, restores the source. -/
+/-- A one-unit gap is shown at the end of the outer raw. A longer one is a
+token of its own. -/
 theorem snapshot_fields (prior marker src : Text) (width : Nat) (s : State)
     (ok : full width src = some s) :
     let out := snapshot prior marker s
     out.itemRaw ++ s.outer.spaces = marker ++ src ∧
-    out.listRaw = prior ++ out.itemRaw ++ (if s.outer.spaces.length = 1 then [10] else []) ∧
+    out.listRaw = prior ++ out.itemRaw ++ (if s.outer.spaces.length = 1 then s.outer.spaces else []) ∧
     out.spacer = (if s.outer.spaces.length > 1 then some s.outer.spaces else none) := by
   obtain ⟨text, _, rfl⟩ := Option.map_eq_some_iff.mp ok
   refine ⟨by simp [snapshot, List.append_assoc, restore], ?_⟩

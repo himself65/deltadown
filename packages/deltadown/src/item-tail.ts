@@ -83,7 +83,7 @@ export function classifyList(
   inherited: boolean,
   cjk?: boolean,
 ): OpenList | undefined {
-  if (token.raw.endsWith('\n') || token.raw.includes('<')) return;
+  if (/\s$/.test(token.raw) || token.raw.includes('<')) return;
   if (endsInProse(token)) return { kind: 'list', token, last: token.raw.slice(-3), spaces: '' };
   if (inherited || /\[[xX ]\] +\S/.test(token.raw)) return;
   const inline = richTail(token, cjk);
@@ -123,9 +123,9 @@ export function listSnapshot<T extends { token: Tokens.List; spaces: string }>(
 ) {
   const { token, spaces } = next;
   // The tokenizer trims the final item. Lexer.blockTokens then turns
-  // one trailing space into a newline or emits a separate space token.
+  // one trailing space into the end of the list or emits a space token.
   // Preserve the real spaces for the next write, even across snapshots.
-  const block = spaces.length === 1 ? { ...token, raw: `${token.raw}\n` } : token;
+  const block = spaces.length === 1 ? { ...token, raw: token.raw + spaces } : token;
   const tokens = withLinks([block], links);
   if (spaces.length > 1) tokens.push({ type: 'space', raw: spaces });
   return { tokens, next };

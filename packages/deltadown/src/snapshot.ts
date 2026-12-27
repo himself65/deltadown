@@ -9,7 +9,7 @@ export function isToken<T extends MarkedToken['type']>(
   return token?.type === type;
 }
 
-/** A block of prose. An item calls it text up to its first nested list, unless the list is loose. */
+/** A block of prose. An item calls it text, unless its list is loose. */
 export type Prose = Tokens.Paragraph | (Tokens.Text & { tokens: Token[] });
 
 export function isProse(token: Token | undefined): token is Prose {

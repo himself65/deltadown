@@ -105,9 +105,9 @@ assert.equal(kept, accepted);
 assert.equal(interruptions, 14);
 assert.equal(rejected, 10);
 // The old list is not at the last verified cut. A new character can
-// let the previous paragraph absorb what looked like the first list.
+// turn the marker below it back into text of its last item.
 for (const nl of ['\n', '\r\n']) {
-  const initial = ['A', '0.', '- |'].join(nl);
+  const initial = ['A', '- x', '1.'].join(nl);
   const before = marked.lexer(initial);
   const after = marked.lexer(`${initial}>`);
   assert.deepStrictEqual(
@@ -118,12 +118,10 @@ for (const nl of ['\n', '\r\n']) {
     after.map((t) => t.type),
     ['paragraph', 'list'],
   );
-  assert.equal(tokenAt(after, 0, 'paragraph').raw, 'A\n0.\n');
+  assert.equal(tokenAt(after, 1, 'list').raw, '- x\n1.>');
   const stream = createIncrementalLexer();
   const old = stream.write(initial);
-  const prior = stream.stats;
   assert.deepStrictEqual(stream.write('>'), after);
-  assert.equal(stream.stats.full - prior.full, 1);
   assert.deepStrictEqual(old, before);
 }
 console.log(

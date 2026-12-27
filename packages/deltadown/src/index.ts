@@ -13,7 +13,6 @@ import {
   canResume,
   definitionRun,
   endsLabel,
-  leavesItem,
   localMarkers,
   preservesCut,
   splitAt,
@@ -104,6 +103,8 @@ interface Parent {
   stats: LexerStats;
   options: MarkedOptions;
   item: boolean;
+  /** Marked reads the lines of an item in a different way when a quote is around it. */
+  quoted: boolean;
   text: string;
   blocks: Token[];
 }
@@ -112,6 +113,10 @@ interface Parent {
 // use one tokenizer. Include the child's lexer work in the parent's counters,
 // but count the write only once.
 function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
+  // Marked reads the blocks of an item in a mode of its own, in which each line of
+  // prose is a text token.
+  const top = !parent?.item;
+  const quoted = !!parent?.quoted;
   let options: MarkedOptions;
   let stats: LexerStats;
   let source: string;
@@ -122,9 +127,6 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
   // to tail after newline normalization. Only one block can be open.
   let count: number;
   let tail: string;
-  // Marked's block mode at the cut. An item starts in the other mode, in which
-  // each line of prose is a block of its own, and leaves it at a nested list.
-  let top: boolean;
   let open: OpenBlock | undefined;
   // Candidate exact closer without any following LF. Tail retains
   // the complete source in case the next write reopens the code.
@@ -143,6 +145,7 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
     stats.lexUnits += text.length;
     const lexer = new BlockLexer(options);
     lexer.state.top = top;
+    lexer.state.inBlockquote = quoted;
     // Definitions resolve from the start of the document. Never give a
     // mutable lexer the dictionary owned by an earlier snapshot.
     if (links) Object.assign(lexer.tokens.links, links);
@@ -169,7 +172,6 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
     normalizedLength = 0;
     firstBracket = Infinity;
     count = 0;
-    top = !parent?.item;
     open = provisional = links = undefined;
     failed = recovering = previousCR = bracket = false;
   }
@@ -211,14 +213,14 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
   ): { tokens: TokensList; next?: OpenBlock } | undefined {
     if (state.kind === 'quote') {
       const next = extendQuote(state, chunk, (text, blocks) =>
-        createStream({ stats, options, item: false, text, blocks }, grammar),
+        createStream({ stats, options, item: false, quoted: true, text, blocks }, grammar),
       );
       if (next) return { tokens: withLinks([next.token], snapshot.links), next };
       return;
     }
     if (state.kind === 'item-body') {
       const result = extendItemBody(state, chunk, snapshot.links, (text, blocks) =>
-        createStream({ stats, options, item: true, text, blocks }, grammar),
+        createStream({ stats, options, item: true, quoted, text, blocks }, grammar),
       );
       // The child counts its own writes, but it does not see a gap yet.
       if (result && !chunk.trim()) stats.literals++;
@@ -434,7 +436,7 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
     if (!recovering && !closed && !retry) retain(snapshot, count, local);
     snapshot = rebound ?? appendPrefix(snapshot, count, local, closed);
     if (closed) count += 2;
-    const cut = findCut(local);
+    const cut = splitAt(local, tail);
     if (recovering) {
       if (!canResume(local, cut, tail)) {
         if (local[0]?.type === 'def' && local.length > 1) {
@@ -483,15 +485,6 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
     }
     settle(cut);
     return snapshot;
-  }
-
-  function findCut(local: TokensList) {
-    const cut = splitAt(local, tail);
-    if (top) return cut;
-    const mode = leavesItem(local, cut.index);
-    if (mode === undefined) return { offset: 0, index: 0 };
-    top = mode;
-    return cut;
   }
 
   function settle(cut: { offset: number; index: number }): void {
@@ -547,7 +540,7 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
     source = tail = parent.text;
     normalizedLength = tail.length;
     snapshot = withLinks(parent.blocks, {});
-    settle(findCut(snapshot));
+    settle(splitAt(snapshot, tail));
   }
   return {
     write,
