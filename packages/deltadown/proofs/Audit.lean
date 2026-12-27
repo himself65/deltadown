@@ -226,6 +226,8 @@ run_cmd do
     ``Incremental.TagPipes.cells_correct,
     ``Incremental.TagMask.restore_exact,
     ``Incremental.TagMask.nested,
+    ``Incremental.FlatTags.direct_raw,
+    ``Incremental.FlatTags.projection_exact,
     ``Incremental.TagCursor.source_exact,
     ``Incremental.TagCursor.push_exact,
     ``Incremental.TagCursor.every_prefix,

@@ -19,6 +19,7 @@ import './rewind-model.ts';
 import './anchor-model.ts';
 import './tag-cursor-model.ts';
 import './tag-mask-model.ts';
+import './flat-tags-model.ts';
 import './tag-pipes-model.ts';
 import './dialect-model.ts';
 import './tag-model.ts';

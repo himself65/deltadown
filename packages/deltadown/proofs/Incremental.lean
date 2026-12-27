@@ -48,5 +48,6 @@ import Incremental.Tag
 import Incremental.Dialect
 import Incremental.TagPipes
 import Incremental.TagMask
+import Incremental.FlatTags
 import Incremental.TagCursor
 import Incremental.Rewind
