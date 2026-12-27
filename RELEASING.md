@@ -21,9 +21,9 @@ Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) f
 
 The [manual workflow](.github/workflows/release.yml) verifies the selected version tag, reruns CI, checks the tarball and transfers only that artifact to a separate job with OIDC. It requests [npm staging](https://docs.npmjs.com/staged-publishing/). No stored npm token is needed. Review the version, SHA, dist-tag and contents in npm before approving with 2FA. Reject a bad stage. For a bad published build, ship a corrected version and deprecate the affected one.
 
-## The React package
+## The framework packages
 
-Both packages are npm workspaces with versions of their own. `npm run version:packages` also raises `@deltadown/react` when `deltadown` gets a new version, because its peer dependency names one exact version. The release workflow publishes `deltadown` only: pack `packages/react` by hand after the core. The `@deltadown` scope on npm has not been reserved.
+All packages are npm workspaces with versions of their own. `npm run version:packages` also raises `@deltadown/react`, `dom`, `vue`, `svelte`, `solid` and `angular` when `deltadown` gets a new version, because their peer dependency names one exact version. The release workflow publishes `deltadown` only: pack the others by hand after the core, and `dom` before `angular`, which depends on it. The `@deltadown` scope on npm has not been reserved.
 
 ## Native consumers after 1.0
 

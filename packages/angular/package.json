@@ -36,8 +36,8 @@
     "*.css"
   ],
   "scripts": {
-    "build": "tsdown && cp ../react/src/styles.css ../react/src/styles.css.d.ts dist/",
-    "typecheck": "tsc --noEmit",
+    "build": "rm -rf dist && ngc -p tsconfig.build.json && cp ../react/src/styles.css ../react/src/styles.css.d.ts dist/",
+    "typecheck": "npm run build && tsc --noEmit",
     "test": "npm run build && vitest run",
     "prepack": "npm run build"
   },
@@ -47,7 +47,6 @@
     "@angular/core": ">=22"
   },
   "devDependencies": {
-    "@angular/animations": "22.3.4",
     "@angular/common": "22.3.4",
     "@angular/compiler": "22.3.4",
     "@angular/compiler-cli": "22.3.4",

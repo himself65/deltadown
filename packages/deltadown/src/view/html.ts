@@ -174,7 +174,9 @@ export function html(tokens: Token[]): Token[] {
     }
     for (const part of parse(token)) {
       if (part.kind === 'text') {
-        const { text } = part;
+        // A browser leaves out the line break after <pre>.
+        const first = top().name === 'pre' && !top().tokens.length;
+        const text = first ? part.text.replace(/^\r?\n/, '') : part.text;
         if (noText.has(top().name) && !text.trim()) continue;
         add({ type: 'text', raw: text, text } satisfies Tokens.Text);
       } else if (part.kind === 'close') {
