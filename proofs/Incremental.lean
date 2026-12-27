@@ -31,3 +31,4 @@ import Incremental.Affected
 import Incremental.Continuation
 import Incremental.HtmlGap
 import Incremental.MarkerPrefix
+import Incremental.Adopt

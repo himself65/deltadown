@@ -244,3 +244,25 @@ test('type-6 HTML continues through end tags until a blank line is confirmed', (
   replay(['<span>', ' text']);
   replay(['[label\n\n<div>', '\nline', ']', ': /url']);
 });
+
+test('a table and the first definition can share the write that establishes the cut', () => {
+  const stream = createIncrementalLexer();
+  const first = '|Name|Link|\n|-|-|\n|A|[x]|\n|B|[y]|\n\n[x]: ';
+  const initial = stream.write(first);
+  const old = tokenAt(initial, 0, 'table');
+  const prior = stream.stats;
+  let source = first;
+  for (const chunk of ['/guide', ' "title', '"\n[y]', ': /next']) {
+    source += chunk;
+    const current = stream.write(chunk);
+    assert.deepStrictEqual(current, marked.lexer(source));
+    assert.equal(stream.stats.full, prior.full);
+    const table = tokenAt(current, 0, 'table');
+    assert.equal(table.header, old.header);
+    if (!current.links.y) assert.equal(table.rows[1], old.rows[1]);
+    assert.deepStrictEqual(initial, marked.lexer(first));
+  }
+  assert.equal(stream.stats.rebindings - prior.rebindings, 4);
+  replay(['[x]: /u "start\n\n[y]: /v', ' end"', '\n\n[x] and [y]']);
+  replay(['[open\n\ntext]: /u\n\n[x]:', ' /next', '\n\n[x]']);
+});
