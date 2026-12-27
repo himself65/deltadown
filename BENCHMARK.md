@@ -43,6 +43,16 @@ The optional [guard sensitivity check](bench/check-guards.mjs) builds the librar
 
 The benchmark setup downloads fixed upstream snapshots and license files into ignored directories. Source digests are verified before the adapters run. The benchmark scripts do not ship in the library package. Recompute only the report with `npm run bench:report`. To try a shorter smoke run set `ROUNDS=1` before running `npm run bench:all`. The full benchmark replaces the local results for all cases. The memory, token, phase and HTML reporting scripts verify the library and fixture fingerprints. Rebuild the library after source edits. The separate `bench:mixed` command always runs at full length and writes both `results/mixed.json` and `results/tails.json`.
 
+## Streaming UI regression checks
+
+`npm run test:bound` checks the **per-write block input** budget described in the [README](README.md#worst-case-behavior-in-streaming-uis).
+
+`npm run test:growth` measures **cumulative work** on 42 [synthetic AI reply patterns](bench/ai-shapes/patterns.mjs). For each pattern it streams 2,048 and 8,192 UTF-16 units in chunks of 16. It checks the full token graph, link dictionary and HTML against stock Marked after every write, for 26,880 prefixes in all.
+
+The [runner](bench/ai-shapes/growth.mjs) sums the lengths passed to `Lexer.lex` and `Lexer.inlineTokens`, including recursive inline calls, during token streaming only. It divides by document length. This excludes local scans, copies, inline shortcuts, the HTML replay and the oracle. Zero means those two entry points received no input. The metric cannot predict elapsed time or prove asymptotic complexity.
+
+A pattern fails if its longer ratio reaches 6 and exceeds 1.5 times its shorter ratio. The default command rejects every such pattern. During optimization, `npm run test:growth -- --ci` permits only the seven named cases still growing at `a197b16`. Any parity failure or new growth fails CI. Use `node bench/ai-shapes/growth.mjs --json` after building to print the complete measurements. The optional `hostile` group contains 116 diagnostic patterns, some expensive enough to exhaust the stock parser. It runs separately without the AI parity checks or growth threshold.
+
 ## Verifying the saved token runs
 
 To check the committed token recording without retiming, install from the lockfile in a full checkout, then run the following on the recorded Node version.
