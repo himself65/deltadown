@@ -5,7 +5,7 @@ import { cases } from '../fixtures/cases.ts';
 import { fingerprint } from './fingerprint.mjs';
 
 const load = (id) => JSON.parse(readFileSync('results/' + id + '.json', 'utf8'));
-const reports = { field: load('field'), extra: load('extra'), flowdown: load('flowdown') };
+const reports = { field: load('field'), extra: load('extra'), flowdown: load('flowdown'), projection: load('projection') };
 const docs = cases();
 const { node, cpu, marked } = reports.field.info;
 for (const { info, output } of Object.values(reports)) {
@@ -18,6 +18,8 @@ const controls = [
   ['Tokens', 'Duya, stock GFM', 'extra', 'tokens', 'duya'],
   ['Tokens', 'Svelte windowing', 'field', 'svelteTokens', 'svelte'],
   ['Tokens', 'OpenTUI snapshot', 'field', 'tokens', 'opentui'],
+  ['HTML', 'HaarNess, shared cache', 'projection', 'shared', 'shared'],
+  ['HTML', 'HaarNess, empty cache', 'projection', 'fresh', 'fresh'],
   ['HTML', 'Keryx', 'extra', 'html', 'keryx'],
   ['HTML', 'Lovia', 'field', 'html', 'lovia'],
   ['HTML', 'Svelte windowing + Marked', 'field', 'svelteHtml', 'svelte'],
@@ -66,8 +68,8 @@ const lines = [
   '# Full-source results by output contract', '',
   'Every update receives the complete source so far. A document qualifies only when every token graph including links, or every complete HTML string, matches stock Marked. Each speedup is the median of twelve paired control times divided by our time. Ratios below one favor the control. A dash excludes the entire document for that control.', '',
   'Node ' + node + ' · ' + cpu + ' · Marked ' + marked + ' · ' + total + ' synthetic prefixes. Natural GC is included. Full HTML includes counting UTF-8 bytes. These are separate timed pairs, so the ratios cannot rank the controls against one another.', '',
-  '[Duya and Keryx](../bench/baselines/extra.md) · [Flowdown](../bench/baselines/flowdown.md) · [Other controls](../bench/baselines/field.md) · [Append benchmarks](README.md)', '',
-  'Native Flowdown and the local composition with Marked use different parsing and serialization rules. Their coverage is shown separately. The Duya adapter removes its CJK plugin for stock GFM. OpenTUI is its earlier Marked-based revision.', '',
+  '[HaarNess](../bench/baselines/projection.md) · [Duya and Keryx](../bench/baselines/extra.md) · [Flowdown](../bench/baselines/flowdown.md) · [Other controls](../bench/baselines/field.md) · [Append benchmarks](README.md)', '',
+  'Native Flowdown and the local composition with Marked use different parsing and serialization rules. Their coverage is shown separately. The Duya adapter removes its CJK plugin for stock GFM. OpenTUI is its earlier Marked-based revision. HaarNess is measured with both an empty cache per stream and its usual shared cache across repetitions.', '',
   '| Output | Control | Exact prefixes | Eligible documents | Wins | Minimum |',
   '| --- | --- | ---: | ---: | ---: | ---: |',
 ];
@@ -84,5 +86,5 @@ for (const kind of ['Tokens', 'HTML']) {
   docs.forEach(({ id }, i) => lines.push('| ' + id + ' | ' +
     columns.map(({ ratios }) => fmt(ratios[i])).join(' | ') + ' |'));
 }
-lines.push('', 'Raw samples and mismatch counts are in [field.json](field.json), [extra.json](extra.json) and [flowdown.json](flowdown.json). Rebuild with `npm run bench:snapshots`. Recheck existing samples with `npm run bench:cross` after building the library.', '');
+lines.push('', 'Raw samples and mismatch counts are in [field.json](field.json), [extra.json](extra.json) [flowdown.json](flowdown.json) and [projection.json](projection.json). Rebuild with `npm run bench:snapshots`. Recheck existing samples with `npm run bench:cross` after building the library.', '');
 writeFileSync('results/cross-project.md', lines.join('\n'));

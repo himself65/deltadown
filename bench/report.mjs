@@ -20,6 +20,8 @@ const ids = cases().map((x) => x.id);
 for (const id of ids) {
   summary[id] = {};
   assert.deepEqual(audit[id].incremental.fingerprint, fingerprint);
+  assert.deepEqual(memory[id]?.incremental?.fingerprint, fingerprint,
+    'Mismatched memory sample for ' + id + '. Rerun bench:memory on this build.');
   const { runs, updates } = samples[id];
   for (const arm of ['incremental', 'previous', 'full', 'vecto', 'vecto-main']) {
     assert.equal(audit[id][arm].exact, updates, arm + ' failed on ' + id);
@@ -59,7 +61,7 @@ lines.push(
     info.rounds +
     ' measured streams per case and implementation. All input is synthetic. See the [method and limits](../BENCHMARK.md) before comparing different output contracts.',
   '',
-  '[Mixed Markdown and chunk-size analysis](../BENCHMARK.md#mixed-markdown) · [Full-source controls](cross-project.md)',
+  '[Mixed Markdown and chunk-size analysis](../BENCHMARK.md#mixed-markdown) · [P4 vs P3](phase.md) · [Full-source controls](cross-project.md)',
   '',
   '## Matched full-token comparisons',
   '',

@@ -7,6 +7,7 @@ import { marked } from 'marked';
 import { createIncrementalLexer } from 'marked-incremental';
 import { create } from './baselines/vecto-main.mjs';
 import { docs, targets, seeds, split } from './replies.mjs';
+import { fingerprint, scheduleHash } from './fingerprint.mjs';
 
 const warmups = 6;
 const rounds = 16;
@@ -59,14 +60,17 @@ function median(values) {
 }
 
 const checkOnly = process.argv.includes('--check');
+const inputs = {};
 const rows = [];
 const summary = [];
 for (const [doc, blocks] of Object.entries(docs)) {
   const src = blocks.join('\n\n');
   for (const target of targets) {
     const ratios = [];
+    const schedules = inputs[doc + '-' + target] = [];
     for (const seed of seeds) {
       const chunks = split(src, target, seed);
+      schedules.push(chunks);
       const counts = verify(chunks);
       const row = { doc, target, seed, ...counts };
       if (!checkOnly) {
@@ -80,7 +84,8 @@ for (const [doc, blocks] of Object.entries(docs)) {
       wins: ratios.filter((x) => x > 1).length, above120: ratios.filter((x) => x > 1.2).length });
   }
 }
-const info = { node: process.version, cpu: cpus()[0].model, marked: JSON.parse(readFileSync('node_modules/marked/package.json', 'utf8')).version,
+const info = { fingerprint, scheduleHash: scheduleHash(inputs),
+  node: process.version, cpu: cpus()[0].model, marked: JSON.parse(readFileSync('node_modules/marked/package.json', 'utf8')).version,
   vecto: '571430d', targets, seeds, warmups, rounds, batch, order: ['incremental', 'vecto-main'] };
 const prefixes = rows.reduce((s, r) => s + r.writes, 0);
 console.log('Independent prefixes verified', prefixes);
