@@ -2,7 +2,7 @@
 
 Stream Markdown into [Marked](https://marked.js.org) without starting from the first character on every update. Each write returns the **complete token list so far**. Reuse stable blocks, completed table rows, list items and simple inline spans while the last part is still changing.
 
-**Prefix contract.** After each successful write, tokens and `links` must deep-equal stock Marked 18.1.2 on the complete input so far. With the stock HTML integration the string must match `marked.parse` exactly.
+**Default prefix contract.** After each successful write, tokens and `links` must deep-equal stock Marked 18.1.2 on the complete input so far. With the stock HTML integration the string must match `marked.parse` exactly.
 
 [中文](README.zh-CN.md) · [Demo](#try-it) · [Measurements](BENCHMARK.md) · [Proofs](proofs/README.md) · [Agent guide](AGENTS.md)
 
@@ -77,6 +77,27 @@ Treat returned objects as immutable. Unchanged children may retain their identit
 If lexing throws, the stream has already received that chunk. Send the next chunk, call `write('')`, or repeat the full input with `update` to retry. Re-sending the failed chunk with `write` would duplicate it. An append failure leaves the previous successful snapshot available through `end()`. Replacing the source resets the stream first, so a failed replacement leaves an empty snapshot. Deeply nested input can keep failing until a later update changes its interpretation.
 
 `stats.full` counts block lexer calls on the entire normalized input. `stats.rebindings` counts recoveries that reused a stable prefix and checked earlier references. `stats.plainJobs` and `stats.spanJobs` count literal and formatted inline jobs that skipped general tokenization inside blocks. Local scans, suffix lexing and inline work still take time when `full` is zero.
+
+## Literal inline tags (preview)
+
+Enable `stock`, `reference` or both by listing the attributes to keep. Use the same options for the one-shot reader.
+
+```ts
+import { Marked } from 'marked';
+import { createIncrementalLexer, createMarkdownExtension } from 'marked-incremental';
+
+const options = { tags: { stock: [], reference: ['url', 'href'] } };
+const stream = createIncrementalLexer(options);
+const full = new Marked(createMarkdownExtension(options));
+
+stream.write('See <stock>EX');
+const tokens = stream.write('M</stock>.');
+const expected = full.lexer('See <stock>EXM</stock>.');
+```
+
+Use `isTag(token)` to read `name`, `attributes`, `text`, `raw` and `done`. In prose, an open tag has `done: false`. The payload stays literal, including Markdown delimiters. Code examples keep the original markup. The default HTML renderer escapes the payload and emits no attributes. Validate URLs before using them.
+
+Compare each prefix against `full.lexer(source)` with the same options. For HTML, compare `new Marked(stream.extension).parse(source)` with `full.parse(source)`. Use a dedicated stream for each integration. Third-party extensions on the host parser still use its own grammar.
 
 ## Worst-case behavior in streaming UIs
 

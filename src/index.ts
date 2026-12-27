@@ -2,12 +2,15 @@ import {
   getDefaults,
   Lexer,
   type Links,
+  Marked,
+  type MarkedExtension,
   type MarkedOptions,
   type Token,
   type Tokens,
   type TokensList,
 } from 'marked';
 import { canResume, definitionRun, endsLabel, localMarkers, splitAt } from './boundaries.js';
+import { createMarkdownExtension, type MarkdownOptions } from './grammar.js';
 import { extensionFor } from './hook.js';
 import { classifyInline, continueParagraph, extendInline, type OpenInline } from './inline.js';
 import { classifyItemBody, extendItemBody, type OpenItemBody } from './item-body.js';
@@ -27,6 +30,8 @@ import { BlockLexer, simpleBlocks } from './spans.js';
 import { classifyTable, extendTable, type OpenTable } from './table.js';
 import type { IncrementalLexer, LexerStats } from './types.js';
 
+export { createMarkdownExtension, type MarkdownOptions } from './grammar.js';
+export { isTag, type TagRules, type TagToken } from './tags.js';
 export type { IncrementalLexer, LexerStats } from './types.js';
 
 type OpenBlock = OpenItemBody | OpenQuote | OpenLiteral | OpenTable | OpenInline | OpenList;
@@ -39,14 +44,14 @@ function classify(token: Token, links: Links | undefined): OpenBlock | undefined
   return classifyLiteral(token) ?? (!links ? classifyInline(token) : undefined);
 }
 
-/** Create an isolated stream for stock GFM. Snapshots share immutable subtrees. */
-export function createIncrementalLexer(): IncrementalLexer {
-  return createStream();
+/** Create an isolated stream for stock GFM or a declarative grammar. Snapshots share immutable subtrees. */
+export function createIncrementalLexer(settings?: MarkdownOptions): IncrementalLexer {
+  return createStream(undefined, settings && createMarkdownExtension(settings));
 }
 
 // A projected child never lexes on the same write as its parent. Include
 // its lexer work in the parent's counters, but count the write only once.
-function createStream(parentStats?: LexerStats): IncrementalLexer {
+function createStream(parentStats?: LexerStats, grammar?: MarkedExtension): IncrementalLexer {
   let options: MarkedOptions;
   let stats: LexerStats;
   let source: string;
@@ -94,7 +99,7 @@ function createStream(parentStats?: LexerStats): IncrementalLexer {
   }
 
   function clearCursor(): void {
-    options = getDefaults();
+    options = grammar ? new Marked(grammar).defaults : getDefaults();
     source = tail = '';
     normalizedLength = 0;
     firstBracket = Infinity;
@@ -139,7 +144,7 @@ function createStream(parentStats?: LexerStats): IncrementalLexer {
     chunk: string,
   ): { tokens: TokensList; next?: OpenBlock } | undefined {
     if (state.kind === 'quote') {
-      const next = extendQuote(state, chunk, () => createStream(stats));
+      const next = extendQuote(state, chunk, () => createStream(stats, grammar));
       if (next) return { tokens: withLinks([next.token], snapshot.links), next };
       return;
     }
@@ -418,8 +423,10 @@ function createStream(parentStats?: LexerStats): IncrementalLexer {
     get stats() {
       return { ...stats };
     },
-    extension: extensionFor(update, () =>
-      open?.kind === 'inline' || open?.kind === 'fence' ? open : undefined,
+    extension: extensionFor(
+      update,
+      () => (open?.kind === 'inline' || open?.kind === 'fence' ? open : undefined),
+      grammar && (() => options),
     ),
   };
 }

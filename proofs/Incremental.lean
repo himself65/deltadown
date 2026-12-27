@@ -44,3 +44,4 @@ import Incremental.Shortcut
 import Incremental.Interrupt
 import Incremental.Tilde
 import Incremental.TextHead
+import Incremental.Tag
