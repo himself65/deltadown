@@ -28,6 +28,7 @@ import { appendPrefix, detach, isToken, retain, withLinks } from './snapshot.js'
 import { BlockLexer, simpleBlocks } from './spans.js';
 import { classifyTable, extendTable, type OpenTable } from './table.js';
 import { inlineReader } from './tag-inline.js';
+import { isTag } from './tags.js';
 import type { IncrementalLexer, LexerStats } from './types.js';
 
 export { createMarkdownExtension, type MarkdownOptions } from './grammar.js';
@@ -36,11 +37,27 @@ export type { IncrementalLexer, LexerStats } from './types.js';
 
 const cjkLookbehind = /_|[\uFE00-\uFE0F]/;
 
+// An underscore in a tag name, attribute or literal payload never
+// reaches the CJK flank rules. Check the committed prefix only when
+// resuming from an atomic tag. All later text will be tokenized again.
+function afterLiteral(open: OpenInline) {
+  if (open.head && (!open.head.raw.endsWith(' ') || cjkLookbehind.test(open.head.raw)))
+    return false;
+  if (!open.index) return !!open.literal;
+  const last = open.token.tokens[open.index - 1];
+  if (!last || !isTag(last)) return false;
+  for (let i = 0; i < open.index; i++) {
+    const span = open.token.tokens[i];
+    if (span && !isTag(span) && cjkLookbehind.test(span.raw)) return false;
+  }
+  return true;
+}
+
 type OpenBlock = OpenItemBody | OpenQuote | OpenLiteral | OpenTable | OpenInline | OpenList;
 
-function classify(token: Token, links: Links | undefined): OpenBlock | undefined {
+function classify(token: Token, links: Links | undefined, tags: boolean): OpenBlock | undefined {
   if (!links && isToken(token, 'blockquote')) return classifyQuote(token);
-  if (isToken(token, 'table')) return classifyTable(token, !!links);
+  if (isToken(token, 'table')) return classifyTable(token, !!links, tags);
   if (isToken(token, 'list'))
     return classifyList(token, !!links) ?? (!links ? classifyItemBody(token) : undefined);
   return classifyLiteral(token) ?? (!links ? classifyInline(token) : undefined);
@@ -159,7 +176,15 @@ function createStream(parentStats?: LexerStats, grammar?: Grammar): IncrementalL
       return result;
     }
     if (state.kind === 'table') {
-      const result = extendTable(state, chunk, lex, lexInline, snapshot.links, stats);
+      const result = extendTable(
+        state,
+        chunk,
+        lex,
+        lexInline,
+        snapshot.links,
+        stats,
+        !!grammar?.tags,
+      );
       if (result) stats.tables++;
       return result;
     }
@@ -250,7 +275,8 @@ function createStream(parentStats?: LexerStats, grammar?: Grammar): IncrementalL
     if (
       grammar?.extension.tokenizer?.emStrong &&
       (open?.kind === 'inline' || open?.kind === 'list') &&
-      (cjkLookbehind.test(tail) || cjkLookbehind.test(chunk))
+      (cjkLookbehind.test(tail) || cjkLookbehind.test(chunk)) &&
+      !(grammar.tags && open.kind === 'inline' && afterLiteral(open))
     )
       open = undefined;
     // A reference label can cross a blank line and swallow a fence.
@@ -412,7 +438,10 @@ function createStream(parentStats?: LexerStats, grammar?: Grammar): IncrementalL
     count += cut.index;
     tail = tail.slice(cut.offset);
     const last = snapshot.at(-1);
-    open = snapshot.length === count + 1 && last?.raw === tail ? classify(last, links) : undefined;
+    open =
+      snapshot.length === count + 1 && last?.raw === tail
+        ? classify(last, links, !!grammar?.tags)
+        : undefined;
     return snapshot;
   }
 

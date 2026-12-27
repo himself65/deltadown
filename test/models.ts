@@ -16,6 +16,7 @@ import './cell-model.ts';
 import './code-label-model.ts';
 import './retry-model.ts';
 import './anchor-model.ts';
+import './tag-cursor-model.ts';
 import './tag-mask-model.ts';
 import './tag-pipes-model.ts';
 import './dialect-model.ts';

@@ -171,11 +171,13 @@ export class TagGrammar {
     if (!hit) {
       const at = text.lastIndexOf('<');
       if (at >= 0) {
-        const part = text.slice(at).toLowerCase();
+        const suffix = text.slice(at);
+        const part = suffix.toLowerCase();
         const expected = `</${rule.name.toLowerCase()}`;
         if (
-          `${expected}>`.startsWith(part) ||
-          (part.startsWith(expected) && !part.slice(expected.length).trim())
+          /^<\/?[a-z0-9_-]*\s*$/i.test(suffix) &&
+          (`${expected}>`.startsWith(part) ||
+            (part.startsWith(expected) && !part.slice(expected.length).trim()))
         )
           text = text.slice(0, at);
       }

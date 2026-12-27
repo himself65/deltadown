@@ -89,3 +89,34 @@ test('backticks and comments in adjacent columns cannot consume a literal cell',
     assert.equal(tokenAt(reader.lexer(src), 0, 'table').rows[0]?.[1]?.text, body);
   }
 });
+
+test('a row with a changing literal replays the header and active row only', () => {
+  const header = 'a|b\n-|-\n';
+  const stable = header + 'x|<tool_result>A|B</tool_result>\n'.repeat(24);
+  const stream = createIncrementalLexer(settings);
+  const first = stream.write(stable);
+  const rows = tokenAt(first, 0, 'table').rows;
+  let suffix = '';
+  for (const chunk of [
+    '|a|<',
+    'tool_result>甲',
+    '|乙',
+    '</tool_result>',
+    '|',
+    '\n',
+    '|b|**two**|',
+  ]) {
+    suffix += chunk;
+    const before = stream.stats;
+    const tokens = stream.write(chunk);
+    assert.deepStrictEqual(tokens, reader.lexer(stable + suffix));
+    const next = tokenAt(tokens, 0, 'table').rows;
+    for (const [index, row] of rows.entries()) assert.strictEqual(next[index], row);
+    assert.ok(stream.stats.lexUnits - before.lexUnits <= header.length + suffix.length);
+  }
+  for (const chunk of ['\n|c|<', 'a href="u">', 'text|\n|http://example.org|x|', '\n\nnext']) {
+    suffix += chunk;
+    assert.deepStrictEqual(stream.write(chunk), reader.lexer(stable + suffix));
+  }
+  assert.deepStrictEqual(first, reader.lexer(stable));
+});

@@ -208,3 +208,108 @@ test('a close in the later opening tag belongs to its quoted attribute', () => {
   assert.equal(tags[0]?.text, 'B');
   replay(src);
 });
+
+test('a quote marker on the next line ends a masked table cell', () => {
+  for (const text of ['<stock>X', '<refe']) {
+    const src = `> A|B\n> -|-\n> <stock>a|b</stock>|${text}\n>`;
+    const quote = tokenAt(reader.lexer(src), 0, 'blockquote');
+    const row = tokenAt(quote.tokens, 0, 'table').rows[0];
+    assert.equal(
+      row?.[1]?.tokens.some((t) => isTag(t) || isPendingTag(t)),
+      false,
+    );
+    replay(src);
+  }
+});
+
+test('container line endings survive trimming a list inside a quote', () => {
+  for (const before of ['> - # A ', '> - A|B\n>   -|-\n>   a|']) {
+    const src = `${before}<stock>X\n>`;
+    assert.deepStrictEqual(reader.lexer(src), marked.lexer(src));
+    replay(src);
+  }
+});
+
+test('a non-ASCII lookalike does not complete an ASCII closing tag', () => {
+  const src = 'See <stock>A</stocK>';
+  const stream = createIncrementalLexer(settings);
+  stream.write('See <stock>A');
+  assert.deepStrictEqual(stream.write('</stocK>'), reader.lexer(src));
+  const tag = tokenAt(stream.end(), 0, 'paragraph').tokens[1];
+  assert.ok(tag && isTag(tag) && !tag.done);
+  assert.equal(tag.text, 'A</stocK>');
+  replay(src);
+});
+
+test('completed references remain shared and their bodies are excluded from the next inline job', () => {
+  const reference = '<reference url="https://example.org/part_one">证据 | **literal**</reference>';
+  const start = `报告 ${reference.repeat(10)}`;
+  const stream = createIncrementalLexer(settings);
+  const first = stream.write(start);
+  const old = tokenAt(first, 0, 'paragraph').tokens.filter(isTag);
+  assert.equal(old.length, 10);
+  let source = start;
+  for (const chunk of [
+    '<ref',
+    'erence url="a_b">',
+    '甲',
+    ' **文字**',
+    '乙',
+    '</ref',
+    'erence>',
+    ' 下一段',
+  ]) {
+    source += chunk;
+    const before = stream.stats;
+    const actual = stream.write(chunk);
+    assert.deepStrictEqual(actual, reader.lexer(source));
+    const current = tokenAt(actual, 0, 'paragraph').tokens.filter(isTag);
+    for (const [index, tag] of old.entries()) assert.strictEqual(current[index], tag);
+    assert.equal(stream.stats.lexCalls, before.lexCalls);
+    assert.ok(stream.stats.inlineUnits - before.inlineUnits <= source.length - start.length);
+    if (['甲', ' **文字**', '乙', '</ref', 'erence>'].includes(chunk))
+      assert.equal(stream.stats.inlineCalls, before.inlineCalls);
+  }
+  assert.deepStrictEqual(first, reader.lexer(start));
+  for (const edge of [
+    'x_：<stock>X</stock>tail_',
+    'A <stock>a <stock title="</stock>">B</stock>',
+    '`A <stock>visible`',
+    '<stock>a</sX>z</stock>',
+  ]) {
+    replay(edge);
+  }
+});
+
+test('emphasis immediately after an atom retains its punctuation context', () => {
+  for (const suffix of ['*!**', '_!__', '*</i>>|**', '**!**', '~~!~~~', '*a**']) {
+    replay(`<stock>X</stock>${suffix}`);
+    replay(`a_：<stock><stock>X</stock>${suffix}`);
+  }
+});
+
+test('a retained word gap after a tag is whitespace for the next delimiter run', () => {
+  const tags = { stock: {} };
+  const full = new Marked(createMarkdownExtension({ tags }));
+  for (const target of ['<stock/>', '<i>']) {
+    const src = `<stock/> _${target}`;
+    const stream = createIncrementalLexer({ tags });
+    stream.write(src);
+    assert.deepStrictEqual(stream.write('__'), full.lexer(`${src}__`));
+  }
+});
+
+test('underscores inside the first literal do not invalidate the CJK cursor', () => {
+  for (const leading of ['', 'See ', '甲 ', '<stock>X</stock> and ']) {
+    const stream = createIncrementalLexer(settings);
+    let src = `${leading}<reference url="x_y">`;
+    stream.write(src);
+    const before = stream.stats;
+    for (const chunk of ['x_：', 'a', '_', '</ref', 'erence>']) {
+      src += chunk;
+      assert.deepStrictEqual(stream.write(chunk), reader.lexer(src));
+      assert.equal(stream.stats.lexCalls, before.lexCalls);
+      assert.equal(stream.stats.inlineCalls, before.inlineCalls);
+    }
+  }
+});

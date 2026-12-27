@@ -48,12 +48,14 @@ export function openLeaf(nodes: Token[], breaks: number): Token[] | undefined {
     if (isToken(block, 'list')) nodes = block.items.at(-1)?.tokens ?? [];
     else if (isToken(block, 'blockquote')) {
       if (breaks && /\n[ \t]*>[ \t]*\n?$/.test(block.raw)) return;
+      breaks = Math.max(breaks, trailingBreaks(block.text));
+      if (breaks >= 2) return;
       nodes = block.tokens;
     } else {
       if (isToken(block, 'paragraph') || isToken(block, 'text')) return block.tokens;
       if (breaks) return;
       if (isToken(block, 'heading') && !block.raw.includes('\n')) return block.tokens;
-      if (isToken(block, 'table') && block.rows.length)
+      if (isToken(block, 'table') && !block.raw.endsWith('\n') && block.rows.length)
         return lastCells.has(block) ? lastCells.get(block) : lastCell(block);
       return;
     }
