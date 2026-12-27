@@ -33,3 +33,4 @@ import Incremental.HtmlGap
 import Incremental.MarkerPrefix
 import Incremental.Adopt
 import Incremental.ProseBreak
+import Incremental.DefinitionRun

@@ -176,3 +176,33 @@ describe('a real definition still rebinds earlier text', () => {
     everySplit('- x [[`a`](/b)]:\n  - c [d]\n\n`e[f]:` g\n\n[d]: /h\n\n[d]');
   });
 });
+
+describe('completed definitions keep their source and first binding', () => {
+  test('an open destination can still become a table', () => {
+    everyPrefix(['See [x] [y]\n\n[', 'x]: /u\n[y]: /b', ' | c\n-|-', '\nrow|cell']);
+    everyPrefix(['[x]: /u\n[y]: /b', ' | c\n-|-', '\n\nSee [y]']);
+  });
+  test('a later quote can absorb the proposed next definition', () => {
+    everyPrefix(['[x]: <x> "b>\n[y]: /a', '"', '\n\nSee [x] [y]']);
+    everyPrefix(['[x]: /u "q\\"\n[y]: /a', '"', '\n\nSee [x] [y]']);
+    everyPrefix(['[x]: /u\n"unfinished\n[y]: /a', '"', '\n\nSee [x] [y]']);
+  });
+  test('the first normalized tag wins across successive cuts', () => {
+    everyPrefix(['[X]: /a\n[x]: /b\n[y]: /u', 'rl\n[Z]', ': /z', '\n\nRead [x] [y] [z]']);
+    everyPrefix(['[X]: /a\n[x]: /b', '\n[x]: /c\n[z]: /v', 'x\n\n[x] [z]']);
+  });
+  test('only the final definition remains live', () => {
+    const stream = createIncrementalLexer();
+    let source = '';
+    for (let i = 0; i < 48; i++) {
+      const line = `[key ${i}]: /page/${i} "Chapter ${i}"\n`;
+      source += line;
+      const before = stream.stats.lexUnits;
+      const previous = stream.end();
+      const current = stream.write(line);
+      assert.deepStrictEqual(current, marked.lexer(source));
+      assert.ok(stream.stats.lexUnits - before <= line.length * 2);
+      if (i > 1) assert.equal(current[i - 2], previous[i - 2]);
+    }
+  });
+});
