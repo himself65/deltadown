@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { cases, originalCases } from './cases.mjs';
+import { cases, originalCases } from '../fixtures/cases.ts';
 
 const read = (name) => JSON.parse(readFileSync('results/' + name + '.json', 'utf8'));
 const { samples, info } = read('timing');

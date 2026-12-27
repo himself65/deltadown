@@ -1,0 +1,76 @@
+name: Stage reviewed npm package
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact version without the v prefix
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency: npm-stage
+
+jobs:
+  verify:
+    if: >-
+      github.repository == 'himself65/marked-incremental' &&
+      github.event.repository.private == false &&
+      vars.NPM_STAGING_ENABLED == 'true' &&
+      github.ref_type == 'tag' &&
+      github.ref_name == format('v{0}', inputs.version)
+    uses: ./.github/workflows/ci.yml
+
+  prepare:
+    needs: verify
+    runs-on: ubuntu-latest
+    outputs:
+      channel: ${{ steps.version.outputs.channel }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - id: version
+        run: |
+          node --input-type=module <<'JS'
+          import pkg from './package.json' with { type: 'json' };
+          import { appendFileSync } from 'node:fs';
+          if (pkg.private || pkg.version === '0.0.0' || pkg.name !== 'marked-incremental'
+            || process.env.GITHUB_REF_NAME !== 'v' + pkg.version) {
+            throw new Error('Expected a public package and an exact release tag');
+          }
+          const channel = pkg.version.includes('-') ? 'next' : 'latest';
+          appendFileSync(process.env.GITHUB_OUTPUT, 'channel=' + channel + '\n');
+          JS
+      - run: npm ci
+      - run: npm run test:package -- "$RUNNER_TEMP/checked"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: checked
+          path: ${{ runner.temp }}/checked/*.tgz
+          if-no-files-found: error
+          retention-days: 1
+
+  stage:
+    needs: prepare
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: checked
+      - run: npm install --global --ignore-scripts npm@11.21.3
+      - env:
+          CHANNEL: ${{ needs.prepare.outputs.channel }}
+        run: npm stage publish ./marked-incremental-*.tgz --ignore-scripts --access public --tag "$CHANNEL"

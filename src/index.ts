@@ -1,0 +1,168 @@
+import {
+  getDefaults,
+  Lexer,
+  type Links,
+  type MarkedOptions,
+  type Token,
+  type TokensList,
+} from 'marked';
+import { canResume, splitAt } from './boundaries.js';
+import { extensionFor } from './hook.js';
+import { classifyInline, extendInline, type OpenInline } from './inline.js';
+import { classifyLiteral, extendLiteral, type OpenLiteral, paragraphs } from './literals.js';
+import { appendPrefix, isToken, retain, withLinks } from './snapshot.js';
+import { classifyTable, extendTable, type OpenTable } from './table.js';
+import type { IncrementalLexer, LexerStats } from './types.js';
+
+export type { IncrementalLexer, LexerStats } from './types.js';
+
+type OpenBlock = OpenLiteral | OpenTable | OpenInline;
+
+function classify(token: Token, links: Links | undefined): OpenBlock | undefined {
+  if (isToken(token, 'table')) return classifyTable(token);
+  return classifyLiteral(token) ?? (!links ? classifyInline(token) : undefined);
+}
+
+/** Create an isolated stream for stock GFM. Snapshots share immutable subtrees. */
+export function createIncrementalLexer(): IncrementalLexer {
+  let options: MarkedOptions;
+  let stats: LexerStats;
+  let source: string;
+  let snapshot: TokensList;
+  // snapshot.slice(0, count) is stable. The remaining tokens correspond
+  // to tail after newline normalization. Only one block can be open.
+  let count: number;
+  let tail: string;
+  let open: OpenBlock | undefined;
+  let links: Links | undefined;
+  let recovering: boolean;
+  let previousCR: boolean;
+  let bracket: boolean;
+
+  function lex(text: string): TokensList {
+    stats.lexCalls++;
+    stats.lexUnits += text.length;
+    const lexer = new Lexer(options);
+    // Definitions resolve from the start of the document. Never give a
+    // mutable lexer the dictionary owned by an earlier snapshot.
+    if (links) Object.assign(lexer.tokens.links, links);
+    return lexer.lex(text);
+  }
+
+  function lexInline(text: string): Token[] {
+    stats.inlineCalls++;
+    stats.inlineUnits += text.length;
+    return Lexer.lexInline(text, options);
+  }
+
+  function reset(): void {
+    options = getDefaults();
+    source = tail = '';
+    count = 0;
+    open = links = undefined;
+    recovering = previousCR = bracket = false;
+    stats = {
+      writes: 0,
+      lexCalls: 0,
+      lexUnits: 0,
+      inlineCalls: 0,
+      inlineUnits: 0,
+      paragraphs: 0,
+      full: 0,
+      fallback: 0,
+      tables: 0,
+      literals: 0,
+    };
+    snapshot = new Lexer(options).tokens;
+  }
+
+  function extend(
+    state: OpenBlock,
+    chunk: string,
+  ): { tokens: TokensList; next?: OpenBlock } | undefined {
+    if (state.kind === 'table') {
+      const result = extendTable(state, chunk, lex);
+      if (result) stats.tables++;
+      return result;
+    }
+    const next =
+      state.kind === 'inline' ? extendInline(state, chunk, lexInline) : extendLiteral(state, chunk);
+    if (!next) return;
+    if (next.kind !== 'inline') stats.literals++;
+    return { tokens: withLinks([next.token], snapshot.links), next };
+  }
+
+  function write(chunk: string): TokensList {
+    if (typeof chunk !== 'string') throw new TypeError('Expected a string chunk');
+    if (!chunk) return snapshot;
+    stats.writes++;
+    // Match Marked's normalization before using offsets. Keep the raw
+    // source separately for update() and document-wide recovery.
+    source += chunk;
+    if (previousCR && chunk[0] === '\n') chunk = chunk.slice(1);
+    previousCR = chunk.endsWith('\r');
+    if (!chunk) return snapshot;
+    if (chunk.includes('\r')) chunk = chunk.replace(/\r\n?/g, '\n');
+    recovering ||= chunk.includes(']:') || (bracket && chunk[0] === ':');
+    bracket = chunk.endsWith(']');
+
+    let local: TokensList | undefined;
+    if (recovering) {
+      open = links = undefined;
+      count = 0;
+      stats.fallback++;
+      tail = source.replace(/\r\n?/g, '\n');
+    } else {
+      const result = open && extend(open, chunk);
+      if (result?.next) {
+        open = result.next;
+        tail = open.token.raw;
+        snapshot = appendPrefix(snapshot, count, result.tokens);
+        return snapshot;
+      }
+      local = result?.tokens;
+      tail += chunk;
+    }
+    if (!local && !recovering && !links) {
+      local = paragraphs(tail);
+      if (local) stats.paragraphs++;
+    }
+    if (!local) {
+      if (!count) stats.full++;
+      local = lex(tail);
+    }
+
+    // Only restore identities in a region whose link context is unchanged.
+    if (!recovering) retain(snapshot, count, local);
+    snapshot = appendPrefix(snapshot, count, local);
+    const cut = splitAt(local, tail);
+    if (recovering) {
+      if (!canResume(local, cut, tail)) return snapshot;
+      recovering = false;
+      if (Object.keys(snapshot.links).length) links = snapshot.links;
+    }
+    count += cut.index;
+    tail = tail.slice(cut.offset);
+    const last = snapshot.at(-1);
+    open = snapshot.length === count + 1 && last?.raw === tail ? classify(last, links) : undefined;
+    return snapshot;
+  }
+
+  function update(input: string): TokensList {
+    if (typeof input !== 'string') throw new TypeError('Expected a string snapshot');
+    if (!input.startsWith(source)) reset();
+    return write(input.slice(source.length));
+  }
+
+  reset();
+  return {
+    write,
+    update,
+    reset,
+    end: () => snapshot,
+    get stats() {
+      return { ...stats };
+    },
+    extension: extensionFor(update),
+  };
+}

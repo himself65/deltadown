@@ -1,73 +1,93 @@
 # marked-incremental
 
-Experimental, opt-in token snapshots for append-only text with Marked 18.1.2. One instance holds one stream. The goal is equivalence with stock GFM at **every** prefix, including `TokensList.links`. Keep the package private during evaluation.
+Stream Markdown into [Marked](https://marked.js.org) without starting from the first character on every update. Each write returns the **complete token list so far**. Reuse stable blocks, completed table rows and simple inline spans while the last part is still changing.
 
-```sh
-npm ci
-node example.mjs
-npm test
+[中文](README.zh-CN.md) · [Demo](#try-it) · [Measurements](BENCHMARK.md) · [Proofs](proofs/README.md) · [Agent guide](AGENTS.md)
+
+## Give your coding agent one sentence
+
+```text
+Speed up streaming Markdown in this project by following https://github.com/himself65/marked-incremental to install and integrate the library, verify every prefix against Marked, and report before-and-after timings.
 ```
 
-## Measured prototype results
+## Try it
 
-[All 14 cases and raw data](results/README.md) · [Reproduction and limits](BENCHMARK.md) · [Previous results](https://github.com/himself65/marked-incremental/blob/21d6fe19f571008f53240d3576bb888483288410/results/README.md)
+**Experimental.** This private preview uses stock GFM in Marked 18.1.2. There is no npm release yet. With repository access and Node 22.18+, clone and run the demo.
 
-On an Apple M5 Max using Node 26.15.1, all 1,050 synthetic prefixes matched stock Marked, including link metadata and the HTML returned through `parse()`. For the table below, each multiplier compares the current prototype with a baseline measured in the same round. Above 1× favors this revision.
+```sh
+git clone https://github.com/himself65/marked-incremental.git
+cd marked-incremental
+npm ci
+npm run dev
+```
 
-| Workload                                            | Tokens vs previous | Tokens vs VectoJS main | Full HTML vs previous | Full HTML vs stock Marked |
-| --------------------------------------------------- | -----------------: | ---------------------: | --------------------: | ------------------------: |
-| 500 rows, 72 updates                                |              1.02× |                 24.88× |                 0.98× |                     5.16× |
-| 256 rows with CRLF                                  |             22.22× |                 22.65× |                 5.13× |                     5.14× |
-| One paragraph with simple styled spans              |             19.23× |                 19.11× |                 8.56× |                     8.43× |
-| Short plain paragraphs                              |              3.37× |                  2.99× |                 1.63× |                    12.94× |
-| Definitions near the end                            |              1.18× |                  1.03× |                 1.23× |                     6.39× |
-| Early and late definitions                          |              4.05× |                  4.06× |                 3.33× |                     3.22× |
-| Mixed GFM                                           |              0.81× |                  0.95× |                 0.96× |                     6.12× |
-| Single multilingual paragraph with ambiguous markup |              0.97× |                  1.01× |                 0.98× |                     0.96× |
+Choose a sample or paste your own Markdown. Switch between token output and HTML. Drag the replay slider to inspect a single write. Input stays in your browser. The demo reports your machine's timings and checks output at every prefix.
 
-The token benchmark uses 20 paired rounds. HTML uses 12 separate rounds and still renders the entire document. The favorable rich paragraph has simple closed spans separated by spaces. A harder paragraph with HTML, nested delimiters, escapes and links still needed 75 full reads in 79 updates. These are local CPU and wall-time tests. No UI was measured.
+To try the package in another project, build a tested archive in this checkout.
 
-## Streaming tokens
+```sh
+npm run test:package -- ./artifacts
+```
 
-```js
+Install the archive from your consumer project using its actual path. Check compatibility before changing an existing Marked version.
+
+```sh
+npm install marked@18.1.2 /path/to/marked-incremental/artifacts/marked-incremental-0.0.0.tgz
+```
+
+## Pick one integration
+
+**Receiving chunks?** Write only the new text. Use one instance per message.
+
+```ts
 import { createIncrementalLexer } from 'marked-incremental';
 
 const stream = createIncrementalLexer();
-const before = stream.write('A | B\n--- | ---\n1 | **two**\n');
-const after = stream.write('3 | four');
-console.log(before[0].rows[0] === after[0].rows[0]); // true
-const tokens = stream.end();
-stream.reset();
+stream.write('Read **care');
+const tokens = stream.write('fully**.');
+// Equivalent to marked.lexer('Read **carefully**.'), including tokens.links
 ```
 
-- `write(chunk)` appends a string and returns the complete list for the current source, including unfinished syntax. Empty writes return the current list.
-- `update(source)` accepts the whole source. It checks the prior prefix and starts fresh on replacement or truncation.
-- `end()` reads the latest snapshot. There is no deferred correction pass. `reset()` releases stream state. An instance may keep receiving writes after a read.
-- `stats` reports work since reset. `lexUnits` counts UTF-16 units passed to the block lexer, including repeated headers. `inlineUnits` counts direct inline suffix scans. Both measure work, independently of elapsed time.
+**Already rendering HTML with Marked?** Supply full prefixes to a dedicated parser.
 
-Treat snapshots and their children as read-only. Copy them before mutation. A growing table gets a new table object and row array. Completed rows can retain their references. Holding every historical array can use quadratic space. A consumer that needs only the latest frame should drop older snapshots.
-
-## Marked integration
-
-```js
+```ts
 import { Marked } from 'marked';
 import { createIncrementalLexer } from 'marked-incremental';
 
 const stream = createIncrementalLexer();
 const parser = new Marked(stream.extension);
-parser.parse('A');
-parser.parse('A longer **answer**');
+parser.parse('Read **care');
+const html = parser.parse('Read **carefully**.');
 ```
 
-Use a dedicated parse-only instance per stream. The [provideLexer hook](https://marked.js.org/using_pro#hooks) receives the entire source from `parse()`. Rendering still processes the whole list. Inline parsing delegates to Marked. Direct `parser.lexer()` bypasses this hook and can install a tokenizer on that instance, disabling later reuse. Call the standalone API for tokens. The hook delegates non-stock grammars, custom tokenizers, renderers and token-consuming hooks to Marked. Fallback calls do not update the standalone snapshot.
+The [provideLexer hook](https://marked.js.org/using_pro#hooks) runs through `parse()`. Direct `parser.lexer()` bypasses it and can disable subsequent reuse. HTML rendering still walks the entire list. Sanitize untrusted HTML before displaying it.
 
-## Scope
+| Call | What to pass | What you get |
+| --- | --- | --- |
+| `write(chunk)` | Newly arrived text | Complete token snapshot, including unfinished syntax |
+| `update(source)` | Entire source so far | Same snapshot contract, resetting on replacement or truncation |
+| `end()` | Nothing | Latest snapshot, with no extra pass |
+| `reset()` | Nothing | Clears text, cached tokens and counters |
+| `stats` | Read the property | Work counters, including full passes, rows and direct inline scans |
 
-The implementation reuses snapshots at several levels.
+Treat returned objects as immutable. Unchanged children may retain their identity across writes. Holding every old snapshot can consume quadratic space. Keep the latest one unless your UI needs history.
 
-- The block lexer resumes at verified top-level boundaries. An open GFM table reuses its header and completed rows. Marked sees the header, the unfinished line and new text, so it still decides where the table ends.
-- A letter-initial single-line paragraph can reuse simple closed inline spans separated by spaces. The changed suffix goes to Marked. Ambiguous openers stop advancement. Appending a newline sends the paragraph back through the block lexer so it can turn into a heading or table.
-- A narrow literal path handles single-line plain paragraphs separated by exactly one blank line, plus unindented open code fences. Unrecognized input returns to stock lexing.
-- CR and CRLF are normalized incrementally. A possible new reference definition triggers a full pass. Safe top-level definitions can seed a fresh link dictionary on later writes. Ambiguous titles and nested definitions may require repeated full passes. Inline HTML can carry link state into later blocks, so the affected region stays live.
+## Where it helps
 
-This is an experimental optimization against a pinned lexer. It does not sanitize HTML. Consumers remain responsible for handling untrusted input and output. There is no registry release.
+A long, growing table is a good fit. A late reference can change earlier paragraphs, and ambiguous syntax may force a full pass. Custom tokenizers, renderers and token-consuming hooks use stock Marked. Measure the path your application uses.
+
+In the [recorded Node comparison](results/README.md) at [ba0146a](https://github.com/himself65/marked-incremental/commit/ba0146a0d1ee0ec8f358261db24b2713ff19f5aa), full HTML was **5.16×** as fast as stock Marked on a 500-row table and **0.96×** on dense multilingual markup. These synthetic measurements predate the TypeScript migration. They exclude UI layout and painting.
+
+## Development
+
+| Command | Purpose |
+| --- | --- |
+| `npm run build` | Bundle the ESM library and declarations into `dist/` and the React demo into `demo/dist/` |
+| `npm test` | Build the library, run Vitest and compare adversarial streams with Marked |
+| `npm run check` | Lint, typecheck, test and exercise the production demo in Chromium |
+| `npm run test:proofs` | Build Lean proofs, audit theorem dependencies and compare executable models with the package |
+| `npm run test:package` | Pack and test the actual archive in a fresh TypeScript consumer |
+
+Install Chromium once with `npx playwright install chromium`. Lean checks need [elan](https://github.com/leanprover/elan) and use the pinned toolchain. See [the project map](AGENTS.md), [static hosting instructions](demo/README.md) and [release policy](RELEASING.md).
+
+[MIT](LICENSE) © 2026 Alex Yang (himself65).

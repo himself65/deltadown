@@ -1,0 +1,64 @@
+import type { Links, MarkedToken, Token, TokensList } from 'marked';
+
+// Marked also allows custom token types with arbitrary properties. Only
+// stock tokens reach this module because the hook delegates extensions.
+export function isToken<T extends MarkedToken['type']>(
+  token: Token | undefined,
+  type: T,
+): token is Extract<MarkedToken, { type: T }> {
+  return token?.type === type;
+}
+
+export function withLinks(tokens: Token[], links: Links): TokensList {
+  return Object.assign(tokens, { links });
+}
+
+export function appendPrefix(previous: TokensList, count: number, suffix: TokensList): TokensList {
+  if (!count) return suffix;
+  const list = previous.slice(0, count);
+  for (const token of suffix) list.push(token);
+  return withLinks(list, suffix.links);
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+// A tentative block can keep its raw text and type while Marked changes
+// its payload (e.g. an indent before a new table delimiter). Compare the
+// entire data tree before restoring tentative identities.
+export function equal(a: unknown, b: unknown, depth = 0): boolean {
+  if (a === b) return true;
+  // Reuse is optional. Avoid a second unbounded call stack after parsing
+  // deeply nested quotes.
+  if (depth >= 128 || !isObject(a) || !isObject(b)) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((k) => Object.hasOwn(b, k) && equal(a[k], b[k], depth + 1))
+  );
+}
+
+/** Reconcile a newly lexed suffix with older tentative tokens, up to the first change. */
+export function retain(previous: TokensList, count: number, suffix: TokensList): void {
+  for (let i = 0; i < suffix.length; i++) {
+    const old = previous[count + i];
+    const token = suffix[i];
+    if (!old || !token || old.type !== token.type) return;
+    if (old.raw === token.raw && equal(old, token)) {
+      suffix[i] = old;
+      continue;
+    }
+    if (isToken(token, 'table') && isToken(old, 'table') && equal(token.header, old.header)) {
+      token.header = old.header;
+      token.align = old.align;
+      for (let row = 0; row < token.rows.length; row++) {
+        const before = old.rows[row];
+        if (!before || !equal(before, token.rows[row])) break;
+        token.rows[row] = before;
+      }
+    }
+    return;
+  }
+}

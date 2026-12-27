@@ -1,3 +1,9 @@
 node_modules/
 bench/baselines/.*/
 *.tgz
+dist/
+playwright-report/
+test-results/
+*.tsbuildinfo
+.DS_Store
+proofs/.lake/

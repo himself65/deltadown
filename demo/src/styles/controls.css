@@ -1,0 +1,195 @@
+.controls {
+  gap: 18px;
+  align-items: flex-end;
+  margin-bottom: 27px;
+}
+.workload {
+  flex: 1.55;
+  min-width: 0;
+}
+.chunk-size {
+  flex: 0.83;
+}
+.controls fieldset {
+  border: 0;
+  flex: 1;
+  min-width: 158px;
+}
+.controls label,
+legend {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+.input-row {
+  gap: 8px;
+}
+.field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.field svg {
+  position: absolute;
+  top: 50%;
+  right: 13px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--muted);
+}
+select,
+.mode,
+.edit,
+.primary {
+  background: var(--control);
+  border: 1px solid var(--rule);
+  height: 43px;
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: 500;
+}
+select {
+  width: 100%;
+  appearance: none;
+  padding: 0 36px 0 14px;
+  text-overflow: ellipsis;
+}
+.edit {
+  width: 43px;
+  color: var(--muted);
+}
+.edit:hover,
+select:hover {
+  border-color: var(--dim);
+}
+.mode {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  background: var(--surface);
+}
+.mode button {
+  flex: 1;
+  border-radius: 4px;
+  color: var(--dim);
+  font-size: 14px;
+}
+.mode [aria-pressed="true"] {
+  color: var(--text);
+  background: var(--rule);
+}
+button.primary {
+  font-weight: 600;
+  gap: 10px;
+  background: var(--action);
+  border-color: transparent;
+  color: var(--inverse);
+  padding: 0 20px;
+}
+.controls .primary {
+  width: 195px;
+}
+button.primary:hover:not(:disabled) {
+  background: #ffda87;
+  color: var(--inverse);
+}
+@media (max-width: 890px) {
+  .controls {
+    gap: 12px;
+  }
+  .controls .primary {
+    width: 171px;
+  }
+  .workload {
+    flex: 1.6;
+  }
+}
+@media (max-width: 750px) {
+  .controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 13px 12px;
+    margin-bottom: 20px;
+  }
+  .controls .primary {
+    width: 100%;
+    padding: 0 10px;
+    font-size: 13px;
+    gap: 6px;
+  }
+  .controls fieldset {
+    min-width: 0;
+  }
+  .controls label,
+  legend {
+    margin-bottom: 6px;
+  }
+  .edit {
+    width: 35px;
+  }
+  .input-row {
+    gap: 5px;
+  }
+  select {
+    padding: 0 26px 0 10px;
+    font-size: 13px;
+  }
+  .field svg {
+    right: 7px;
+  }
+  .mode button {
+    font-size: 13px;
+  }
+}
+@media (max-width: 480px) {
+  .workload {
+    grid-column: span 2;
+  }
+  .controls .primary {
+    grid-column: span 2;
+  }
+  .edit {
+    width: 44px;
+  }
+  .input-row {
+    gap: 10px;
+  }
+}
+.intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.install {
+  max-width: 100%;
+  display: grid;
+  gap: 9px;
+}
+.install textarea {
+  width: min(320px, 100%);
+  min-height: 185px;
+  margin: 0;
+}
+.copy {
+  color: var(--text);
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  padding: 10px 14px;
+  font-size: 14px;
+}
+.copy:hover {
+  background: var(--control);
+}
+@media (max-width: 750px) {
+  .intro {
+    gap: 12px;
+  }
+  .copy {
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+}

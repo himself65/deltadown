@@ -2,7 +2,7 @@ import { performance } from 'node:perf_hooks';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { arms } from './arms.mjs';
-import { cases } from './cases.mjs';
+import { cases } from '../fixtures/cases.ts';
 
 if (!global.gc) throw new Error('Run node --expose-gc bench/compare.mjs');
 const rounds = Number(process.env.ROUNDS ?? 20);

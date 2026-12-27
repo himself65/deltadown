@@ -1,0 +1,117 @@
+.inspect-heading {
+  margin-bottom: 16px;
+  gap: 22px;
+}
+.inspect-heading h2 {
+  font-size: 21px;
+}
+.playback {
+  gap: 16px;
+}
+.playback button {
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+}
+.playback button:hover:not(:disabled) {
+  background: var(--rule);
+}
+.playback span {
+  font: 12px var(--mono);
+  color: var(--muted);
+  text-align: right;
+  min-width: 108px;
+}
+.playback input {
+  appearance: none;
+  margin: 0;
+  height: 4px;
+  border-radius: 4px;
+  width: clamp(100px, 22vw, 280px);
+  accent-color: var(--accent);
+}
+.playback input::-webkit-slider-thumb {
+  appearance: none;
+  background: var(--accent);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.trace {
+  overflow: hidden;
+}
+.trace .source {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  max-height: 202px;
+  margin: auto 0;
+  color: var(--muted);
+  padding: 20px 28px;
+}
+.trace mark {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+.work {
+  display: grid;
+  gap: 15px;
+}
+.work h3 span {
+  color: var(--dim);
+  font: 12px var(--mono);
+}
+.work > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  font-size: 13px;
+  gap: 7px;
+}
+.work b {
+  font: 500 13px var(--mono);
+}
+.track {
+  grid-column: span 2;
+  height: 5px;
+  background: var(--rule);
+  border-radius: 2px;
+}
+.track i {
+  display: block;
+  height: 100%;
+  background: currentColor;
+  border-radius: 2px;
+}
+.inspector p {
+  margin: 12px 0 54px;
+  font-size: 13px;
+  color: var(--dim);
+}
+@media (max-width: 890px) {
+  .trace .source {
+    padding: 16px;
+  }
+}
+@media (max-width: 750px) {
+  .inspect-heading {
+    align-items: start;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .playback {
+    width: 100%;
+  }
+  .playback input {
+    flex: 1;
+    min-width: 0;
+  }
+  .trace .source {
+    font-size: 12px;
+    max-height: 156px;
+  }
+  .trace code {
+    font-size: inherit;
+  }
+}
