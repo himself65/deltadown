@@ -148,3 +148,67 @@ test('dense prose advances over closed spans but keeps emphasis before an email 
   check(['A [left **inside** label ', 'tail](https://example.org)']);
   check(['Text <a href="x">sample ', 'https://example.org', '</a> end']);
 });
+
+test('close a paragraph at a verified blank line and lex only the unsettled text', () => {
+  const stream = createIncrementalLexer();
+  const stable = 'First **visit** and [notes](/a)';
+  const start = `${stable} *before`;
+  const first = stream.write(start);
+  const prior = stream.stats;
+  const delta = ' lunch*';
+  const next = '## Schedule';
+  const second = stream.write(`${delta}\n\n${next}`);
+  const before = tokenAt(first, 0, 'paragraph');
+  const closed = tokenAt(second, 0, 'paragraph');
+  assert.deepStrictEqual(first, marked.lexer(start));
+  assert.deepStrictEqual(second, marked.lexer(`${start}${delta}\n\n${next}`));
+  assert.equal(closed.tokens[1], before.tokens[1]);
+  assert.equal(closed.tokens[3], before.tokens[3]);
+  assert.equal(stream.stats.lexUnits - prior.lexUnits, next.length);
+  assert.equal(stream.stats.inlineUnits - prior.inlineUnits, ' *before lunch*'.length);
+  const later = stream.write(' for tomorrow');
+  assert.equal(later[0], closed);
+});
+
+test('reuse an unchanged paragraph across an empty delta and recover for a late definition', () => {
+  const stream = createIncrementalLexer();
+  const start = 'Read **more** about [notes]';
+  const first = stream.write(start);
+  const second = stream.write('\r\n\r\nNext');
+  assert.equal(second[0], first[0]);
+  const src = `${start}\n\nNext\n\n[notes]: /new`;
+  stream.write('\n\n[notes]');
+  const third = stream.write(': /new');
+  assert.deepStrictEqual(third, marked.lexer(src));
+  assert.notEqual(third[0], first[0]);
+  assert.deepStrictEqual(first, marked.lexer(start));
+});
+
+test('plain endings do not require a second block read, even with several short paragraphs', () => {
+  const stream = createIncrementalLexer();
+  const first = stream.write('A **bold** idea');
+  const prior = stream.stats;
+  const chunks = [' has', ' value.\n\nThe', ' next\n\nTwo\n\nThree', ' more\n\nDone'];
+  const tokens = stream.write(chunks.join(''));
+  assert.deepStrictEqual(tokens, marked.lexer(`A **bold** idea${chunks.join('')}`));
+  assert.equal(tokenAt(tokens, 0, 'paragraph').tokens[1], tokenAt(first, 0, 'paragraph').tokens[1]);
+  stream.reset();
+  stream.write('A **bold** idea');
+  for (const c of chunks) stream.write(c);
+  assert.deepStrictEqual(stream.end(), tokens);
+  assert.equal(stream.stats.lexUnits, prior.lexUnits);
+  assert.equal(stream.stats.inlineUnits, prior.inlineUnits);
+});
+
+test('ambiguous newlines, anchor state and split URLs still go through the stock rules', () => {
+  for (const tail of [
+    [' text\n', '\n# heading'],
+    [' now\n===', '\n\nend'],
+    ['\n\n  indented', '\n\nmore'],
+    [' <a href="/">\n\nwww.example.com', '</a>'],
+    [' ww', 'w.example.net\n\nNext'],
+    [' \\', '*literal*\n\nNext'],
+    [' text\n\n\n', '\n---'],
+  ])
+    check(['Read **this** first', ...tail]);
+});

@@ -22,8 +22,12 @@ export function literalLine(text: string): boolean {
 // Stock GFM has only one possible interpretation of these runs of single
 // literal lines. Every separator must be an exact pair of newlines. A
 // partial delimiter, indent, reference, URL or markup returns to Marked.
-export function paragraphs(src: string): TokensList | undefined {
-  if (!src.includes('\n\n') || !/^\p{L}/u.test(src)) return;
+export function paragraphs(src: string, afterGap: boolean): TokensList | undefined {
+  // Reject common markup before allocating parts. This cheap negative
+  // filter is a subset of specials. Each part still needs literalLine.
+  if ((!afterGap && !src.includes('\n\n')) || /[\\`*_[~<@:&|#>]/.test(src) || !/^\p{L}/u.test(src))
+    return;
+  // A verified gap before src also qualifies a single final line.
   const parts = src.split('\n\n');
   const tokens: Token[] = [];
   for (let i = 0; i < parts.length; i++) {

@@ -1,229 +1,229 @@
 {
   "mixed-gfm": {
     "full": {
-      "retained": 1265864,
-      "sampledPeak": 5682720
+      "retained": 1265360,
+      "sampledPeak": 5695824
     },
     "previous": {
-      "retained": 1101520,
-      "sampledPeak": 2369272
+      "retained": 1117600,
+      "sampledPeak": 2304048
     },
     "incremental": {
-      "retained": 1118736,
-      "sampledPeak": 2376168
+      "retained": 1126848,
+      "sampledPeak": 2128336
     },
     "vecto": {
-      "retained": 1045504,
-      "sampledPeak": 2352280
+      "retained": 1045656,
+      "sampledPeak": 2146368
     },
     "vecto-main": {
-      "retained": 1065064,
-      "sampledPeak": 2328456
+      "retained": 1065648,
+      "sampledPeak": 2256024
     },
     "hawk": {
-      "retained": 1214976,
-      "sampledPeak": 2872184
+      "retained": 1215064,
+      "sampledPeak": 2897712
     },
     "qwen-cli": {
-      "retained": 1283720,
-      "sampledPeak": 2366888
+      "retained": 1283832,
+      "sampledPeak": 2366992
     },
     "qwen-stock": {
-      "retained": 1150688,
-      "sampledPeak": 2184520
+      "retained": 1151272,
+      "sampledPeak": 2186304
     },
     "split-marked": {
-      "retained": 1124664,
-      "sampledPeak": 3207848
+      "retained": 1124944,
+      "sampledPeak": 3209120
     },
     "split": {
-      "retained": 788768,
+      "retained": 789048,
       "sampledPeak": 1778592
     }
   },
   "table-500": {
     "full": {
-      "retained": 2087496,
-      "sampledPeak": 17375928
+      "retained": 2087200,
+      "sampledPeak": 17034944
     },
     "previous": {
-      "retained": 2060872,
-      "sampledPeak": 5081752
-    },
-    "incremental": {
-      "retained": 915152,
+      "retained": 914016,
       "sampledPeak": 2803784
     },
+    "incremental": {
+      "retained": 929312,
+      "sampledPeak": 2874760
+    },
     "vecto": {
-      "retained": 2107880,
-      "sampledPeak": 17395832
+      "retained": 2106984,
+      "sampledPeak": 17421272
     },
     "vecto-main": {
-      "retained": 2112568,
-      "sampledPeak": 17427104
+      "retained": 2112768,
+      "sampledPeak": 17087832
     },
     "hawk": {
-      "retained": 2100704,
-      "sampledPeak": 17437336
+      "retained": 2099544,
+      "sampledPeak": 17355648
     },
     "qwen-cli": {
-      "retained": 49776872,
-      "sampledPeak": 67275640
+      "retained": 49777688,
+      "sampledPeak": 65639656
     },
     "qwen-stock": {
-      "retained": 2097008,
-      "sampledPeak": 17139448
+      "retained": 2097144,
+      "sampledPeak": 17040784
     },
     "split-marked": {
-      "retained": 2158104,
-      "sampledPeak": 17881304
+      "retained": 2154648,
+      "sampledPeak": 17927496
     },
     "split": {
-      "retained": 530568,
-      "sampledPeak": 4756624
+      "retained": 530360,
+      "sampledPeak": 4867856
     }
   },
   "table-random-200": {
     "full": {
-      "retained": 1499664,
-      "sampledPeak": 9660192
+      "retained": 1528776,
+      "sampledPeak": 9706696
     },
     "previous": {
-      "retained": 1491672,
-      "sampledPeak": 4376848
+      "retained": 1026784,
+      "sampledPeak": 2704872
     },
     "incremental": {
-      "retained": 1028008,
-      "sampledPeak": 2952792
+      "retained": 1036688,
+      "sampledPeak": 2557328
     },
     "vecto": {
       "retained": 1541928,
-      "sampledPeak": 9813544
+      "sampledPeak": 9673680
     },
     "vecto-main": {
-      "retained": 1550600,
-      "sampledPeak": 9738192
+      "retained": 1550360,
+      "sampledPeak": 9803544
     },
     "hawk": {
-      "retained": 1538088,
-      "sampledPeak": 9742472
+      "retained": 1537616,
+      "sampledPeak": 9817512
     },
     "qwen-cli": {
-      "retained": 24329656,
-      "sampledPeak": 35020896
+      "retained": 24329264,
+      "sampledPeak": 35089464
     },
     "qwen-stock": {
-      "retained": 1548600,
-      "sampledPeak": 9633336
+      "retained": 1548208,
+      "sampledPeak": 9693392
     },
     "split-marked": {
-      "retained": 1590840,
-      "sampledPeak": 9716368
+      "retained": 1590848,
+      "sampledPeak": 9797600
     },
     "split": {
-      "retained": 751464,
-      "sampledPeak": 5230544
+      "retained": 750528,
+      "sampledPeak": 5220760
     }
   },
   "plain-long": {
     "full": {
-      "retained": 735320,
-      "sampledPeak": 1626656
+      "retained": 734088,
+      "sampledPeak": 1594696
     },
     "previous": {
-      "retained": 336864,
-      "sampledPeak": 445584
+      "retained": 350800,
+      "sampledPeak": 533120
     },
     "incremental": {
-      "retained": 350712,
-      "sampledPeak": 547008
+      "retained": 352696,
+      "sampledPeak": 518208
     },
     "vecto": {
-      "retained": 750280,
+      "retained": 750248,
       "sampledPeak": 1612512
     },
     "vecto-main": {
-      "retained": 763200,
+      "retained": 763480,
       "sampledPeak": 1652536
     },
     "hawk": {
-      "retained": 747608,
-      "sampledPeak": 1823392
+      "retained": 747552,
+      "sampledPeak": 1618840
     },
     "qwen-cli": {
-      "retained": 18584,
+      "retained": 18368,
       "sampledPeak": 503304
     },
     "qwen-stock": {
-      "retained": 745232,
-      "sampledPeak": 1631464
+      "retained": 745256,
+      "sampledPeak": 1633248
     },
     "split-marked": {
-      "retained": 791648,
+      "retained": 792456,
       "sampledPeak": 2181888
     },
     "split": {
-      "retained": 674744,
+      "retained": 675328,
       "sampledPeak": 1908248
     }
   },
   "rich-long": {
     "full": {
-      "retained": 960144,
-      "sampledPeak": 5395768
+      "retained": 960672,
+      "sampledPeak": 5397344
     },
     "previous": {
-      "retained": 596896,
-      "sampledPeak": 1541752
+      "retained": 610312,
+      "sampledPeak": 1703992
     },
     "incremental": {
-      "retained": 609952,
-      "sampledPeak": 1496336
+      "retained": 616488,
+      "sampledPeak": 1611984
     },
     "vecto": {
-      "retained": 977176,
-      "sampledPeak": 5502160
+      "retained": 976840,
+      "sampledPeak": 5409328
     },
     "vecto-main": {
-      "retained": 990632,
-      "sampledPeak": 5421152
+      "retained": 990192,
+      "sampledPeak": 5375360
     },
     "hawk": {
-      "retained": 964616,
-      "sampledPeak": 5407616
+      "retained": 965720,
+      "sampledPeak": 5420008
     },
     "qwen-cli": {
-      "retained": 3492112,
-      "sampledPeak": 6480752
+      "retained": 3491328,
+      "sampledPeak": 6458032
     },
     "qwen-stock": {
-      "retained": 970504,
-      "sampledPeak": 5414232
+      "retained": 968696,
+      "sampledPeak": 5422992
     },
     "split-marked": {
-      "retained": 1009600,
-      "sampledPeak": 5392504
+      "retained": 1008488,
+      "sampledPeak": 5439184
     },
     "split": {
-      "retained": 662800,
+      "retained": 662928,
       "sampledPeak": 1496512
     }
   },
   "fence-long": {
     "full": {
-      "retained": 447112,
+      "retained": 446200,
       "sampledPeak": 1052264
     },
     "previous": {
-      "retained": 424528,
-      "sampledPeak": 565248
-    },
-    "incremental": {
-      "retained": 428344,
+      "retained": 427120,
       "sampledPeak": 568800
     },
+    "incremental": {
+      "retained": 430248,
+      "sampledPeak": 571536
+    },
     "vecto": {
-      "retained": 422288,
+      "retained": 421760,
       "sampledPeak": 983432
     },
     "vecto-main": {
@@ -231,402 +231,402 @@
       "sampledPeak": 996104
     },
     "hawk": {
-      "retained": 454512,
+      "retained": 454008,
       "sampledPeak": 1072144
     },
     "qwen-cli": {
-      "retained": 794448,
+      "retained": 794104,
       "sampledPeak": 1066496
     },
     "qwen-stock": {
-      "retained": 413848,
-      "sampledPeak": 981232
+      "retained": 418360,
+      "sampledPeak": 967872
     },
     "split-marked": {
-      "retained": 716232,
+      "retained": 715480,
       "sampledPeak": 2129352
     },
     "split": {
-      "retained": 380984,
+      "retained": 381784,
       "sampledPeak": 1369168
     }
   },
   "late-defs": {
     "full": {
-      "retained": 1262936,
-      "sampledPeak": 5792720
+      "retained": 1262704,
+      "sampledPeak": 5717968
     },
     "previous": {
-      "retained": 1200872,
-      "sampledPeak": 4317816
+      "retained": 1301784,
+      "sampledPeak": 4762264
     },
     "incremental": {
-      "retained": 1312656,
-      "sampledPeak": 4422168
+      "retained": 1300160,
+      "sampledPeak": 4747912
     },
     "vecto": {
-      "retained": 1204104,
-      "sampledPeak": 4564640
+      "retained": 1208720,
+      "sampledPeak": 4568360
     },
     "vecto-main": {
-      "retained": 1002600,
-      "sampledPeak": 5181624
+      "retained": 1226856,
+      "sampledPeak": 4921112
     },
     "hawk": {
-      "retained": 1231096,
-      "sampledPeak": 4807616
+      "retained": 1236040,
+      "sampledPeak": 4807832
     },
     "qwen-cli": {
-      "retained": 1961872,
-      "sampledPeak": 5410272
+      "retained": 1963648,
+      "sampledPeak": 5128592
     },
     "qwen-stock": {
-      "retained": 1240800,
-      "sampledPeak": 5224904
+      "retained": 1214416,
+      "sampledPeak": 4579736
     },
     "split-marked": {
-      "retained": 1344224,
-      "sampledPeak": 5400032
+      "retained": 1345256,
+      "sampledPeak": 5397232
     },
     "split": {
-      "retained": 933032,
-      "sampledPeak": 4948040
+      "retained": 980552,
+      "sampledPeak": 4869688
     }
   },
   "short-paragraphs": {
     "full": {
-      "retained": 892136,
-      "sampledPeak": 4789152
+      "retained": 892720,
+      "sampledPeak": 4790776
     },
     "previous": {
-      "retained": 61320,
-      "sampledPeak": 331312
+      "retained": 63888,
+      "sampledPeak": 331000
     },
     "incremental": {
-      "retained": 64128,
-      "sampledPeak": 373968
+      "retained": 64256,
+      "sampledPeak": 374656
     },
     "vecto": {
-      "retained": 821056,
-      "sampledPeak": 1679864
+      "retained": 821360,
+      "sampledPeak": 1533544
     },
     "vecto-main": {
-      "retained": 829392,
-      "sampledPeak": 1602288
+      "retained": 829944,
+      "sampledPeak": 1741656
     },
     "hawk": {
-      "retained": 1002752,
+      "retained": 1002224,
       "sampledPeak": 1870200
     },
     "qwen-cli": {
-      "retained": 906136,
-      "sampledPeak": 1603680
+      "retained": 905288,
+      "sampledPeak": 1603000
     },
     "qwen-stock": {
-      "retained": 990488,
-      "sampledPeak": 1663824
+      "retained": 991280,
+      "sampledPeak": 1682160
     },
     "split-marked": {
-      "retained": 917368,
-      "sampledPeak": 2699224
+      "retained": 917792,
+      "sampledPeak": 2698528
     },
     "split": {
-      "retained": 684904,
+      "retained": 684928,
       "sampledPeak": 1526424
     }
   },
   "cue-review": {
     "full": {
-      "retained": 1617368,
-      "sampledPeak": 6398296
+      "retained": 1617552,
+      "sampledPeak": 6396520
     },
     "previous": {
-      "retained": 1704680,
-      "sampledPeak": 6471104
+      "retained": 1570776,
+      "sampledPeak": 2915496
     },
     "incremental": {
-      "retained": 1575144,
-      "sampledPeak": 2919208
+      "retained": 1575568,
+      "sampledPeak": 2907344
     },
     "vecto": {
-      "retained": 1638520,
-      "sampledPeak": 6426696
+      "retained": 1637792,
+      "sampledPeak": 6425888
     },
     "vecto-main": {
-      "retained": 1647992,
-      "sampledPeak": 6394344
+      "retained": 1647072,
+      "sampledPeak": 6393840
     },
     "hawk": {
-      "retained": 1628872,
-      "sampledPeak": 6417656
+      "retained": 1629912,
+      "sampledPeak": 6418280
     },
     "qwen-cli": {
-      "retained": 3339344,
-      "sampledPeak": 6890968
+      "retained": 3341112,
+      "sampledPeak": 6892248
     },
     "qwen-stock": {
-      "retained": 1625504,
-      "sampledPeak": 6416656
+      "retained": 1626792,
+      "sampledPeak": 6429016
     },
     "split-marked": {
-      "retained": 1676448,
-      "sampledPeak": 6400808
+      "retained": 1675112,
+      "sampledPeak": 6384968
     },
     "split": {
-      "retained": 706792,
-      "sampledPeak": 2217352
+      "retained": 706216,
+      "sampledPeak": 2216776
     }
   },
   "last-bus": {
     "full": {
-      "retained": 1927160,
-      "sampledPeak": 4501120
+      "retained": 1925712,
+      "sampledPeak": 4473304
     },
     "previous": {
-      "retained": 1106064,
-      "sampledPeak": 2491800
-    },
-    "incremental": {
-      "retained": 1127416,
+      "retained": 1127288,
       "sampledPeak": 2192952
     },
+    "incremental": {
+      "retained": 1038552,
+      "sampledPeak": 2026376
+    },
     "vecto": {
-      "retained": 1639752,
-      "sampledPeak": 3270888
+      "retained": 1640384,
+      "sampledPeak": 3270112
     },
     "vecto-main": {
-      "retained": 1660736,
-      "sampledPeak": 3378112
+      "retained": 1660456,
+      "sampledPeak": 3379224
     },
     "hawk": {
-      "retained": 1805376,
-      "sampledPeak": 4157416
+      "retained": 1811176,
+      "sampledPeak": 4191120
     },
     "qwen-cli": {
-      "retained": 1792712,
-      "sampledPeak": 3278664
+      "retained": 1792960,
+      "sampledPeak": 3280608
     },
     "qwen-stock": {
-      "retained": 1628304,
+      "retained": 1629128,
       "sampledPeak": 3147064
     },
     "split-marked": {
-      "retained": 1695080,
-      "sampledPeak": 4090920
+      "retained": 1695560,
+      "sampledPeak": 4090128
     },
     "split": {
-      "retained": 1393176,
-      "sampledPeak": 2921208
+      "retained": 1391984,
+      "sampledPeak": 2921696
     }
   },
   "transfer-guide": {
     "full": {
-      "retained": 949112,
-      "sampledPeak": 5410728
+      "retained": 948608,
+      "sampledPeak": 5380240
     },
     "previous": {
-      "retained": 956864,
-      "sampledPeak": 3357984
+      "retained": 961888,
+      "sampledPeak": 3501808
     },
     "incremental": {
-      "retained": 933904,
-      "sampledPeak": 3620776
+      "retained": 953448,
+      "sampledPeak": 3332624
     },
     "vecto": {
-      "retained": 962168,
-      "sampledPeak": 5403192
+      "retained": 962176,
+      "sampledPeak": 5399880
     },
     "vecto-main": {
-      "retained": 970008,
-      "sampledPeak": 5407952
+      "retained": 970536,
+      "sampledPeak": 5408552
     },
     "hawk": {
-      "retained": 957616,
-      "sampledPeak": 2672032
+      "retained": 892664,
+      "sampledPeak": 2607080
     },
     "qwen-cli": {
-      "retained": 3694744,
-      "sampledPeak": 6307888
+      "retained": 3694168,
+      "sampledPeak": 6261824
     },
     "qwen-stock": {
-      "retained": 956088,
-      "sampledPeak": 5597928
+      "retained": 957760,
+      "sampledPeak": 5394128
     },
     "split-marked": {
-      "retained": 1024584,
-      "sampledPeak": 5375880
+      "retained": 1024040,
+      "sampledPeak": 5374416
     },
     "split": {
-      "retained": 760928,
-      "sampledPeak": 5194416
+      "retained": 759304,
+      "sampledPeak": 5196648
     }
   },
   "departure-board": {
     "full": {
       "retained": 1447136,
-      "sampledPeak": 9084224
+      "sampledPeak": 9043912
     },
     "previous": {
-      "retained": 1404968,
-      "sampledPeak": 4214776
+      "retained": 1243152,
+      "sampledPeak": 3561200
     },
     "incremental": {
-      "retained": 1241688,
-      "sampledPeak": 3637600
+      "retained": 1264240,
+      "sampledPeak": 3390864
     },
     "vecto": {
-      "retained": 1459328,
-      "sampledPeak": 9097088
+      "retained": 1459320,
+      "sampledPeak": 9056936
     },
     "vecto-main": {
-      "retained": 1467048,
-      "sampledPeak": 9100072
+      "retained": 1467312,
+      "sampledPeak": 9114576
     },
     "hawk": {
-      "retained": 1440752,
-      "sampledPeak": 9441400
+      "retained": 1440232,
+      "sampledPeak": 9434280
     },
     "qwen-cli": {
-      "retained": 30685024,
-      "sampledPeak": 41535664
+      "retained": 30686680,
+      "sampledPeak": 38154488
     },
     "qwen-stock": {
-      "retained": 1458400,
-      "sampledPeak": 9072280
+      "retained": 1459200,
+      "sampledPeak": 9097736
     },
     "split-marked": {
-      "retained": 1614120,
-      "sampledPeak": 9790072
+      "retained": 1615224,
+      "sampledPeak": 9836896
     },
     "split": {
-      "retained": 649208,
-      "sampledPeak": 4767768
+      "retained": 648960,
+      "sampledPeak": 4767792
     }
   },
   "dispatch-log": {
     "full": {
       "retained": 881072,
-      "sampledPeak": 4125784
+      "sampledPeak": 4125032
     },
     "previous": {
-      "retained": 684904,
-      "sampledPeak": 1233368
+      "retained": 691008,
+      "sampledPeak": 1308120
     },
     "incremental": {
-      "retained": 719192,
-      "sampledPeak": 1232160
+      "retained": 694248,
+      "sampledPeak": 1261816
     },
     "vecto": {
-      "retained": 809616,
-      "sampledPeak": 1547520
+      "retained": 810416,
+      "sampledPeak": 1568104
     },
     "vecto-main": {
-      "retained": 818448,
-      "sampledPeak": 1528896
+      "retained": 819032,
+      "sampledPeak": 1677768
     },
     "hawk": {
-      "retained": 1031160,
-      "sampledPeak": 1933544
+      "retained": 1005808,
+      "sampledPeak": 1891544
     },
     "qwen-cli": {
-      "retained": 894624,
-      "sampledPeak": 1597040
+      "retained": 906224,
+      "sampledPeak": 1689016
     },
     "qwen-stock": {
-      "retained": 994128,
-      "sampledPeak": 1804616
+      "retained": 994096,
+      "sampledPeak": 1747096
     },
     "split-marked": {
-      "retained": 889272,
-      "sampledPeak": 2701336
+      "retained": 889304,
+      "sampledPeak": 2558296
     },
     "split": {
-      "retained": 685432,
-      "sampledPeak": 1611536
+      "retained": 685488,
+      "sampledPeak": 1611560
     }
   },
   "display-preview": {
     "full": {
-      "retained": 808752,
-      "sampledPeak": 2355112
+      "retained": 808984,
+      "sampledPeak": 2356736
     },
     "previous": {
-      "retained": 787672,
-      "sampledPeak": 1371808
+      "retained": 733168,
+      "sampledPeak": 1193568
     },
     "incremental": {
-      "retained": 733112,
-      "sampledPeak": 1614384
+      "retained": 736200,
+      "sampledPeak": 1415032
     },
     "vecto": {
-      "retained": 739416,
-      "sampledPeak": 1535672
+      "retained": 766272,
+      "sampledPeak": 1485584
     },
     "vecto-main": {
-      "retained": 776656,
-      "sampledPeak": 1643664
+      "retained": 776184,
+      "sampledPeak": 1685456
     },
     "hawk": {
-      "retained": 821672,
-      "sampledPeak": 2293960
+      "retained": 820032,
+      "sampledPeak": 2292184
     },
     "qwen-cli": {
-      "retained": 1013520,
+      "retained": 1013488,
       "sampledPeak": 1558536
     },
     "qwen-stock": {
-      "retained": 774000,
-      "sampledPeak": 1660176
+      "retained": 765376,
+      "sampledPeak": 1652064
     },
     "split-marked": {
-      "retained": 831560,
-      "sampledPeak": 2264680
+      "retained": 824848,
+      "sampledPeak": 2257192
     },
     "split": {
-      "retained": 703008,
-      "sampledPeak": 1881840
+      "retained": 697736,
+      "sampledPeak": 1860008
     }
   },
   "inspections": {
     "full": {
-      "retained": 1030952,
-      "sampledPeak": 5496440
+      "retained": 1022344,
+      "sampledPeak": 5599504
     },
     "previous": {
-      "retained": 1060592,
-      "sampledPeak": 5612416
+      "retained": 950840,
+      "sampledPeak": 3076536
     },
     "incremental": {
-      "retained": 977520,
-      "sampledPeak": 3553632
+      "retained": 949856,
+      "sampledPeak": 3075552
     },
     "vecto": {
-      "retained": 1038552,
-      "sampledPeak": 5508656
+      "retained": 1038640,
+      "sampledPeak": 5594456
     },
     "vecto-main": {
-      "retained": 1057272,
-      "sampledPeak": 5630856
+      "retained": 1057200,
+      "sampledPeak": 5641040
     },
     "hawk": {
-      "retained": 742488,
-      "sampledPeak": 5360384
+      "retained": 866352,
+      "sampledPeak": 5336528
     },
     "qwen-cli": {
-      "retained": 7574328,
-      "sampledPeak": 12991104
+      "retained": 7573336,
+      "sampledPeak": 12911520
     },
     "qwen-stock": {
-      "retained": 1022504,
-      "sampledPeak": 5523016
+      "retained": 1031144,
+      "sampledPeak": 5471472
     },
     "split-marked": {
-      "retained": 1047688,
-      "sampledPeak": 5645680
+      "retained": 1035888,
+      "sampledPeak": 5594184
     },
     "split": {
-      "retained": 767872,
-      "sampledPeak": 5226864
+      "retained": 750632,
+      "sampledPeak": 5441696
     }
   }
 }

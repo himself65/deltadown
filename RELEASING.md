@@ -20,3 +20,9 @@ If the package does not yet exist, a maintainer must bootstrap it using an autho
 Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) for `himself65/marked-incremental`, filename `release.yml`, GitHub environment `npm`. Grant staging only. Keep direct publishing and dist-tag changes disabled. Configure required reviewers and protected release tags on GitHub, then set the repository variable `NPM_STAGING_ENABLED=true`.
 
 The [manual workflow](.github/workflows/release.yml) verifies the selected version tag, reruns CI, checks the tarball and transfers only that artifact to a separate job with OIDC. It requests [npm staging](https://docs.npmjs.com/staged-publishing/). No stored npm token is needed. Review the version, SHA, dist-tag and contents in npm before approving with 2FA. Reject a bad stage. For a bad published build, ship a corrected version and deprecate the affected one.
+
+## Native consumers after 1.0
+
+Once a stable 1.0 release is available, validate the released archive in the target JavaScript engines before switching a streaming reader. Keep the reader's configured grammar as the reference. The standalone lexer targets stock Marked, and the hook delegates custom tokenizers to Marked. A successful render through that fallback does not demonstrate incremental parsing.
+
+Replay the same message boundaries through the existing reader and the candidate. Check complete token values including links, immutable snapshots, unchanged row identities, and final text, layout and selection. Measure p95 update latency and memory against the reader's current incremental path. Separate lexer time from conversion, bridge transfer and native layout. Leave the reader on its current implementation if grammar or end-to-end performance regresses.

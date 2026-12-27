@@ -222,3 +222,22 @@ test('uses the table rule and only lexes new formatted values in a continuing ta
   assert.equal(tokenAt(a, 0, 'table').rows[0], tokenAt(b, 0, 'table').rows[0]);
   assertSnapshot(a, head + line);
 });
+
+test('exiting a table on a blank line bypasses recognition and preserves completed rows', () => {
+  const stream = createIncrementalLexer();
+  const src = `${head + rows}| c | **last`;
+  const first = stream.write(src);
+  const previous = stream.stats;
+  const delta = '** |\n\nNext **paragraph**';
+  const second = stream.write(delta);
+  assertSnapshot(second, src + delta);
+  assertSnapshot(first, src);
+  const table = tokenAt(first, 0, 'table');
+  const closed = tokenAt(second, 0, 'table');
+  assert.equal(closed.header, table.header);
+  assert.equal(closed.rows[0], table.rows[0]);
+  assert.equal(closed.rows[1], table.rows[1]);
+  assert.notEqual(closed.rows[2], table.rows[2]);
+  assert.equal(stream.stats.tableUnits, previous.tableUnits);
+  assert.ok(stream.stats.lexUnits - previous.lexUnits < src.length + delta.length);
+});

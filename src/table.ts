@@ -1,4 +1,5 @@
 import { Lexer, type Links, type Token, type Tokens, type TokensList } from 'marked';
+import { plainSpans } from './inline.js';
 import { equal, isToken, withLinks } from './snapshot.js';
 import type { LexerStats } from './types.js';
 
@@ -35,9 +36,8 @@ export function classifyTable(token: Tokens.Table): OpenTable | undefined {
 type Inline = (source: string) => Token[];
 
 function cellTokens(text: string, inline: Inline, state: OpenTable): Token[] {
-  if (!text) return [];
-  if (!/[\\`*_[~<@:&]|www\./i.test(text))
-    return [{ type: 'text', raw: text, text, escaped: false }];
+  const plain = plainSpans(text);
+  if (plain) return plain;
   if (text.length > 256) return inline(text);
   state.formatted ??= new Map();
   const cache = state.formatted;
@@ -135,8 +135,12 @@ export function extendTable(
 ): { tokens: TokensList; next?: OpenTable } | undefined {
   const tail = state.pending + chunk;
   if (chunk.includes('<') || blankRow.test(tail)) return;
-  const continued = continueTable(state, chunk, tail, inline, links, stats);
-  if (continued) return continued;
+  // A blank line already rules out uninterrupted table growth. Skip
+  // the recognition probe and let Marked assign the terminating LF.
+  if (!tail.includes('\n\n')) {
+    const continued = continueTable(state, chunk, tail, inline, links, stats);
+    if (continued) return continued;
+  }
   const tokens = lex(state.header + tail);
   const changed = tokens[0];
   if (!isToken(changed, 'table')) return;

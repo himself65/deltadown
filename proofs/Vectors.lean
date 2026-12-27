@@ -41,6 +41,39 @@ private def listVector (chunks : List Text) : Json := Id.run do
       ("chunk", units chunk), ("raw", units raw), ("spacer", units (spacer.getD []))])
   return Json.mkObj [("list", Json.arr steps)]
 
+private def bmp (s : String) : Text := s.toList.map (fun c => c.val.toUInt16)
+
+-- A fixture lexer recognizes a fixed sequence of formatted spans and
+-- treats the rest as a single text token. The live suffix starts with
+-- space or comma, so it cannot itself match the fixed prefix.
+private def fixtureInline (spans : List Text) (src : Text) : List Text :=
+  let fixed := spans.flatten
+  if fixed.isPrefixOf src then
+    let tail := src.drop fixed.length
+    if tail.isEmpty then spans else spans ++ [tail]
+  else [src]
+
+private def paragraphVector (spans : List String) (tail : String)
+    (parts : List Text) (ending : Text) : IO Json := do
+  let fixed := (spans.map bmp).flatten
+  let lexInline := fixtureInline (spans.map bmp)
+  let mut before := #[]
+  let mut source : Text := []
+  for part in (fixed ++ bmp tail) :: parts.dropLast do
+    source := source ++ part
+    before := before.push (Json.mkObj [
+      ("chunk", units part), ("spans", toJson ((lexInline source).map units))])
+  let committed := (lexInline source).take (lexInline fixed).length
+  let pending := bmp tail ++ parts.dropLast.flatten
+  let chunk := parts.getLast?.getD [] ++ ending
+  let some (raw, tokens, rest) := Paragraph.close
+      (fun u => [9, 10, 11, 12, 13, 32].contains u) lexInline
+      committed source pending (Normalize.whole chunk)
+    | throw (IO.userError "Expected paragraph completion")
+  return Json.mkObj [("paragraph", Json.mkObj [
+    ("before", Json.arr before), ("chunk", units chunk),
+    ("raw", units raw), ("spans", toJson (tokens.map units)), ("rest", units rest)])]
+
 def main : IO Unit := do
   let inputs : List Text := [
     [65, 13, 10, 66, 67, 10, 68, 13],
@@ -51,3 +84,13 @@ def main : IO Unit := do
       IO.println (vector ([] :: chunks.flatMap (fun c => [c, []]))).compress
   for chunks in splits [32, 32, 66, 32, 0x4e00, 32, 32, 32] do
     IO.println (listVector ([] :: chunks.flatMap (fun c => [c, []]))).compress
+  let formats := [
+    (["Read ", "**one**"], " and "), (["Use ", "_one_", " and ", "`two`"], ", "),
+    (["See ", "[one](/a)"], " for "), (["留 ", "~~一~~"], " 及 ")]
+  let bodies : List (Text × Text) := [
+    (bmp "more", bmp "\n\nNext"),
+    ([0x4e00, 32, 0xd83d, 0xde03], bmp "\r\n\r\n# Next")]
+  for (spans, tail) in formats do
+    for (body, ending) in bodies do
+      for parts in splits body do
+        IO.println (← paragraphVector spans tail parts ending).compress

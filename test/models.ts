@@ -44,16 +44,82 @@ function checkList(steps: ListStep[]) {
   }
 }
 
+interface InlineStep {
+  chunk: number[];
+  spans: number[][];
+}
+
+interface ParagraphStep extends InlineStep {
+  before: InlineStep[];
+  raw: number[];
+  rest: number[];
+}
+
+function checkParagraph(step: ParagraphStep) {
+  const stream = createIncrementalLexer();
+  let src = '';
+  for (const prefix of step.before) {
+    const chunk = decode(prefix.chunk);
+    src += chunk;
+    const snapshot = stream.write(chunk);
+    assert.deepStrictEqual(snapshot, marked.lexer(src));
+    assert.deepStrictEqual(
+      tokenAt(snapshot, 0, 'paragraph').tokens.map((token) => token.raw),
+      prefix.spans.map(decode),
+    );
+  }
+  const previous = stream.end();
+  const open = tokenAt(previous, 0, 'paragraph');
+  const prior = stream.stats;
+  const chunk = decode(step.chunk);
+  const snapshot = stream.write(chunk);
+  assert.deepStrictEqual(snapshot, marked.lexer(src + chunk));
+  assert.deepStrictEqual(previous, marked.lexer(src));
+  const closed = tokenAt(snapshot, 0, 'paragraph');
+  const spans = step.spans.map(decode);
+  const rest = decode(step.rest);
+  assert.equal(closed.raw, decode(step.raw));
+  assert.deepStrictEqual(
+    closed.tokens.map((token) => token.raw),
+    spans,
+  );
+  assert.equal(tokenAt(snapshot, 1, 'space').raw, '\n\n');
+  assert.equal(
+    snapshot
+      .slice(2)
+      .map((token) => token.raw)
+      .join(''),
+    rest,
+  );
+
+  // Only the last span is live. Either lexer may skip literal input entirely.
+  for (const [index, span] of open.tokens.slice(0, -1).entries()) {
+    assert.equal(closed.tokens[index], span);
+  }
+  const live = spans.at(-1);
+  assert.ok(live);
+  assert.ok(stream.stats.inlineUnits - prior.inlineUnits <= live.length);
+  assert.ok(stream.stats.lexUnits - prior.lexUnits <= rest.length);
+}
+
 let prefixes = 0;
 let listStreams = 0;
 let listPrefixes = 0;
+let paragraphStreams = 0;
+let paragraphPrefixes = 0;
 const vectors = stdout.trim().split('\n');
 for (const line of vectors) {
-  const steps: Step[] | { list: ListStep[] } = JSON.parse(line);
+  const steps: Step[] | { list: ListStep[] } | { paragraph: ParagraphStep } = JSON.parse(line);
   if (!Array.isArray(steps)) {
-    checkList(steps.list);
-    listStreams++;
-    listPrefixes += steps.list.length;
+    if ('paragraph' in steps) {
+      checkParagraph(steps.paragraph);
+      paragraphStreams++;
+      paragraphPrefixes += steps.paragraph.before.length + 1;
+    } else {
+      checkList(steps.list);
+      listStreams++;
+      listPrefixes += steps.list.length;
+    }
     continue;
   }
   const table = createIncrementalLexer();
@@ -87,8 +153,12 @@ for (const line of vectors) {
   }
   assert.ok(changes > 0);
 }
+const tableStreams = vectors.length - listStreams - paragraphStreams;
 assert.equal(listStreams, 128);
-assert.equal(vectors.length - listStreams, 256);
+assert.equal(paragraphStreams, 64);
+assert.equal(tableStreams, 256);
 console.log(
-  `Lean / bundled JS / Marked agree on ${prefixes} prefixes of ${vectors.length - listStreams} table/fence streams and ${listPrefixes} prefixes of ${listStreams} list streams.`,
+  `Lean / bundled JS / Marked agree on ${prefixes} prefixes of ${tableStreams} table/fence streams, ` +
+    `${listPrefixes} prefixes of ${listStreams} list streams and ` +
+    `${paragraphPrefixes} prefixes of ${paragraphStreams} paragraph streams.`,
 );

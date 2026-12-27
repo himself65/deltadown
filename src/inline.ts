@@ -1,4 +1,5 @@
 import type { Token, Tokens } from 'marked';
+import type { OpenLiteral } from './literals.js';
 import { isToken } from './snapshot.js';
 
 export interface OpenInline {
@@ -115,8 +116,38 @@ export function extendInline(
 ): OpenInline | undefined {
   if (/[\r\n]/.test(chunk)) return;
   const pending = state.pending + chunk;
-  const tail = lexInline(pending);
+  const tail = plainSpans(pending) ?? lexInline(pending);
   const raw = state.token.raw + chunk;
   const tokens = state.token.tokens.slice(0, state.index).concat(tail);
   return advance({ ...state.token, raw, text: raw, tokens }, state.index, pending);
+}
+
+// A letter-led single line stays a paragraph before an exact blank
+// line. Indentation and another LF can change ownership of the gap.
+// Inline HTML can carry anchor state into the following block.
+export function closeParagraph(
+  state: OpenInline | Extract<OpenLiteral, { kind: 'plain' }>,
+  chunk: string,
+  lf: number,
+  lexInline: (source: string) => Token[],
+): Tokens.Paragraph | undefined {
+  if (chunk[lf + 1] !== '\n' || lf + 2 >= chunk.length || /\s/.test(chunk.charAt(lf + 2))) return;
+  const delta = chunk.slice(0, lf);
+  const raw = state.token.raw + delta;
+  if (raw.includes('<')) return;
+  if (!delta) return state.token;
+  const pending = state.kind === 'inline' ? state.pending + delta : raw;
+  // After a committed span pending begins with a delimiter and a space,
+  // or just a space. A literal run has no possible opener or GFM URL.
+  const suffix = plainSpans(pending) ?? lexInline(pending);
+  const tokens =
+    state.kind === 'inline' ? state.token.tokens.slice(0, state.index).concat(suffix) : suffix;
+  return { type: 'paragraph', raw, text: raw, tokens };
+}
+
+/** A single line without GFM inline openers, entities or URL markers. */
+export function plainSpans(text: string): Token[] | undefined {
+  if (!text) return [];
+  if (/[\\`*_[~<@:&]|www\./i.test(text)) return;
+  return [{ type: 'text', raw: text, text, escaped: false }];
 }

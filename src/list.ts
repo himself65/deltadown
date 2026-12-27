@@ -86,7 +86,7 @@ export function resumeList(
   src: string,
   lex: (text: string) => TokensList,
 ): TokensList | undefined {
-  if (list.loose || list.items.length < 2 || /[<[]/.test(src)) return;
+  if (list.loose || list.items.length < 2 || src.includes('[') || src.includes('<')) return;
   let offset = list.raw.trimEnd().length;
   for (let i = list.items.length - 1; i > 0; i--) {
     const item = list.items[i];
