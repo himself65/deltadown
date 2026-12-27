@@ -95,6 +95,48 @@ const ai = {
     fill(n, (i) => `### ✅ ${w(i)}\n\n- 🚀 ${s(i)}\n- ⚠️ ${s(i + 1)}\n\n`),
   'raw JSON without a fence': (n) => `{\n${fill(n, (i) => `  "key_${i}": "${w(i)}",\n`)}`,
   'sections split by ---': (n) => fill(n, (i) => `${s(i)}\n\n---\n\n`),
+  // Adjacent blocks without intervening blank lines.
+  'intro line, list right below': (n) => `${s(1)}\n${fill(n, (i) => `- **${w(i)}**: ${s(i)}\n`)}`,
+  'intro line, code block right below': (n) =>
+    `${s(1)}\n\`\`\`js\n${fill(n, (i) => `const v${i} = f(${i}); // ${w(i)}\n`)}`,
+  'intro line, table right below': (n) =>
+    `${s(1)}\n| a | b | c |\n|---|---|---|\n${fill(n, (i) => `| ${w(i)} | ${i} | ${w(i + 2)} |\n`)}`,
+  'steps and code blocks, no blank lines': (n) =>
+    fill(n, (i) => `${i + 1}. ${s(i)}\n\`\`\`bash\nrun ${words[i % 12]} --n ${i}\n\`\`\`\n`),
+  'code block, text right below': (n) =>
+    fill(n, (i) => `\`\`\`ts\nconst v${i} = f(${i});\n\`\`\`\n${s(i)}\n`),
+  'sections without blank lines': (n) =>
+    fill(n, (i) => `## ${w(i)}\n${s(i)}\n- ${s(i + 1)}\n- ${s(i + 2)}\n`),
+  'bold label, bullets, no blank lines': (n) =>
+    fill(n, (i) => `**${w(i)}:**\n- ${s(i)}\n- ${s(i + 1)}\n`),
+  'numbered steps, wrapped text': (n) =>
+    fill(n, (i) => `${i + 1}. **${w(i)}**\n   ${s(i)}\n   ${s(i + 1)}\n`),
+  'numbered steps, own paragraphs': (n) =>
+    fill(n, (i) => `${i + 1}. **${w(i)}**\n\n   ${s(i)} Use \`${words[i % 12]}()\`.\n\n`),
+  'one bullet, very long text': (n) =>
+    `- **${w(1)}**: ${fill(n, (i) => `${s(i)} Use \`${words[i % 12]}()\` here. `)}`,
+  'Chinese steps, nested bullets': (n) =>
+    fill(
+      n,
+      (i) =>
+        `${i + 1}. **第${i}步：准备环境**\n   - 先安装依赖，再运行\`脚本${i}\`。\n   - 确认输出正确，然后继续。\n`,
+    ),
+  'long paragraph with file_names and ~5': (n) =>
+    fill(
+      n,
+      (i) =>
+        `${s(i)} The file src/${words[i % 12]}_${words[(i + 1) % 12]}.ts takes ~${i} ms & more. `,
+    ),
+  'long paragraph with 2 * 3 and x < y': (n) =>
+    fill(n, (i) => `${s(i)} Here ${i} * 3 < ${i} * 4 holds. `),
+  'footnotes [^1] and their text': (n) =>
+    fill(n, (i) => `${s(i)}[^${i + 1}]\n\n[^${i + 1}]: ${s(i + 1)}\n\n`),
+  'a whole chat reply, repeated': (n) =>
+    fill(
+      n,
+      (i) =>
+        `## ${i + 1}. ${w(i)}\n\n${s(i)} Use \`${words[i % 12]}()\`:\n\n\`\`\`ts\nconst v${i} = f(${i});\n\`\`\`\n\n**Why it works:**\n\n1. **${w(i + 1)}** — ${s(i + 2)}\n2. **${w(i + 2)}** — ${s(i + 3)}\n   - ${s(i + 4)}\n\n| Option | Cost |\n|---|---|\n| ${w(i)} | ${i} |\n\n> **Note:** ${s(i + 5)}\n\n---\n\n`,
+    ),
 };
 const hostile = {
   '[': r('['),

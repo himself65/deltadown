@@ -19,6 +19,15 @@ function check(source: string): void {
   }
 }
 
+function units(source: string, size: number): number {
+  const stream = createIncrementalLexer();
+  let tokens = marked.lexer('');
+  for (let at = 0; at < source.length; at += size)
+    tokens = stream.write(source.slice(at, at + size));
+  assert.deepStrictEqual(tokens, marked.lexer(source));
+  return stream.stats.lexUnits + stream.stats.inlineUnits;
+}
+
 test('a block that ends its neighbour needs no blank line', () => {
   for (const source of [
     'a\n0. d\n-i', // only "1." can interrupt a paragraph
@@ -30,6 +39,43 @@ test('a block that ends its neighbour needs no blank line', () => {
     '[a]:\n- "t"\n',
     'a\n**b**\n- **c** d\n# e\n```\nf\n```\ng\n===\n',
     'a\n<div>\n- b\n\nc <a>\n- http://d.e\n',
+  ])
+    check(source);
+});
+
+test('text settles at word starts and next to full-width punctuation', () => {
+  for (const source of [
+    '）**”* b', // not the same as the start of the input
+    '。**，* b',
+    'a *~ b* c',
+    'a_b c_ d_',
+    '._a_.y@x.io',
+    'a-_a_+y@x.io',
+    'x.__xy__.name@example.com',
+    '中_文 x_',
+    'a  \n𠀀_b c_',
+    'a𠀀_b c_ d', // Marked reads one UTF-16 unit before an underscore
+    '[𠀀_b] c_ d 𝟙__e__ 𝐀_f_g',
+    'a &b c &#65; d', // a numeric reference escapes the earlier "&"
+    '&，;&#5;',
+    '[a] hy z\n', // the text keeps the shape of an unresolved reference
+    '说明**重点**，再看`码`😀和~~删~~。[链](u)吗',
+    'a@b.c d www.e.f g http://h.i，j',
+    '[1] A, *B*. <b>c</b> 2 * 3 < 4 \\d',
+  ])
+    check(source);
+});
+
+test('a line can stop inside its indentation, delimiter run or hard break', () => {
+  for (const source of [
+    'a b\n \nc',
+    'a b\n  *\nc*',
+    '**a**  \n b\nc',
+    '**a**  \n \nb',
+    'a  \n i\nj',
+    'a **b**\\\n  **c**: d\n``e``\n',
+    '{\n  "a": 1,\n  "b_c": [2]\n}\n',
+    '"a\nb\n\nc" d',
   ])
     check(source);
 });
@@ -55,4 +101,20 @@ test('a target followed by a plain word is never a definition', () => {
     '[a]\n\n> - [a]:\n>   b c\n',
   ])
     check(source);
+});
+
+test('common answer shapes read each unit a constant number of times', () => {
+  for (const part of [
+    'Here is **the** plan:\n- one *item* of text\n- another `item`\n\n',
+    '说明**重点**，再看`代码`和更多的中文内容，没有空格。',
+    '**Name:** some text here\n',
+    '  "key": "value with text",\n',
+    'Some words, then `code` and **bold** text (and more). ',
+    'Run this:\n```sh\nls -la\n```\nThen read the text below.\n',
+    '- A bullet with **bold:** text\n- Another one\n\n10. Step\n   - nested text\n',
+  ]) {
+    const short = units(part.repeat(Math.ceil(1024 / part.length)), 16) / 1024;
+    const long = units(part.repeat(Math.ceil(4096 / part.length)), 16) / 4096;
+    assert.ok(long < Math.max(6, short * 1.5), `${JSON.stringify(part)}: ${short} then ${long}`);
+  }
 });

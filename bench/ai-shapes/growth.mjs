@@ -1,4 +1,4 @@
-// node bench/ai-shapes/growth.mjs [path/to/dist/index.js] [ai|hostile] [--ci] [--json]
+// node bench/ai-shapes/growth.mjs [path/to/dist/index.js] [ai|hostile] [--json]
 // Count input to Marked, including recursive inline jobs. This is a
 // cumulative ratio per document, independent of wall time.
 import assert from 'node:assert/strict';
@@ -10,34 +10,24 @@ import { shapes } from './patterns.mjs';
 
 const {
   positionals,
-  values: { ci, json },
+  values: { json },
 } = parseArgs({
-  options: { json: { type: 'boolean', default: false }, ci: { type: 'boolean', default: false } },
+  options: { json: { type: 'boolean', default: false } },
   allowPositionals: true,
 });
 const group = ['ai', 'hostile'].includes(positionals.at(-1)) ? positionals.pop() : 'ai';
-if (positionals.length > 1 || (ci && group !== 'ai')) {
-  throw new Error('Expected [path/to/dist/index.js] [ai|hostile] with --ci available for ai only');
+if (positionals.length > 1) {
+  throw new Error('Expected [path/to/dist/index.js] [ai|hostile] [--json]');
 }
 const lib = positionals.length
   ? pathToFileURL(resolve(positionals[0]))
   : new URL('../../dist/index.js', import.meta.url);
 const { createIncrementalLexer } = await import(lib);
 
-// Only CI permits these existing growth cases. Keep improved cases green
-// and fail on any new case even if the total number of failures falls.
-const known = new Set([
-  'one paragraph, line breaks and bold',
-  'raw JSON without a fence',
-]);
-
 const cases = shapes.filter(([kind]) => kind === group);
 const names = new Set(cases.map(([, name]) => name));
-assert.equal(names.size, group === 'ai' ? 42 : 116);
+assert.equal(names.size, group === 'ai' ? 57 : 116);
 assert.equal(names.size, cases.length);
-if (ci) {
-  for (const name of known) assert.ok(names.has(name), name);
-}
 
 const step = 16;
 let counting = false;
@@ -91,29 +81,23 @@ try {
   Object.assign(Lexer.prototype, { lex, inlineTokens });
 }
 assert.ok(blocks > 0 && inlines > 0, 'Expected block and inline calls on the shared Marked lexer');
-if (group === 'ai') assert.equal(checked, 26_880);
+if (group === 'ai') assert.equal(checked, 36_480);
 
 const growing = rows.filter((row) => row.grows).sort((a, b) => b.long - a.long);
 if (json) {
   console.log(JSON.stringify({ group, node: process.version, step, checked, rows }, null, 2));
 } else {
+  const label = group === 'ai' ? 'AI' : 'hostile';
   console.log(
-    `${rows.length - growing.length} of ${rows.length} shapes stay steady. Times each character is read, at 2,048 and 8,192 characters:`,
+    `${rows.length - growing.length} of ${rows.length} ${label} patterns stayed within the growth threshold.`,
   );
+  if (checked) console.log(`Tokens, links and HTML matched Marked for ${checked} prefixes.`);
+  if (growing.length)
+    console.log('Growing patterns and their input ratios at 2,048 and 8,192 UTF-16 units');
   for (const { name, short, long } of growing) {
     console.log(
       `  ${name.replaceAll('\n', '\\n').padEnd(44)} ${short.toFixed(1).padStart(7)} ${long.toFixed(1).padStart(7)}`,
     );
   }
 }
-if (group === 'ai') {
-  const failures = growing.filter(({ name }) => !ci || !known.has(name));
-  if (failures.length) {
-    if (ci)
-      console.error(
-        'Growth outside the CI baseline',
-        failures.map(({ name }) => name),
-      );
-    process.exitCode = 1;
-  }
-}
+if (group === 'ai' && growing.length) process.exitCode = 1;

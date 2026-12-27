@@ -39,6 +39,10 @@ function readLink(text: string, start: number): Tokens.Link | Tokens.Image | und
 type Cursor = { offset: number; count: number };
 const cursors = new WeakMap<Tokens.Paragraph, Cursor>();
 
+export function hasLinkCursor(token: Tokens.Paragraph): boolean {
+  return cursors.has(token);
+}
+
 // Each new line starts with a link or image. An interrupting delimiter
 // line, other block syntax or inherited definitions require a block pass.
 // Keep the separator with an incomplete tail: its text can coalesce.

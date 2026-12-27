@@ -1,7 +1,8 @@
 import type { Token, Tokens } from 'marked';
+import { hasLinkCursor } from './link-run.js';
 import { literalTail, type OpenLiteral } from './literals.js';
 import { isToken } from './snapshot.js';
-import { plainSpans, simpleSpans, strongLabel } from './spans.js';
+import { plainSpans, simpleSpans } from './spans.js';
 
 export interface OpenInline {
   kind: 'inline';
@@ -9,22 +10,53 @@ export interface OpenInline {
   /** First unsettled token, paired with the source still needed for it. */
   index: number;
   pending: string;
+  /** Settled start of the text token at that index. Pending excludes it. */
+  head?: Tokens.Text;
   /** The final LF, if present, belongs to raw only. */
   lines?: boolean;
   /** Last three literal units for detecting a split bare URL. */
   proseTail?: string;
 }
 
-// Advance only over already-tokenized spans. A single line starting with
-// a letter or a closed strong label stays a paragraph. The caller excludes inherited definitions.
+// Advance only over already-tokenized spans. The caller excludes inherited definitions.
 const opener = /[\\`[*_~<]/;
 
-function prose(raw: string): boolean {
-  if (!opener.test(raw)) return true;
-  // Without definitions a simple bracketed word followed by a space is
-  // literal. An unmatched bracket or a possible destination stays live.
-  return raw.includes('[') && !opener.test(raw.replace(/\[[\p{L}\p{N} -]+\] /gu, ' '));
+// The first alternatives cannot open a span, whatever follows: an
+// underscore after a letter or number, a delimiter run before white space, a
+// backslash before a letter, number or space and "< ". Without definitions a
+// pair of brackets is literal unless a destination or another label follows it.
+// Marked reads a single UTF-16 unit before an underscore, so a letter that
+// takes two of them does not count.
+const live =
+  /(?<=[\p{L}\p{N}])(?<![\u{10000}-\u{10ffff}])_+|(?:\*+|_+|~+)(?=\s)|\\(?=[\p{L}\p{N} ])|<(?= )|\[(?:[^[\]\\\x60*_~<]|(?<=[\p{L}\p{N}])(?<![\u{10000}-\u{10ffff}])_)*\](?=[^([])|([\\\x60[*_~<])/gu;
+
+/** Position of the first character that could still open a span, or the length. */
+function firstOpener(raw: string): number {
+  if (!opener.test(raw)) return raw.length;
+  live.lastIndex = 0;
+  for (let hit = live.exec(raw); hit; hit = live.exec(raw)) if (hit[1]) return hit.index;
+  return raw.length;
 }
+
+// No URL, address or hard break crosses the start of a word. Marked also
+// looks at the character before a delimiter run: white space there is the same
+// as the start of its input, but full-width punctuation is not.
+const word = /^(?:[ \n]\S|[，。、：；！？（）《》“”][^\s\\\x60[*_~<])/;
+
+/** Last word start in this text without a possible opener before it, or 0. */
+function lastWord(raw: string, limit: number): number {
+  for (let at = Math.min(limit, raw.length - 1); at > 0; at--)
+    if (word.test(raw.slice(at - 1, at + 1))) return at;
+  return 0;
+}
+
+// No block starts with one of these, so the line is paragraph text at the
+// start of a block and after a line of a paragraph. A run of up to two
+// delimiters needs the character after it, and a number needs one that
+// rules out a list marker. A definition always passes the marker check first.
+const textLine =
+  '(?:[^\\s#*+\\-0-9:<=>_\x60|~]|\\*{1,2}[^\\s*]|_{1,2}[^\\s_]|\x60{1,2}[^\x60]|~{1,2}[^~]|[-+][\\p{L}\\p{N}]|\\d+(?:[^\\d.)]|[.)]\\S))';
+const startsText = new RegExp(`^ {0,3}${textLine}`, 'u');
 
 function selfContained(token: Token): boolean {
   if (isToken(token, 'em') || isToken(token, 'strong') || isToken(token, 'del')) {
@@ -39,9 +71,10 @@ function selfContained(token: Token): boolean {
         !opener.test(token.tokens[0].text))
     );
   }
-  if (isToken(token, 'codespan') || isToken(token, 'escape')) {
+  if (isToken(token, 'codespan') || isToken(token, 'escape') || isToken(token, 'br')) {
     // Marked masks a complete code span (including nested shorter ticks)
-    // and escaped punctuation before matching emphasis.
+    // and escaped punctuation before matching emphasis. A hard break
+    // includes the next line's indentation.
     return true;
   }
   if (isToken(token, 'html')) {
@@ -52,6 +85,14 @@ function selfContained(token: Token): boolean {
       !token.inLink &&
       !token.inRawBlock &&
       /^<\/?[a-zA-Z][a-zA-Z0-9-]*>$/.test(token.raw)
+    );
+  }
+  // A linked image is the usual form of a badge.
+  const image = isToken(token, 'link') && token.tokens.length === 1 ? token.tokens[0] : undefined;
+  if (isToken(token, 'link') && isToken(image, 'image') && token.text === image.raw) {
+    return (
+      selfContained(image) &&
+      selfContained({ ...token, text: '', raw: token.raw.replace(image.raw, () => '') })
     );
   }
   if (isToken(token, 'link') || isToken(token, 'image')) {
@@ -75,78 +116,135 @@ function selfContained(token: Token): boolean {
   return false;
 }
 
-// A CJK letter fixes the right flank of a complete span without
-// starting an ASCII email address or URL. Keep that letter live.
-// Exclude the Yijing symbols between the two ideograph ranges.
-const cjkStart = /^[\u3041-\u3096\u30a1-\u30fa\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7a3]/;
+// The next text can start with a space (optionally after punctuation) or
+// with any complete character that cannot extend the span before it. Two
+// halves of a surrogate pair can arrive in different writes. A line feed
+// needs the next line's first character, since a hard break looks ahead.
+const settles =
+  /^(?:[.,!?;:]? |\n?(?:[^\s\\\x60[*_~<\ud800-\udfff]|[\ud800-\udbff][\udc00-\udfff]))/;
 
-// Cut only after a non-text token, keeping the flanking character
-// in the suffix. Most spans require a space (possibly after punctuation).
-// A completed code or emphasis run also admits the letters above.
-function advance(token: Tokens.Paragraph, index: number, pending: string): OpenInline | undefined {
+// Only cut after a non-text token. This preserves delimiter flanking and
+// avoids merging with an earlier text token. A bare URL or an address ends
+// at white space only.
+function advance(
+  token: Tokens.Paragraph,
+  index: number,
+  pending: string,
+  head?: Tokens.Text,
+): OpenInline | undefined {
   const { tokens } = token;
   let offset = 0;
   let cut = 0;
-  for (let i = index; i + 1 < tokens.length; i++) {
+  let known = head?.raw.length ?? 0;
+  for (let i = index; i < tokens.length; i++) {
     const span = tokens[i];
     const next = tokens[i + 1];
-    if (!span || !next) break;
-    offset += span.raw.length;
-    if (span.type === 'text') {
-      if (!prose(span.raw)) break;
+    if (!span) break;
+    if (isToken(span, 'text')) {
+      const raw = known ? span.raw.slice(known) : span.raw;
+      const limit = firstOpener(raw);
+      const at = span.text === span.raw ? lastWord(raw, limit) : 0;
+      if (at) {
+        const text = span.raw.slice(0, known + at);
+        index = i;
+        head = { ...span, raw: text, text };
+        cut = offset + at;
+      }
+      if (limit < raw.length) break;
+      offset += raw.length;
+      known = 0;
       continue;
     }
-    if (!selfContained(span)) break;
-    if (
-      /^[.,!?;:]? /.test(next.raw) ||
-      ((span.type === 'strong' ||
-        span.type === 'em' ||
-        span.type === 'del' ||
-        span.type === 'codespan') &&
-        cjkStart.test(next.raw))
-    ) {
+    if (!next || !selfContained(span)) break;
+    // A later @domain can absorb an entire underscored emphasis
+    // span into the local part of an address, even across punctuation.
+    if (/[A-Za-z0-9._+@-]$/.test(span.raw) && /^[A-Za-z0-9._+@-]/.test(next.raw)) break;
+    offset += span.raw.length;
+    const bare = isToken(span, 'link') && span.autolink;
+    if (bare ? /^[.,!?;:]? /.test(next.raw) : settles.test(next.raw)) {
       index = i + 1;
+      head = undefined;
       cut = offset;
     } else if (span.type !== 'html') {
       break;
     }
   }
-  if (!index) return;
-  return { kind: 'inline', token, index, pending: pending.slice(cut) };
+  if (!index && !head) return;
+  return { kind: 'inline', token, index, pending: pending.slice(cut), head };
 }
 
-const unsafeLine = /[\r<\u2028\u2029]|\n(?!\p{L})/u;
+// Marked joins adjacent text, so a settled start and the text after it are one
+// token. A numeric reference also escapes every other '&' in its run of text.
+function resume(state: OpenInline, suffix: Token[]): Token[] | undefined {
+  const tokens = state.token.tokens.slice(0, state.index);
+  const { head } = state;
+  if (!head) return tokens.concat(suffix);
+  const first = suffix[0];
+  if (!isToken(first, 'text')) return tokens.concat(head, suffix);
+  if (first.text !== first.raw && head.raw.includes('&')) return;
+  tokens.push({ ...head, raw: head.raw + first.raw, text: head.text + first.text });
+  return tokens.concat(suffix.slice(1));
+}
+
+// A line can also stop after its spaces or after an incomplete delimiter
+// run. It is text for now, and the next write checks the entire line start.
+const partial = '(?:\\*{0,2}|_{0,2}|\\x60{0,2})$';
+const unsafeLine = new RegExp(`[\\r<\\u2028\\u2029]|\\n(?! *(?:${textLine}|${partial}))`, 'u');
+const partialLine = new RegExp(`^\\n *${partial}`);
+
+function lastLine(text: string): string {
+  const lf = text.lastIndexOf('\n');
+  return lf < 0 ? '' : text.slice(lf);
+}
+
+// A hard break needs text after it, and spaces alone are not text yet.
+function pendingBreak(text: string): boolean {
+  const line = lastLine(text);
+  return !!line && !line.trim() && /(?: {2}|\\)$/.test(text.slice(-line.length - 2, -line.length));
+}
+
+// Settle the spans of a multi-line paragraph as well. Its block type stays
+// open: a Setext underline or a table row always returns to Marked.
+function settleLines(state: OpenInline): OpenInline {
+  if (state.proseTail !== undefined) return state;
+  const next = advance(state.token, state.index, state.pending, state.head);
+  if (!next || next.pending.length === state.pending.length) return state;
+  const proseTail = literalTail('', next.pending.replaceAll('\n', ' '));
+  return { ...next, lines: true, proseTail };
+}
 
 export function classifyInline(token: Token): OpenInline | undefined {
   if (!isToken(token, 'paragraph')) return;
   const lines = token.raw.includes('\n');
-  if (token.raw[0] === '*' ? !strongLabel.test(token.raw) : !/^\p{L}/u.test(token.raw)) return;
+  if (!startsText.test(token.raw)) return;
+  // A run of links and images has its own path, which keeps their identity.
+  if (hasLinkCursor(token)) return;
   if (lines) {
     if (
       unsafeLine.test(token.text) ||
+      pendingBreak(token.text) ||
       (token.raw !== token.text && token.raw !== `${token.text}\n`)
     )
       return;
     const proseTail = literalTail('', token.text.replaceAll('\n', ' '));
-    return { kind: 'inline', lines: true, token, index: 0, pending: token.text, proseTail };
+    return settleLines({
+      kind: 'inline',
+      lines: true,
+      token,
+      index: 0,
+      pending: token.text,
+      proseTail,
+    });
   }
-  if (token.tokens.length < 2 || token.raw.includes('\r')) return;
+  if (token.raw.includes('\r')) return;
   return advance(token, 0, token.raw);
 }
 
 // List grammar has already selected a single text job. A completed
 // leading link or code span also establishes a stable item opener.
 export function classifyItemInline(text: string, tokens: Token[]): OpenInline | undefined {
-  if (tokens.length < 2 || /[\r\n\u2028\u2029]/.test(text)) return;
-  const first = tokens[0];
-  if (
-    !/^\p{L}/u.test(text) &&
-    !strongLabel.test(text) &&
-    !isToken(first, 'link') &&
-    !isToken(first, 'image') &&
-    !(isToken(first, 'codespan') && !text.startsWith('```'))
-  )
-    return;
+  if (/[\r\n\u2028\u2029]/.test(text)) return;
+  if (!startsText.test(text)) return;
   return advance({ type: 'paragraph', raw: text, text, tokens }, 0, text);
 }
 
@@ -159,8 +257,9 @@ export function extendInline(
   const pending = state.pending + chunk;
   const tail = simpleSpans(pending) ?? lexInline(pending);
   const raw = state.token.raw + chunk;
-  const tokens = state.token.tokens.slice(0, state.index).concat(tail);
-  return advance({ ...state.token, raw, text: raw, tokens }, state.index, pending);
+  const tokens = resume(state, tail);
+  if (!tokens) return;
+  return advance({ ...state.token, raw, text: raw, tokens }, state.index, pending, state.head);
 }
 
 // This suffix has only literal text and letter-led newlines. A hard
@@ -168,8 +267,11 @@ export function extendInline(
 // Never trim the old token in place. It belongs to a published snapshot.
 function appendProse(tokens: Token[], last: Tokens.Text, delta: string): Token[] {
   const result = tokens.slice(0, -1);
+  // A text token that starts at an unresolved reference has no 'escaped'.
+  let shape: Tokens.Text = last;
   const emit = (raw: string) => {
-    if (raw) result.push({ type: 'text', raw, text: raw, escaped: false });
+    if (raw) result.push({ ...shape, raw, text: raw });
+    shape = { type: 'text', raw: '', text: '', escaped: false };
   };
   let text = last.raw;
   let start = 0;
@@ -205,8 +307,13 @@ export function continueParagraph(
   if (close && (lf + 2 >= input.length || /\s/.test(input.charAt(lf + 2)))) return;
   const afterLF = !close && input.endsWith('\n');
   const delta = close ? input.slice(0, lf) : afterLF ? input.slice(0, -1) : input;
+  const line = lastLine(old.text);
+  const started = partialLine.test(line) ? line : '';
+  // A line of spaces ends the paragraph once its own line feed arrives.
   if (
-    unsafeLine.test(delta) ||
+    /\n *\n/.test(started + (close ? `${delta}\n` : input)) ||
+    unsafeLine.test(started + delta) ||
+    pendingBreak(old.text + delta) ||
     (state.kind === 'inline' && !state.lines && unsafeLine.test(old.text))
   )
     return;
@@ -222,7 +329,9 @@ export function continueParagraph(
   const prior = state.kind === 'inline' && state.lines ? state.proseTail : literalTail('', before);
   const proseTail =
     prior === undefined ? undefined : literalTail(prior, delta.replaceAll('\n', ' '));
-  if (delta && proseTail !== undefined && isToken(last, 'text')) {
+  const head = state.kind === 'inline' ? state.head : undefined;
+  // A hard break also owns the indentation of the next line.
+  if (delta && proseTail !== undefined && isToken(last, 'text') && !delta.includes('\n ')) {
     tokens = appendProse(tokens, last, delta);
   } else if (delta) {
     // Even a letter-led continuation can complete a code span, emphasis,
@@ -231,9 +340,11 @@ export function continueParagraph(
       ? !pending.includes('  \n') && plainSpans(pending)
       : simpleSpans(pending);
     const suffix = simple || lexInline(pending);
-    tokens = index ? old.tokens.slice(0, index).concat(suffix) : suffix;
+    const joined = state.kind === 'inline' ? resume(state, suffix) : suffix;
+    if (!joined) return;
+    tokens = joined;
   }
   const token = !delta && held === afterLF ? old : { ...old, raw, text, tokens };
   if (close) return { kind: 'closed', token, skip: lf + 2 - Number(held) };
-  return { kind: 'inline', lines: true, token, index, pending, proseTail };
+  return settleLines({ kind: 'inline', lines: true, token, index, pending, head, proseTail });
 }

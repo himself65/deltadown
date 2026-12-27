@@ -47,11 +47,13 @@ The benchmark setup downloads fixed upstream snapshots and license files into ig
 
 `npm run test:bound` checks the **per-write block input** budget described in the [README](README.md#worst-case-behavior-in-streaming-uis).
 
-`npm run test:growth` measures **cumulative work** on 42 [synthetic AI reply patterns](bench/ai-shapes/patterns.mjs). For each pattern it streams 2,048 and 8,192 UTF-16 units in chunks of 16. It checks the full token graph, link dictionary and HTML against stock Marked after every write, for 26,880 prefixes in all.
+`npm run test:growth` measures **cumulative work** on 57 [synthetic AI reply patterns](bench/ai-shapes/patterns.mjs). For each pattern it streams 2,048 and 8,192 UTF-16 units in chunks of 16. It checks the full token graph, link dictionary and HTML against stock Marked after every write, for 36,480 prefixes in all.
 
 The [runner](bench/ai-shapes/growth.mjs) sums the lengths passed to `Lexer.lex` and `Lexer.inlineTokens`, including recursive inline calls, during token streaming only. It divides by document length. This excludes local scans, copies, inline shortcuts, the HTML replay and the oracle. Zero means those two entry points received no input. The metric cannot predict elapsed time or prove asymptotic complexity.
 
-A pattern fails if its longer ratio reaches 6 and exceeds 1.5 times its shorter ratio. The default command rejects every such pattern. During optimization, `npm run test:growth -- --ci` permits only the two named cases still growing. Any parity failure or new growth fails CI. Use `node bench/ai-shapes/growth.mjs --json` after building to print the complete measurements. The optional `hostile` group contains 116 diagnostic patterns, some expensive enough to exhaust the stock parser. It runs separately without the AI parity checks or growth threshold.
+A pattern fails when its 8,192-unit ratio is at least 6 and strictly greater than 1.5 times its 2,048-unit ratio. CI runs the same command and requires all 57 patterns to pass every parity and growth check. After building, use `node bench/ai-shapes/growth.mjs --json` to print the measurements for every pattern.
+
+Run `node bench/ai-shapes/growth.mjs hostile` separately to report growth on 116 diagnostic patterns. This group skips prefix parity checks and reports threshold violations without failing the run. Some inputs can exhaust the stock parser.
 
 ## Verifying the saved token runs
 
