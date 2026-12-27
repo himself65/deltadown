@@ -3,24 +3,23 @@
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
     "includes": [
-      "src/**",
-      "fixtures/**",
-      "demo/src/**",
-      "test/**",
-      "e2e/**",
-      "scripts/**",
       "packages/*/src/**",
       "packages/*/test/**",
+      "packages/*/fixtures/**",
+      "packages/*/scripts/**",
       "packages/*/*.ts",
       "packages/*/*.json",
-      "!packages/*/package-lock.json",
+      "apps/demo/src/**",
+      "apps/demo/e2e/**",
+      "apps/demo/*.ts",
+      "apps/demo/*.json",
       "*.ts",
       "*.json",
       "!package-lock.json",
-      "!!demo/dist",
-      "!!dist",
+      "!!**/dist",
       "!!bench",
-      "!!results"
+      "!!packages/deltadown/bench",
+      "!!packages/deltadown/results"
     ]
   },
   "formatter": { "indentStyle": "space", "lineWidth": 100 },

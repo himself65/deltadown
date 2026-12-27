@@ -6,7 +6,7 @@ Use [Changesets](https://github.com/changesets/changesets) for reviewed versions
 
 1. Run `npm run changeset` for user-visible library changes. Describe the effect and any migration. Use a patch for a compatible fix or optimization, a minor for a compatible feature, a major for a breaking public contract. Document every Marked compatibility change.
 2. On a release branch run `npm run changeset -- status` then `npm run version:packages`. Review `CHANGELOG.md`, the version, the lockfile and the consumed changesets in a PR. Use [prerelease mode](https://github.com/changesets/changesets/blob/main/docs/prereleases.md) for candidates.
-3. Run `npm run check`, `npm run test:extended`, `npm run test:proofs` and `npm run test:package -- ./artifacts`. This last command packs the real archive, checks an exact file allowlist and tests ESM imports and TypeScript declarations outside the checkout. Use an empty output directory for a repeated version.
+3. Run `npm run check` and `npm run test:package -- ./artifacts` in the root, and `npm run test:extended` and `npm run test:proofs` in `packages/deltadown`. This last command packs the real archive, checks an exact file allowlist and tests ESM imports and TypeScript declarations outside the checkout. Use an empty output directory for a repeated version.
 4. Review the archive and the final commit. Only cut a `v<version>` tag after release approval. Push the reviewed tag, then select this exact tag for the manual workflow. Stable releases use `latest` and prereleases use `next`.
 
 ## First public release
@@ -23,7 +23,7 @@ The [manual workflow](.github/workflows/release.yml) verifies the selected versi
 
 ## The React package
 
-`packages/react` is not an npm workspace. Changesets and the release workflow do not see it: they version and publish `deltadown` only. Decide before its first release whether it becomes a workspace with a version of its own or is packed by hand after the core. Its peer dependency names one exact version of `deltadown`, so it needs a release for each release of the core until 1.0. The `@deltadown` scope on npm has not been reserved.
+Both packages are npm workspaces with versions of their own. `npm run version:packages` also raises `@deltadown/react` when `deltadown` gets a new version, because its peer dependency names one exact version. The release workflow publishes `deltadown` only: pack `packages/react` by hand after the core. The `@deltadown` scope on npm has not been reserved.
 
 ## Native consumers after 1.0
 

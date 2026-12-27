@@ -1,10 +1,10 @@
 node_modules/
-bench/baselines/.*/
+packages/deltadown/bench/baselines/.*/
 *.tgz
 dist/
 playwright-report/
 test-results/
 *.tsbuildinfo
 .DS_Store
-proofs/.lake/
-bench/.cache/
+packages/deltadown/proofs/.lake/
+packages/deltadown/bench/.cache/

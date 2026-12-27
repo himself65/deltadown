@@ -12,7 +12,7 @@ Each update handles what is new, not the whole text again.
 [![npm](https://img.shields.io/npm/v/deltadown)](https://www.npmjs.com/package/deltadown)
 [![MIT license](https://img.shields.io/npm/l/deltadown)](LICENSE)
 
-[Quick start](docs/content/docs/quick-start.mdx) · [Documentation](#documentation) · [Benchmarks](#benchmarks) · [简体中文](README.zh-CN.md)
+[Quick start](apps/website/content/docs/quick-start.mdx) · [Documentation](#documentation) · [Benchmarks](#benchmarks) · [简体中文](README.zh-CN.md)
 
 </div>
 
@@ -55,7 +55,7 @@ export function Answer({ text, streaming }: { text: string; streaming: boolean }
 }
 ```
 
-To use your own styles, take `Markdown` from `@deltadown/react`. It draws plain elements. [Code colors, diagrams and formulas](docs/content/docs/extras.mdx) load only if you add them.
+To use your own styles, take `Markdown` from `@deltadown/react`. It draws plain elements. [Code colors, diagrams and formulas](apps/website/content/docs/extras.mdx) load only if you add them.
 
 ### Tokens
 
@@ -86,7 +86,7 @@ parser.parse('Read **care');
 const html = parser.parse('Read **carefully**.');
 ```
 
-As with Marked itself, [sanitize the HTML](docs/content/docs/html.mdx) before you show it.
+As with Marked itself, [sanitize the HTML](apps/website/content/docs/html.mdx) before you show it.
 
 ## Benchmarks
 
@@ -102,22 +102,22 @@ The time for all updates of one answer, added up, from the text to the DOM. Lowe
 
 `StyledMarkdown` and Streamdown 2.8.4, both with buttons and line numbers. Steps of 24 characters, React 19.3.1, Chromium, Apple M5 Max. Factors are rounded down. Layout and paint are not included.
 
-The [benchmark page](docs/content/docs/benchmarks.mdx) explains the method and names the cases where other libraries are faster. The [scripts and results](bench/website) are in this repository.
+The [benchmark page](apps/website/content/docs/benchmarks.mdx) explains the method and names the cases where other libraries are faster. The [scripts and results](bench/website) are in this repository.
 
 ## Documentation
 
 | You want to | Read |
 | --- | --- |
-| Show a first answer | [Quick start](docs/content/docs/quick-start.mdx) |
-| Connect a model SDK to the page | [Streaming an answer](docs/content/docs/streaming.mdx) |
-| Use your own React components | [React](docs/content/docs/react.mdx) |
-| Change the finished look | [Styles and buttons](docs/content/docs/ui.mdx) |
-| Turn tags from your prompt into components | [Your own tags](docs/content/docs/tags.mdx) |
-| Fix bold text and links in Chinese, Japanese or Korean | [Chinese, Japanese and Korean](docs/content/docs/cjk.mdx) |
-| Replace Streamdown | [Coming from Streamdown](docs/content/docs/streamdown.mdx) |
-| Let a coding agent do the work | [For coding agents](docs/content/docs/agents.mdx) |
-| Look up a function or an option | [Lexer](docs/content/docs/reference/lexer.mdx) · [Options](docs/content/docs/reference/options.mdx) · [Tokens](docs/content/docs/reference/tokens.mdx) · [React](docs/content/docs/reference/react.mdx) |
-| Check the syntax, browsers and long or untrusted text | [Limits](docs/content/docs/limits.mdx) |
+| Show a first answer | [Quick start](apps/website/content/docs/quick-start.mdx) |
+| Connect a model SDK to the page | [Streaming an answer](apps/website/content/docs/streaming.mdx) |
+| Use your own React components | [React](apps/website/content/docs/react.mdx) |
+| Change the finished look | [Styles and buttons](apps/website/content/docs/ui.mdx) |
+| Turn tags from your prompt into components | [Your own tags](apps/website/content/docs/tags.mdx) |
+| Fix bold text and links in Chinese, Japanese or Korean | [Chinese, Japanese and Korean](apps/website/content/docs/cjk.mdx) |
+| Replace Streamdown | [Coming from Streamdown](apps/website/content/docs/streamdown.mdx) |
+| Let a coding agent do the work | [For coding agents](apps/website/content/docs/agents.mdx) |
+| Look up a function or an option | [Lexer](apps/website/content/docs/reference/lexer.mdx) · [Options](apps/website/content/docs/reference/options.mdx) · [Tokens](apps/website/content/docs/reference/tokens.mdx) · [React](apps/website/content/docs/reference/react.mdx) |
+| Check the syntax, browsers and long or untrusted text | [Limits](apps/website/content/docs/limits.mdx) |
 
 ## License
 

@@ -1,0 +1,110 @@
+---
+title: Quick start
+description: Install the packages, show a first answer, and check the result on your own text.
+---
+
+## Install [#install]
+
+<Released>
+
+```npm
+npm install --save-exact marked@18.1.2 deltadown @deltadown/react
+```
+
+Leave out `@deltadown/react` if you draw the tokens yourself.
+
+</Released>
+<Unreleased>
+
+The packages are not on npm yet, and the repository is private for now. With access to it and Node.js 22.18 or newer, build both archives:
+
+```sh
+git clone https://github.com/himself65/deltadown.git
+cd deltadown
+npm ci
+npm run build
+mkdir artifacts
+npm pack --pack-destination artifacts ./packages/deltadown ./packages/react
+```
+
+Then install them in your project, with the path to your copy of the repository:
+
+```sh
+npm install --save-exact marked@18.1.2 \
+  ../deltadown/artifacts/deltadown-0.0.0.tgz \
+  ../deltadown/artifacts/deltadown-react-0.0.0.tgz
+```
+
+Leave out the second archive if you draw the tokens yourself.
+
+</Unreleased>
+
+Marked has to be exactly 18.1.2. If your project already uses another version, look at its changes before you switch.
+
+## Show an answer in React [#react]
+
+Give `Markdown` the complete text so far with every update.
+
+```tsx twoslash
+import { Markdown } from '@deltadown/react';
+
+export function Answer({ text, streaming }: { text: string; streaming: boolean }) {
+  return <Markdown parseIncompleteMarkdown={streaming}>{text}</Markdown>;
+}
+```
+
+- `text` is the whole answer so far, not the new piece.
+- `streaming` is true while text is arriving, and `**bold` already shows as bold. Set it to false with the last update.
+- The output is plain elements without styles. Put it into an element that styles your text.
+
+## Or use the tokens yourself [#tokens]
+
+Use one stream for each message, and write only the new text. `write` returns the tokens of the whole text so far, which replace the ones before.
+
+```ts twoslash
+import type { TokensList } from 'marked';
+declare function draw(tokens: TokensList): void;
+// ---cut---
+import { createIncrementalLexer } from 'deltadown';
+
+export async function show(answer: AsyncIterable<string>) {
+  const stream = createIncrementalLexer();
+  for await (const chunk of answer) draw(stream.write(chunk));
+}
+```
+
+[Your own renderer](./renderer.mdx) shows how to draw them.
+
+## Check it with your own text [#check]
+
+Run some of your real answers through this before you switch. It compares every step with Marked.
+
+```ts twoslash
+import { deepStrictEqual } from 'node:assert';
+import { createIncrementalLexer } from 'deltadown';
+import { marked } from 'marked';
+
+function check(text: string, size = 5) {
+  const stream = createIncrementalLexer();
+  for (let end = size; end < text.length + size; end += size) {
+    const tokens = stream.write(text.slice(end - size, end));
+    deepStrictEqual(tokens, marked.lexer(text.slice(0, end)));
+  }
+}
+
+check('| Step | Cost |\n| --- | ---: |\n| **DNS** | 2 ms |\n\nThat is [all][1].\n\n[1]: https://example.com');
+console.log('same after every write');
+```
+
+```txt title="Output"
+same after every write
+```
+
+If you use [options](./reference/options.mdx), compare with a `Marked` that has the [same options](./reference/extension.mdx).
+
+## Next [#next]
+
+- [React](./react.mdx): your own components, highlighted code, safety
+- [Streaming an answer](./streaming.mdx): from the SDK to the page
+- [Your own tags](./tags.mdx): `<stock>` and others, drawn by your components
+- [For coding agents](./agents.mdx): a prompt and rules, if an agent does the work

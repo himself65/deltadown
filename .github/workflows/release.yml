@@ -37,7 +37,7 @@ jobs:
       - id: version
         run: |
           node --input-type=module <<'JS'
-          import pkg from './package.json' with { type: 'json' };
+          import pkg from './packages/deltadown/package.json' with { type: 'json' };
           import { appendFileSync } from 'node:fs';
           if (pkg.private || pkg.version === '0.0.0' || pkg.name !== 'deltadown'
             || process.env.GITHUB_REF_NAME !== 'v' + pkg.version) {
