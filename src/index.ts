@@ -322,6 +322,15 @@ export function createIncrementalLexer(): IncrementalLexer {
     const cut = splitAt(local, tail);
     if (recovering) {
       if (!canResume(local, cut, tail)) {
+        // A single write can finish a table and start the first definition.
+        // Keep recovery active, but save the newly established structural
+        // cut. Its prefix has no definition, and the fresh [ prevents a
+        // label from crossing it. The next write must still rebind or replay.
+        if (cut.index && !links && tail[cut.offset] === '[' && tail.indexOf(']:') >= cut.offset) {
+          count += cut.index;
+          tail = tail.slice(cut.offset);
+          return snapshot;
+        }
         // The opening line and a ]: may arrive in the same chunk.
         // Only a whole-document pass can establish this new boundary.
         const last = local[cut.index];
