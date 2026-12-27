@@ -12,7 +12,7 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 | [Continuation.scan_append、scan_clear、line_starts、write_correct、plain_stable、inline_correct、close_correct、close_inline_correct](Incremental/Continuation.lean) | 在字母开头的续行保留末尾 LF，证明续写、精确空行和行内后缀拼接 | 假设初始段落与行内切点稳定。字母与空白谓词参数化，分隔线和 HTML 交回块解析器 |
 | [HtmlGap.pending_correct、scan_append、scan_correct、trim_safe、window_correct、write_correct、every_prefix](Incremental/HtmlGap.lean) | 证明跨写入的空行扫描、末尾 LF 状态及首次空行之前每个前缀的 raw 与 text | 假设已确定为第 6 类 HTML，起始标签未消耗 LF。名称由 Marked 的 GFM 规则判定 |
 | [MarkerPrefix.absent_safe、closed_safe、normalized_offset、split_offset、detect_new](Incremental/MarkerPrefix.lean) | 在归一化 UTF-16 坐标上排除没有起点或已被前缀中右括号关闭的标签，证明拆开的标记仍可检测 | 稳定 token 的 raw 与活跃尾部拼成全文，之前未解决的定义标题仍需恢复，容器保留方括号与转义 |
-| [Adopt.partition、no_pending、fresh_label](Incremental/Adopt.lean) | 首次定义与前一块在同一次写入到达时，保留前缀分区和恢复状态。新起点阻止旧标签跨越边界 | 切点已由块解析器确认，较早的未决定义必须包含标记。下次写入仍需重新绑定或全量回退 |
+| [Adopt.partition、no_pending、fresh_label、no_markers、inherited_exact、first_wins](Incremental/Adopt.lean) | 新定义与前一块在同一次写入到达时，保留前缀分区与已有字典。没有新标记的区域不能引入绑定，重复定义保留首次绑定 | 切点已由块解析器确认，新增定义及未决标题必须有标记。下次写入仍需重新绑定或全量回退 |
 | [ProseBreak.raw_correct、replace_last、write_correct](Incremental/ProseBreak.lean) | 证明纯文字后缀复原、仅重算最后的文字 token 和末尾 LF 投影，已完成的硬换行可复用 | 续行以字母开头，只允许普通文字和 ASCII 空格，URL、转义和新标记仍用保留的后缀重新解析 |
 | [DefinitionRun.partition、no_title、first_wins、suffix_links](Incremental/DefinitionRun.lean) | 下一行出现新标签时，保留连续定义的原文与第一条绑定，证明重新组合的字典与完整后缀一致 | 假设 Marked 给出的定义、归一化标签和目标有效，受保护的定义只能因新的标题改变，切分保持后缀解析不变 |
 | [Anchor.traversal_correct、final_reset、unchanged、rebind_safe、neutral_prefix、resume_correct、preserves_cut](Incremental/Anchor.lean) | 计算可见行内任务的最终链接状态。链接和图片的标签退出时恢复外部状态。存在锚点和引用的块在字典改变时回退 | 任务顺序与标签状态可信。遇到可能隐藏旧任务的引用块保守处理。块输入稳定，不含 `[` 的行内投影不依赖引用字典 |
@@ -108,7 +108,7 @@ The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.le
 
 [MarkerPrefix vectors](MarkerPrefixVectors.lean) and the [consumer](../test/marker-prefix-model.ts) check 880 writes with 210 split markers, 10 split CRLFs and 10 split surrogate pairs. Compared with the local label guard, 40 markers lacked a preceding opener and 60 followed an already closed label.
 
-[Adopt vectors](AdoptVectors.lean) and the [consumer](../test/adopt-model.ts) check that a newly finished table or paragraph can be retained when the first definition starts in the same write. A pending title, a crossing label or inherited links can prevent this optimization.
+[Adopt vectors](AdoptVectors.lean) and the [consumer](../test/adopt-model.ts) check 186 prefixes, including 8 cuts with inherited definitions. A table or paragraph can be retained when a new definition starts in the same write. An inherited binding survives a later duplicate. A pending title or a crossing label can prevent this optimization.
 
 [ProseBreak vectors](ProseBreakVectors.lean) and the [consumer](../test/prose-break-model.ts) exercise 816 prefixes of 72 streams. The 960 retained hard-break checks use reference equality. Another 29 prefixes check invalidation and late syntax. The model assumes the runtime literal alphabet and the continuation guard.
 

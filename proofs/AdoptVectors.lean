@@ -9,14 +9,14 @@ private def raws (s : String) := if s.isEmpty then [] else [s, "\n\n"]
 
 -- Each prior/extra block is followed by a space token. The consumer
 -- checks those raw spans against Marked before using the predicted cut.
-private def emit (body : String) (prior := "") (inherited := false)
+private def emit (body : String) (prior := "")
     (rest := "[ref]: /one") (more := ["2", " \"Title\"", "x", "\n\n[ref]: /back"])
     (independent := true) : IO Unit := do
   let stable := raws prior
   let extra := raws body
   let offset := (bmp (String.join extra)).length
   let src := bmp (String.join extra ++ rest)
-  let adopt := accept extra.length inherited src offset
+  let adopt := accept extra.length src offset
   let saved := stable.length + (if adopt then extra.length else 0)
   let live := if adopt then src.drop offset else src
   IO.println (Json.mkObj [
@@ -30,7 +30,13 @@ def main : IO Unit := do
     emit body
     emit body (rest := "[ref]:") (more := [" /one", "\n  \"Title\"", " more"])
   emit table (prior := "Earlier [ref]")
-  emit table (prior := "[base]: /old") (inherited := true)
+  emit table (prior := "[base]: /old")
+  -- A collision in the suffix cannot shadow a settled destination or title.
+  emit table (prior := "[REF]: /old \"Winner\"")
+  let mixed := "| [base] | [ref] |\n|-|-|\n| [ref] | [base] |\n| plain | [base] |"
+  emit mixed (prior := "[BASE]: /old \"Winner\"")
+  emit mixed (prior := "[base]: /old") (rest := "[BASE]: /shadow")
+    (more := ["2", " \"Title\"", "x", "\n\n[ref]: /new"])
   emit ""
   emit "Literal [tag]: here"
   -- The final quote swallows the proposed cut.

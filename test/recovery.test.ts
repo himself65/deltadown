@@ -266,3 +266,23 @@ test('a table and the first definition can share the write that establishes the 
   replay(['[x]: /u "start\n\n[y]: /v', ' end"', '\n\n[x] and [y]']);
   replay(['[open\n\ntext]: /u\n\n[x]:', ' /next', '\n\n[x]']);
 });
+
+test('a previously bound label survives a new table and a colliding definition', () => {
+  const stream = createIncrementalLexer();
+  let input = '[x]: /old "Original"\n\n|';
+  stream.write(input);
+  const next = ' [x] | [y] |\n|-|-|\n| [x] | cell |\n\n[X]: /later';
+  input += next;
+  const table = tokenAt(stream.write(next), 2, 'table');
+  const before = stream.stats;
+  const more = '2\n[y]: /new';
+  const current = stream.write(more);
+  assert.deepStrictEqual(current, marked.lexer(input + more));
+  assert.equal(stream.stats.lexUnits - before.lexUnits, '[X]: /later'.length + more.length);
+  assert.equal(current.links.x?.title, 'Original');
+  assert.equal(current.links.y?.href, '/new');
+  const updated = tokenAt(current, 2, 'table');
+  assert.equal(updated.rows[0], table.rows[0]);
+  assert.equal(updated.header[0], table.header[0]);
+  assert.notEqual(updated.header[1], table.header[1]);
+});
