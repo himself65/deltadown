@@ -1,0 +1,135 @@
+---
+title: Code colors, diagrams, formulas
+description: Shiki, Mermaid, KaTeX, footnotes, HTML and remark plugins, each loaded only if you add it.
+---
+
+Each of these works with [`Markdown`](./react.mdx) and with [`StyledMarkdown`](./ui.mdx).
+
+| For | Install | Import from |
+| --- | --- | --- |
+| [Colors in code](#code) | `shiki` | `@deltadown/react/code` |
+| [Diagrams](#diagrams) | `mermaid` | `@deltadown/react/mermaid` |
+| [Formulas](#formulas) | `katex` | `@deltadown/react/math` |
+| [Footnotes](#footnotes) | | An option |
+| [HTML in the text](#html) | | `@deltadown/react/html` |
+| [Remark and rehype plugins](#plugins) | `unified remark-parse remark-gfm remark-rehype hast-util-to-jsx-runtime` | `@deltadown/react/plugins` |
+
+## Colors in code [#code]
+
+```tsx twoslash
+import { createHighlight } from '@deltadown/react/code';
+import { StyledMarkdown } from '@deltadown/react/ui';
+import { bundledLanguages } from 'shiki/langs';
+import dark from 'shiki/themes/github-dark.mjs';
+import light from 'shiki/themes/github-light.mjs';
+
+const highlight = createHighlight({ themes: { light, dark }, languages: bundledLanguages });
+
+export const Answer = ({ text }: { text: string }) => (
+  <StyledMarkdown highlight={highlight}>{text}</StyledMarkdown>
+);
+```
+
+- A finished line is colored once. A block of 200 lines takes <ColorTime library="deltadown-code" /> in all its updates together, and <ColorTime library="streamdown-code" /> with `@streamdown/code`.
+- A language is loaded when a block needs it. Until then, and for unknown languages, the code has no colors.
+- For a smaller build, list the languages: `{ ts: () => import('shiki/langs/typescript.mjs') }`.
+- The dark theme is used inside of an element with the class `dark` or with `data-theme="dark"`. With the plain `Markdown`, add the CSS for it:
+
+```css
+.dark .line span {
+  color: var(--shiki-dark) !important;
+}
+```
+
+## Diagrams [#diagrams]
+
+A block of code with the language `mermaid` becomes a diagram once it is complete:
+
+```tsx twoslash
+import { Diagram } from '@deltadown/react/mermaid';
+import { StyledMarkdown } from '@deltadown/react/ui';
+
+const languages = { mermaid: Diagram };
+
+export const Answer = ({ text }: { text: string }) => (
+  <StyledMarkdown languages={languages}>{text}</StyledMarkdown>
+);
+```
+
+- Mermaid itself is loaded with the first diagram.
+- The diagram is shown as a picture. Whatever the model writes into it, no script runs, and nothing is loaded from other servers. Links in it cannot be clicked.
+- `createDiagram({ theme: 'neutral' })` takes the settings of Mermaid. Without a theme, it depends on whether the text is light or dark when the diagram is drawn.
+- `languages` takes any language. A component gets `code`, `language`, `meta` and `done`.
+
+## Formulas [#formulas]
+
+```tsx twoslash
+import { Formula } from '@deltadown/react/math';
+import { StyledMarkdown } from '@deltadown/react/ui';
+import 'katex/dist/katex.min.css';
+
+const options = { math: true };
+const components = { math: Formula };
+
+export const Answer = ({ text }: { text: string }) => (
+  <StyledMarkdown options={options} components={components}>
+    {text}
+  </StyledMarkdown>
+);
+```
+
+| Written | Drawn |
+| --- | --- |
+| `\(x^2\)`, or `$$x^2$$` in a sentence | In the line |
+| `\[x^2\]`, or `$$x^2$$` on lines of its own | As a block |
+| `$x^2$` | Stays text, because `$5 and $10` is more common. `math: { singleDollar: true }` turns it on |
+
+While a formula is being written, its last complete form stays. A formula with an error shows its source.
+
+`createFormula(settings)` takes the settings of KaTeX. For another library, write a component that gets `text`, `display` and `done`.
+
+## Footnotes [#footnotes]
+
+```tsx
+<Markdown options={{ footnotes: true }}>{text}</Markdown>
+```
+
+`[^1]` links to its note, and the notes are listed at the end. They are numbered in the order in which the text mentions them. A mark without a note is text once the answer is complete.
+
+## HTML in the text [#html]
+
+```tsx twoslash
+import { Markdown } from '@deltadown/react';
+import { html } from '@deltadown/react/html';
+
+export const Answer = ({ text }: { text: string }) => <Markdown html={html}>{text}</Markdown>;
+```
+
+Draws elements for text, lists, tables and `<details>`, with the attributes that belong to them. Everything else is left out:
+
+- `<script>`, `<style>`, `<iframe>`, `<svg>`, `<select>` and the like, together with their content
+- All other tags, such as `<form>` and `<button>`. Their text stays
+- `class`, `id`, `style` and everything that starts with `on`
+- Addresses other than `http`, `https`, `mailto`, `tel` and those of your own site
+
+The text is never given to the browser as HTML. Each allowed tag becomes a React element, and `components` replaces it like any other.
+
+## Remark and rehype plugins [#plugins]
+
+```tsx twoslash
+import { Markdown } from '@deltadown/react';
+import { createPlugins } from '@deltadown/react/plugins';
+import remarkBreaks from 'remark-breaks';
+
+const block = createPlugins({
+  remarkPlugins: [remarkBreaks],
+  test: (source) => source.startsWith('> '),
+});
+
+export const Answer = ({ text }: { text: string }) => <Markdown block={block}>{text}</Markdown>;
+```
+
+- `test` decides which blocks go through the plugins. Here it is the quotes. Such a block is read again as a whole with every update, so keep the selection small.
+- A plugin sees one block at a time. It cannot build a table of contents, or find a link that is defined in another block.
+- Only plugins that work without waiting can be used.
+- `components` of `createPlugins` replaces elements in these blocks.

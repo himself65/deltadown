@@ -1,12 +1,12 @@
 {
   "react": {
     "deltadown": {
-      "minified": 122520,
-      "gzip": 40073
+      "minified": 123025,
+      "gzip": 40211
     },
     "deltadown-styled": {
-      "minified": 136397,
-      "gzip": 45196
+      "minified": 136919,
+      "gzip": 45393
     },
     "streamdown": {
       "minified": 613784,

@@ -1,6 +1,6 @@
 ---
 title: 选项
-description: 四个语法开关。都不设时，就是 Marked 的语法。
+description: 六个语法开关。都不设时，就是 Marked 的语法。
 ---
 
 `createIncrementalLexer`、`createMarkdownExtension` 和 `Markdown` 的 `options`，接收的是同一种对象：
@@ -13,6 +13,8 @@ const options: MarkdownOptions = {
   singleTilde: false,
   cjkEmphasis: true,
   cjkUrlBoundary: true,
+  math: true,
+  footnotes: true,
 };
 ```
 
@@ -22,8 +24,10 @@ const options: MarkdownOptions = {
 | `singleTilde` | `true` | 设成 `false` 后，只有 `~~两个波浪线~~` 是删除线，`5~8` 保持原样 |
 | `cjkEmphasis` | `false` | 中日韩标点旁边的 `**粗体**` 也能识别 |
 | `cjkUrlBoundary` | `false` | 裸网址遇到 `，` 这样的全角标点就结束 |
+| `math` | `false` | 识别[公式](../extras.mdx#formulas)：`$$…$$`、`\(…\)`、`\[…\]`。设成 `{ singleDollar: true }` 时还有 `$…$` |
+| `footnotes` | `false` | 识别[脚注](../extras.mdx#footnotes)：`[^1]` 和 `[^1]: 一条注释。` |
 
-后三个的例子见[中日韩文字](../cjk.mdx)。
+`singleTilde` 和它后面两个的例子见[中日韩文字](../cjk.mdx)。
 
 选项是语法的一部分。要比对结果，或者在两个地方读同一段文字，两边的选项必须一样。
 

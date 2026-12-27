@@ -15,6 +15,8 @@ const tokens = stream.write(newText); // 其他情况
 | 你想做的事 | 用什么 | 看哪页 |
 | --- | --- | --- |
 | 在 React 里显示回答 | `@deltadown/react` 的 `<Markdown>` | [快速上手](./quick-start.mdx) |
+| 要现成的样式和按钮 | `@deltadown/react/ui` 的 `<StyledMarkdown>` | [样式和按钮](./ui.mdx) |
+| 代码高亮、图表、公式 | 每样引入一次 | [高亮、图表、公式](./extras.mdx) |
 | 让编程 agent 来接入 | 一段提示词，和写进项目的规则 | [给 agent 用](./agents.mdx) |
 | 替换 Streamdown | 每个 prop 的对应写法 | [从 Streamdown 迁移](./streamdown.mdx) |
 | 用别的框架画，或者不用框架 | `createIncrementalLexer` | [自己写渲染器](./renderer.mdx) |
@@ -32,5 +34,4 @@ const tokens = stream.write(newText); // 其他情况
 ## 什么时候用别的 [#not]
 
 - **文字已经是完整的。** 直接用 Marked。
-- **想要现成的样子**，带代码高亮、图表、公式和复制按钮。用 [Streamdown](https://streamdown.ai)。
-- **要用 remark 插件，或者别的语法。** 这里是 Marked 18.1.2 的 GitHub 风格语法，另外可以加[标签](./tags.mdx)和[中日韩文字的规则](./cjk.mdx)。
+- **要用读全文的插件，或者别的语法。** 这里是 Marked 18.1.2 的 GitHub 风格语法，另外有[几个选项](./reference/options.mdx)。

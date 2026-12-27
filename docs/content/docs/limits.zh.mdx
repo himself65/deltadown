@@ -5,18 +5,15 @@ description: 不支持的语法、很长或不可信的文字，还有浏览器�
 
 ## 不支持的语法 [#syntax]
 
-语法就是 Marked 18.1.2 默认设置下的语法，另外可以加[标签](./tags.mdx)和[三个选项](./cjk.mdx)。
+语法就是 Marked 18.1.2 默认设置下的语法，另外可以加[标签](./tags.mdx)和[选项](./reference/options.mdx)。
 
 | 写法 | 结果 |
 | --- | --- |
-| `$x^2$` | 还是文字 |
-| `\(x^2\)`、`\[x^2\]` | 是文字，反斜杠会丢 |
-| `[^1]` 和 `[^1]: 一条注释。` | 都还是文字 |
+| 公式和脚注 | 是文字，[打开选项](./extras.mdx#formulas)后才识别 |
 | `> [!NOTE]` | 一段以 `[!NOTE]` 开头的引用 |
-| HTML | 原样放在 token 里。[`Markdown`](./react.mdx#safety) 把它显示成文字 |
+| HTML | 原样放在 token 里。[`Markdown`](./react.mdx#safety) 把它显示成文字，也可以[画出来](./extras.mdx#html) |
 | Marked 的扩展 | stream 里不能用，[生成 HTML 时再加](./html.mdx#html-of-your-own) |
-
-需要公式的话，让模型把公式写进[标签](./tags.mdx)，再用组件画出来。
+| remark 和 rehype 插件 | 在 React 里，[可以用在单独的块上](./extras.mdx#plugins) |
 
 ## 很长或不可信的文字 [#long-text]
 

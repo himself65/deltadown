@@ -10,6 +10,15 @@ import { Markdown } from '@deltadown/react';
 
 Give it the complete text so far with every update. It finds the new part itself, reads it with [deltadown](../../README.md) and keeps every element whose text did not change. The output is plain elements: no wrapper, no classes of its own, no styles.
 
+With styles, buttons, line numbers and a check before a link opens:
+
+```tsx
+import { StyledMarkdown } from '@deltadown/react/ui';
+import '@deltadown/react/styles.css';
+
+<StyledMarkdown streaming={streaming}>{answer}</StyledMarkdown>
+```
+
 There is no npm release yet. Build both archives in this repository and install them with Marked 18.1.2.
 
 ```sh
@@ -27,9 +36,25 @@ npm ci && npm pack                              # @deltadown/react
 | `components` | Your components or element names in place of the plain elements, by element name |
 | `tags` | Components for your own tags, by tag name |
 | `options` | The grammar, as for `createIncrementalLexer` |
+| `highlight`, `languages`, `html`, `block` | See the next section |
 | `parseIncompleteMarkdown` | Shows `**bold` as bold before the closing marks arrive. `true` by default |
 
 All of them can be written in place. New objects with the same entries do not draw anything again.
+
+## Extras
+
+Each has an import of its own, so an application only loads what it uses. The packages in the second column are optional peer dependencies.
+
+| Import | Needs | Use |
+| --- | --- | --- |
+| `@deltadown/react/ui` | | `StyledMarkdown`, with `styles.css` |
+| `@deltadown/react/code` | `shiki` | `highlight={createHighlight({ themes, languages })}` |
+| `@deltadown/react/mermaid` | `mermaid` | `languages={{ mermaid: Diagram }}` |
+| `@deltadown/react/math` | `katex` | `components={{ math: Formula }}` with `options={{ math: true }}` |
+| `@deltadown/react/html` | | `html={html}` draws the HTML in the text, without anything that can run |
+| `@deltadown/react/plugins` | `unified`, `remark-parse`, `remark-gfm`, `remark-rehype`, `hast-util-to-jsx-runtime` | `block={createPlugins({ remarkPlugins, rehypePlugins, test })}` |
+
+Footnotes need only `options={{ footnotes: true }}`.
 
 ## Tags
 
@@ -55,8 +80,7 @@ While `parseIncompleteMarkdown` is on, marks that can still become something els
 
 - Links with a protocol other than `http`, `https`, `mailto` and `tel` are shown as text.
 - Pictures are shown as their text until you pass an `img` component. The address of a picture can carry what the model knows to any server.
-- HTML in the text is shown as text, except for `<br>`.
-- There is no syntax highlighting. Pass a `code` or `pre` component. The language is in `className`, as in `language-ts`.
+- HTML in the text is shown as text, except for `<br>`, until you pass `html`.
 
 ## Development
 

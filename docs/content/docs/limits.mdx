@@ -5,18 +5,15 @@ description: Syntax that is not supported, long and untrusted text, browsers and
 
 ## Syntax that is not supported [#syntax]
 
-The grammar is that of Marked 18.1.2 with its default settings, plus [tags](./tags.mdx) and [three options](./cjk.mdx).
+The grammar is that of Marked 18.1.2 with its default settings, plus [tags](./tags.mdx) and [options](./reference/options.mdx).
 
 | Written | Result |
 | --- | --- |
-| `$x^2$` | Stays text |
-| `\(x^2\)`, `\[x^2\]` | Text, and the backslashes are gone |
-| `[^1]` and `[^1]: A note.` | Both stay text |
+| Formulas and footnotes | Text, until you [turn them on](./extras.mdx#formulas) |
 | `> [!NOTE]` | A quote that begins with `[!NOTE]` |
-| HTML | In the tokens as it was written. [`Markdown`](./react.mdx#safety) shows it as text |
+| HTML | In the tokens as it was written. [`Markdown`](./react.mdx#safety) shows it as text, or [draws it](./extras.mdx#html) |
 | Extensions for Marked | Not in a stream. [Add them when you make HTML](./html.mdx#html-of-your-own) |
-
-For formulas, ask the model to write them into a [tag](./tags.mdx), and draw the tag with a component.
+| Remark and rehype plugins | [For single blocks](./extras.mdx#plugins), in React |
 
 ## Long and untrusted text [#long-text]
 

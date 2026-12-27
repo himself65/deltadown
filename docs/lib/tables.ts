@@ -19,7 +19,7 @@ export interface Results {
   rows: { name: string; note?: string; cells: string[]; best: boolean[] }[];
 }
 
-const libraries: Library[] = ['deltadown', 'streamdown', 'streamdown-plain', 'react-markdown', 'markdown-to-jsx'];
+const libraries: Library[] = ['deltadown-styled', 'streamdown', 'deltadown', 'streamdown-plain', 'react-markdown', 'markdown-to-jsx'];
 const texts: TextName[] = ['answer', 'paragraph', 'code', 'list', 'table'];
 /** The clock of the browser moves in steps of 5 µs. */
 const clock = 0.005;

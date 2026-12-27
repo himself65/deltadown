@@ -1,6 +1,6 @@
 ---
 title: Options
-description: Four switches for the grammar. Without them it is the grammar of Marked.
+description: Six switches for the grammar. Without them it is the grammar of Marked.
 ---
 
 `createIncrementalLexer`, `createMarkdownExtension` and the prop `options` of `Markdown` take the same object:
@@ -13,6 +13,8 @@ const options: MarkdownOptions = {
   singleTilde: false,
   cjkEmphasis: true,
   cjkUrlBoundary: true,
+  math: true,
+  footnotes: true,
 };
 ```
 
@@ -22,8 +24,10 @@ const options: MarkdownOptions = {
 | `singleTilde` | `true` | With `false`, only `~~two tildes~~` strike text out, and `5~8` keeps its tilde |
 | `cjkEmphasis` | `false` | Recognizes `**bold**` next to Chinese, Japanese and Korean punctuation |
 | `cjkUrlBoundary` | `false` | Ends a bare address at full-width punctuation such as `，` |
+| `math` | `false` | Reads [formulas](../extras.mdx#formulas): `$$…$$`, `\(…\)` and `\[…\]`. With `{ singleDollar: true }` also `$…$` |
+| `footnotes` | `false` | Reads [footnotes](../extras.mdx#footnotes): `[^1]` and `[^1]: A note.` |
 
-[Chinese, Japanese and Korean](../cjk.mdx) shows the last three with examples.
+[Chinese, Japanese and Korean](../cjk.mdx) shows `singleTilde` and the two after it with examples.
 
 Options are part of the grammar. If you compare results, or read the same text in two places, use the same options in both.
 

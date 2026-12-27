@@ -1,6 +1,6 @@
 ---
 title: React
-description: Show an answer, replace elements with your own components, highlight code, and keep it safe.
+description: Show an answer, replace elements with your own components, and keep it safe.
 ---
 
 ```tsx twoslash
@@ -16,7 +16,7 @@ export function Answer({ text, streaming }: { text: string; streaming: boolean }
 ```
 
 - Pass the complete text so far with every update.
-- There is no wrapper and no style. Put it into an element that styles text.
+- There is no wrapper and no style. Put it into an element that styles text, or use [`StyledMarkdown`](./ui.mdx).
 - `streaming` is false in the last update.
 
 ## Your own components [#components]
@@ -47,38 +47,10 @@ export const Answer = ({ text }: { text: string }) => <Markdown components={comp
 - The object itself can be written in place.
 - [All names and their props](./reference/react.mdx#components).
 
-## Highlight code [#highlight-code]
+## Ready-made parts [#ready-made]
 
-Code arrives as `<pre><code className="language-ts">`. Highlighting it with every update is slow. This component shows plain text while the code is being written, and colors it once nothing has changed for 200 ms:
-
-```tsx twoslash
-import { type Components } from '@deltadown/react';
-import { type ComponentProps, isValidElement, useEffect, useState } from 'react';
-import { codeToHtml } from 'shiki';
-
-function Pre({ children, ...props }: ComponentProps<'pre'>) {
-  const code = isValidElement<ComponentProps<'code'>>(children) ? children.props : {};
-  const text = String(code.children ?? '').trimEnd();
-  const lang = code.className?.replace('language-', '') ?? 'text';
-  const [colored, setColored] = useState({ text: '', html: '' });
-
-  useEffect(() => {
-    const timer = setTimeout(async () => {
-      const html = await codeToHtml(text, { lang, theme: 'github-light' }).catch(() => '');
-      setColored({ text, html });
-    }, 200);
-    return () => clearTimeout(timer);
-  }, [text, lang]);
-
-  if (colored.html && colored.text === text)
-    return <div dangerouslySetInnerHTML={{ __html: colored.html }} />;
-  return <pre {...props}>{children}</pre>;
-}
-
-export const components: Components = { pre: Pre };
-```
-
-Code without a language has no class. For a language that Shiki does not know, the plain text stays.
+- [Styles, buttons, a check before links open](./ui.mdx)
+- [Code colors, diagrams, formulas, footnotes, HTML, remark plugins](./extras.mdx)
 
 ## While text is arriving [#streaming]
 
@@ -111,9 +83,9 @@ The text comes from a model, and part of what the model has read can come from a
 
 - Links to anything other than `http`, `https`, `mailto`, `tel` or the page itself are shown as text.
 - Pictures are shown as their alternative text. The address of a picture can carry data to any server without a click. To show pictures, pass an `img` component that checks the address.
-- HTML is shown as text, except for `<br>`.
+- HTML is shown as text, except for `<br>`. [`html`](./extras.mdx#html) draws what is harmless.
 
-A component of yours that sets HTML, such as the one for code above, has to escape the text. Shiki does.
+A component of yours that sets HTML has to escape the text.
 
 ## On the server [#server]
 

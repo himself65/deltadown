@@ -39,7 +39,7 @@ export function GrowthPanels({
             <svg viewBox="0 0 20 4" aria-hidden className="h-1 w-5">
               <line x1="0" x2="20" y1="2" y2="2" className={`growth-${id}`} />
             </svg>
-            <span className={cn(id === 'deltadown' ? 'font-medium' : 'text-fd-muted-foreground')}>{name}</span>
+            <span className={cn(id === 'deltadown-styled' ? 'font-medium' : 'text-fd-muted-foreground')}>{name}</span>
             <span className="min-w-14 tabular-nums">{panel && `${digits(value(panel.lines[i]!, at.x))} ms`}</span>
           </li>
         ))}
@@ -82,7 +82,7 @@ export function GrowthPanels({
               </span>
               {p === panels.length - 1 &&
                 libraries.map(({ id, name }, i) =>
-                  id === 'deltadown' ? null : (
+                  id === 'deltadown-styled' ? null : (
                     <span key={id} aria-hidden className="growth-name" style={{ top: `${y(lines[i]!.at(-1)!)}%` }}>{name}</span>
                   ),
                 )}

@@ -20,7 +20,8 @@
 :where(.deltadown) > :first-child {
   margin-top: 0;
 }
-:where(.deltadown) > :last-child {
+/* An open dialog is the last element, and changes nothing behind it. */
+:where(.deltadown) > :is(:last-child, :has(+ dialog)):not(dialog) {
   margin-bottom: 0;
 }
 :where(.deltadown) :is(p, ul, ol, blockquote, details, dl) {
@@ -262,7 +263,10 @@
 }
 :where(.deltadown) [data-md="canvas"] {
   padding: 16px;
-  text-align: center;
+}
+:where(.deltadown) [data-md="canvas"] > img {
+  display: block;
+  margin: 0 auto;
 }
 :where(.deltadown) [data-md="problem"] {
   margin: 0;

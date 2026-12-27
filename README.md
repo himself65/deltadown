@@ -50,7 +50,7 @@ const tokens = stream.write('fully**.');
 // Equivalent to marked.lexer('Read **carefully**.'), including tokens.links
 ```
 
-**Drawing with React?** [`@deltadown/react`](packages/react/README.md) takes the complete text so far and draws only what changed.
+**Drawing with React?** [`@deltadown/react`](packages/react/README.md) takes the complete text so far and draws only what changed. It also has a component with styles and buttons, and optional code colors, diagrams, formulas and HTML.
 
 ```tsx
 import { Markdown } from '@deltadown/react';

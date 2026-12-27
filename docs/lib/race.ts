@@ -1,6 +1,6 @@
 import type { Library, TextName } from './results';
 
-export const racers: Library[] = ['deltadown', 'streamdown', 'react-markdown', 'markdown-to-jsx'];
+export const racers: Library[] = ['deltadown-styled', 'streamdown', 'react-markdown', 'markdown-to-jsx'];
 
 export interface Race {
   id: TextName;

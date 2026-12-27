@@ -1,0 +1,106 @@
+---
+title: 样式和按钮
+description: 一个现成的组件：有样式，有复制和下载按钮，打开链接前先确认，新来的字会淡入。
+---
+
+`StyledMarkdown` 接收的文字和选项与 [`Markdown`](./react.mdx) 一样，画出来是这样：
+
+<StyledDemo locale="zh" />
+
+```tsx twoslash
+import { StyledMarkdown } from '@deltadown/react/ui';
+import '@deltadown/react/styles.css';
+
+export const Answer = ({ text, streaming }: { text: string; streaming: boolean }) => (
+  <StyledMarkdown streaming={streaming} animated caret>
+    {text}
+  </StyledMarkdown>
+);
+```
+
+- 每次更新都传到目前为止的全文，最后一次传 `streaming={false}`。
+- 样式是普通 CSS，不需要 Tailwind。
+- 代码高亮、图表和公式[要用才加](./extras.mdx)，不加就不会加载。上面的演示三样都加了。
+
+## Props [#props]
+
+[`Markdown`](./reference/react.mdx) 的 props 都能用，只有 `parseIncompleteMarkdown` 例外，它跟着 `streaming` 走。另外还有：
+
+| Prop | 默认值 | |
+| --- | --- | --- |
+| `streaming` | `false` | 后面还有文字要来时为 true |
+| `animated` | `false` | `streaming` 时新来的字淡入。也可以传 `{ effect: 'fade' \| 'blur' \| 'slide', duration: 150, stagger: 20 }`，时间单位是毫秒 |
+| `caret` | `false` | `streaming` 时在末尾显示光标 |
+| `controls` | `true` | 按钮。`false` 全部去掉，也可以只留一部分：`{ table: { fullscreen: false }, code: true, diagram: false, image: false }` |
+| `lineNumbers` | `true` | 代码的行号。写 ` ```ts startLine=10 ` 就从 10 开始 |
+| `codeMaxHeight` | `400` | 代码块超过这个高度就滚动 |
+| `tableMaxHeight` | 无 | 表格超过这个高度就滚动 |
+| `confirmLinks` | `true` | 打开其他网站的链接之前先确认 |
+| `images` | `false` | 显示图片 |
+| `labels` | 英文 | 按钮和对话框里的文字 |
+| `icons` | | 换成你的图标组件，比如 `{ copy: MyCopyIcon }` |
+| `filename` | `'download'` | 下载的文件名，不含扩展名 |
+| `dir` | 无 | `ltr`、`rtl`，或者用 `auto` 逐段判断 |
+| `className`、`style` | 无 | 加在最外层元素上 |
+
+## 按钮 [#buttons]
+
+| 位置 | 按钮 |
+| --- | --- |
+| 表格 | 复制、下载 CSV、全屏。复制后贴进电子表格或文档里是表格，贴进纯文本里是 Markdown |
+| 代码 | 复制、下载 |
+| 图表 | 复制源码、下载 SVG 或 PNG、全屏缩放 |
+| 图片 | 下载 |
+
+## 链接和图片 [#links]
+
+模型读过的东西可能来自任何人，它写出的链接也一样。所以打开其他网站之前，会先把完整地址显示出来。传一个函数的话，只有它返回 `false` 的地址才会问：
+
+```tsx twoslash
+import { StyledMarkdown } from '@deltadown/react/ui';
+
+const known = (url: string) => new URL(url).hostname.endsWith('.example.com');
+
+export const Answer = ({ text }: { text: string }) => (
+  <StyledMarkdown confirmLinks={known} images={known}>
+    {text}
+  </StyledMarkdown>
+);
+```
+
+图片默认不显示，因为图片地址不用点击就能把数据带到任意服务器。`images` 传 `true`，或者传一个函数，逐个地址决定。
+
+## 改成自己的样子 [#look]
+
+线条和底色是用文字颜色调出来的，所以浅色、深色页面都合适。其余的用这些变量改：
+
+```css
+.deltadown {
+  --md-line: #ddd; /* 边框 */
+  --md-fill: #f7f7f7; /* 代码的底色 */
+  --md-quiet: #666; /* 行号、图标、引用 */
+  --md-radius: 6px;
+  --md-mono: 'Geist Mono', monospace;
+  --md-surface: #fff; /* 对话框的底色 */
+}
+```
+
+每条规则的优先级都很低，你的 CSS 写在后面就能盖过它。
+
+这里也能用 `components` 替换单个元素。完全不要这套样子的话，用 [`Markdown`](./react.mdx)。
+
+## 换成中文 [#labels]
+
+```tsx twoslash
+import { type Labels, StyledMarkdown } from '@deltadown/react/ui';
+
+const labels: Partial<Labels> = {
+  copy: '复制',
+  copied: '已复制',
+  download: '下载',
+};
+
+export const Answer = ({ text }: { text: string }) => <StyledMarkdown labels={labels}>{text}</StyledMarkdown>;
+```
+
+没写的保持英文。全部名字见类型 `Labels`。

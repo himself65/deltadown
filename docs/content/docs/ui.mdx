@@ -1,0 +1,106 @@
+---
+title: Styles and buttons
+description: A component with a finished look, copy and download buttons, a check before a link opens, and words that fade in.
+---
+
+`StyledMarkdown` takes the same text and options as [`Markdown`](./react.mdx), and draws this:
+
+<StyledDemo locale="en" />
+
+```tsx twoslash
+import { StyledMarkdown } from '@deltadown/react/ui';
+import '@deltadown/react/styles.css';
+
+export const Answer = ({ text, streaming }: { text: string; streaming: boolean }) => (
+  <StyledMarkdown streaming={streaming} animated caret>
+    {text}
+  </StyledMarkdown>
+);
+```
+
+- Pass the complete text so far with every update, and `streaming={false}` with the last one.
+- The styles are plain CSS. Tailwind is not needed.
+- Colors in code, diagrams and formulas load only [if you add them](./extras.mdx). The demo above has all three.
+
+## Props [#props]
+
+All props of [`Markdown`](./reference/react.mdx) except `parseIncompleteMarkdown`, which follows `streaming`, and these:
+
+| Prop | Default | |
+| --- | --- | --- |
+| `streaming` | `false` | True while more text arrives |
+| `animated` | `false` | New words fade in while `streaming`. Or `{ effect: 'fade' \| 'blur' \| 'slide', duration: 150, stagger: 20 }`, in milliseconds |
+| `caret` | `false` | A mark at the end while `streaming` |
+| `controls` | `true` | The buttons. `false` for none, or for some: `{ table: { fullscreen: false }, code: true, diagram: false, image: false }` |
+| `lineNumbers` | `true` | Numbers before the lines of code. ` ```ts startLine=10 ` starts at 10 |
+| `codeMaxHeight` | `400` | Higher blocks of code scroll |
+| `tableMaxHeight` | none | Higher tables scroll |
+| `confirmLinks` | `true` | Asks before a link to another site opens |
+| `images` | `false` | Shows pictures |
+| `labels` | English | The words on buttons and in dialogs |
+| `icons` | | Components in place of the icons, such as `{ copy: MyCopyIcon }` |
+| `filename` | `'download'` | The name of downloaded files, without the ending |
+| `dir` | none | `ltr`, `rtl`, or `auto` to find out for each paragraph |
+| `className`, `style` | none | For the element around everything |
+
+## Buttons [#buttons]
+
+| On | Buttons |
+| --- | --- |
+| Tables | Copy, download as CSV, full screen. A copied table is a table in a spreadsheet or a document, and Markdown in plain text |
+| Code | Copy, download |
+| Diagrams | Copy the source, download as SVG or PNG, full screen with zoom |
+| Pictures | Download |
+
+## Links and pictures [#links]
+
+What the model has read can come from anyone, and so can a link in its answer. A link to another site shows its full address first. With a function, only the addresses for which it returns `false` are asked about:
+
+```tsx twoslash
+import { StyledMarkdown } from '@deltadown/react/ui';
+
+const known = (url: string) => new URL(url).hostname.endsWith('.example.com');
+
+export const Answer = ({ text }: { text: string }) => (
+  <StyledMarkdown confirmLinks={known} images={known}>
+    {text}
+  </StyledMarkdown>
+);
+```
+
+Pictures are off until you allow them, because the address of a picture can carry data to any server without a click. `images` takes `true`, or a function that decides for each address.
+
+## Your own look [#look]
+
+The lines and backgrounds are mixed from the color of the text, so they fit light and dark pages. These variables change the rest:
+
+```css
+.deltadown {
+  --md-line: #ddd; /* borders */
+  --md-fill: #f7f7f7; /* behind code */
+  --md-quiet: #666; /* numbers, icons, quotes */
+  --md-radius: 6px;
+  --md-mono: 'Geist Mono', monospace;
+  --md-surface: #fff; /* behind dialogs */
+}
+```
+
+The rules are weak on purpose: yours win if they come later.
+
+`components` replaces single elements here, too. If you want none of the look, use [`Markdown`](./react.mdx).
+
+## Other languages [#labels]
+
+```tsx twoslash
+import { type Labels, StyledMarkdown } from '@deltadown/react/ui';
+
+const labels: Partial<Labels> = {
+  copy: 'Kopieren',
+  copied: 'Kopiert',
+  download: 'Herunterladen',
+};
+
+export const Answer = ({ text }: { text: string }) => <StyledMarkdown labels={labels}>{text}</StyledMarkdown>;
+```
+
+What is missing stays English. The type `Labels` lists all of them.

@@ -11,9 +11,9 @@ full: true
 
 <Growth locale="en" />
 
-Streamdown keeps the blocks that are finished. A table or a list is one block until its end, and every update does all of it again. `@deltadown/react` handles the new text only, so it is as fast at the end as at the beginning.
+Streamdown keeps the blocks that are finished. A table or a list is one block until its end, and every update does all of it again. deltadown handles the new text only, so it is as fast at the end as at the beginning.
 
-A screen at 120 Hz shows a frame every 8.3 ms. Near the end of the 100-row table, one update takes <Ms text="table" library="streamdown" /> in Streamdown, more than a frame, and <Ms text="table" library="deltadown" /> here.
+A screen at 120 Hz shows a frame every 8.3 ms. Near the end of the 100-row table, one update takes <Ms text="table" library="streamdown" /> in Streamdown, more than a frame, and <Ms text="table" library="deltadown-styled" /> here.
 
 <Tabs items={['95th percentile', 'Median', 'Slowest', 'All updates']}>
 <Tab value="95th percentile"><ReactTable locale="en" value="p95" /></Tab>
@@ -22,7 +22,9 @@ A screen at 120 Hz shows a frame every 8.3 ms. Near the end of the 100-row table
 <Tab value="All updates"><ReactTable locale="en" value="total" /></Tab>
 </Tabs>
 
-Streamdown also does more with each update. It draws a frame with buttons around tables and code, and numbers the lines. The column `streamdown/core` is without buttons, line numbers and HTML, which is closer to what the others draw.
+The first two columns draw the same: frames with buttons around tables and code, line numbers, HTML. The others draw plain elements, and Streamdown does so as `streamdown/core` with its buttons and line numbers turned off.
+
+With colors, all updates of the 200-line block together take <ColorTime library="deltadown-code" /> with [`createHighlight`](./extras.mdx#code), and <ColorTime library="streamdown-code" /> with `@streamdown/code`. Both use Shiki 4.8.2. This includes the work that Streamdown does after an update.
 
 ## Fast in every engine [#engines]
 
@@ -40,7 +42,7 @@ The results are not the same kind of thing: tokens, syntax trees, positions in t
 
 ## Size [#size]
 
-What each library adds to a page that already has React. Highlighting, diagrams and formulas come on top for Streamdown, as plugins.
+What each library adds to a page that already has React. Highlighting, diagrams and formulas come on top, for Streamdown and here.
 
 <SizeTable locale="en" />
 
@@ -65,11 +67,12 @@ The time to draw the complete text once:
 
 - Every library gets the same text, in the same steps of 24 characters.
 - Each one runs in a page of its own and is warm before the first measurement. They take turns, and every update counts with the median of five rounds.
-- The time is from the call to React until the elements are in the page. Styles, layout, paint, memory, highlighting and phones were not measured.
+- The time is from the call to React until the elements are in the page. Styles, layout, paint, memory and phones were not measured.
+- Colors in code have a script of their own, `colors.mjs`: seven rounds, all work of the page from the first update until everything is colored.
 - React in its production version, Chromium without a window, one computer, on December 27, 2026. The clock of the browser moves in steps of 0.005 ms, so the smallest numbers are rough.
 - `markstream-react` is missing, because it spreads its work over later frames and this measurement would not see it.
 
-Versions: Streamdown 2.8.4, react-markdown 10.1.0 with remark-gfm 4.0.1, markdown-to-jsx 9.12.1, Marked 18.1.2, markdown-it 15.2.2, mdast-util-from-markdown 2.1.0 (remark), satteri 0.12.0, stream-markdown-parser 1.2.40, @incremark/core 1.0.2, @lezer/markdown 1.8.3, streaming-markdown 0.2.15.
+Versions: Streamdown 2.8.4 with @streamdown/code 2.0.2, react-markdown 10.1.0 with remark-gfm 4.0.1, markdown-to-jsx 9.12.1, Marked 18.1.2, markdown-it 15.2.2, mdast-util-from-markdown 2.1.0 (remark), satteri 0.12.0, stream-markdown-parser 1.2.40, @incremark/core 1.0.2, @lezer/markdown 1.8.3, streaming-markdown 0.2.15.
 
 The scripts, the texts and the results are in the repository, in [`bench/website`](https://github.com/himself65/deltadown/tree/main/bench/website). Each script takes about a minute:
 
@@ -78,7 +81,7 @@ npm ci && npm run build:lib
 cd packages/react && npm ci && npm run build
 cd ../../bench/website && npm ci
 npx playwright install chromium
-node build.mjs && node react.mjs
+node build.mjs && node react.mjs && node colors.mjs
 ```
 
 If a library is used wrongly here, please open an issue.

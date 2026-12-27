@@ -9,6 +9,7 @@ npm install                    # here, then:
 npx playwright install chromium
 node build.mjs                 # one page per library, and the sizes
 node react.mjs                 # one update of a message, from the text to the DOM
+node colors.mjs                # the same for code with colors
 node stays.mjs                 # how often text on screen is taken back
 node parsers.mjs               # one write, without drawing
 node engines.mjs               # the library alone, in each JavaScript engine on this machine
@@ -20,8 +21,8 @@ Each takes about a minute or less. Close other programs first: all but `stays.mj
 - All libraries get the same text (`texts.mjs`) in the same steps of 24 characters.
 - Each library runs in a browser or process of its own, which is warm before the first measurement.
   In the browser they take turns, and each update counts with the median of all rounds.
-- Streamdown is measured twice: as it is after installing, and with `streamdown/core`, no buttons
-  and no line numbers. The second is closer to what the other libraries draw.
+- Streamdown and deltadown are measured twice: with buttons, line numbers and HTML (`streamdown` and
+  `StyledMarkdown`), and without (`streamdown/core` and `Markdown`).
 - Style, layout and paint are not part of the time. They depend on the CSS of the page.
 - `parsers.mjs` compares the result of every write of the incremental parsers with the result for all
   text at once.

@@ -331,15 +331,15 @@ body {
   white-space: nowrap;
 }
 
-.race-row:is([data-library='deltadown'], [data-library='streamdown']) dt {
+.race-row:is([data-library='deltadown-styled'], [data-library='streamdown']) dt {
   color: var(--color-fd-foreground);
 }
 
-.race-row[data-library='deltadown'] :is(dt, .race-ms) {
+.race-row[data-library='deltadown-styled'] :is(dt, .race-ms) {
   font-weight: 600;
 }
 
-.race-row[data-library='deltadown'] .race-bar {
+.race-row[data-library='deltadown-styled'] .race-bar {
   background: var(--color-pen);
 }
 
@@ -434,7 +434,7 @@ body {
   stroke-linejoin: round;
 }
 
-.growth-deltadown {
+.growth-deltadown-styled {
   stroke: var(--color-pen);
   stroke-width: 3px;
 }
@@ -782,4 +782,30 @@ body {
 .results td strong {
   color: var(--color-fd-foreground);
   font-weight: 600;
+}
+
+/* The styled component on its page */
+
+.styled-demo {
+  position: relative;
+  min-height: 24rem;
+  margin-block: 1.5rem 2.5rem;
+  padding: 3.25rem 1.25rem 1.25rem;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 8px;
+}
+
+.styled-demo > button {
+  position: absolute;
+  inset-block-start: 0.75rem;
+  inset-inline-start: 1.25rem;
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.styled-demo > button:hover {
+  color: var(--color-fd-foreground);
 }

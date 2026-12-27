@@ -10,7 +10,10 @@ export default defineConfig({
       transformers: [
         ...(rehypeCodeDefaultOptions.transformers ?? []),
         // An error in a sample stops the build.
-        transformerTwoslash({ twoslashOptions: { compilerOptions: { types: ['node'] } } }),
+        // The style sheet of KaTeX has no types. In an application they come from its bundler.
+        transformerTwoslash({
+          twoslashOptions: { compilerOptions: { types: ['node'], noUncheckedSideEffectImports: false } },
+        }),
       ],
     },
   },

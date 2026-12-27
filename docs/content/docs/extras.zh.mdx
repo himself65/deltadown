@@ -1,0 +1,135 @@
+---
+title: 高亮、图表、公式
+description: Shiki、Mermaid、KaTeX、脚注、HTML 和 remark 插件，加了哪个才加载哪个。
+---
+
+下面每一样都能配合 [`Markdown`](./react.mdx) 或 [`StyledMarkdown`](./ui.mdx) 使用。
+
+| 用来 | 安装 | 从哪里引入 |
+| --- | --- | --- |
+| [代码高亮](#code) | `shiki` | `@deltadown/react/code` |
+| [图表](#diagrams) | `mermaid` | `@deltadown/react/mermaid` |
+| [公式](#formulas) | `katex` | `@deltadown/react/math` |
+| [脚注](#footnotes) | | 一个选项 |
+| [文字里的 HTML](#html) | | `@deltadown/react/html` |
+| [remark 和 rehype 插件](#plugins) | `unified remark-parse remark-gfm remark-rehype hast-util-to-jsx-runtime` | `@deltadown/react/plugins` |
+
+## 代码高亮 [#code]
+
+```tsx twoslash
+import { createHighlight } from '@deltadown/react/code';
+import { StyledMarkdown } from '@deltadown/react/ui';
+import { bundledLanguages } from 'shiki/langs';
+import dark from 'shiki/themes/github-dark.mjs';
+import light from 'shiki/themes/github-light.mjs';
+
+const highlight = createHighlight({ themes: { light, dark }, languages: bundledLanguages });
+
+export const Answer = ({ text }: { text: string }) => (
+  <StyledMarkdown highlight={highlight}>{text}</StyledMarkdown>
+);
+```
+
+- 写完的行只上一次色。200 行的代码块，所有更新加起来是 <ColorTime library="deltadown-code" />；用 `@streamdown/code` 是 <ColorTime library="streamdown-code" />。
+- 遇到某种语言才加载它。加载好之前，或者语言不认识时，代码没有颜色。
+- 想让构建产物小一些，就只列出需要的语言：`{ ts: () => import('shiki/langs/typescript.mjs') }`。
+- 外层元素有 `dark` 这个 class，或者有 `data-theme="dark"` 时，用深色主题。用不带样式的 `Markdown` 时，要自己加上这段 CSS：
+
+```css
+.dark .line span {
+  color: var(--shiki-dark) !important;
+}
+```
+
+## 图表 [#diagrams]
+
+语言写成 `mermaid` 的代码块，写完之后会变成图：
+
+```tsx twoslash
+import { Diagram } from '@deltadown/react/mermaid';
+import { StyledMarkdown } from '@deltadown/react/ui';
+
+const languages = { mermaid: Diagram };
+
+export const Answer = ({ text }: { text: string }) => (
+  <StyledMarkdown languages={languages}>{text}</StyledMarkdown>
+);
+```
+
+- 出现第一张图时，才加载 Mermaid 本身。
+- 图是当成图片显示的。不管模型在里面写了什么，都不会运行脚本，也不会向别的服务器请求东西。图里的链接点不了。
+- `createDiagram({ theme: 'neutral' })` 可以传 Mermaid 的设置。没指定主题时，看画图那一刻文字是浅色还是深色。
+- `languages` 可以写任何语言，组件会拿到 `code`、`language`、`meta` 和 `done`。
+
+## 公式 [#formulas]
+
+```tsx twoslash
+import { Formula } from '@deltadown/react/math';
+import { StyledMarkdown } from '@deltadown/react/ui';
+import 'katex/dist/katex.min.css';
+
+const options = { math: true };
+const components = { math: Formula };
+
+export const Answer = ({ text }: { text: string }) => (
+  <StyledMarkdown options={options} components={components}>
+    {text}
+  </StyledMarkdown>
+);
+```
+
+| 写法 | 显示 |
+| --- | --- |
+| `\(x^2\)`，或者句子里的 `$$x^2$$` | 在行内 |
+| `\[x^2\]`，或者单独占行的 `$$x^2$$` | 单独一块 |
+| `$x^2$` | 还是文字，因为 `$5 和 $10` 这种写法更常见。用 `math: { singleDollar: true }` 打开 |
+
+公式写到一半时，保留上一次完整的样子。写错的公式显示源码。
+
+`createFormula(settings)` 可以传 KaTeX 的设置。想换别的库，就自己写一个组件，它会拿到 `text`、`display` 和 `done`。
+
+## 脚注 [#footnotes]
+
+```tsx
+<Markdown options={{ footnotes: true }}>{text}</Markdown>
+```
+
+`[^1]` 会链接到对应的注释，注释统一列在末尾，按正文里提到的先后编号。回答写完了还没有注释的，就是普通文字。
+
+## 文字里的 HTML [#html]
+
+```tsx twoslash
+import { Markdown } from '@deltadown/react';
+import { html } from '@deltadown/react/html';
+
+export const Answer = ({ text }: { text: string }) => <Markdown html={html}>{text}</Markdown>;
+```
+
+文字、列表、表格和 `<details>` 相关的元素会画出来，各自该有的属性也会保留。其余的都去掉：
+
+- `<script>`、`<style>`、`<iframe>`、`<svg>`、`<select>` 等，连同里面的内容
+- 其他标签，比如 `<form>` 和 `<button>`，里面的文字会留下
+- `class`、`id`、`style`，以及所有 `on` 开头的属性
+- `http`、`https`、`mailto`、`tel` 和本站以外的地址
+
+这些文字从来不会作为 HTML 交给浏览器。每个允许的标签都变成 React 元素，也能用 `components` 替换。
+
+## remark 和 rehype 插件 [#plugins]
+
+```tsx twoslash
+import { Markdown } from '@deltadown/react';
+import { createPlugins } from '@deltadown/react/plugins';
+import remarkBreaks from 'remark-breaks';
+
+const block = createPlugins({
+  remarkPlugins: [remarkBreaks],
+  test: (source) => source.startsWith('> '),
+});
+
+export const Answer = ({ text }: { text: string }) => <Markdown block={block}>{text}</Markdown>;
+```
+
+- `test` 决定哪些块交给插件，这里是引用。交给插件的块每次更新都要整块重读，所以选得越少越好。
+- 插件一次只看到一块。它做不了目录，也找不到定义在别的块里的链接。
+- 只能用同步的插件。
+- `createPlugins` 的 `components` 可以替换这些块里的元素。

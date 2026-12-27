@@ -1,4 +1,4 @@
-import { type Library, react, result, type TextName } from '@/lib/results';
+import { colors, type Library, react, result, type TextName } from '@/lib/results';
 import { parserTable, reactTable, type Results, sizeTable, staysTable, time, type Value } from '@/lib/tables';
 
 /** The lowest values are set in bold. */
@@ -33,3 +33,6 @@ export const Ms = ({ text, library, value = 'p95' }: { text: TextName; library: 
 
 /** What a library adds to a page, compressed. */
 export const Size = ({ library }: { library: Library }) => `${Math.round(react.about.sizes[library].gzip / 1000)} kB`;
+
+/** The time for the whole block of code, with colors. */
+export const ColorTime = ({ library }: { library: keyof typeof colors.results }) => `${Math.round(colors.results[library])} ms`;
