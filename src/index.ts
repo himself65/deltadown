@@ -47,6 +47,9 @@ export function createIncrementalLexer(): IncrementalLexer {
   let count: number;
   let tail: string;
   let open: OpenBlock | undefined;
+  // Candidate exact closer without any following LF. Tail retains
+  // the complete source in case the next write reopens the code.
+  let provisional: Tokens.Code | undefined;
   let links: Links | undefined;
   let recovering: boolean;
   let previousCR: boolean;
@@ -83,7 +86,7 @@ export function createIncrementalLexer(): IncrementalLexer {
     normalizedLength = 0;
     firstBracket = Infinity;
     count = 0;
-    open = links = undefined;
+    open = provisional = links = undefined;
     recovering = previousCR = bracket = false;
     stats = {
       writes: 0,
@@ -102,6 +105,16 @@ export function createIncrementalLexer(): IncrementalLexer {
       literals: 0,
     };
     snapshot = new Lexer(options).tokens;
+  }
+
+  function showCloser(code: Tokens.Code, gap: string): TokensList {
+    provisional = code;
+    tail = code.raw + gap;
+    const tokens = count ? snapshot.slice(0, count) : [];
+    tokens.push(gap.length === 1 ? { ...code, raw: tail } : code);
+    if (gap.length === 2) tokens.push({ type: 'space', raw: gap });
+    snapshot = withLinks(tokens, snapshot.links);
+    return snapshot;
   }
 
   function extend(
@@ -146,6 +159,19 @@ export function createIncrementalLexer(): IncrementalLexer {
 
     let closed: Tokens.Paragraph | Tokens.Code | undefined;
     let lf = -1;
+    if (provisional) {
+      const code = provisional;
+      provisional = undefined;
+      if (!recovering) {
+        const gap = tail.slice(code.raw.length) + chunk;
+        if (gap === '\n' || gap === '\n\n') return showCloser(code, gap);
+        if (gap.startsWith('\n\n') && !/\s/.test(gap.charAt(2))) {
+          closed = code;
+          chunk = gap;
+          lf = 0;
+        }
+      }
+    }
     // A reference label can cross a blank line and swallow a fence.
     // Skip recovery for e.g. TypeScript index signatures only if no
     // earlier label can cross the fence and no closer is possible.
@@ -167,11 +193,13 @@ export function createIncrementalLexer(): IncrementalLexer {
         snapshot = withLinks(tokens, snapshot.links);
         return snapshot;
       }
-      if (!recovering) {
-        closed = closeFence(open, chunk);
-        if (closed) lf = closed.raw.length - tail.length;
-      }
+      const code = recovering ? undefined : closeFence(open, chunk);
       open = undefined;
+      if (code) {
+        lf = code.raw.length - tail.length;
+        if (chunk.length - lf <= 2) return showCloser(code, chunk.slice(lf));
+        closed = code;
+      }
     }
 
     let local: TokensList | undefined;

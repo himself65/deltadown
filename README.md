@@ -70,7 +70,7 @@ The [provideLexer hook](https://marked.js.org/using_pro#hooks) runs through `par
 | `reset()` | Nothing | Clears text, cached tokens and counters |
 | `stats` | Read the property | Work counters, including full passes, rows and direct inline scans |
 
-Treat returned objects as immutable. Unchanged children may retain their identity across writes. Equal formatted cells can share inline tokens. Holding every old snapshot can consume quadratic space. Keep the latest one unless your UI needs history.
+Treat returned objects as immutable. Unchanged children may retain their identity across writes. Formatted cells with the same text and alignment can share a cell object even within one row. Use the row and column to identify a cell in the UI. Holding every old snapshot can consume quadratic space. Keep the latest one unless your UI needs history.
 
 `stats.full` counts block lexer calls on the entire normalized input. `stats.rebindings` counts recoveries that reused a stable prefix and checked earlier references. `stats.plainJobs` and `stats.spanJobs` count literal and formatted inline jobs that skipped general tokenization inside blocks. Local scans, suffix lexing and inline work still take time when `full` is zero.
 

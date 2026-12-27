@@ -6,13 +6,13 @@ This comparison replays public documents shipped with packages installed by the 
 
 ## Reproduce
 
-Use a full checkout including P4 at `e79c5ae` and Node 26.15.1. After installing dependencies, `npm run bench:readmes` runs the build, setup and timing steps together. To inspect the audit first, run these commands separately.
+Use a full checkout including P5 at `58f0f29` and Node 26.15.1. After installing dependencies, `npm run bench:readmes` runs the build, setup and timing steps together. To inspect the audit first, run these commands separately.
 
 ```sh
 npm ci
 npm run build:lib
 node bench/baselines/fetch-vecto-hawk.mjs
-node bench/baselines/previous.mjs --p4
+node bench/baselines/previous.mjs --p5
 node bench/readmes.mjs --check
 node bench/readmes.mjs
 ```
@@ -28,7 +28,7 @@ The setup command fetches pinned upstream sources and verifies their digests. Th
 
 ## Eligibility and measurement
 
-The untimed audit includes P4 for comparing cumulative block lexer input and calls. P4 does not take part in timing. The audit compares all three engines with a fresh `marked.lexer(sourceSoFar)` on every write, then checks `end()` and revisits all earlier snapshots. An incorrect candidate output aborts the run. A VectoJS mismatch excludes the document from timing. The raw file records failing write numbers starting at one, cumulative UTF-16 offsets, token and link equality, end parity and any initially correct snapshots that later diverged.
+The untimed audit includes P5 for comparing cumulative block lexer input and calls. P5 does not take part in timing. The audit compares all three engines with a fresh `marked.lexer(sourceSoFar)` on every write, then checks `end()` and revisits all earlier snapshots. An incorrect candidate output aborts the run. A VectoJS mismatch excludes the document from timing. The raw file records failing write numbers starting at one, cumulative UTF-16 offsets, token and link equality, end parity and any initially correct snapshots that later diverged.
 
 Both streams use stock Marked 18.1.2. VectoJS uses the pinned main adapter. Each document has four warmup pairs and 16 measured pairs in one Node process. The first engine alternates on each round and across documents. A fresh stream is constructed before each timed run. Timers include appending the original deltas and consuming each returned list's length. They exclude input preparation, parity checks, stream construction and closing. Garbage collection is natural.
 

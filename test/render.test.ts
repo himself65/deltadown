@@ -431,7 +431,7 @@ test('ambiguous opening lines, marker runs and gaps return to the full block gra
     '\n ~~~\n\nX',
     '\n~~~`\n\nX',
     '\n~~~\n\n X',
-    '\n~~~\n\n',
+    '\n~~~\n\n\n',
     '\n~~~X\n~~~\n\nEnd',
   ]) {
     const { stats } = replay(['~~~js\nx', tail, 'y']);
@@ -570,4 +570,41 @@ test('nested task reuse stops when a possible Setext heading steals a checkbox j
     '\n  - nested [k]\n\n[k]: /late',
   ])
     replay([base, '\n- [x] Third', ...tail.split('')]);
+});
+
+test('an exact closer can wait for a gap across writes or reopen as body text', () => {
+  for (const marker of ['~~~', '```', '~~~~']) {
+    const initial = `${marker}ts\nline\n`;
+    for (const gap of ['', '\n', '\n\n']) {
+      const remaining = '\n\n'.slice(gap.length);
+      const { stats } = replay([initial, marker + gap, ...remaining, 'Next paragraph']);
+      assert.equal(stats.lexCalls, 0);
+      replay([initial, marker + gap, ' reopen\n', marker, '\n\n[x]: /x']);
+      replay([initial, marker + gap, ' \n\n', 'Next']);
+      replay([initial, marker + gap, '\n\n\n', 'Next']);
+    }
+    replay([initial, marker, '\r', '\n\r', '\nNext']);
+    replay(['[long\n\n', initial, marker, '\n\nend]: /dest']);
+    const stream = createIncrementalLexer();
+    stream.write(initial);
+    stream.write(marker);
+    stream.reset();
+    assert.deepStrictEqual(stream.write('\n\nNext'), marked.lexer('\n\nNext'));
+  }
+});
+
+test('a closed strong label can keep its inline prefix until the block changes', () => {
+  for (const label of ['**Note:**', '**注意：**', '**Plan 2**']) {
+    const { stats, snapshots } = replay([`${label} `, 'more **text** ', 'now', '\n\n# Title']);
+    assert.equal(stats.lexCalls, 0);
+    assert.equal(stats.inlineCalls, 0);
+    const labels = snapshots.map((tokens) => tokenAt(tokens, 0, 'paragraph').tokens[0]);
+    assert.equal(labels[0]?.type, 'strong');
+    for (const strong of labels) assert.equal(strong, labels[0]);
+    replay([label, ' body', '\n', '===']);
+    replay([label, ' [a]', '\n\n[a]', ': /doc']);
+    replay([label, ' <a href="url">', 'www.example.com', '</a>']);
+  }
+  for (const ambiguous of ['**word**x', '**word*** ', '**a_b** ', '**[a]** ', '**mid *b*** '])
+    replay([ambiguous, '*next* ', '\n---']);
 });
