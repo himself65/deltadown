@@ -152,7 +152,7 @@ export function Results({
     );
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'marked-incremental.json';
+    link.download = 'deltadown.json';
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }

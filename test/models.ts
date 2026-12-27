@@ -1,8 +1,8 @@
 // Finite implementation check. The universal model statements live in proofs/.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createIncrementalLexer } from 'deltadown';
 import { marked } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
 import './checkpoint-model.ts';
 import './link-run-model.ts';
 import './task-model.ts';

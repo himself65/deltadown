@@ -1,4 +1,4 @@
-import type { LexerStats } from 'marked-incremental';
+import type { LexerStats } from 'deltadown';
 
 export interface Request {
   chunks: string[];

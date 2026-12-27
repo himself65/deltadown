@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { Marked, marked } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
+import { createIncrementalLexer } from 'deltadown';
 
 const warmups = 4;
 const rounds = 12;

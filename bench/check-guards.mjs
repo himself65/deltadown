@@ -71,7 +71,7 @@ function test(name: string, run: () => void) {
 }
 function describe(name: string, run: () => void) { run(); }
 ${assertBodies}
-assert.equal(import.meta.resolve('marked-incremental'), new URL('./dist/index.js', import.meta.url).href);
+assert.equal(import.meta.resolve('deltadown'), new URL('./dist/index.js', import.meta.url).href);
 const names = ${JSON.stringify(names)};
 for (const key of names) assert.ok(cases.has(key), key);
 const selected = process.argv[2];

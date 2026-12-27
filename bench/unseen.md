@@ -6,7 +6,7 @@ This set tests whether performance on the [earlier README corpus](readmes.md) ca
 
 ## Reproduction
 
-Use Node 26.15.1 and a full checkout containing [P6 at 33aed7c](https://github.com/himself65/marked-incremental/tree/33aed7c96eb19a724b24493b14f76c40082588ee). From the repository root run
+Use Node 26.15.1 and a full checkout containing [P6 at 33aed7c](https://github.com/himself65/deltadown/tree/33aed7c96eb19a724b24493b14f76c40082588ee). From the repository root run
 
 ```sh
 npm ci

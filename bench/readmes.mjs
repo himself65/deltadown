@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { isDeepStrictEqual as same } from 'node:util';
 import { marked } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
+import { createIncrementalLexer } from 'deltadown';
 import { createIncrementalLexer as p6 } from './baselines/.p6/dist/index.js';
 import { create as vecto } from './baselines/vecto-main.mjs';
 import { fingerprint, scheduleHash } from './fingerprint.mjs';

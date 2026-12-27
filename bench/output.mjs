@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { Marked } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
+import { createIncrementalLexer } from 'deltadown';
 import { createIncrementalLexer as previous } from './baselines/.prior/dist/index.js';
 import { cases } from '../fixtures/cases.ts';
 

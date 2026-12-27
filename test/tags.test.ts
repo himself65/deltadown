@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { Marked, marked, type TokensList } from 'marked';
 import {
   createIncrementalLexer,
   createMarkdownExtension,
   isTag,
   type MarkdownOptions,
-} from 'marked-incremental';
+} from 'deltadown';
+import { Marked, marked, type TokensList } from 'marked';
 import { test } from 'vitest';
 import { tokenAt } from './tokens.ts';
 

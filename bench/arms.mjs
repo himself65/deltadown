@@ -1,5 +1,5 @@
 import { marked } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
+import { createIncrementalLexer } from 'deltadown';
 import { create as vecto } from './baselines/vecto.mjs';
 import { create as main } from './baselines/vecto-main.mjs';
 import { create as hawk } from './baselines/hawk.mjs';

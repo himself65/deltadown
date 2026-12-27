@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { incrementalHtml, pair, writeResults } from './snapshot.mjs';
 import { isDeepStrictEqual as same } from 'node:util';
 import { marked } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
+import { createIncrementalLexer } from 'deltadown';
 import { cases } from '../fixtures/cases.ts';
 import { loviaHtml, openTuiTokens, revisions, svelteTokens } from './baselines/field.mjs';
 

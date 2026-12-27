@@ -1,4 +1,4 @@
-# marked-incremental
+# deltadown
 
 Stream Markdown into [Marked](https://marked.js.org) without starting from the first character on every update. Each write returns the **complete token list so far**. Reuse stable blocks, completed table rows, list items and simple inline spans while the last part is still changing.
 
@@ -9,7 +9,7 @@ Stream Markdown into [Marked](https://marked.js.org) without starting from the f
 ## Give your coding agent one sentence
 
 ```text
-Speed up streaming Markdown in this project by following https://github.com/himself65/marked-incremental to install and integrate the library, verify every prefix against Marked, and report before-and-after timings.
+Speed up streaming Markdown in this project by following https://github.com/himself65/deltadown to install and integrate the library, verify every prefix against Marked, and report before-and-after timings.
 ```
 
 ## Try it
@@ -17,8 +17,8 @@ Speed up streaming Markdown in this project by following https://github.com/hims
 **Experimental.** This private preview uses stock GFM in Marked 18.1.2. There is no npm release yet. With repository access and Node 22.18+, clone and run the demo.
 
 ```sh
-git clone https://github.com/himself65/marked-incremental.git
-cd marked-incremental
+git clone https://github.com/himself65/deltadown.git
+cd deltadown
 npm ci
 npm run dev
 ```
@@ -34,7 +34,7 @@ npm run test:package -- ./artifacts
 Install the archive from your consumer project using its actual path. Check compatibility before changing an existing Marked version.
 
 ```sh
-npm install marked@18.1.2 /path/to/marked-incremental/artifacts/marked-incremental-0.0.0.tgz
+npm install marked@18.1.2 /path/to/deltadown/artifacts/deltadown-0.0.0.tgz
 ```
 
 ## Pick one integration
@@ -42,7 +42,7 @@ npm install marked@18.1.2 /path/to/marked-incremental/artifacts/marked-increment
 **Receiving chunks?** Write only the new text. Use one instance per message.
 
 ```ts
-import { createIncrementalLexer } from 'marked-incremental';
+import { createIncrementalLexer } from 'deltadown';
 
 const stream = createIncrementalLexer();
 stream.write('Read **care');
@@ -54,7 +54,7 @@ const tokens = stream.write('fully**.');
 
 ```ts
 import { Marked } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
+import { createIncrementalLexer } from 'deltadown';
 
 const stream = createIncrementalLexer();
 const parser = new Marked(stream.extension);
@@ -84,7 +84,7 @@ Declare literal inline tags by name. Names match `[A-Za-z][A-Za-z0-9_-]*` and ar
 
 ```ts
 import { Marked } from 'marked';
-import { createIncrementalLexer, createMarkdownExtension } from 'marked-incremental';
+import { createIncrementalLexer, createMarkdownExtension } from 'deltadown';
 
 const options = { tags: { stock: {}, reference: { attributes: ['url', 'href'] } } };
 const stream = createIncrementalLexer(options);
@@ -131,13 +131,13 @@ Coalesce arriving chunks once per frame. For long or untrusted replies, parse in
 
 ## Where it helps
 
-The measurements below describe [P7](https://github.com/himself65/marked-incremental/tree/d854db2ec79c30f193406b3b11f487429763cd85). Subsequent optimizations are under review.
+The measurements below describe [P7](https://github.com/himself65/deltadown/tree/d854db2ec79c30f193406b3b11f487429763cd85). Subsequent optimizations are under review.
 
 A long, growing table is a good fit. A late reference can change earlier paragraphs, and ambiguous syntax may force a full pass. Custom tokenizers, renderers and token-consuming hooks use stock Marked. Measure the path your application uses.
 
 [Node measurements](results/README.md) compare the same chunk sequence and consume the full UTF-8 output on every write. These are median paired speedups across 12 rounds on synthetic inputs. They exclude UI layout and painting.
 
-| Full HTML output | vs [P1](https://github.com/himself65/marked-incremental/tree/bc84fdff0a9c0bed57b880753447e4c622f13448) | vs stock Marked |
+| Full HTML output | vs [P1](https://github.com/himself65/deltadown/tree/bc84fdff0a9c0bed57b880753447e4c622f13448) | vs stock Marked |
 | --- | ---: | ---: |
 | 500-row table | 1.05× | 23.22× |
 | Dense multilingual markup | 1.00× | 12.85× |

@@ -15,7 +15,7 @@ concurrency: npm-stage
 jobs:
   verify:
     if: >-
-      github.repository == 'himself65/marked-incremental' &&
+      github.repository == 'himself65/deltadown' &&
       github.event.repository.private == false &&
       vars.NPM_STAGING_ENABLED == 'true' &&
       github.ref_type == 'tag' &&
@@ -39,7 +39,7 @@ jobs:
           node --input-type=module <<'JS'
           import pkg from './package.json' with { type: 'json' };
           import { appendFileSync } from 'node:fs';
-          if (pkg.private || pkg.version === '0.0.0' || pkg.name !== 'marked-incremental'
+          if (pkg.private || pkg.version === '0.0.0' || pkg.name !== 'deltadown'
             || process.env.GITHUB_REF_NAME !== 'v' + pkg.version) {
             throw new Error('Expected a public package and an exact release tag');
           }
@@ -73,4 +73,4 @@ jobs:
       - run: npm install --global --ignore-scripts npm@11.21.3
       - env:
           CHANNEL: ${{ needs.prepare.outputs.channel }}
-        run: npm stage publish ./marked-incremental-*.tgz --ignore-scripts --access public --tag "$CHANNEL"
+        run: npm stage publish ./deltadown-*.tgz --ignore-scripts --access public --tag "$CHANNEL"

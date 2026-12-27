@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
+import { createIncrementalLexer } from 'deltadown';
 import { Marked, type MarkedExtension, marked, Renderer, type Tokens } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
 import { test, vi } from 'vitest';
 import { tokenAt } from './tokens.js';
 

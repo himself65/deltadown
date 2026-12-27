@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { isDeepStrictEqual as same } from 'node:util';
 import { marked } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
+import { createIncrementalLexer } from 'deltadown';
 import { cases } from '../fixtures/cases.ts';
 import { irisTokens, revisions } from './baselines/iris.mjs';
 import { fingerprint } from './fingerprint.mjs';
@@ -83,12 +83,12 @@ function report({ info, totals, output }) {
       ' warmups · ' + info.rounds + ' measured pairs per eligible document.', '',
     'Both arms took full source prefixes. The Iris adapter restores omitted whitespace tokens from block offsets. ' +
       'Both use stock Marked ' + info.marked + '. Iris declares ^15.0.12 upstream. This measures adapted token output only.', '',
-    'marked-incremental matched ' + updates + '/' + updates + ' prefixes. Iris matched ' + totals.exact +
+    'deltadown matched ' + updates + '/' + updates + ' prefixes. Iris matched ' + totals.exact +
       '/' + updates + ' including links and retained snapshots. ' + eligible + '/' + documents +
-      ' documents qualified for timing. The median paired ratio favored marked-incremental on ' + wins + '/' + eligible + '.', '',
+      ' documents qualified for timing. The median paired ratio favored deltadown on ' + wins + '/' + eligible + '.', '',
     '## Parity and identity', '',
     'The HTML check renders the tokens with stock Marked outside timing. First differing writes start at one. ' +
-      'Reuse columns count identical objects for marked-incremental and Iris, then the number of unchanged values. ' +
+      'Reuse columns count identical objects for deltadown and Iris, then the number of unchanged values. ' +
       'Rows count only tables whose source changed. Both adjacent snapshots must match Marked.', '',
     '| Document | Iris exact | Iris HTML | First mismatch | Blocks | Rows |',
     '| --- | ---: | ---: | ---: | ---: | ---: |',
@@ -101,8 +101,8 @@ function report({ info, totals, output }) {
       Number.isFinite(first) ? first + 1 : '—', identity(reuse.blocks), identity(reuse.rows)].join(' | ') + ' |');
   }
   lines.push('', '## Eligible documents', '',
-    'Each timing column shows marked-incremental first and the Iris adapter second. Wall and process CPU are medians per stream. ' +
-    'The p95 pools measured updates. Ratios are the median of paired Iris wall times divided by marked-incremental times. ' +
+    'Each timing column shows deltadown first and the Iris adapter second. Wall and process CPU are medians per stream. ' +
+    'The p95 pools measured updates. Ratios are the median of paired Iris wall times divided by deltadown times. ' +
     'Values below 1× favor Iris. Wins count pairs above 1×.', '',
     '| Document | Wall ms | CPU ms | Write p95 µs | Ratio | Wins |',
     '| --- | ---: | ---: | ---: | ---: | ---: |');

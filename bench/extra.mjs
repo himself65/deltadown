@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual as same } from 'node:util';
 import { marked } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
+import { createIncrementalLexer } from 'deltadown';
 import { cases } from '../fixtures/cases.ts';
 import { duyaTokens, keryxHtml, revisions } from './baselines/extra.mjs';
 import { auditHtml, pair, writeResults } from './snapshot.mjs';

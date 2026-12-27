@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createIncrementalLexer } from 'deltadown';
 import { marked } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
 
 type Charge = [length: number, reads: number[]];
 type Example = { chunks: string[]; charges: Charge[] };

@@ -3,8 +3,8 @@
 
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { createIncrementalLexer } from 'deltadown';
 import { marked } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
 
 function isExample(input: unknown): input is { markdown: string; example: number } {
   return (

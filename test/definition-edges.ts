@@ -1,7 +1,7 @@
 // node test/definition-edges.ts
 import assert from 'node:assert/strict';
+import { createIncrementalLexer } from 'deltadown';
 import { Marked, marked, type TokensList } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
 
 let streams = 0;
 let prefixes = 0;

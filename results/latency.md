@@ -4,7 +4,7 @@
 
 Each arm has its own pooled p95 across all 20 measured streams. The tables show the eight positions with the most writes at or above that threshold. Ties favor earlier positions. Medians include every round at the given position. Offsets count UTF-16 units after each update. Token types show the last block before and after the update. The candidate block counters come from one separate untimed replay. Concentration at a position does not identify how much time belongs to each operation.
 
-## marked-incremental
+## deltadown
 
 Pooled p95 was 24.08 µs. Of 1220 writes, 62 reached that threshold.
 

@@ -17,7 +17,7 @@ If the package does not yet exist, a maintainer must bootstrap it using an autho
 
 ## Subsequent versions
 
-Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) for `himself65/marked-incremental`, filename `release.yml`, GitHub environment `npm`. Grant staging only. Keep direct publishing and dist-tag changes disabled. Configure required reviewers and protected release tags on GitHub, then set the repository variable `NPM_STAGING_ENABLED=true`.
+Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) for `himself65/deltadown`, filename `release.yml`, GitHub environment `npm`. Grant staging only. Keep direct publishing and dist-tag changes disabled. Configure required reviewers and protected release tags on GitHub, then set the repository variable `NPM_STAGING_ENABLED=true`.
 
 The [manual workflow](.github/workflows/release.yml) verifies the selected version tag, reruns CI, checks the tarball and transfers only that artifact to a separate job with OIDC. It requests [npm staging](https://docs.npmjs.com/staged-publishing/). No stored npm token is needed. Review the version, SHA, dist-tag and contents in npm before approving with 2FA. Reject a bad stage. For a bad published build, ship a corrected version and deprecate the affected one.
 

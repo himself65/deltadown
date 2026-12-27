@@ -1,12 +1,12 @@
 {
-  "name": "marked-incremental",
+  "name": "deltadown",
   "version": "0.0.0",
   "description": "Append-only GFM token snapshots and a per-stream Marked lexer hook",
   "license": "MIT",
   "author": "Alex Yang (himself65)",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/himself65/marked-incremental.git"
+    "url": "git+https://github.com/himself65/deltadown.git"
   },
   "keywords": [
     "marked",

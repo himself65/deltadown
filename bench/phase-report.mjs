@@ -19,7 +19,7 @@ export function phaseReport({ counters, scheduleHash, mismatches, median, prefix
   const lines = [
     '# P7 compared with P6 and VectoJS', '',
     'Each fresh child process measures one implementation. Each of the six execution orders includes 16 warmups and 24 measured streams per input and implementation. For each order, divide the control median by the P7 median. The reported speedup is the median of these six ratios. Values above 1× favor P7. A dash excludes the control for that input if any token or link differs from stock Marked.', '',
-    info.node + ' · ' + info.cpu + ' · Marked 18.1.2 · ' + prefixes + ' synthetic prefixes. The controls are [P6](https://github.com/himself65/marked-incremental/tree/33aed7c96eb19a724b24493b14f76c40082588ee) and [VectoJS main](../bench/baselines/vecto-hawk.md). The 15 suite inputs keep their original chunks. The additional cases target 48 UTF-16 units with seed 1978823. The two alternate splits repeat the same source with seed 1978824.', '',
+    info.node + ' · ' + info.cpu + ' · Marked 18.1.2 · ' + prefixes + ' synthetic prefixes. The controls are [P6](https://github.com/himself65/deltadown/tree/33aed7c96eb19a724b24493b14f76c40082588ee) and [VectoJS main](../bench/baselines/vecto-hawk.md). The 15 suite inputs keep their original chunks. The additional cases target 48 UTF-16 units with seed 1978823. The two alternate splits repeat the same source with seed 1978824.', '',
     '[Driver](../bench/isolated.mjs) · [Samples](isolated-phase.json) · [Method and limits](../BENCHMARK.md#isolated-processes)', '',
     '| Input | Writes | Block calls P6 → P7 | vs P6 | Groups won | vs VectoJS | Groups won |',
     '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',

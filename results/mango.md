@@ -6,7 +6,7 @@ v26.15.1 · Apple M5 Max · Marked 18.1.2 · 4 warmups · 12 alternating pairs p
 
 Both implementations receive the same full prefix. MangoStudio uses the benchmark’s version of Marked. Only the adapted token comparison rebuilds links. Payload timing omits links for MangoStudio alone and is excluded from full-output wins.
 
-| Output | Matching prefixes | Eligible documents | Faster medians for marked-incremental |
+| Output | Matching prefixes | Eligible documents | Faster medians for deltadown |
 | --- | ---: | ---: | ---: |
 | Complete HTML | 1267/1267 | 15/15 | 15/15 |
 | Adapted complete tokens | 1267/1267 | 15/15 | 15/15 |
@@ -14,7 +14,7 @@ Both implementations receive the same full prefix. MangoStudio uses the benchmar
 
 ## Complete HTML
 
-The first number is marked-incremental and the second is MangoStudio. Ratios are median paired MangoStudio time divided by this library’s time. A dash excludes a document and the last column gives its first differing write, starting at one.
+The first number is deltadown and the second is MangoStudio. Ratios are median paired MangoStudio time divided by this library’s time. A dash excludes a document and the last column gives its first differing write, starting at one.
 
 | Input | Wall ms | CPU ms | Write p95 µs | Ratio | Pairs won | First mismatch |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -36,7 +36,7 @@ The first number is marked-incremental and the second is MangoStudio. Ratios are
 
 ## Adapted complete tokens
 
-The first number is marked-incremental and the second is MangoStudio. Ratios are median paired MangoStudio time divided by this library’s time. A dash excludes a document and the last column gives its first differing write, starting at one.
+The first number is deltadown and the second is MangoStudio. Ratios are median paired MangoStudio time divided by this library’s time. A dash excludes a document and the last column gives its first differing write, starting at one.
 
 | Input | Wall ms | CPU ms | Write p95 µs | Ratio | Pairs won | First mismatch |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -58,7 +58,7 @@ The first number is marked-incremental and the second is MangoStudio. Ratios are
 
 ## Payload only (diagnostic)
 
-The first number is marked-incremental and the second is MangoStudio. Ratios are median paired MangoStudio time divided by this library’s time. A dash excludes a document and the last column gives its first differing write, starting at one.
+The first number is deltadown and the second is MangoStudio. Ratios are median paired MangoStudio time divided by this library’s time. A dash excludes a document and the last column gives its first differing write, starting at one.
 
 | Input | Wall ms | CPU ms | Write p95 µs | Ratio | Pairs won | First mismatch |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

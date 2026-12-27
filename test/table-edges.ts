@@ -2,8 +2,8 @@
 // Compare the entire TokensList, including links, against the full source so far.
 // Keep one history per stream, checking it again after all subsequent writes and reset.
 import assert from 'node:assert/strict';
+import { createIncrementalLexer } from 'deltadown';
 import { marked, type TokensList } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
 
 const seed = Number(process.argv[2] ?? 6181705);
 const count = Number(process.argv[3] ?? 1000);

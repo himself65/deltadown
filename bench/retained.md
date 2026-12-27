@@ -2,7 +2,7 @@
 
 [Report](../results/retained.md) · [Raw samples](../results/retained.json) · [Driver](retained.mjs)
 
-This regression check asks how much memory remains live when a consumer keeps the stream and its latest output, and how often block lexing revisits text. It compares the [pre-fix revision](https://github.com/himself65/marked-incremental/tree/d8692f469b3d8fd7c40c1645153dc36fb2c92701), the current build and stock Marked 18.1.2.
+This regression check asks how much memory remains live when a consumer keeps the stream and its latest output, and how often block lexing revisits text. It compares the [pre-fix revision](https://github.com/himself65/deltadown/tree/d8692f469b3d8fd7c40c1645153dc36fb2c92701), the current build and stock Marked 18.1.2.
 
 ## Reproduce
 

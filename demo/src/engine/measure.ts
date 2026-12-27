@@ -1,5 +1,5 @@
+import { createIncrementalLexer, type IncrementalLexer } from 'deltadown';
 import { Marked, marked, type TokensList } from 'marked';
-import { createIncrementalLexer, type IncrementalLexer } from 'marked-incremental';
 import type { Request, Result } from './types.ts';
 
 const rounds = 5;

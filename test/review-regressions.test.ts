@@ -1,10 +1,10 @@
-// Regression tests from a review of marked-incremental against stock Marked 18.1.2.
+// Regression tests from a review of deltadown against stock Marked 18.1.2.
 // The tests in finding 4 each protect a guard: they fail when that guard is removed.
 import assert from 'node:assert/strict';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
+import { createIncrementalLexer } from 'deltadown';
 import { Lexer, Marked, type MarkedExtension, marked } from 'marked';
-import { createIncrementalLexer } from 'marked-incremental';
 import { describe, test } from 'vitest';
 
 function everyPrefix(chunks: string[]) {
