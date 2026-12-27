@@ -13,6 +13,12 @@ export const libraries = {
   'markdown-to-jsx': 'markdown-to-jsx',
 };
 
+/** The same with colors in code, for `colors.mjs`. */
+export const highlighters = {
+  'deltadown-code': '@deltadown/react/code',
+  'streamdown-code': '@streamdown/code',
+};
+
 const root = import.meta.dirname;
 
 async function bundle(entry, options = {}) {
@@ -60,11 +66,11 @@ async function size(entry) {
 if (import.meta.main) {
   mkdirSync(`${root}/dist`, { recursive: true });
   const sizes = { react: {}, parsers: {} };
-  for (const name of Object.keys(libraries)) {
+  for (const name of Object.keys({ ...libraries, ...highlighters })) {
     const message = `${root}/src/${name}.jsx`;
     const page = await bundle(`${root}/src/page.jsx`, { resolve: { alias: { message } } });
     writeFileSync(`${root}/dist/${name}.js`, page);
-    sizes.react[name] = await size(message);
+    if (libraries[name]) sizes.react[name] = await size(message);
   }
   writeFileSync(`${root}/dist/engine.js`, await bundle(`${root}/src/engine.js`, { target: 'es2020' }));
   for (const [name, code] of Object.entries(parsers)) {

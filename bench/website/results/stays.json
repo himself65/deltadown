@@ -10,6 +10,11 @@
       "characters": 1,
       "sameText": true
     },
+    "deltadown-styled": {
+      "updates": 1,
+      "characters": 1,
+      "sameText": false
+    },
     "streamdown": {
       "updates": 10,
       "characters": 52,

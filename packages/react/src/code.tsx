@@ -4,6 +4,7 @@ import {
   type GrammarState,
   type HighlighterCore,
   type LanguageInput,
+  type LanguageRegistration,
   type ThemeInput,
 } from 'shiki/core';
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
@@ -38,7 +39,8 @@ export function createHighlight(options: HighlightOptions): ComponentType<CodeBl
   let highlighter: HighlighterCore | undefined;
   let start: Promise<HighlighterCore> | undefined;
   const loading = new Map<string, Promise<void>>();
-  const ready = new Set<string>();
+  /** The names of the loaded languages in Shiki. */
+  const ready = new Map<string, string>();
 
   function load(language: string): Promise<void> {
     let promise = loading.get(language);
@@ -54,8 +56,14 @@ export function createHighlight(options: HighlightOptions): ComponentType<CodeBl
         },
       );
       promise = start.then(async (core) => {
-        await core.loadLanguage(options.languages[language] as LanguageInput);
-        ready.add(language);
+        const input = options.languages[language] as LanguageInput;
+        const module = await (typeof input === 'function' ? input() : input);
+        const grammars = [
+          ('default' in module ? module.default : module) as LanguageRegistration[],
+        ];
+        await core.loadLanguage(...grammars);
+        // The languages inside of this one come first.
+        ready.set(language, grammars.flat().at(-1)?.name ?? language);
       });
       loading.set(language, promise);
     }
@@ -111,7 +119,8 @@ export function createHighlight(options: HighlightOptions): ComponentType<CodeBl
       };
     }, [language, known]);
 
-    if (!highlighter || !ready.has(language)) return <Plain code={code} />;
+    const grammar = ready.get(language);
+    if (!highlighter || !grammar) return <Plain code={code} />;
     let now = last.current;
     if (!now || now.language !== language || !code.startsWith(now.source))
       now = { language, source: '', lines: [], state: undefined };
@@ -120,14 +129,14 @@ export function createHighlight(options: HighlightOptions): ComponentType<CodeBl
       const lines = now.lines.slice();
       let { state } = now;
       for (const line of code.slice(now.source.length, end - 1).split('\n')) {
-        const result = color(highlighter, language, line, state);
+        const result = color(highlighter, grammar, line, state);
         lines.push(result.pieces);
         state = result.state;
       }
       now = { language, source: code.slice(0, end), lines, state };
     }
     last.current = now;
-    const rest = color(highlighter, language, code.slice(end), now.state).pieces;
+    const rest = color(highlighter, grammar, code.slice(end), now.state).pieces;
     return <Lines lines={[...now.lines, rest]} />;
   };
 }

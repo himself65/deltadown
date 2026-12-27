@@ -1,6 +1,6 @@
 ---
 title: React
-description: 显示回答、换成自己的组件、给代码上色，还有安全。
+description: 显示回答、换成自己的组件，还有安全。
 ---
 
 ```tsx twoslash
@@ -16,7 +16,7 @@ export function Answer({ text, streaming }: { text: string; streaming: boolean }
 ```
 
 - 每次更新都传到目前为止的全文。
-- 它不加外层元素，也不带样式。放进给正文定样式的元素里。
+- 它不加外层元素，也不带样式。放进给正文定样式的元素里，或者用 [`StyledMarkdown`](./ui.mdx)。
 - 最后一次更新时，`streaming` 传 false。
 
 ## 换成自己的组件 [#components]
@@ -47,38 +47,10 @@ export const Answer = ({ text }: { text: string }) => <Markdown components={comp
 - 这个对象本身可以直接写在 JSX 里。
 - [所有名字和对应的 props](./reference/react.mdx#components)。
 
-## 代码上色 [#highlight-code]
+## 现成的部分 [#ready-made]
 
-代码块是 `<pre><code className="language-ts">`。每次更新都重新上色会很慢。下面这个组件在代码还在写的时候显示纯文本，200 毫秒没有变化之后再上色：
-
-```tsx twoslash
-import { type Components } from '@deltadown/react';
-import { type ComponentProps, isValidElement, useEffect, useState } from 'react';
-import { codeToHtml } from 'shiki';
-
-function Pre({ children, ...props }: ComponentProps<'pre'>) {
-  const code = isValidElement<ComponentProps<'code'>>(children) ? children.props : {};
-  const text = String(code.children ?? '').trimEnd();
-  const lang = code.className?.replace('language-', '') ?? 'text';
-  const [colored, setColored] = useState({ text: '', html: '' });
-
-  useEffect(() => {
-    const timer = setTimeout(async () => {
-      const html = await codeToHtml(text, { lang, theme: 'github-light' }).catch(() => '');
-      setColored({ text, html });
-    }, 200);
-    return () => clearTimeout(timer);
-  }, [text, lang]);
-
-  if (colored.html && colored.text === text)
-    return <div dangerouslySetInnerHTML={{ __html: colored.html }} />;
-  return <pre {...props}>{children}</pre>;
-}
-
-export const components: Components = { pre: Pre };
-```
-
-没写语言的代码块没有 class。遇到 Shiki 不认识的语言，就一直显示纯文本。
+- [样式、按钮、打开链接前确认](./ui.mdx)
+- [代码高亮、图表、公式、脚注、HTML、remark 插件](./extras.mdx)
 
 ## 文字还在到的时候 [#streaming]
 
@@ -111,9 +83,9 @@ export function Answer({ tokens }: { tokens: TokensList }) {
 
 - 除了 `http`、`https`、`mailto`、`tel` 和本站地址，其他链接都显示成文字。
 - 图片只显示替代文字。图片地址不用点击就能把数据带到任意服务器。想显示图片，就传一个会检查地址的 `img` 组件。
-- HTML 显示成文字，只有 `<br>` 例外。
+- HTML 显示成文字，只有 `<br>` 例外。用 [`html`](./extras.mdx#html) 可以画出其中无害的部分。
 
-如果你的组件自己写入 HTML，比如上面给代码上色的那个，就要负责转义。Shiki 会转义。
+如果你的组件自己写入 HTML，就要负责转义。
 
 ## 在服务器上渲染 [#server]
 

@@ -1,6 +1,6 @@
 ---
 title: Token
-description: Marked 的 token，以及这个库加上的两种。
+description: Marked 的 token，以及这个库加上的几种。
 ---
 
 `write`、`update` 和 `end` 返回的是 Marked 的 `TokensList`：由块组成的数组，另外带一个 `links` 属性。类型都来自 `marked`。
@@ -81,6 +81,28 @@ paragraph "端口 **443** 是 `HT"
 ## PendingTag [#pending]
 
 一段可能会变成标签的开头，比如 `<sto`。它是全文末尾的一个 `text` token，带有 `pending: true`，用 `isPendingTag(token)` 判断。后面还有文字要来时，先别显示它。
+
+## MathToken [#math]
+
+公式，需要打开 [`math`](./options.mdx) 选项。用 `isMath(token)` 判断。
+
+| 字段 | 类型 | |
+| --- | --- | --- |
+| `type` | `'math'` | |
+| `text` | `string` | 公式源码，不含两边的标记 |
+| `display` | `boolean` | 是否单独占行显示。这样的公式一般是一个块；写在句子里的 `\[…\]` 属于那个段落 |
+| `done` | `boolean` | 结尾到了没有 |
+
+## 脚注 [#footnotes]
+
+需要打开 [`footnotes`](./options.mdx) 选项。正文里的 `[^label]` 用 `isFootnoteReference(token)` 判断，注释用 `isFootnote(token)` 判断。
+
+| `type` | 字段 |
+| --- | --- |
+| `footnoteReference` | `label`，以及按正文顺序的编号 `number` |
+| `footnote`，是一个块 | `label`、`number`、`text`、`tokens` |
+
+注释还没到的时候，引用也已经是 token 了。
 
 ## links [#links]
 

@@ -3,7 +3,7 @@ import { characters, type Library, libraryNames, react, result, type TextName, t
 import { GrowthPanels } from './growth-panels';
 
 const texts: TextName[] = ['answer', 'code', 'list', 'table'];
-const libraries: Library[] = ['streamdown', 'react-markdown', 'markdown-to-jsx', 'deltadown'];
+const libraries: Library[] = ['streamdown', 'react-markdown', 'markdown-to-jsx', 'deltadown-styled'];
 
 /** Time per update while a text gets longer, for each library. All panels share one scale. */
 export function Growth({ locale }: { locale: string }) {

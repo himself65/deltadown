@@ -8,7 +8,11 @@ type Message = ComponentType<{ children: string }>;
 
 /** Each library as in bench/website. */
 const load: Partial<Record<Library, () => Promise<Message>>> = {
-  deltadown: async () => (await import('@deltadown/react')).Markdown,
+  'deltadown-styled': async () => {
+    const [{ StyledMarkdown }, { html }] = await Promise.all([import('@deltadown/react/ui'), import('@deltadown/react/html')]);
+    const options = { footnotes: true };
+    return ({ children }) => <StyledMarkdown streaming images html={html} options={options}>{children}</StyledMarkdown>;
+  },
   streamdown: async () => (await import('streamdown')).Streamdown,
   'react-markdown': async () => {
     const [{ default: Markdown }, { default: gfm }] = await Promise.all([import('react-markdown'), import('remark-gfm')]);

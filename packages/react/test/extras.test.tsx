@@ -267,6 +267,19 @@ describe('code', () => {
     expect(show('```constructor\na\n```')).toContain('language-constructor');
   });
 
+  test('a language can have a name of your own', async () => {
+    const Highlight = createHighlight({
+      themes: { light: github, dark: githubDark },
+      languages: { page: () => import('shiki/langs/vue.mjs') },
+    });
+    const { element, draw } = mount();
+    draw(<Highlight code="<b>a</b>" language="page" meta="" done />);
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(element.querySelectorAll('[style]').length).toBeGreaterThan(2);
+    });
+  });
+
   test.each([
     [
       'ts',

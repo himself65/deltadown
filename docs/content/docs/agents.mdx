@@ -13,11 +13,13 @@ https://github.com/himself65/deltadown
 
 1. Find where model output becomes Markdown. Note the library, its version, its plugins,
    and whether the code receives new pieces or the complete text so far. If it needs
-   formulas, footnotes, raw HTML or remark plugins, stop and tell me first.
+   remark or rehype plugins that read the whole text, stop and tell me first.
 2. Install the packages as docs/content/docs/quick-start.mdx says. Do not guess names on npm.
 3. Integrate. In React, use <Markdown> from @deltadown/react with the complete text so far.
    Anywhere else, use one createIncrementalLexer() per message and write only the new text.
-   Keep the sanitizer, the styles and the components that are there.
+   Keep the sanitizer, the styles and the components that are there. If the library that is
+   there has its own look, use <StyledMarkdown>: docs/content/docs/ui.mdx. For code colors,
+   diagrams, formulas and HTML see docs/content/docs/extras.mdx.
 4. Check. Feed some of our real answers in pieces of 5 characters, and compare the tokens
    after every piece with marked.lexer(textSoFar), using deepStrictEqual. If you use options,
    compare with new Marked(createMarkdownExtension(options)) instead.
@@ -43,7 +45,10 @@ This project uses `deltadown` and `@deltadown/react`.
 - `marked` stays at 18.1.2. `marked.use()` has no effect on a stream. Use its options.
 - Tags are declared in `options.tags` or `tags`. Their text and attributes come from the
   model: check them before you use them.
-- HTML from `Marked` needs a sanitizer. `<Markdown>` shows HTML as text and needs none.
+- HTML from `Marked` needs a sanitizer. `<Markdown>` shows HTML as text and needs none, also
+  with `html` from `@deltadown/react/html`.
+- `createHighlight`, `createDiagram`, `createFormula` and `createPlugins` are called once, outside
+  of components.
 - If `write()` throws, do not write the same text again. Go on with the next piece.
 ```
 

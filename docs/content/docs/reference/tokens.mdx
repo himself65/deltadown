@@ -1,6 +1,6 @@
 ---
 title: Tokens
-description: The tokens of Marked, and the two kinds that this library adds.
+description: The tokens of Marked, and the kinds that this library adds.
 ---
 
 `write`, `update` and `end` return a `TokensList` of Marked: an array of blocks with the additional property `links`. The types come from `marked`.
@@ -81,6 +81,28 @@ One of your own [tags](../tags.mdx). `isTag(token)` recognizes it and narrows th
 ## PendingTag [#pending]
 
 The beginning of what may become one of your tags, such as `<sto`. It is a `text` token with `pending: true` at the end of the text, and `isPendingTag(token)` recognizes it. Leave it out as long as more text is coming.
+
+## MathToken [#math]
+
+A formula, with the option [`math`](./options.mdx). `isMath(token)` recognizes it.
+
+| Field | Type | |
+| --- | --- | --- |
+| `type` | `'math'` | |
+| `text` | `string` | The source without the marks around it |
+| `display` | `boolean` | Whether it is shown on lines of its own. Most of these are blocks. `\[…\]` in a sentence is part of the paragraph |
+| `done` | `boolean` | Whether its end has arrived |
+
+## Footnotes [#footnotes]
+
+With the option [`footnotes`](./options.mdx). `isFootnoteReference(token)` recognizes `[^label]` in the text, and `isFootnote(token)` the note.
+
+| `type` | Fields |
+| --- | --- |
+| `footnoteReference` | `label`, and `number` in the order of the text |
+| `footnote`, a block | `label`, `number`, `text`, `tokens` |
+
+A reference is a token even if its note has not arrived yet.
 
 ## links [#links]
 

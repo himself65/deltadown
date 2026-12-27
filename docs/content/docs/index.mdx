@@ -15,6 +15,8 @@ const tokens = stream.write(newText); // everything else
 | You want to | Use | Page |
 | --- | --- | --- |
 | Show an answer in React | `<Markdown>` from `@deltadown/react` | [Quick start](./quick-start.mdx) |
+| Get a finished look, with buttons | `<StyledMarkdown>` from `@deltadown/react/ui` | [Styles and buttons](./ui.mdx) |
+| Color code, draw diagrams and formulas | One import for each | [Code colors, diagrams, formulas](./extras.mdx) |
 | Have a coding agent do it | A prompt and rules for the project | [For coding agents](./agents.mdx) |
 | Replace Streamdown | A list of all its props | [Coming from Streamdown](./streamdown.mdx) |
 | Draw with another framework, or none | `createIncrementalLexer` | [Your own renderer](./renderer.mdx) |
@@ -32,5 +34,4 @@ const tokens = stream.write(newText); // everything else
 ## When to use something else [#not]
 
 - **The text is already complete.** Use Marked.
-- **You want a finished look** with highlighted code, diagrams, formulas and copy buttons. Use [Streamdown](https://streamdown.ai).
-- **You need remark plugins or another grammar.** Here it is GitHub Flavored Markdown as in Marked 18.1.2, plus [tags](./tags.mdx) and [rules for Chinese, Japanese and Korean](./cjk.mdx).
+- **You need plugins that read the whole text, or another grammar.** Here it is GitHub Flavored Markdown as in Marked 18.1.2, plus [a few options](./reference/options.mdx).

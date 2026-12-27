@@ -28,7 +28,8 @@ for (const file of files.sort()) {
   for (const [i, { info, body }] of blocks.entries()) {
     const [, language] = /^(tsx?) twoslash\b/.exec(info) ?? [];
     if (!language || info.includes('norun')) continue;
-    const code = body.replace(/^\s*\/\/\s*(?:---cut.*|\^\?.*|@\w+.*)$/gm, '');
+    // Node.js cannot import CSS.
+    const code = body.replace(/^import '[^']+\.css';$/gm, '').replace(/^\s*\/\/\s*(?:---cut.*|\^\?.*|@\w+.*)$/gm, '');
     // The sample is written next to node_modules, where its imports are found.
     const path = join(root, `.example-${ran}.${language}`);
     writeFileSync(path, code);

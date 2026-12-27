@@ -1,14 +1,16 @@
+import colorResults from '@/data/colors.json';
 import engineResults from '@/data/engines.json';
 import parserResults from '@/data/parsers.json';
 import reactResults from '@/data/react.json';
 import stayResults from '@/data/stays.json';
 import { pick } from './i18n';
 
-export type Library = 'deltadown' | 'streamdown' | 'streamdown-plain' | 'react-markdown' | 'markdown-to-jsx';
+export type Library = 'deltadown' | 'deltadown-styled' | 'streamdown' | 'streamdown-plain' | 'react-markdown' | 'markdown-to-jsx';
 export type TextName = 'answer' | 'list' | 'table' | 'code' | 'paragraph';
 
 export const libraryNames: Record<Library, string> = {
   deltadown: '@deltadown/react',
+  'deltadown-styled': '@deltadown/react/ui',
   streamdown: 'Streamdown',
   'streamdown-plain': 'streamdown/core',
   'react-markdown': 'react-markdown',
@@ -16,6 +18,7 @@ export const libraryNames: Record<Library, string> = {
 };
 
 export const react = reactResults;
+export const colors = colorResults;
 export const engines = engineResults;
 export const parsers = parserResults;
 export const stays = stayResults;
@@ -26,12 +29,15 @@ export function result(text: TextName, library: Library) {
   return found;
 }
 
-/** How many times faster than Streamdown, over all texts. Rounded down, so that another run gives the same. */
+/**
+ * How many times faster than Streamdown, over all texts, when both draw buttons, line numbers and
+ * HTML. Rounded down, so that another run gives the same.
+ */
 export function range() {
   const times = Object.keys(react.about.texts).map(
-    (text) => result(text as TextName, 'streamdown').total / result(text as TextName, 'deltadown').total,
+    (text) => result(text as TextName, 'streamdown').total / result(text as TextName, 'deltadown-styled').total,
   );
-  const round = (n: number) => (n < 100 ? Math.floor(n / 5) * 5 : Math.floor(n / 50) * 50);
+  const round = (n: number) => (n < 10 ? Math.floor(n) : n < 100 ? Math.floor(n / 5) * 5 : Math.floor(n / 50) * 50);
   return { least: String(round(Math.min(...times))), most: String(round(Math.max(...times))) };
 }
 

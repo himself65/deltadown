@@ -47,7 +47,10 @@
       "types": "./dist/ui.d.ts",
       "default": "./dist/ui.js"
     },
-    "./styles.css": "./dist/styles.css"
+    "./styles.css": {
+      "types": "./dist/styles.css.d.ts",
+      "default": "./dist/styles.css"
+    }
   },
   "types": "./dist/index.d.ts",
   "files": [
@@ -57,7 +60,7 @@
     "*.css"
   ],
   "scripts": {
-    "build": "tsdown && cp src/styles.css dist/styles.css",
+    "build": "tsdown && cp src/styles.css src/styles.css.d.ts dist/",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && vitest run",
     "test:specs": "SPECS=1 vitest run test/specs.test.tsx",

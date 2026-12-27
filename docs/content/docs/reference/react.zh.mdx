@@ -18,6 +18,10 @@ import { Markdown } from '@deltadown/react';
 | `parseIncompleteMarkdown` | `boolean` | `true` | 后面的标记还没到，就把 `**粗体` 显示成粗体 |
 | `tags` | `Record<string, ComponentType<TagProps>>` | 无 | 画标签的组件，键是标签名，会自动声明 |
 | `components` | `Components` | 无 | 代替普通元素的组件，或者别的元素 |
+| `highlight` | `ComponentType<CodeBlockProps>` | 无 | 画 `<pre><code>` 里面的文字，比如[加上颜色](../extras.mdx#code) |
+| `languages` | `Record<string, ComponentType<CodeBlockProps>>` | 无 | 按语言指定画代码块的组件，比如[图表](../extras.mdx#diagrams) |
+| `html` | `(tokens: Token[]) => Token[]` | 无 | 怎么读[文字里的 HTML](../extras.mdx#html) |
+| `block` | `(token: Token) => ReactNode` | 无 | 自己画一整块，比如[用插件](../extras.mdx#plugins)。返回 `undefined` 就照常画 |
 | `tokens` | `Token[]` | | 你自己管理的 stream 的 token，用来代替 `children`、`options` 和 `parseIncompleteMarkdown` |
 
 ## TagProps [#tag-props]
@@ -51,3 +55,13 @@ import { Markdown } from '@deltadown/react';
 | `img` | 图片 | `src`、`alt`、`title` |
 
 传了 `img` 组件才会画图片，不传就显示替代文字。
+
+还有三个名字不是元素：
+
+| 名字 | 代表 | Props |
+| --- | --- | --- |
+| `codeBlock` | 一个代码块，代替 `pre` 和 `code` | `code`、`language`、`meta`（语言后面的内容）、`done` |
+| `math` | 一个公式，要打开 `math` 选项 | `text`、`display`、`done` |
+| `text` | 不带标记的文字 | `children`，是字符串 |
+
+代码或公式的结尾到达之前，`done` 是 false。
