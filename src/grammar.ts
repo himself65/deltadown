@@ -1,6 +1,7 @@
 import type { MarkedExtension, TokenizerObject } from 'marked';
 import markedCjkFriendly from 'marked-cjk-friendly';
-import { type TagRules, tagExtension } from './tags.js';
+import { tagTable } from './tag-table.js';
+import { TagGrammar, type TagRules, tagExtension } from './tags.js';
 
 export interface MarkdownOptions {
   /** Opt in to a literal inline tag by listing the attributes to expose. */
@@ -38,7 +39,13 @@ export function createMarkdownExtension(options: MarkdownOptions): MarkedExtensi
     };
   }
   if (cjkUrlBoundary) tokenizer.url = url;
+  if (options.tags) {
+    const tags = new TagGrammar(options.tags);
+    if (tags.names.size) {
+      extension.extensions = [tagExtension(tags)];
+      tokenizer.table = tagTable(tags);
+    }
+  }
   if (Object.keys(tokenizer).length) extension.tokenizer = tokenizer;
-  if (options.tags) extension.extensions = [tagExtension(options.tags)];
   return extension;
 }

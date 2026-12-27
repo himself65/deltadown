@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { Marked, marked } from 'marked';
+import { Marked } from 'marked';
 import {
   createIncrementalLexer,
   createMarkdownExtension,
@@ -24,7 +24,7 @@ const vectors = execFileSync(
   },
 );
 const rows = vectors.trim().split('\n');
-const settings = { tags: { stock: [], reference: ['url', 'href'] } };
+const settings = { tags: { stock: {}, reference: { attributes: ['url', 'href'] } } };
 const reader = new Marked(createMarkdownExtension(settings));
 let prefixes = 0;
 for (const row of rows) {
@@ -37,8 +37,8 @@ for (const row of rows) {
   for (const [i, chunk] of chunks.entries()) {
     source += chunk;
     const current = stream.write(chunk);
-    // Outside the model, the same opening must stay literal in a raw job.
-    assert.deepStrictEqual(code.write(chunk), marked.lexer(source.replace('See ', 'See <code>')));
+    // Inline HTML code is not a Markdown code span.
+    assert.deepStrictEqual(code.write(chunk), reader.lexer(source.replace('See ', 'See <code>')));
     assert.deepStrictEqual(current, reader.lexer(source), source);
     const tag = tokenAt(current, 0, 'paragraph').tokens[1];
     assert.ok(tag && isTag(tag), source);

@@ -41,7 +41,7 @@ assert.equal(stream.end().links.ref?.href, '/two');
 stream.reset();
 assert.deepEqual(stream.end(), marked.lexer(''));
 
-const options = {tags: {stock: []}, cjkEmphasis: true, singleTilde: false, cjkUrlBoundary: true};
+const options = {tags: {stock: {}}, cjkEmphasis: true, singleTilde: false, cjkUrlBoundary: true};
 const answer = createIncrementalLexer(options);
 const full = new Marked(createMarkdownExtension(options));
 let source = '';

@@ -46,3 +46,4 @@ import Incremental.Tilde
 import Incremental.TextHead
 import Incremental.Tag
 import Incremental.Dialect
+import Incremental.TagPipes

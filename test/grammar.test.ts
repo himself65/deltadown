@@ -74,7 +74,7 @@ test('each combination shares the one-shot grammar across nested blocks and tabl
           cjkEmphasis,
           singleTilde,
           cjkUrlBoundary,
-          tags: { stock: [], reference: ['url'] },
+          tags: { stock: {}, reference: { attributes: ['url'] } },
         };
         for (const sample of [
           '中**提示：**后 5~6，7~8，~~旧~~。https://example.org/a，继续',
