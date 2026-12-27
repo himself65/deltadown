@@ -97,6 +97,8 @@ const expected = full.lexer('See <stock>EXM</stock>.');
 
 Use `isTag(token)` to read `name`, `attributes`, `text`, `raw` and `done`. In prose, an open tag has `done: false`. The payload stays literal, including Markdown delimiters. Code examples keep the original markup. The default HTML renderer escapes the payload and emits no attributes. Validate URLs before using them.
 
+A complete tag is one literal span inside emphasis, strikethrough and link labels. Use `isPendingTag(token)` to identify a partial opener. Streaming views can hide this separate text token until the next update. A partial closing delimiter stays in `raw` and out of `text`. If the block ends before the tag closes, normal inline Markdown takes over. One trailing newline keeps a paragraph or list item writable. A heading or table row ends at the first newline. Markdown code and comments keep their original text. Inline HTML `<code>` allows tags.
+
 Compare each prefix against `full.lexer(source)` with the same options. For HTML, compare `new Marked(stream.extension).parse(source)` with `full.parse(source)`. Use a dedicated stream for each integration. Third-party extensions on the host parser still use its own grammar.
 
 ## Optional inline rules

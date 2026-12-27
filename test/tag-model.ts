@@ -46,6 +46,6 @@ for (const row of rows) {
     prefixes++;
   }
 }
-assert.equal(rows.length, 43);
-assert.equal(prefixes, 184);
+assert.equal(rows.length, 45);
+assert.equal(prefixes, 199);
 console.log(`Lean / bundled JS / configured Marked agree on ${prefixes} literal tag prefixes.`);

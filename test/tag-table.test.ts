@@ -80,6 +80,7 @@ test('quoted code, comments and escaped openers do not hide GFM separators', () 
 test('backticks and comments in adjacent columns cannot consume a literal cell', () => {
   for (const [a, b] of [
     ['`', '`'],
+    ['`<', '`'],
     ['x<!--', '-->'],
     ['x<i title="', '">'],
   ]) {

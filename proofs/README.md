@@ -26,9 +26,10 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 | [Interrupt.item_visible、table_lines、accept_iff、accept_append、resume_correct](Incremental/Interrupt.lean) | 确认中断前缀在追加后仍成立，复用原块并重读后缀 | 原始顶层分界、表格和上下文由 Marked 识别，已完成的中断标记阻止前块继续增长 |
 | [Tilde.scan_append、marker_guard、step_exact、write_correct](Incremental/Tilde.lean) | 追加后重现完整扫描结果，保留可能闭合的原始文字 | 受限 ASCII 串在 Marked 中为单个文字段落，遇到可能闭合的波浪线、URL 或其它语法时回退 |
 | [TextHead.advance_source、advance_twice、pending_length、resume_text、replay_source、resume_correct](Incremental/TextHead.lean) | 切点推进不丢原文，合并相邻文字时保留第一个 token 的 escaped 字段 | 词首可以独立重读，前段不受迟到的实体、分隔符、链接或换行影响。具体准入规则在 TypeScript 中对照验证 |
-| [Tag.project_iff、partition、closed_stable、finish](Incremental/Tag.lean) | 按允许的属性投影，原文与剩余输入可重组，完整闭合后首次匹配稳定 | 已知固定开标签、已解析属性和字面闭合符号。独立行、代码范围与跨块语法由调用方负责 |
+| [Tag.project_iff、partition、held_prefix、longest、push_exact、closed_stable、finish](Incremental/Tag.lean) | 属性投影与原文重组，暂存闭合符号的最长未完成后缀，仅重读该后缀和增量，完整闭合后首次匹配稳定 | 已知固定开标签、已解析属性和字面闭合符号。独立行、代码范围与跨块语法由调用方负责 |
 | [Dialect.withdraw_iff、discard_cut、replay_independent、resolve_correct](Incremental/Dialect.lean) | 中日韩语法的下划线或变体选择符可撤销行内切点，完整当前块仍能重读 | 假设分块与游标分类正确，接纳的其它续写符合当前语法。未对第三方插件或正则作完整证明 |
 | [TagPipes.source_exact、inside_pipe、outside_pipe、scan_mask、restore_exact、cells_correct](Incremental/TagPipes.lean) | 证明标签内的竖线保留，外部竖线保持 GFM 分列与转义行为，解码后还原单元格 | 已知标签区间、单字符占位及还原位置。JS 对标签范围的识别、表格成立条件与多字符占位由测试覆盖 |
+| [TagMask.restore_exact、nested](Incremental/TagMask.lean) | 证明在嵌套行内树中恢复字面标签和所有外层的原文、正文与子节点 | 假定替换标记新鲜、互不跨界，并由 Marked 识别为原子。行内语法、链接目标及标题仍由 JS 处理 |
 | [Anchor.traversal_correct、final_reset、unchanged、rebind_safe、neutral_prefix、resume_correct、preserves_cut](Incremental/Anchor.lean) | 计算可见行内任务的最终链接状态。链接和图片的标签退出时恢复外部状态。存在锚点和引用的块在字典改变时回退 | 任务顺序与标签状态可信。遇到可能隐藏旧任务的引用块保守处理。块输入稳定，不含 `[` 的行内投影不依赖引用字典 |
 | [LabelEnd.ends_complete、range_safe、detect_new](Incremental/LabelEnd.lean) | 检查最近的方括号和起点所在行的前缀，可以排除不会形成定义的 `]:`，含两次写入之间切开的标记 | 原文按 UTF-16 归一化，切点有效，容器只剥离允许的前缀，保留标签的括号和转义 |
 | [BlockCuts.no_extension、fixed_line、resume_correct](Incremental/BlockCuts.lean) | 空行后看最多 12 个单元，若已不可能接续列表，追加也不会使其成为可接续的起点。ATX 标题或分隔线行已结束且后面已有非空白字符时可以切开 | 按 Marked 的项目符号和缩进规则，顶层块原文和行分类稳定，锚点与引用不跨过该边界 |
@@ -148,11 +149,13 @@ The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.le
 
 [TextHead vectors](TextHeadVectors.lean) and the [consumer](../test/text-head-model.ts) check partial text replay, merged adjacent text and the presence or absence of the escaped field.
 
-[Tag vectors](TagVectors.lean) and the [consumer](../test/tag-model.ts) check literal bodies, attribute filtering, closing delimiters split at each position and adjacent tags inside an inline job. Outside this model the consumer replays each vector inside inline HTML code as well. Markdown code spans and fenced examples retain their original syntax.
+[Tag vectors](TagVectors.lean) and the [consumer](../test/tag-model.ts) check literal bodies, attribute filtering, closing delimiters split at each position, false alarms restored to visible text and adjacent tags inside an inline job. Outside this model the consumer replays each vector inside inline HTML code as well. Markdown code spans and fenced examples retain their original syntax.
 
 [Dialect vectors](DialectVectors.lean) and the [consumer](../test/dialect-model.ts) check the CJK lookbehind guard, complete replay input and unaffected fence appends under both option settings.
 
 [TagPipes vectors](TagPipesVectors.lean) and the [consumer](../test/tag-pipes-model.ts) cover literal row separators, attributes, padding, escape parity and truncation in 27 rows. The caller identifies ranges and selects a fresh marker.
+
+[TagMask vectors](TagMaskVectors.lean) and the [consumer](../test/tag-mask-model.ts) check masked Marked trees and restored results across 1,564 prefixes. Ordinary link labels, fixed destinations, emphasis, deletion, unfinished tags and nested delimiters are covered. Marker selection and interpretation inside link destinations remain outside this model.
 
 [Anchor vectors](AnchorVectors.lean) and the [consumer](../test/anchor-model.ts) check 478 prefixes of 108 streams, with link and image label scope, tables, lists, quotes and late definitions. A lazy quote can retain inline jobs absent from the token tree. A possible anchor in a block containing a quote keeps that block live. A changed dictionary forces full recovery when a retained block has both an anchor candidate and a bracket.
 

@@ -42,7 +42,7 @@ export function extensionFor(
           // call options. Existing third-party extensions delegate above.
           const syntax = configured?.();
           if (syntax?.extensions) Object.assign(o, { extensions: syntax.extensions });
-          if (!block) return Lexer.lexInline(input, syntax);
+          if (!block) return (syntax?.hooks?.provideLexer(false) ?? Lexer.lexInline)(input, syntax);
           const tokens = update(input);
           // Marked creates fresh options per parse call. Never install this
           // renderer on the shared instance or on a caller's custom options.

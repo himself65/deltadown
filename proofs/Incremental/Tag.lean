@@ -2,7 +2,7 @@
 # One literal tag body
 
 The caller has already recognized a stable opening, its fields, and a literal
-closing delimiter. A partial delimiter remains visible until it completes.
+closing delimiter. A possible closing suffix stays in raw but is omitted from text.
 This model does not recognize openings, parse attributes, recurse into the
 body or decide where Markdown admits tags.
 -/
@@ -22,19 +22,21 @@ theorem project_iff (allow : List String) (fields : Fields) (field : String × S
 
 structure Cut where
   text : Text
+  held : Text
   rest : Option Text
   deriving Repr, DecidableEq
 
 def Cut.raw (cut : Cut) (opening closing : Text) : Text :=
-  opening ++ cut.text ++ if cut.rest.isSome then closing else []
+  opening ++ cut.text ++ if cut.rest.isSome then closing else cut.held
 
 def split (closing : Text) : Text → Cut
-  | [] => ⟨[], none⟩
+  | [] => ⟨[], [], none⟩
   | u :: xs =>
-    if closing <+: u :: xs then ⟨[], some ((u :: xs).drop closing.length)⟩
+    if closing <+: u :: xs then ⟨[], [], some ((u :: xs).drop closing.length)⟩
+    else if u :: xs <+: closing then ⟨[], u :: xs, none⟩
     else
       let cut := split closing xs
-      ⟨u :: cut.text, cut.rest⟩
+      ⟨u :: cut.text, cut.held, cut.rest⟩
 
 /-- Including the opening, the raw token and its remainder own the entire input. -/
 theorem partition (opening closing src : Text) :
@@ -51,72 +53,96 @@ theorem partition (opening closing src : Text) :
     split
     · rename_i found
       simpa [Cut.raw, ← prefix_iff_eq_take.mp found] using take_append_drop closing.length (u :: xs)
+    split
+    · simp [Cut.raw]
     · simpa [Cut.raw] using congrArg (u :: ·) ih
+
+/-- Only a proper initial fragment of a nonempty delimiter is ever held. -/
+theorem held_prefix (closing src : Text) (ne : closing ≠ []) :
+    let cut := split closing src
+    cut.held <+: closing ∧ cut.held ≠ closing ∧ (cut.rest.isSome → cut.held = []) := by
+  induction src with
+  | nil => simp [split, Ne.symm ne]
+  | cons u xs ih =>
+    rw [split]
+    split
+    · simp [Ne.symm ne]
+    · rename_i miss
+      split
+      · rename_i wait
+        exact ⟨wait, fun eq => miss (eq ▸ prefix_refl closing), by simp⟩
+      · exact ih
+
+/-- If any suffix could still complete the delimiter, the visible body
+ends no later than its start. Together with held_prefix and partition
+this characterizes the longest such suffix while the tag is open. -/
+theorem longest (closing before part : Text) (candidate : part <+: closing) :
+    (split closing (before ++ part)).text <+: before := by
+  induction before with
+  | nil =>
+    cases part with
+    | nil => exact prefix_refl []
+    | cons u xs =>
+      rw [nil_append, split, ite_eq_left candidate]
+      split <;> exact prefix_refl []
+  | cons u xs ih =>
+    rw [cons_append, split]
+    split
+    · simp
+    · split
+      · simp
+      · exact cons_prefix_cons.mpr ⟨rfl, ih⟩
+
+/-- On an open tag only the held units and new input need scanning.
+On a completed tag only the source beyond the closing delimiter grows. -/
+def push (closing : Text) (cut : Cut) (more : Text) : Cut :=
+  match cut.rest with
+  | some rest => { cut with rest := some (rest ++ more) }
+  | none =>
+    let next := split closing (cut.held ++ more)
+    ⟨cut.text ++ next.text, next.held, next.rest⟩
+
+theorem push_exact (closing src more : Text) :
+    push closing (split closing src) more = split closing (src ++ more) := by
+  induction src with
+  | nil => simp [split, push]
+  | cons u xs ih =>
+    have pre : u :: xs <+: u :: (xs ++ more) := prefix_append (u :: xs) more
+    by_cases hit : closing <+: u :: xs
+    · rw [split, ite_eq_left hit, cons_append, split, ite_eq_left (hit.trans pre)]
+      rw [← cons_append, drop_append_of_le_length hit.length_le]
+      rfl
+    rw [split, ite_eq_right hit]
+    by_cases wait : u :: xs <+: closing
+    · rw [ite_eq_left wait]
+      rfl
+    have no : ¬ closing <+: u :: (xs ++ more) := by
+      intro found
+      exact wait ((prefix_or_prefix_of_prefix pre found).resolve_right hit)
+    have past : ¬ u :: (xs ++ more) <+: closing := fun longer => wait (pre.trans longer)
+    rw [ite_eq_right wait, cons_append, split, ite_eq_right no, ite_eq_right past, ← ih]
+    generalize split closing xs = cut
+    cases eq : cut.rest <;> simp [push, eq]
 
 /-- A completed first match remains the first match after every append. -/
 theorem closed_stable (closing src more : Text) (done : (split closing src).rest.isSome) :
     split closing (src ++ more) =
-      ⟨(split closing src).text, (split closing src).rest.map (· ++ more)⟩ := by
-  induction src with
-  | nil => contradiction
-  | cons u xs ih =>
-    by_cases hit : closing <+: u :: xs
-    · have later := hit.trans (prefix_append _ more)
-      rw [cons_append] at later
-      rw [split, ite_eq_left hit, cons_append, split, ite_eq_left later]
-      rw [← cons_append, drop_append_of_le_length hit.length_le]
-      rfl
-    · have done' : (split closing xs).rest.isSome := by
-        rwa [split, ite_eq_right hit] at done
-      have size := congrArg List.length (partition [] closing xs)
-      simp [Cut.raw, done'] at size
-      have no : ¬ closing <+: (u :: xs) ++ more := by
-        rw [prefix_iff_eq_take, take_append_of_le_length (by simp; omega)]
-        exact mt prefix_iff_eq_take.mpr hit
-      rw [cons_append] at no
-      rw [split, ite_eq_right hit, cons_append, split, ite_eq_right no, ih done']
+      ⟨(split closing src).text, (split closing src).held, (split closing src).rest.map (· ++ more)⟩ := by
+  rw [← push_exact]
+  cases eq : (split closing src).rest <;> simp [push, eq] at done ⊢
 
-private theorem has_match (closing before after : Text) (ne : closing ≠ []) :
-    (split closing (before ++ closing ++ after)).rest.isSome := by
-  induction before with
-  | nil =>
-    cases closing with
-    | nil => contradiction
-    | cons u xs =>
-      have found := prefix_append (u :: xs) after
-      rw [cons_append] at found
-      rw [nil_append, cons_append, split, ite_eq_left found]
-      rfl
-  | cons u xs ih =>
-    rw [cons_append, cons_append, split]
-    split
-    · rfl
-    · exact ih
-
-/-- On completion the old visible body is retained. The only possible
-shortening moves a proper prefix of the closing delimiter into that delimiter. -/
-theorem finish {closing src more old body after : Text} (ne : closing ≠ [])
-    (pending : split closing src = ⟨old, none⟩)
-    (done : split closing (src ++ more) = ⟨body, some after⟩) :
-    old = src ∧ ((old <+: body) ∨ ∃ part tail, old = body ++ part ∧
-      closing = part ++ tail ∧ tail ≠ [] ∧ more = tail ++ after) := by
+/-- On completion the visible body is a prefix of the final body. The
+held units reenter the scan, including a false alarm such as '</wrong>'. -/
+theorem finish {closing src more old held body after : Text}
+    (pending : split closing src = ⟨old, held, none⟩)
+    (done : split closing (src ++ more) = ⟨body, [], some after⟩) :
+    old <+: body ∧ old ++ held = src ∧ body ++ closing ++ after = src ++ more := by
   have prev := partition [] closing src
   have curr := partition [] closing (src ++ more)
   simp [Cut.raw, pending] at prev
   simp [Cut.raw, done] at curr
-  refine ⟨prev, ?_⟩
-  rw [prev]
-  rcases append_eq_append_iff.mp curr.symm with ⟨extra, eq, _⟩ | ⟨part, eq, rest⟩
-  · exact Or.inl ⟨extra, eq.symm⟩
-  have absent : ∀ suffix, src ≠ body ++ closing ++ suffix := by
-    intro suffix found
-    have hit := has_match closing body suffix ne
-    rw [← found, pending] at hit
-    contradiction
-  rcases append_eq_append_iff.mp rest with ⟨extra, full, _⟩ | ⟨tail, partEq, rest'⟩
-  · exact False.elim (absent extra (by simp [eq, full]))
-  · refine Or.inr ⟨part, tail, eq, partEq, ?_, rest'⟩
-    intro empty
-    exact absent [] (by simp [eq, partEq, empty])
+  refine ⟨?_, prev, by simpa [append_assoc] using curr⟩
+  rw [← push_exact, pending] at done
+  exact ⟨(split closing (held ++ more)).text, congrArg Cut.text done⟩
 
 end Incremental.Tag

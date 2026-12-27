@@ -1,4 +1,5 @@
 import { Tokenizer, type TokenizerObject, type Tokens } from 'marked';
+import { recordMaskedCell } from './tag-context.js';
 import type { TagGrammar } from './tags.js';
 
 // Choose a separator absent from this table. The leading private-use
@@ -17,7 +18,6 @@ function protect(raw: string, grammar: TagGrammar, marker: string): string {
       let last = 0;
       if (line.includes('<') && line.includes('|')) {
         for (const { offset, tag } of grammar.spans(line, true)) {
-          if (!tag.done) break;
           if (!tag.raw.includes('|')) continue;
           masked += line.slice(last, offset) + tag.raw.replaceAll('|', marker);
           last = offset + tag.raw.length;
@@ -44,6 +44,7 @@ export function tagTable(grammar: TagGrammar): TokenizerObject['table'] {
     const cell = (entry: Tokens.TableCell) => {
       entry.text = restore(entry.text);
     };
+    recordMaskedCell(table);
     table.raw = restore(table.raw);
     table.header.forEach(cell);
     for (const row of table.rows) row.forEach(cell);
