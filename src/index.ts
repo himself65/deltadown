@@ -12,7 +12,7 @@ import { extensionFor } from './hook.js';
 import { classifyInline, closeParagraph, extendInline, type OpenInline } from './inline.js';
 import { classifyList, extendList, type OpenList, resumeList } from './list.js';
 import { classifyLiteral, extendLiteral, type OpenLiteral, paragraphs } from './literals.js';
-import { rebind, startsLocally } from './references.js';
+import { labelsClosed, rebind, startsLocally } from './references.js';
 import { appendPrefix, isToken, retain, withLinks } from './snapshot.js';
 import { BlockLexer, simpleBlocks } from './spans.js';
 import { classifyTable, extendTable, type OpenTable } from './table.js';
@@ -23,7 +23,7 @@ export type { IncrementalLexer, LexerStats } from './types.js';
 type OpenBlock = OpenLiteral | OpenTable | OpenInline | OpenList;
 
 function classify(token: Token, links: Links | undefined): OpenBlock | undefined {
-  if (isToken(token, 'table')) return classifyTable(token);
+  if (isToken(token, 'table')) return classifyTable(token, !!links);
   if (isToken(token, 'list')) return classifyList(token);
   return classifyLiteral(token) ?? (!links ? classifyInline(token) : undefined);
 }
@@ -34,6 +34,7 @@ export function createIncrementalLexer(): IncrementalLexer {
   let stats: LexerStats;
   let source: string;
   let normalizedLength: number;
+  let firstBracket: number;
   let snapshot: TokensList;
   // snapshot.slice(0, count) is stable. The remaining tokens correspond
   // to tail after newline normalization. Only one block can be open.
@@ -57,6 +58,7 @@ export function createIncrementalLexer(): IncrementalLexer {
     if (links) Object.assign(lexer.tokens.links, links);
     const tokens = lexer.lex(text);
     stats.plainJobs += lexer.plainJobs;
+    stats.spanJobs += lexer.spanJobs;
     return tokens;
   }
 
@@ -73,6 +75,7 @@ export function createIncrementalLexer(): IncrementalLexer {
     options = getDefaults();
     source = tail = '';
     normalizedLength = 0;
+    firstBracket = Infinity;
     count = 0;
     open = links = undefined;
     recovering = previousCR = bracket = false;
@@ -81,6 +84,7 @@ export function createIncrementalLexer(): IncrementalLexer {
       lexCalls: 0,
       lexUnits: 0,
       plainJobs: 0,
+      spanJobs: 0,
       inlineCalls: 0,
       inlineUnits: 0,
       paragraphs: 0,
@@ -126,9 +130,37 @@ export function createIncrementalLexer(): IncrementalLexer {
     previousCR = chunk.endsWith('\r');
     if (!chunk) return snapshot;
     if (chunk.includes('\r')) chunk = chunk.replace(/\r\n?/g, '\n');
+    if (firstBracket === Infinity) {
+      const index = chunk.indexOf('[');
+      if (index >= 0) firstBracket = normalizedLength + index;
+    }
     normalizedLength += chunk.length;
     recovering ||= chunk.includes(']:') || (bracket && chunk[0] === ':');
     bracket = chunk.endsWith(']');
+
+    // A reference label can cross a blank line and swallow a fence.
+    // Skip recovery for e.g. TypeScript index signatures only if no
+    // earlier label can cross the fence and no closer is possible.
+    if (open?.kind === 'fence') {
+      const start = normalizedLength - chunk.length - tail.length;
+      let safe = !recovering || firstBracket >= start;
+      if (!safe) {
+        open.identity.labelsClosed ??= labelsClosed(snapshot, count);
+        safe = open.identity.labelsClosed;
+      }
+      const next = safe ? extendLiteral(open, chunk) : undefined;
+      if (next) {
+        recovering = false;
+        stats.literals++;
+        open = next;
+        tail = next.token.raw;
+        const tokens = count ? snapshot.slice(0, count + 1) : [];
+        tokens[count] = next.token;
+        snapshot = withLinks(tokens, snapshot.links);
+        return snapshot;
+      }
+      open = undefined;
+    }
 
     let local: TokensList | undefined;
     let closed: Tokens.Paragraph | undefined;
@@ -181,7 +213,30 @@ export function createIncrementalLexer(): IncrementalLexer {
     if (closed) count += 2;
     const cut = splitAt(local, tail);
     if (recovering) {
-      if (!canResume(local, cut, tail)) return snapshot;
+      if (!canResume(local, cut, tail)) {
+        // The opening line and a ]: may arrive in the same chunk.
+        // Only a whole-document pass can establish this new boundary.
+        const last = local[cut.index];
+        if (
+          count ||
+          local.length !== cut.index + 1 ||
+          !isToken(last, 'code') ||
+          last.raw !== tail.slice(cut.offset)
+        )
+          return snapshot;
+        const fence = classifyLiteral(last);
+        if (fence?.kind !== 'fence') return snapshot;
+        // An earlier ]: might instead begin an unfinished definition title.
+        if (firstBracket < cut.offset) {
+          if (tail.indexOf(']:') < cut.offset || !labelsClosed(local, cut.index)) return snapshot;
+          fence.identity.labelsClosed = true;
+        }
+        count = cut.index;
+        tail = last.raw;
+        open = fence;
+        recovering = false;
+        return snapshot;
+      }
       recovering = false;
       if (Object.keys(snapshot.links).length) links = snapshot.links;
     }

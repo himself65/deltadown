@@ -150,3 +150,16 @@ test('an unrelated definition preserves bracket-bearing subtrees', () => {
   for (const index of [0, 2, 4]) assert.equal(after[index], before[index]);
   assert.equal(stream.stats.rebindings, 1);
 });
+
+test('only a closed label before the opening fence rules out crossing references', () => {
+  for (const prefix of ['[a](/url)\n\n', '[a]\n\nmore\n\n']) {
+    const s = replay([prefix, '~~~ts\n', 'key]', ': value\n', 'next', '\n~~~\n\n', 'end']);
+    assert.equal(s.stats.fallback, 0);
+  }
+  for (const prefix of ['[open', '[escaped\\]', '[a]\n\n[open', '[one\\[two\\]']) {
+    const s = replay([prefix, '\r\n\r\n~~~ts\n', 'key]', ': /path']);
+    assert.ok(s.stats.fallback);
+    assert.equal(s.end()[s.end().length - 1]?.type, 'def');
+  }
+  replay(['[old]: /url "title\n\n~~~ts\nkey]: /next\n', 'more', '\n"']);
+});

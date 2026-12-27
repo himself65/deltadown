@@ -1,13 +1,13 @@
 import { Lexer, type Links, type Token, type Tokens, type TokensList } from 'marked';
 import { equal, isToken, withLinks } from './snapshot.js';
-import { plainSpans } from './spans.js';
+import { plainSpans, simpleSpans } from './spans.js';
 import type { LexerStats } from './types.js';
 
 export interface OpenTable {
   kind: 'table';
   token: Tokens.Table;
   header: string;
-  sealed: string;
+  hasLinks: boolean;
   pending: string;
   /** Completed data rows, excluding a possible partial row. */
   rows: number;
@@ -17,7 +17,7 @@ export interface OpenTable {
 
 const blankRow = /^[^\S\n]+$/m;
 
-export function classifyTable(token: Tokens.Table): OpenTable | undefined {
+export function classifyTable(token: Tokens.Table, hasLinks: boolean): OpenTable | undefined {
   const { raw } = token;
   if (raw.includes('<') || blankRow.test(raw)) return;
   const body = raw.indexOf('\n', raw.indexOf('\n') + 1) + 1;
@@ -27,7 +27,7 @@ export function classifyTable(token: Tokens.Table): OpenTable | undefined {
     kind: 'table',
     token,
     header: raw.slice(0, body),
-    sealed: raw.slice(0, complete),
+    hasLinks,
     pending: raw.slice(complete),
     rows: token.rows.length - Number(complete < raw.length),
   };
@@ -43,7 +43,9 @@ function cellTokens(text: string, inline: Inline, state: OpenTable): Token[] {
   const cache = state.formatted;
   const cached = cache.get(text);
   if (cached) return cached;
-  const result = inline(text);
+  // Reparse an entire changed cell. Pending reference labels may
+  // already resolve when the stream has inherited definitions.
+  const result = (!state.hasLinks ? simpleSpans(text) : undefined) ?? inline(text);
   if (cache.size >= 128) cache.clear();
   cache.set(text, result);
   return result;
@@ -77,13 +79,18 @@ function cells(
   const start = parts[0]?.trim() ? 0 : 1;
   const result: Tokens.TableCell[] = [];
   let same = !!old;
-  for (const [i, a] of align.entries()) {
+  for (let i = 0; i < align.length; i++) {
     const text = parts[start + i]?.trim() ?? '';
     const previous = old?.[i];
     if (previous && text === previous.text) result.push(previous);
     else {
       same = false;
-      result.push({ text, tokens: cellTokens(text, inline, state), header: false, align: a });
+      result.push({
+        text,
+        tokens: cellTokens(text, inline, state),
+        header: false,
+        align: align[i] ?? null,
+      });
     }
   }
   return same && old ? old : result;
@@ -116,7 +123,6 @@ function continueTable(
   const next: OpenTable = {
     ...state,
     token,
-    sealed: state.sealed + tail.slice(0, start),
     pending,
     rows: rows.length - Number(!!pending),
   };
@@ -141,15 +147,18 @@ export function extendTable(
     const continued = continueTable(state, chunk, tail, inline, links, stats);
     if (continued) return continued;
   }
-  const tokens = lex(state.header + tail);
+  const input = state.header + tail;
+  const tokens = lex(input);
   const changed = tokens[0];
   if (!isToken(changed, 'table')) return;
   const n = state.header.length;
   // At a blank line Marked gives the terminating newlines to a space
   // token, even when the shortened table contains only the delimiter.
   if (changed.raw.length < n && changed.raw !== state.header.slice(0, -1)) return;
-  const raw =
-    changed.raw.length < n ? state.sealed.slice(0, -1) : state.sealed + changed.raw.slice(n);
+  // Only an interruption needs the sealed prefix. During normal growth
+  // the complete token raw already contains that prefix plus pending.
+  const sealed = state.token.raw.slice(0, state.token.raw.length - state.pending.length);
+  const raw = changed.raw.length < n ? sealed.slice(0, -1) : sealed + changed.raw.slice(n);
   const rows = state.token.rows.slice(0, state.rows);
   // The open row may have gained only a closing pipe or newline.
   const pendingRow = state.token.rows[state.rows];
@@ -159,7 +168,7 @@ export function extendTable(
   for (const row of changed.rows) rows.push(row);
   const token = { ...state.token, raw, rows };
   tokens[0] = token;
-  if (tokens.length !== 1 || changed.raw.length !== n + tail.length) return { tokens };
+  if (tokens.length !== 1 || changed.raw !== input) return { tokens };
   const edge = tail.lastIndexOf('\n') + 1;
   return {
     tokens,
@@ -167,7 +176,7 @@ export function extendTable(
       kind: 'table',
       token,
       header: state.header,
-      sealed: state.sealed + tail.slice(0, edge),
+      hasLinks: state.hasLinks,
       pending: tail.slice(edge),
       rows: rows.length - Number(edge < tail.length),
     },

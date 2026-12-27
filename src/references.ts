@@ -11,6 +11,21 @@ export function startsLocally(tail: string): boolean {
   return line >= 0 && line < tail.indexOf(']:');
 }
 
+// After an unescaped ] with no subsequent [ in the stable prefix,
+// no label from before the fence can reach its body. If the ] begins
+// a token or follows a backslash, leave the decision to Marked.
+export function labelsClosed(tokens: TokensList, count: number): boolean {
+  for (let i = count - 1; i >= 0; i--) {
+    const raw = tokens[i]?.raw;
+    if (!raw) continue;
+    const start = raw.lastIndexOf('[');
+    const end = raw.lastIndexOf(']');
+    if (end > start && end > 0 && raw[end - 1] !== '\\') return true;
+    if (start >= 0) return false;
+  }
+  return false;
+}
+
 // Revisit the inline inputs of a stable prefix when definitions change.
 // Copy only paths to changed blocks. Never mutate the old array or links.
 export function rebind(

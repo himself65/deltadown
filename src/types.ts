@@ -8,6 +8,8 @@ export interface LexerStats {
   lexUnits: number;
   /** Plain inline jobs completed locally inside Marked’s block queue. */
   plainJobs: number;
+  /** Simple formatted jobs completed locally inside the block queue. */
+  spanJobs: number;
   /** Direct inline calls for suffixes, cells and reference updates. */
   inlineCalls: number;
   inlineUnits: number;

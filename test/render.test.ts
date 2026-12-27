@@ -328,3 +328,71 @@ test('retains the exact source across undecided markers and list interruptions',
   ])
     replay(chunks);
 });
+
+test('short runs inside a code fence remain incremental until a possible closer arrives', () => {
+  for (const marker of ['~', '`']) {
+    const fence = marker.repeat(4);
+    const { stats } = replay([
+      `${fence}ts\r\n`,
+      'const body = ',
+      marker,
+      'a < b && b > c',
+      marker,
+      ';\r',
+      `\n  ${marker}`,
+      marker,
+      marker,
+      '\n',
+      'end\n',
+    ]);
+    assert.equal(stats.lexCalls, 1);
+    assert.equal(stats.literals, 10);
+    for (const suffix of [fence, `  ${fence}~\`  `, `${fence}\t`, `${fence}x`, `${fence}\u2028`]) {
+      replay([`${fence}lang\n`, 'first\n', ...suffix.split(''), '\n\nnext']);
+    }
+    replay([`${fence}\nline\n${fence}\n`, 'next']);
+    replay([`${fence}\nline\n${fence}`, ' reopens\n', 'next', `\n${fence}`]);
+  }
+  replay(['[label\n\n~~~\n', 'some text]', ': /url']);
+});
+
+test('ordinary colons and formatted cells can become autolinks and references on later writes', () => {
+  const { stats } = replay([header, '10:45 | **one**\n', '[train](/line/2) | *two*\n']);
+  assert.equal(stats.inlineCalls, 0);
+  assert.equal(stats.tables, 2);
+  for (const url of [
+    'https://example.org',
+    'ftp://example.org',
+    'mailto:user@example.org',
+    'xmpp:name@example.org',
+  ]) {
+    replay([header, 'first | ', ...url.split(''), '\n\nnext']);
+  }
+  replay(['[x]: /first\n\n', header, 'see | earlier [x]', '\n', 'later | [x]', '(/next)']);
+  replay([header, 'name | use [x]', '\n', '\n[x]: /next']);
+});
+
+test('formatted list jobs exclude task, HTML and link contexts', () => {
+  const { stats } = replay([
+    '1. Inspect **today**.\n   - *one*\n   - east',
+    'bound\n2. More ~~notes~~\n',
+    '   - [x] Read **this**\n   - [ ] [guide](/local)',
+    '\n\n> <a href="/">open\n>\n> www.example.org\n>\n> </a>',
+  ]);
+  assert.ok(stats.spanJobs >= 2);
+});
+
+test('index signatures stay local in open fences with no possible earlier label', () => {
+  const row = 'type Row = { [key: string]: number };\n';
+  for (const prefix of ['', '## Types\r\n\r\n', '🛤 Map\n\n', 'See [docs](/api)\n\n']) {
+    const header = `${prefix}~~~ts\n`;
+    for (const start of [header, header + row]) {
+      const { stats } = replay([start, '[x]', ': value\n', row, row]);
+      assert.equal(stats.lexCalls, 1);
+      assert.equal(stats.literals, 4);
+      replay([start, row, '~~~\n\n[ref]: /last', '\n\nSee [ref]']);
+    }
+  }
+  const { stats } = replay(['[crossing\r', '\n\r\n~~~ts\n', 'x]', ': /page']);
+  assert.ok(stats.fallback > 0);
+});

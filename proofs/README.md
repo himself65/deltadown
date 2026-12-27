@@ -11,13 +11,16 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 | [Normalize.every_prefix](Incremental/Normalize.lean) | 逐块处理 CR、LF、CRLF 后的文本等于一次性归一化的结果 | 任意 UTF-16 输入 |
 | [Table.every_prefix、completed_prefix](Incremental/Table.lean) | 全量和增量的原文、行内容相同，已完成行保持为新结果的前缀 | 仍在同一张表中，表头、对齐、链接环境固定，每行独立解析 |
 | [Stream.every_prefix](Incremental/Stream.lean) | 将上述两个步骤串起来，跨块换行处理后的表格缓存等于一次性处理的缓存 | 表头已规范化并以 LF 结尾，从表体开始追加 |
-| [Fence.prefix_correct、run_correct](Incremental/Fence.lean) | 开放代码块的原文、显示文本和末尾 LF 状态与整块处理相同，遇到标记字符通知回退 | 已识别无缩进的开放围栏，输入已归一化，显示时只去掉最后一个 LF |
+| [Fence.scan_append、scan_correct、scan_guard](Incremental/Fence.lean) | 逐块扫描与整段扫描结果相同。只保留末尾连续标记数，就能检出新块内部和横跨分块处的完整标记串 | 已知开头围栏的标记字符和长度，输入已归一化，旧计数小于围栏长度 |
+| [Fence.prefix_correct、run_correct、run_resumed](Incremental/Fence.lean) | 出现新的完整标记串就交回 Marked。其余前缀的原文、显示文本、末尾 LF 和标记计数与整块处理相同 | 已识别无缩进的开放围栏，显示时只去掉正文末尾一个 LF。重新进入增量路径时允许旧正文中已有足长标记串 |
+| [Fence.bracket_append、bracket_guard、continued_guard、no_label_start](Incremental/Fence.lean) | 逐块维护首个 `[` 的位置。它不存在或位于围栏起点及之后，等价于围栏之前没有 `[`，因此引用标签无法从更早的位置开始 | 位置以归一化后的 UTF-16 单元计。只有已确认仍在同一围栏内时，才可据此跳过 `]:` 引发的全局回退 |
+| [Fence.closed_label_guard](Incremental/Fence.lean) | 即使先前出现过链接，只要某个 `]` 的前一单元存在且不是反斜杠，并且其后直到围栏起点没有 `[`，就没有引用标签能跨过该边界 | 每个反斜杠转义下一单元。还须由实现排除更早的未闭合定义标题，并确认围栏仍开放 |
 | [ListTail.write_correct、every_prefix、heading_prefix](Incremental/List.lean) | 每次只重扫已保存的尾随空格和新块，所得状态与整段重扫一致。每个前缀都能恢复原文，输出的列表原文和可选空格 token 也一致 | 已进入列表末项或 ATX 标题的纯文本追加路径，允许的空白只有 U+0020 |
 | [Paragraph.split_exact、close_correct、empty_delta、plain_correct](Incremental/Paragraph.lean) | 结束单行段落时，只重新解析待定的行内后缀和新增正文，保留已确定的片段。段落原文、行内结果、空行和后续块均与整段处理一致 | 输入已归一化，行内切点稳定，链接环境不变，空行之后可独立解析 |
 | [Rebind.raw_order、rebind_correct、update_correct](Incremental/Rebind.lean) | 引用字典变化后，只重算含 `[` 的行内输入，结果与全部重算相同。原文、嵌套结构和顺序保持不变。拼接重新解析的尾部后仍得到全量结果 | 前缀的块结构和行内输入稳定，旧缓存与旧字典一致。每个节点的行内结果只依赖自身输入和字典，且没有 `[` 时与字典无关 |
 | [Rich.exact_raw、Simple.partition、append](Incremental/Rich.lean) | 成功的扫描恰好把输入拆成非空片段。在稳定边界后追加时，后缀成功则拼接结果，失败则整次扫描失败 | 原文覆盖不依赖语法假设。拼接要求追加后前半段每一步的识别决定保持不变 |
 | [Rich.resolve_correct、pending_correct](Incremental/Rich.lean) | 成功扫描或回退都得到参考解析结果。只对待定部分这么做时，仍可保留之前已确定的片段 | 每个已接受的片段满足下文的局部语法条件。复用旧片段还需要段落的稳定切点 |
-| [Rich.Queue.run_correct](Incremental/Rich.lean) | 对任意初始状态和行内任务队列，逐项加速后的各项输出与最终状态均与逐项交给 Marked 一致 | 满足下文的 `OneJob` 条件。委托的任务沿用参考解析器的输出和状态转换 |
+| [Rich.Queue.run_correct、run_resolve_correct](Incremental/Rich.lean) | 对任意初始状态和行内任务队列，逐项加速后的各项输出与最终状态均与逐项交给 Marked 一致 | 满足下文的 `OneJob` 条件。委托的任务沿用参考解析器的输出和状态转换 |
 | [Lines.partition、terminal、gap](Incremental/Lines.lean) | 单行块和分隔符的原文完整还原输入，块内容等于对各非空行分别解析。结尾单个 LF 只进入外层原文，两个 LF 形成独立的空白 token | 输入已归一化，块之间恰好由两个 LF 分隔。哪些行可接受、行内如何解析由参数指定 |
 | [Literal.screen_parts、early_reject、markup_correct](Incremental/Literal.lean) | 在按空行拆分前检查 13 个 ASCII 字符，提前拒绝不改变原有纯文本识别结果 | 原识别器接受的原文能由合法片段用两个 LF 拼回，每个片段的字符符合模型上界 |
 | [Boundary.no_separator、stop、optimized_correct](Incremental/Boundary.lean) | 没有连续两个 LF 时跳过扫描，或下一个 token 到达或越过原文末尾时停止扫描，所得切点与扫描所有候选位置一致 | 对同一位置，列表、HTML 等其他约束保持一致。无需假定 token 的原文恰好覆盖输入 |
@@ -28,6 +31,8 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 以表格为例，已完成的行是 C，未写完的一行是 p，新块是 d。按最后一个换行拆分 p + d，得到新完成的行 D 和余下的 q。旧快照中 p 对应的临时行会被移除。新快照保留 C，再追加 D，最后仅在 q 非空时追加临时行。`scan_append` 证明这样拆行与扫描整个表体等价，`write_full` 把拆行结果提升到任意固定行解析函数，`stream_full` 再对追加次数归纳。
 
 渲染器把每张表最后一行留到本次输出时渲染。假设上一帧有 A、B、C 三行，缓存中已有 A、B。若这一帧缩短为 A、B，只核对行标识会让 B 同时出现在缓存和末行。模型要求行数不减少，且上次缓存的整段前缀仍匹配，才允许复用。[Render.lean](Incremental/Render.lean) 在构建时直接计算行数减少、前缀改变、追加和清空四个例子。
+
+围栏长度为 w 时，若旧正文末尾有 k 个连续标记，新增正文中出现连续 w 个标记，或开头有至少 w − k 个标记，都会触发回退。若整个新块都是标记，末尾计数累加，否则取新块自己的连续后缀长度。这个检查刻意保守，行中出现足长的标记串也会回退。Marked 决定围栏是否闭合，TypeScript 判断能否重新进入增量路径。两项判断均在证明范围之外。
 
 代码块的缓存保留转义后的文本，最后一步才补齐末尾 LF。空文本保持为空，已有一个或多个末尾 LF 时保留原样。构建时还检查了 `&` 转成 `&amp;` 后再追加的例子，后缀起点取转义前的长度。定理覆盖代码正文，语言标签和外层 HTML 由固定的渲染器处理。
 
@@ -47,7 +52,7 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 
 `LocalLaw` 要求参考解析器对空输入不产生 token。对于每个能完成扫描的候选片段，参考解析器须在相同上下文中产生这个片段，然后从片段之后的状态继续。模型据此对片段数归纳。Lean 中的 `Simple` 只识别 ASCII 字母起始的单行文本、带空格边界的简单强调、加粗、删除线、行内代码和相对路径链接。其原文覆盖性质已证明。Marked 的具体语法是否满足局部条件、[spans.ts](../src/spans.ts) 中额外允许的标点和未闭合标记如何处理，仍须通过差分测试验证。
 
-行内队列模型只处理显式传入目标数组的任务。`OneJob` 要求目标为空、原文非空且通过筛选时，参考解析器恰好写入一个普通文本 token，解析状态保持不变。每个任务都将实际结束状态交给下一项的准备函数。Marked 会在每项前清除 `inRawBlock`，但保留 `inLink`，因此表格中的 `<a href="/">` 会影响下一格的自动链接识别。`BlockLexer` 在链接或原始 HTML 状态中、遇到换行或语法标记时均委托给 Marked。已有复选框的数组以及未传目标数组的递归调用也由 Marked 处理。筛选规则和数组身份由实现测试检查。
+行内队列模型只处理显式传入目标数组的任务。`OneJob` 要求目标为空、原文非空且通过筛选时，参考解析器写入的整个 token 数组与局部解析一致，解析状态保持不变。对于简单格式，`run_resolve_correct` 还使用 `LocalLaw` 将行内扫描证明接到队列证明。每个任务都将实际结束状态交给下一项的准备函数。Marked 会在每项前清除 `inRawBlock`，但保留 `inLink`，因此表格中的 `<a href="/">` 会影响下一格的自动链接识别。`BlockLexer` 在链接或原始 HTML 状态中、遇到换行、方括号开头的引用或无法识别的语法时均委托给 Marked。普通冒号可以作为文字，网址中的 `://` 与邮箱中的 `@` 仍触发检查。已有复选框的数组以及未传目标数组的递归调用也由 Marked 处理。筛选规则和数组身份由实现测试检查。
 
 单行块模型独立地按 LF 切分输入。以 `> A` 后接单个 LF 为例，外层引用的原文带 LF，内部段落仍为 `A`。追加第二个 LF 后，两个 LF 都归独立的空白 token。标题、段落、引用的识别和内部内容转换由行解析函数负责。
 
@@ -69,11 +74,17 @@ The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.le
 
 [Vectors.lean](Vectors.lean) executes the normalization, table and fence transitions over all 256 chunkings of three small bodies with additional empty writes. [The consumer check](../test/models.ts) inspects 2,432 prefixes in both a literal one-column table and an open fence. It checks model values, full token equality against Marked and fast-path counters at each step. Another 128 chunkings of a tight list exercise 1,280 prefixes with one or more U+0020 spaces. The consumer checks the visible list raw, the optional spacer and the entire token graph while requiring just one block lex. The same trailing-space state yields the exact raw of a literal ATX heading at every prefix, with trailing spaces excluded from its text and the sole child’s raw.
 
+The fence guard adds 1,984 prefixes across all 448 chunkings of four bodies. A three- or four-tilde opening line precedes each body. The fixtures include shorter runs, consecutive LFs, an indented closer and a split surrogate pair. Every stream ends at its first complete run, a real closer in these examples. Each accepted step emits the trailing count and visible code. The last step delegates to Marked. The guard also delegates on a full run in the middle of a line. The proofs cover the run checks and the saved count on resumption. Marked’s closing-line grammar and TypeScript’s classification of an open token remain outside the model.
+
+The consumer replays the same vectors after a CRLF-separated heading or a closed link, with a TypeScript index signature inside the fence. Lean tracks the first `[` at a zero-based UTF-16 offset, using `none` for infinity. The offset check rules out a label starting before the opening line. Skipping recovery for `]:` additionally relies on Marked treating the continuing fence as opaque code.
+
+After an earlier link, `closed_label_guard` gives a second sufficient condition. A `]` preceded by a unit other than backslash ends any possible label. Without a later `[` before the fence, none can remain open. The model allows a label to start at any `[` and to end the prefix with a pending escape. The runtime must verify the condition against the actual prefix and rule out unfinished definition titles.
+
 The paragraph comparison covers 224 prefixes of 64 streams. A small fixture lexer recognizes four fixed sequences of formatted spans followed by literal text. The final write closes the paragraph with LF LF or CRLF CRLF and starts a paragraph or a heading. The consumer checks spans and full token graphs, then verifies the previous snapshot, shared span references, separator, remaining source and upper bounds on lexer input. Literal and boundary examples run inside the Lean build. This finite check cannot rule out a mismatch outside these inputs. CI runs it alongside the [broader differential tests](../test/).
 
 The rich inline comparison adds 1,308 prefixes of 168 streams. It covers every split of five short spans plus mixed, incomplete and unsupported inputs. The ASCII model returns token kinds and raw text for 728 prefixes. A null result for the other 580 indicates that the model declined. The implementation may handle more cases, including unfinished markers. Compare all prefixes against a fresh Marked parse.
 
-The consumer also embeds each rich prefix between a strong span and a literal in a three-column table. It compares the entire token graph with Marked and checks that at least four queue jobs took the literal path. This exercises the implementation guard. `Queue.run_correct` assumes that guard satisfies `OneJob` and proves agreement for the entire queue, including state changes during delegated jobs.
+The consumer also embeds each rich prefix between a strong span and a literal in a three-column table. It compares the entire token graph with Marked and checks that at least four queue jobs took the literal path and at least one took the formatted path. For accepted examples with formatting and no brackets, the variable cell must contribute a second formatted job. This exercises the implementation guard. `Queue.run_correct` assumes that guard satisfies `OneJob` and proves agreement for the entire queue, including state changes during delegated jobs.
 
 The scanner proves complete raw coverage independently of token semantics. Equality with a reference lexer requires a local rule for each accepted span in its left context. Reusing previous spans also requires a stable cut. The separate line model proves source reconstruction and payload preservation across blank lines and a terminal LF. It leaves heading, paragraph and quote recognition to the caller.
 

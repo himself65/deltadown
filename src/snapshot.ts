@@ -20,6 +20,12 @@ export function appendPrefix(
   closed?: Tokens.Paragraph,
 ): TokensList {
   if (!count && !closed) return suffix;
+  if (!closed && suffix.length === 1 && suffix[0]) {
+    // Replace the provisional block without growing a sliced prefix.
+    const list = previous.slice(0, count + 1);
+    list[count] = suffix[0];
+    return withLinks(list, suffix.links);
+  }
   const list = previous.slice(0, count);
   if (closed) list.push(closed, { type: 'space', raw: '\n\n' });
   for (const token of suffix) list.push(token);
