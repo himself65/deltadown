@@ -27,6 +27,7 @@ import Incremental.Siblings
 import Incremental.BlockCuts
 import Incremental.LabelEnd
 import Incremental.ItemTail
+import Incremental.ItemReopen
 import Incremental.Affected
 import Incremental.Continuation
 import Incremental.HtmlGap
@@ -48,5 +49,6 @@ import Incremental.Tag
 import Incremental.Dialect
 import Incremental.TagPipes
 import Incremental.TagMask
+import Incremental.FlatTags
 import Incremental.TagCursor
 import Incremental.Rewind

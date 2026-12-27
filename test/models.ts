@@ -19,6 +19,7 @@ import './rewind-model.ts';
 import './anchor-model.ts';
 import './tag-cursor-model.ts';
 import './tag-mask-model.ts';
+import './flat-tags-model.ts';
 import './tag-pipes-model.ts';
 import './dialect-model.ts';
 import './tag-model.ts';
@@ -44,6 +45,7 @@ import './label-end-model.ts';
 import './marker-model.ts';
 import './sibling-model.ts';
 import './item-tail-model.ts';
+import './item-reopen-model.ts';
 import { tokenAt } from './tokens.ts';
 
 interface Step {
