@@ -1,5 +1,5 @@
 import Lean
-import Incremental.LabelEnd
+import Incremental.MarkerPrefix
 
 open Lean Incremental.LabelEnd
 open Incremental.CodeLabels (Text)
@@ -10,7 +10,8 @@ private def units (xs : Text) : Json := toJson (xs.map UInt16.toNat)
 private def delta (tail chunk : Text) : IO Unit := do
   IO.println (Json.mkObj [
     ("kind", toJson "delta"), ("tail", units tail), ("chunk", units chunk),
-    ("detect", toJson (detect tail chunk))]).compress
+    ("candidate", toJson (detect tail chunk)),
+    ("detect", toJson (Incremental.MarkerPrefix.detect [] tail chunk))]).compress
 
 -- No marker has appeared before the second write. Include a split
 -- directly between the bracket and colon, and every cut through a label.

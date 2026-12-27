@@ -15,12 +15,13 @@ type ListCase = {
   claimed: number[];
   accept: boolean;
 };
+type TailContext = { prior: string; detect: boolean };
 type TailCase = {
   kind: 'tail';
   left: string;
   right: string;
   first: boolean;
-  detect: boolean;
+  contexts: TailContext[];
   accept: boolean;
 };
 
@@ -70,7 +71,7 @@ let rebound = 0;
 let localOnly = 0;
 let joined = 0;
 
-function replay(row: Example, newline: string, prior: string) {
+function replay(row: ListCase | SiblingCase | (TailCase & TailContext), newline: string) {
   const lexer = createIncrementalLexer();
   const snapshots: [TokensList, TokensList][] = [];
   let source = '';
@@ -138,7 +139,7 @@ function replay(row: Example, newline: string, prior: string) {
     assert.equal(lexer.stats.fallback - stats.fallback, 1, source);
     assert.equal(lexer.stats.rebindings - stats.rebindings, Number(row.outer), source);
   } else {
-    const initial = write(prior + row.left);
+    const initial = write(row.prior + row.left);
     const stats = lexer.stats;
     const after = write(row.right);
     assert.equal(lexer.stats.fallback - stats.fallback, Number(row.detect), source);
@@ -170,15 +171,15 @@ const lines = execFileSync(
 for (const line of lines) {
   const row: Example = JSON.parse(line);
   for (const nl of ['\n', '\r\n']) {
-    if (row.kind !== 'tail') replay(row, nl, '');
-    else for (const prior of ['[x\n\n', 'Before [x]\n\n']) replay(row, nl, prior);
+    if (row.kind !== 'tail') replay(row, nl);
+    else for (const context of row.contexts) replay({ ...row, ...context }, nl);
   }
 }
 assert.equal(lines.length, 92);
 assert.equal(prefixes, 660);
 assert.equal(joined, 18);
-assert.equal(skippedLists, 20);
-assert.equal(skippedTails, 24);
+assert.equal(skippedLists, 28);
+assert.equal(skippedTails, 26);
 assert.equal(resumed, 36);
 assert.equal(rebound, 24);
 assert.equal(localOnly, 16);

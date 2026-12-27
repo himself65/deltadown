@@ -4,7 +4,7 @@ import { Marked, marked, type TokensList } from 'marked';
 import { createIncrementalLexer } from 'marked-incremental';
 
 type Example =
-  | { kind: 'delta'; tail: number[]; chunk: number[]; detect: boolean }
+  | { kind: 'delta'; tail: number[]; chunk: number[]; candidate: boolean; detect: boolean }
   | { kind: 'interval'; text: string; middle: boolean; tail: boolean };
 
 const rows = execFileSync(
@@ -17,6 +17,7 @@ const rows = execFileSync(
 
 let prefixes = 0;
 let filtered = 0;
+let withoutOpener = 0;
 let split = 0;
 let resumed = 0;
 let rebound = 0;
@@ -45,7 +46,8 @@ function replay(row: Example, newline: string) {
     assert.equal(stream.stats.fallback, Number(row.detect), source);
     if (!row.detect) {
       assert.deepStrictEqual(after.links, saved.links, source);
-      filtered++;
+      if (row.candidate) withoutOpener++;
+      else filtered++;
     }
     if (source.startsWith('See [key]')) {
       assert.equal(after.links.key?.href, '/dest');
@@ -76,9 +78,10 @@ for (const line of rows) {
 assert.equal(rows.length, 490);
 assert.equal(prefixes, 1960);
 assert.equal(filtered, 238);
+assert.equal(withoutOpener, 14);
 assert.equal(split, 134);
 assert.equal(resumed, 18);
 assert.equal(rebound, 158);
 console.log(
-  `Lean / bundled JS / Marked agree on ${prefixes} label-end prefixes, ${filtered} filtered updates, ${split} split markers, ${resumed} resumed intervals and ${rebound} resolved references.`,
+  `Lean / bundled JS / Marked agree on ${prefixes} label-end prefixes, ${filtered} filtered by label syntax, ${withoutOpener} without openers, ${split} split markers, ${resumed} resumed intervals and ${rebound} resolved references.`,
 );

@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { Marked, marked } from 'marked';
+import { createIncrementalLexer } from 'marked-incremental';
+
+type Example = {
+  prior: number[];
+  chunk: number[];
+  stable: number[][];
+  window: number[];
+  offsets: number[];
+  first: number | null;
+  absent: boolean[];
+  closed: boolean;
+  previous: boolean;
+  detect: boolean;
+  whole: boolean;
+};
+
+const decode = (units: number[]) => String.fromCharCode(...units);
+const normalize = (text: string) => text.replace(/\r\n?/g, '\n');
+
+const lines = execFileSync(
+  'lake',
+  ['env', 'lean', '-DwarningAsError=true', '--run', 'MarkerPrefixVectors.lean'],
+  { cwd: new URL('../proofs/', import.meta.url), encoding: 'utf8' },
+)
+  .trim()
+  .split('\n');
+
+let skippedAbsent = 0;
+let skippedClosed = 0;
+let split = 0;
+let splitCRLF = 0;
+let recovered = 0;
+let whole = 0;
+
+for (const line of lines) {
+  const row: Example = JSON.parse(line);
+  const before = decode(row.prior);
+  const chunk = decode(row.chunk);
+  const source = before + chunk;
+  const normalized = normalize(source);
+  const stable = row.stable.map(decode);
+  assert.equal(stable.join('') + decode(row.window), normalized);
+  assert.equal(normalized.indexOf('['), row.first ?? -1);
+  assert.deepStrictEqual(
+    Array.from(normalized.matchAll(/\]:/g), (m) => m.index),
+    row.offsets,
+  );
+  assert.deepStrictEqual(
+    row.offsets.map((i) => !normalized.slice(0, i).includes('[')),
+    row.absent,
+  );
+  if (before.endsWith(']') && chunk.startsWith(':')) {
+    assert.equal(row.offsets[0], normalize(before).length - 1);
+    split++;
+  }
+  if (before.endsWith('\r') && chunk.startsWith('\n')) splitCRLF++;
+
+  const stream = createIncrementalLexer();
+  const parser = new Marked(createIncrementalLexer().extension);
+  const initial = stream.write(before);
+  const saved = marked.lexer(before);
+  assert.deepStrictEqual(initial, saved, before);
+  assert.equal(parser.parse(before), marked.parse(before), before);
+  assert.deepStrictEqual(
+    initial.slice(0, stable.length).map((block) => block.raw),
+    stable,
+    before,
+  );
+
+  const prior = stream.stats;
+  assert.equal(prior.fallback, 0, before);
+  const written = stream.write(chunk);
+  assert.deepStrictEqual(written, marked.lexer(source), source);
+  assert.equal(parser.parse(source), marked.parse(source), source);
+  assert.equal(stream.stats.fallback, Number(row.detect), source);
+  if (row.detect) {
+    assert.equal(stream.stats.full - prior.full, Number(row.whole), source);
+    assert.equal(stream.stats.rebindings - prior.rebindings, Number(!row.whole), source);
+    recovered++;
+    if (row.whole) whole++;
+  } else {
+    assert.deepStrictEqual(written.links, initial.links);
+    for (let i = 0; i < stable.length; i++) assert.strictEqual(written[i], initial[i]);
+    if (row.previous) {
+      if (row.absent[0]) skippedAbsent++;
+      else {
+        assert.ok(row.closed);
+        skippedClosed++;
+      }
+    }
+  }
+  assert.strictEqual(stream.end(), written);
+  assert.deepStrictEqual(initial, saved, source);
+}
+assert.equal(lines.length, 440);
+assert.equal(split, 210);
+assert.equal(splitCRLF, 10);
+assert.equal(recovered, 280);
+assert.equal(whole, 226);
+assert.equal(skippedAbsent, 40);
+assert.equal(skippedClosed, 60);
+console.log(
+  `Lean / bundled JS / Marked agree on ${lines.length * 2} marker-prefix writes, ${split} split markers and ${splitCRLF} split CRLFs. Skipped ${skippedAbsent} recoveries without an opener and ${skippedClosed} after a closed label.`,
+);

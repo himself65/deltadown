@@ -1,5 +1,5 @@
 import Lean
-import Incremental.LabelEnd
+import Incremental.MarkerPrefix
 
 open Lean Incremental.MarkerOwnership
 open Incremental.CodeLabels (Text)
@@ -19,7 +19,7 @@ private def emit (raw : String) (children : List Tree)
     ("raw", toJson (c.raw.map UInt16.toNat)), ("indented", toJson c.indented)]
   IO.println (Json.mkObj [
     ("kind", toJson "list"), ("before", toJson before), ("raw", toJson raw),
-    ("detect", toJson (Incremental.LabelEnd.detect [] (bmp (before ++ raw)))),
+    ("detect", toJson (Incremental.MarkerPrefix.detect [] [] (bmp (before ++ raw)))),
     ("pendingTitle", toJson pendingTitle), ("blocks", toJson blocks),
     ("claimed", toJson (claimed tree)), ("markers", toJson (positions (bmp raw))),
     ("accept", toJson (accept (bmp raw) tree))]).compress
@@ -29,9 +29,13 @@ private def fence (s : String) (before := "") (pendingTitle := false) : IO Unit 
 
 private def tail (left right : String) : IO Unit := do
   let raw := bmp (left ++ right)
+  let contexts := ["[x", "Before [x]"].map fun prior =>
+    let blocks := [bmp prior, bmp "\n\n"]
+    Json.mkObj [("prior", toJson (prior ++ "\n\n")),
+      ("detect", toJson (Incremental.MarkerPrefix.detect blocks (bmp left) (bmp right)))]
   IO.println (Json.mkObj [
     ("kind", toJson "tail"), ("left", toJson left), ("right", toJson right),
-    ("detect", toJson (Incremental.LabelEnd.detect (bmp left) (bmp right))),
+    ("contexts", toJson contexts),
     ("first", toJson (firstOpener true raw)), ("accept", toJson (keepPrefix raw))]).compress
 
 -- Dictionary keys are supplied from the expected block structure. The
