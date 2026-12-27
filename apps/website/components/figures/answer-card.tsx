@@ -34,7 +34,7 @@ export function AnswerCard({ text, locale }: { text: string; locale: string }) {
         const next = () => {
           at = Math.min(at + step, text.length);
           const start = performance.now();
-          // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- The time of each update is measured.
+          // oxlint-disable-next-line @eslint-react/dom-no-flush-sync -- The time of each update is measured.
           flushSync(() => { setEnd(at); });
           spent += performance.now() - start;
           if (at < text.length) timer = window.setTimeout(next, 28);

@@ -20,11 +20,16 @@ interface Example {
   steps: { append: string; links: Binding[] }[];
 }
 
+/** Marked's types leave out that a definition may have no title. */
+function titleOf({ title }: { title?: string | null }) {
+  return title ?? null;
+}
+
 function bindings(tokens: TokensList): Binding[] {
-  return Object.entries(tokens.links).map(([tag, { href, title }]) => ({
+  return Object.entries(tokens.links).map(([tag, link]) => ({
     tag,
-    href,
-    title: (title as string | undefined) ?? null,
+    href: link.href,
+    title: titleOf(link),
   }));
 }
 
@@ -66,8 +71,8 @@ function check(example: Example, newline: string) {
   const defs = example.raws.map((raw, i) => {
     const token = tokenAt(first, base + i, 'def');
     assert.equal(token.raw, raw, source);
-    const { tag, href, title } = token;
-    return { tag, href, title: (title as string | undefined) ?? null };
+    const { tag, href } = token;
+    return { tag, href, title: titleOf(token) };
   });
   assert.deepStrictEqual(defs, example.defs, source);
   assert.equal(example.raws.slice(0, count).join('') + example.live, start);

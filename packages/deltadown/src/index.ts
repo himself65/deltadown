@@ -92,7 +92,7 @@ export function createMarkdownExtension(options: MarkdownOptions): MarkedExtensi
     hooks: {
       provideLexer(block) {
         if (block) return (source) => createIncrementalLexer(options).write(source);
-        // eslint-disable-next-line @typescript-eslint/unbound-method -- A static method that does not use `this`.
+        // oxlint-disable-next-line typescript/unbound-method -- A static method that does not use `this`.
         return inline?.call(this, false) ?? Lexer.lexInline;
       },
     },

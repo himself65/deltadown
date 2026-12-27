@@ -127,7 +127,8 @@ test('changes only the last block, and only on the way to the open mark', () => 
   expect(closed.slice(0, -1)).toEqual(tokens.slice(0, -1));
   expect(closed[0]).toBe(tokens[0]);
   const [before, after] = [tokens, closed].map((list) => list.at(-1) as Tokens.List | undefined);
-  const bold = (list: Tokens.List) => (list.items[1]?.tokens[0] as Tokens.Text).tokens?.[1];
+  const bold = (list: Tokens.List) =>
+    (list.items[1]?.tokens[0] as Tokens.Text | undefined)?.tokens?.[1];
   if (before?.type !== 'list' || after?.type !== 'list') throw new Error('Expected lists');
   expect(after.items[0]).toBe(before.items[0]);
   expect(bold(after)).toBeDefined();

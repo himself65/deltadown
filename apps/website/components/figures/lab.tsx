@@ -70,7 +70,7 @@ export function Lab({
   const playing = started && at < writes.length - 1;
   useEffect(() => {
     if (editable || still()) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Only the browser knows whether to play.
+    // oxlint-disable-next-line react/set-state-in-effect -- Only the browser knows whether to play.
     setStep(0);
     const seen = new IntersectionObserver(
       ([entry]) => {

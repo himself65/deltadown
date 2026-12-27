@@ -204,7 +204,7 @@ class Scan {
         )
           return;
       } else if (this.state.fence && this.inFence(this.state.fence, end, complete)) return;
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- The methods above change it.
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- The methods above change it.
       if (!this.state.mid && this.startLine(end, complete)) return;
     }
     this.inline(end, complete);

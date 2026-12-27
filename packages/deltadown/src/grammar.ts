@@ -60,7 +60,7 @@ export function compileGrammar(options: MarkdownOptions): Grammar {
       extension.extensions = [tagContext(tags), tagExtension(tags)];
       extension.hooks = {
         provideLexer(block) {
-          // eslint-disable-next-line @typescript-eslint/unbound-method -- A static method that does not use `this`.
+          // oxlint-disable-next-line typescript/unbound-method -- A static method that does not use `this`.
           if (block) return Lexer.lex;
           return (src, options) => inlineReader(tags, src, options);
         },
