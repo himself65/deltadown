@@ -1,5 +1,5 @@
 import type { Token, Tokens } from 'marked';
-import type { OpenLiteral } from './literals.js';
+import { literalTail, type OpenLiteral } from './literals.js';
 import { isToken } from './snapshot.js';
 import { plainSpans, simpleSpans, strongLabel } from './spans.js';
 
@@ -11,6 +11,8 @@ export interface OpenInline {
   pending: string;
   /** The final LF, if present, belongs to raw only. */
   lines?: boolean;
+  /** Last three literal units for detecting a split bare URL. */
+  proseTail?: string;
 }
 
 // Advance only over already-tokenized spans. A single line starting with
@@ -113,7 +115,8 @@ export function classifyInline(token: Token): OpenInline | undefined {
       (token.raw !== token.text && token.raw !== `${token.text}\n`)
     )
       return;
-    return { kind: 'inline', lines: true, token, index: 0, pending: token.text };
+    const proseTail = literalTail('', token.text.replaceAll('\n', ' '));
+    return { kind: 'inline', lines: true, token, index: 0, pending: token.text, proseTail };
   }
   if (token.tokens.length < 2 || token.raw.includes('\r')) return;
   return advance(token, 0, token.raw);
@@ -148,6 +151,32 @@ export function extendInline(
   return advance({ ...state.token, raw, text: raw, tokens }, state.index, pending);
 }
 
+// This suffix has only literal text and letter-led newlines. A hard
+// break consumes all preceding spaces, possibly from earlier writes.
+// Never trim the old token in place. It belongs to a published snapshot.
+function appendProse(tokens: Token[], last: Tokens.Text, delta: string): Token[] {
+  const result = tokens.slice(0, -1);
+  const emit = (raw: string) => {
+    if (raw) result.push({ type: 'text', raw, text: raw, escaped: false });
+  };
+  let text = last.raw;
+  let start = 0;
+  for (let lf = delta.indexOf('\n'); lf >= 0; lf = delta.indexOf('\n', start)) {
+    text += delta.slice(start, lf);
+    if (text.endsWith('  ')) {
+      const body = text.trimEnd();
+      emit(body);
+      result.push({ type: 'br', raw: `${text.slice(body.length)}\n` });
+      text = '';
+    } else {
+      text += '\n';
+    }
+    start = lf + 1;
+  }
+  emit(text + delta.slice(start));
+  return result;
+}
+
 // Keep every line available for a future Setext underline or GFM table.
 // Only a confirmed, exact blank line closes this block. A single trailing
 // LF belongs to raw until we see the first character of the next line.
@@ -170,12 +199,20 @@ export function continueParagraph(
   )
     return;
 
+  if (close && !held && !delta) return { kind: 'closed', token: old, skip: lf + 2 };
   const index = state.kind === 'inline' ? state.index : 0;
-  const pending = (state.kind === 'inline' ? state.pending : old.text) + delta;
+  const before = state.kind === 'inline' ? state.pending : old.text;
+  const pending = before + delta;
   const text = old.text + delta;
   const raw = afterLF ? `${text}\n` : text;
   let tokens = old.tokens;
-  if (delta) {
+  const last = tokens.at(-1);
+  const prior = state.kind === 'inline' && state.lines ? state.proseTail : literalTail('', before);
+  const proseTail =
+    prior === undefined ? undefined : literalTail(prior, delta.replaceAll('\n', ' '));
+  if (delta && proseTail !== undefined && isToken(last, 'text')) {
+    tokens = appendProse(tokens, last, delta);
+  } else if (delta) {
     // Even a letter-led continuation can complete a code span, emphasis,
     // a link or a hard break. Never settle across that uncertain suffix.
     const simple = pending.includes('\n')
@@ -186,5 +223,5 @@ export function continueParagraph(
   }
   const token = !delta && held === afterLF ? old : { ...old, raw, text, tokens };
   if (close) return { kind: 'closed', token, skip: lf + 2 - Number(held) };
-  return { kind: 'inline', lines: true, token, index, pending };
+  return { kind: 'inline', lines: true, token, index, pending, proseTail };
 }
