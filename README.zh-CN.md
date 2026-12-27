@@ -2,7 +2,7 @@
 
 给 LLM 对话、实时预览等逐段追加 Markdown 的界面用。每次只传新文字，取回当前**完整**的 Marked token 列表。已完成的块、表格行、列表项和部分行内格式可以复用，语法还可能变化的部分交回 Marked 解析。
 
-**一致性约定**是每次成功追加后，token 和 `links` 与 Marked 18.1.2 对完整前缀的 `marked.lexer` 输出深度一致。默认 HTML 路径与 `marked.parse` 逐字符一致。
+**默认一致性约定**是每次成功追加后，token 和 `links` 与 Marked 18.1.2 对完整前缀的 `marked.lexer` 输出深度一致。默认 HTML 路径与 `marked.parse` 逐字符一致。
 
 ## 复制给你的编程助手
 
@@ -37,6 +37,27 @@ const tokens = stream.write('察**记录');
 
 已经在用 `Marked.parse` 的项目可以[直接接入 hook](README.md#pick-one-integration)。它接收完整前缀，`lexer()` 不触发该 hook。默认渲染器会复用稳定的块、表格行、列表项、行内片段和已转义的代码，每次返回完整 HTML。渲染用户输入前仍须清理 HTML。
 
+## 声明式行内标签（预览）
+
+在 `tags` 中启用 `stock` 或 `reference`，数组列出保留的属性名。增量解析与全量对照使用同一份配置。
+
+```ts
+import { Marked } from 'marked';
+import { createIncrementalLexer, createMarkdownExtension } from 'marked-incremental';
+
+const options = { tags: { stock: [], reference: ['url', 'href'] } };
+const stream = createIncrementalLexer(options);
+const full = new Marked(createMarkdownExtension(options));
+
+stream.write('See <stock>EX');
+const tokens = stream.write('M</stock>.');
+const expected = full.lexer('See <stock>EXM</stock>.');
+```
+
+用 `isTag(token)` 判断标签，再读取 `name`、`attributes`、`text`、`raw` 和 `done`。正文中的行内标签还没闭合时，`done` 为 `false`。标签内容保留字面文字，代码示例里的标签仍是代码。默认 HTML 输出只转义并显示文字。应用使用链接前需要自行校验地址。
+
+每个前缀的 token 和 `links` 都应与同配置的 `full.lexer(source)` 一致。HTML 用独立流的 `new Marked(stream.extension).parse(source)` 对照 `full.parse(source)`。宿主另装第三方扩展时仍走宿主解析器。
+
 ## 最坏情况与流式界面
 
 每次写入后，令 N 等于当前完整原文把 CRLF 和 CR 归一化为 LF 后的 UTF-16 单元数。一次写入送入 Marked **块级入口** `Lexer.lex` 的总长度（`stats.lexUnits` 的增量）最多为 2N。一个候选后缀失败后，只保留一次最终回退。可运行 `npm run test:bound` 检查。
@@ -69,6 +90,6 @@ const tokens = stream.write('察**记录');
 
 `stats.full` 记录对规范化全文调用块级解析器的次数。`stats.rebindings` 记录复用稳定前缀并重新检查早期引用的恢复次数。`stats.plainJobs` 和 `stats.spanJobs` 分别记录直接生成纯文字和简单格式 token 的行内任务数。即使 `full` 为零，仍要计入局部扫描、尾部解析和行内解析的成本。
 
-对每个前缀，目标都是与全量 `marked.lexer` 深度相等，包含 `links`。晚到的引用定义可能重写旧段落，复杂的 HTML 与分隔符组合也会限制复用。长表格通常受益较大，个别复杂段落可能更慢。浏览器的计时不包含布局和绘制。
+不传配置时，每个前缀的目标都是与全量 `marked.lexer` 深度相等，包含 `links`。晚到的引用定义可能重写旧段落，复杂的 HTML 与分隔符组合也会限制复用。长表格通常受益较大，个别复杂段落可能更慢。浏览器的计时不包含布局和绘制。
 
 [Lean 证明范围与假设](proofs/README.md) · [可复现的对比实验](BENCHMARK.md) · [维护说明](AGENTS.md) · [发版流程](RELEASING.md) · [MIT 许可](LICENSE)

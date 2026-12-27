@@ -16,6 +16,7 @@ import './cell-model.ts';
 import './code-label-model.ts';
 import './retry-model.ts';
 import './anchor-model.ts';
+import './tag-model.ts';
 import './text-head-model.ts';
 import './tilde-model.ts';
 import './interrupt-model.ts';

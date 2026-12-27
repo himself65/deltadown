@@ -1,16 +1,24 @@
-import { getDefaults, Hooks, Lexer, type MarkedExtension, type TokensList } from 'marked';
+import {
+  getDefaults,
+  Hooks,
+  Lexer,
+  type MarkedExtension,
+  type MarkedOptions,
+  type TokensList,
+} from 'marked';
 
 import { RenderCache, type RenderTail, SnapshotRenderer } from './render.js';
 
 export function extensionFor(
   update: (source: string) => TokensList,
   current: () => RenderTail | undefined,
+  configured?: () => MarkedOptions,
 ): MarkedExtension {
   let cache: RenderCache | undefined;
   return {
     hooks: {
       provideLexer(block) {
-        if (!block) return Lexer.lexInline;
+        if (!block && !configured) return Lexer.lexInline;
         return (input, options) => {
           const o = options ?? getDefaults();
           // Custom syntax can change block boundaries, and token consumers
@@ -28,8 +36,13 @@ export function extensionFor(
             o.hooks.processAllTokens !== Hooks.prototype.processAllTokens ||
             o.hooks.emStrongMask !== Hooks.prototype.emStrongMask
           ) {
-            return Lexer.lex(input, o);
+            return block ? Lexer.lex(input, o) : Lexer.lexInline(input, o);
           }
+          // Install only the private grammar's renderers on these fresh
+          // call options. Existing third-party extensions delegate above.
+          const syntax = configured?.();
+          if (syntax?.extensions) Object.assign(o, { extensions: syntax.extensions });
+          if (!block) return Lexer.lexInline(input, syntax);
           const tokens = update(input);
           // Marked creates fresh options per parse call. Never install this
           // renderer on the shared instance or on a caller's custom options.
