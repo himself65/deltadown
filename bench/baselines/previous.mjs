@@ -1,13 +1,16 @@
-// Execute the exact previous implementation with today's installed Marked.
-import { createHash } from 'node:crypto';
+// Build the last TypeScript revision with the same bundler and Marked peer.
+// Only extract source/config from this pinned local commit, never install
+// old dependencies or run historical package scripts.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
-const revision = '21d6fe19f571008f53240d3576bb888483288410';
-const bytes = execFileSync('git', ['show', revision + ':index.js']);
-if (
-  createHash('sha256').update(bytes).digest('hex') !==
-  '69162cbe35e7a9313130ece217fa0312e057603dab66b9dea56c6fe014a07020'
-)
-  throw new Error('Wrong baseline');
-mkdirSync(new URL('./.prior/', import.meta.url), { recursive: true });
-writeFileSync(new URL('./.prior/index.js', import.meta.url), bytes);
+import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const revision = '73d1f4b445b95cd5093ba48d54511357083e37b4';
+const cwd = fileURLToPath(new URL('./.prior/', import.meta.url));
+const tsdown = fileURLToPath(new URL('../../node_modules/.bin/tsdown', import.meta.url));
+mkdirSync(cwd, { recursive: true });
+const source = execFileSync('git', [
+  'archive', revision, 'src', 'tsconfig.lib.json', 'tsdown.config.ts', 'package.json',
+]);
+execFileSync('tar', ['-xf', '-'], { cwd, input: source });
+execFileSync(tsdown, [], { cwd, stdio: 'inherit' });

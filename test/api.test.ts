@@ -205,3 +205,20 @@ test('parse returns the same HTML across split CRLF, table rows and a late refer
   assert.ok(stream.stats.tables > 0);
   assert.ok(stream.stats.fallback > 0);
 });
+
+test('uses the table rule and only lexes new formatted values in a continuing table', () => {
+  const stream = createIncrementalLexer();
+  stream.write(head);
+  const prior = stream.stats;
+  const line = 'a \\| b | **one**\n';
+  const a = stream.write(line);
+  const first = stream.stats;
+  const b = stream.write(line);
+  assertSnapshot(b, head + line + line);
+  assert.equal(first.lexCalls, prior.lexCalls);
+  assert.ok(first.tableUnits > prior.tableUnits);
+  assert.ok(first.inlineCalls > prior.inlineCalls);
+  assert.equal(stream.stats.inlineCalls, first.inlineCalls);
+  assert.equal(tokenAt(a, 0, 'table').rows[0], tokenAt(b, 0, 'table').rows[0]);
+  assertSnapshot(a, head + line);
+});

@@ -6,7 +6,7 @@ import { create as hawk } from './baselines/hawk.mjs';
 import { create as split, createWithMarked } from './baselines/streamdown.mjs';
 import { create as qwen, createStock } from './baselines/qwen.mjs';
 
-import { createIncrementalLexer as previous } from './baselines/.prior/index.js';
+import { createIncrementalLexer as previous } from './baselines/.prior/dist/index.js';
 
 function full() {
   let document = '';

@@ -1,5 +1,6 @@
-import type { Tokens, TokensList } from 'marked';
-import { equal, isToken } from './snapshot.js';
+import { Lexer, type Links, type Token, type Tokens, type TokensList } from 'marked';
+import { equal, isToken, withLinks } from './snapshot.js';
+import type { LexerStats } from './types.js';
 
 export interface OpenTable {
   kind: 'table';
@@ -9,6 +10,8 @@ export interface OpenTable {
   pending: string;
   /** Completed data rows, excluding a possible partial row. */
   rows: number;
+  // Bounded and per open table. Definitions and HTML invalidate this state.
+  formatted?: Map<string, Token[]>;
 }
 
 const blankRow = /^[^\S\n]+$/m;
@@ -29,16 +32,111 @@ export function classifyTable(token: Tokens.Table): OpenTable | undefined {
   };
 }
 
-// Ask the actual GFM lexer to recognize every changed row, including pipes
-// inside code, escapes, alignments, and any block interrupting the table.
-// Never expose the synthetic header in the output or edit an old snapshot.
+type Inline = (source: string) => Token[];
+
+function cellTokens(text: string, inline: Inline, state: OpenTable): Token[] {
+  if (!text) return [];
+  if (!/[\\`*_[~<@:&]|www\./i.test(text))
+    return [{ type: 'text', raw: text, text, escaped: false }];
+  if (text.length > 256) return inline(text);
+  state.formatted ??= new Map();
+  const cache = state.formatted;
+  const cached = cache.get(text);
+  if (cached) return cached;
+  const result = inline(text);
+  if (cache.size >= 128) cache.clear();
+  cache.set(text, result);
+  return result;
+}
+
+// A pipe following an odd run of backslashes is literal. Consume one
+// backslash, preserving the remainder for the inline pass.
+function splitRow(row: string): string[] {
+  if (!row.includes('\\|')) return row.split('|');
+  const parts: string[] = [];
+  let start = 0;
+  for (let i = row.indexOf('|'); i >= 0; i = row.indexOf('|', i + 1)) {
+    let j = i;
+    while (j > 0 && row.charCodeAt(j - 1) === 92) j--;
+    if ((i - j) % 2) continue;
+    parts.push(row.slice(start, i).replace(/\\\|/g, '|'));
+    start = i + 1;
+  }
+  parts.push(row.slice(start).replace(/\\\|/g, '|'));
+  return parts;
+}
+
+function cells(
+  row: string,
+  state: OpenTable,
+  old: Tokens.TableCell[] | undefined,
+  inline: Inline,
+): Tokens.TableCell[] {
+  const parts = splitRow(row);
+  const align = state.token.align;
+  const start = parts[0]?.trim() ? 0 : 1;
+  const result: Tokens.TableCell[] = [];
+  let same = !!old;
+  for (const [i, a] of align.entries()) {
+    const text = parts[start + i]?.trim() ?? '';
+    const previous = old?.[i];
+    if (previous && text === previous.text) result.push(previous);
+    else {
+      same = false;
+      result.push({ text, tokens: cellTokens(text, inline, state), header: false, align: a });
+    }
+  }
+  return same && old ? old : result;
+}
+
+function continueTable(
+  state: OpenTable,
+  chunk: string,
+  tail: string,
+  inline: Inline,
+  links: Links,
+  stats: LexerStats,
+) {
+  // Let Marked decide if the whole suffix still belongs to the table.
+  // A fixed valid header avoids re-tokenizing arbitrary column names.
+  const probe = `x\n:-\n${tail}`;
+  stats.tableUnits += probe.length;
+  if (Lexer.rules.block.gfm.table.exec(probe)?.[3] !== tail) return;
+  const rows = state.token.rows.slice(0, state.rows);
+  let start = 0;
+  while (start < tail.length) {
+    const lf = tail.indexOf('\n', start);
+    const row = lf < 0 ? tail.slice(start) : tail.slice(start, lf);
+    rows.push(cells(row, state, state.token.rows[rows.length], inline));
+    if (lf < 0) break;
+    start = lf + 1;
+  }
+  const token = { ...state.token, raw: state.token.raw + chunk, rows };
+  const pending = tail.slice(start);
+  const next: OpenTable = {
+    ...state,
+    token,
+    sealed: state.sealed + tail.slice(0, start),
+    pending,
+    rows: rows.length - Number(!!pending),
+  };
+  return { tokens: withLinks([token], links), next };
+}
+
+// A possible interruption goes back to the block lexer with the original
+// header and the live suffix. Keep ownership of blank lines with Marked.
 export function extendTable(
   state: OpenTable,
   chunk: string,
   lex: (source: string) => TokensList,
+  inline: Inline,
+  links: Links,
+  stats: LexerStats,
 ): { tokens: TokensList; next?: OpenTable } | undefined {
   const tail = state.pending + chunk;
   if (chunk.includes('<') || blankRow.test(tail)) return;
+  const continued = continueTable(state, chunk, tail, inline, links, stats);
+  if (continued) return continued;
   const tokens = lex(state.header + tail);
   const changed = tokens[0];
   if (!isToken(changed, 'table')) return;

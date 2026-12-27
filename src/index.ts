@@ -52,7 +52,10 @@ export function createIncrementalLexer(): IncrementalLexer {
   function lexInline(text: string): Token[] {
     stats.inlineCalls++;
     stats.inlineUnits += text.length;
-    return Lexer.lexInline(text, options);
+    if (!links) return Lexer.lexInline(text, options);
+    const lexer = new Lexer(options);
+    Object.assign(lexer.tokens.links, links);
+    return lexer.inlineTokens(text);
   }
 
   function reset(): void {
@@ -71,6 +74,7 @@ export function createIncrementalLexer(): IncrementalLexer {
       full: 0,
       fallback: 0,
       tables: 0,
+      tableUnits: 0,
       literals: 0,
     };
     snapshot = new Lexer(options).tokens;
@@ -81,7 +85,7 @@ export function createIncrementalLexer(): IncrementalLexer {
     chunk: string,
   ): { tokens: TokensList; next?: OpenBlock } | undefined {
     if (state.kind === 'table') {
-      const result = extendTable(state, chunk, lex);
+      const result = extendTable(state, chunk, lex, lexInline, snapshot.links, stats);
       if (result) stats.tables++;
       return result;
     }
@@ -151,7 +155,11 @@ export function createIncrementalLexer(): IncrementalLexer {
   function update(input: string): TokensList {
     if (typeof input !== 'string') throw new TypeError('Expected a string snapshot');
     if (!input.startsWith(source)) reset();
-    return write(input.slice(source.length));
+    const result = write(input.slice(source.length));
+    // Keep the caller's complete string. Reconstructing it from substrings
+    // can otherwise force a second flatten on the next startsWith().
+    source = input;
+    return result;
   }
 
   reset();
@@ -163,6 +171,8 @@ export function createIncrementalLexer(): IncrementalLexer {
     get stats() {
       return { ...stats };
     },
-    extension: extensionFor(update),
+    extension: extensionFor(update, () =>
+      open?.kind === 'inline' || open?.kind === 'fence' ? open : undefined,
+    ),
   };
 }

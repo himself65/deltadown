@@ -60,7 +60,7 @@ parser.parse('Read **care');
 const html = parser.parse('Read **carefully**.');
 ```
 
-The [provideLexer hook](https://marked.js.org/using_pro#hooks) runs through `parse()`. Direct `parser.lexer()` bypasses it and can disable subsequent reuse. HTML rendering still walks the entire list. Sanitize untrusted HTML before displaying it.
+The [provideLexer hook](https://marked.js.org/using_pro#hooks) runs through `parse()`. Direct `parser.lexer()` bypasses it and can disable subsequent reuse. The stock HTML path can reuse rendered blocks, table rows, inline spans and escaped code. Each call returns a full string. Sanitize untrusted HTML before displaying it.
 
 | Call | What to pass | What you get |
 | --- | --- | --- |
@@ -70,13 +70,23 @@ The [provideLexer hook](https://marked.js.org/using_pro#hooks) runs through `par
 | `reset()` | Nothing | Clears text, cached tokens and counters |
 | `stats` | Read the property | Work counters, including full passes, rows and direct inline scans |
 
-Treat returned objects as immutable. Unchanged children may retain their identity across writes. Holding every old snapshot can consume quadratic space. Keep the latest one unless your UI needs history.
+Treat returned objects as immutable. Unchanged children may retain their identity across writes. Equal formatted cells can share inline tokens. Holding every old snapshot can consume quadratic space. Keep the latest one unless your UI needs history.
 
 ## Where it helps
 
 A long, growing table is a good fit. A late reference can change earlier paragraphs, and ambiguous syntax may force a full pass. Custom tokenizers, renderers and token-consuming hooks use stock Marked. Measure the path your application uses.
 
-In the [recorded Node comparison](results/README.md) at [ba0146a](https://github.com/himself65/marked-incremental/commit/ba0146a0d1ee0ec8f358261db24b2713ff19f5aa), full HTML was **5.16×** as fast as stock Marked on a 500-row table and **0.96×** on dense multilingual markup. These synthetic measurements predate the TypeScript migration. They exclude UI layout and painting.
+[Node measurements](results/README.md) compare the same chunk sequence and consume the full UTF-8 output on every write. These are median paired speedups across 12 rounds on synthetic inputs. They exclude UI layout and painting.
+
+| Full HTML output | vs [previous version](https://github.com/himself65/marked-incremental/tree/73d1f4b445b95cd5093ba48d54511357083e37b4) | vs stock Marked |
+| --- | ---: | ---: |
+| 500-row table | 3.91× | 21.28× |
+| Dense multilingual markup | 12.82× | 12.53× |
+| Mixed GFM | 1.30× | 8.63× |
+| Long plain text | 1.01× | 17.92× |
+| Short reply with nested lists | 0.99× | 1.74× |
+
+The short reply was also slower than the previous version on the token-only path (0.91×). Small timings vary with host load. Try your own chunks in the demo.
 
 ## Development
 

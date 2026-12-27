@@ -9,7 +9,7 @@ export interface Result {
   /** One cumulative time in milliseconds per received chunk, without a leading zero. */
   stock: number[];
   incremental: number[];
-  /** UTF-16 units sent directly to Marked per write, including inline passes. */
+  /** UTF-16 units sent directly to Marked per write, including direct inline calls and table probes. */
   units: number[];
   /** First unequal prefix, numbered from 1. */
   mismatch: number | null;

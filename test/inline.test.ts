@@ -135,3 +135,16 @@ test('seeded combinations of complete and ambiguous syntax match at random bound
     check(chunks);
   }
 });
+
+test('dense prose advances over closed spans but keeps emphasis before an email live', () => {
+  const stream = createIncrementalLexer();
+  const text =
+    'Check **入口**. Use \\* and ``mixed `ticks` inside`` then <em>this</em> and ***that***, plus ';
+  stream.write(text);
+  const tail = 'a [draft] at https://example.org. ';
+  assert.deepEqual(stream.write(tail), marked.lexer(text + tail));
+  assert.ok(stream.stats.inlineUnits > 0 && stream.stats.inlineUnits < text.length);
+  check(['A _a@b.org ', 'z_']);
+  check(['A [left **inside** label ', 'tail](https://example.org)']);
+  check(['Text <a href="x">sample ', 'https://example.org', '</a> end']);
+});
