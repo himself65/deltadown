@@ -29,7 +29,6 @@ const { createIncrementalLexer } = await import(lib);
 const known = new Set([
   'one paragraph, line breaks and bold',
   'raw JSON without a fence',
-  'log lines [INFO]: in prose',
 ]);
 
 const cases = shapes.filter(([kind]) => kind === group);

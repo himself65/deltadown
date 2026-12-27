@@ -51,7 +51,7 @@ The benchmark setup downloads fixed upstream snapshots and license files into ig
 
 The [runner](bench/ai-shapes/growth.mjs) sums the lengths passed to `Lexer.lex` and `Lexer.inlineTokens`, including recursive inline calls, during token streaming only. It divides by document length. This excludes local scans, copies, inline shortcuts, the HTML replay and the oracle. Zero means those two entry points received no input. The metric cannot predict elapsed time or prove asymptotic complexity.
 
-A pattern fails if its longer ratio reaches 6 and exceeds 1.5 times its shorter ratio. The default command rejects every such pattern. During optimization, `npm run test:growth -- --ci` permits only the three named cases still growing. Any parity failure or new growth fails CI. Use `node bench/ai-shapes/growth.mjs --json` after building to print the complete measurements. The optional `hostile` group contains 116 diagnostic patterns, some expensive enough to exhaust the stock parser. It runs separately without the AI parity checks or growth threshold.
+A pattern fails if its longer ratio reaches 6 and exceeds 1.5 times its shorter ratio. The default command rejects every such pattern. During optimization, `npm run test:growth -- --ci` permits only the two named cases still growing. Any parity failure or new growth fails CI. Use `node bench/ai-shapes/growth.mjs --json` after building to print the complete measurements. The optional `hostile` group contains 116 diagnostic patterns, some expensive enough to exhaust the stock parser. It runs separately without the AI parity checks or growth threshold.
 
 ## Verifying the saved token runs
 

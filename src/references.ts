@@ -7,6 +7,7 @@ import {
   type TokensList,
 } from 'marked';
 import { equal, isToken, withLinks } from './snapshot.js';
+import { plainSpans } from './spans.js';
 import type { LexerStats } from './types.js';
 
 // A label can span blank lines. An unescaped '[' at the start of a
@@ -56,6 +57,38 @@ function affected(text: string, changed: string[]): boolean {
   return false;
 }
 
+// A leading shortcut with a single literal suffix can switch between
+// a link and text many times as a later definition takes shape. Neither
+// the punctuation nor the space can extend the label. Reconstruct only
+// these two known shapes. An unresolved '[' has no escaped property.
+const simpleLabel = /^\[([a-zA-Z0-9]+(?:[ -][a-zA-Z0-9]+)*)\](?=[,:;.!?] )/;
+
+function shortcut(block: Tokens.Paragraph, changed: string[], links: Links) {
+  const { text } = block;
+  const match = simpleLabel.exec(text);
+  const label = match?.[1];
+  if (!match || !label || text.includes('\n') || text.includes('\r')) return;
+  const raw = match[0];
+  const tail = plainSpans(text.slice(raw.length));
+  if (!tail) return;
+  const key = label.toLowerCase();
+  if (!changed.includes(key)) return block;
+  const binding = links[key];
+  if (!binding) return { ...block, tokens: [{ type: 'text', raw: text, text }] };
+  const old = block.tokens[0];
+  if (isToken(old, 'link') && old.href === binding.href && old.title === (binding.title || null))
+    return block;
+  const link: Tokens.Link = {
+    type: 'link',
+    raw,
+    text: label,
+    href: binding.href,
+    title: binding.title || null,
+    tokens: [{ type: 'text', raw: label, text: label, escaped: false }],
+  };
+  return { ...block, tokens: [link, ...tail] };
+}
+
 // Revisit the inline inputs of a stable prefix when definitions change.
 // Copy only paths to changed blocks. Never mutate the old array or links.
 export function rebind(
@@ -102,6 +135,10 @@ export function rebind(
       // A late definition can move a closing anchor into a link label.
       // Replaying only selected inline jobs would lose cross-job state.
       if (/<a/i.test(block.raw)) return;
+      if (isToken(block, 'paragraph') && block.text.startsWith('[')) {
+        const updated = shortcut(block, changed, local.links);
+        if (updated) return updated;
+      }
       if (isToken(block, 'paragraph') || isToken(block, 'heading') || isToken(block, 'text')) {
         const tokens = updateJob(block.text, block.tokens);
         return tokens ? { ...block, tokens } : block;
