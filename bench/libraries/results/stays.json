@@ -1,0 +1,34 @@
+{
+  "about": {
+    "characters": 1658,
+    "step": 1,
+    "updates": 1658
+  },
+  "results": {
+    "deltadown": {
+      "updates": 3,
+      "characters": 15,
+      "sameText": true
+    },
+    "streamdown": {
+      "updates": 21,
+      "characters": 81,
+      "sameText": true
+    },
+    "streamdown-plain": {
+      "updates": 21,
+      "characters": 81,
+      "sameText": true
+    },
+    "react-markdown": {
+      "updates": 24,
+      "characters": 271,
+      "sameText": true
+    },
+    "markdown-to-jsx": {
+      "updates": 4,
+      "characters": 5,
+      "sameText": true
+    }
+  }
+}
