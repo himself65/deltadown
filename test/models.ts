@@ -16,6 +16,7 @@ import './cell-model.ts';
 import './code-label-model.ts';
 import './retry-model.ts';
 import './anchor-model.ts';
+import './html-gap-model.ts';
 import './continuation-model.ts';
 import './affected-model.ts';
 import './block-cut-model.ts';
