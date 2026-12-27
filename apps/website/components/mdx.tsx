@@ -2,7 +2,6 @@ import * as Twoslash from 'fumadocs-twoslash/ui';
 import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
 import defaultMdxComponents from 'fumadocs-ui/mdx';
 import type { MDXComponents } from 'mdx/types';
-import { Curtain } from './figures/curtain';
 import { Engines } from './figures/engines';
 import { Growth } from './figures/growth';
 import { Lab } from './figures/lab';
@@ -18,7 +17,6 @@ export function getMDXComponents(components?: MDXComponents) {
     ...Twoslash,
     Callout,
     ColorTime,
-    Curtain,
     Engines,
     Growth,
     Lab,

@@ -4,8 +4,8 @@
 @import 'fumadocs-twoslash/twoslash.css';
 
 /*
- * Neutrals carry the page. The yellow of the logo means one thing: text that a
- * write reads. It marks figures, never decoration.
+ * Neutrals carry the page. The yellow of the logo stands for this library: its
+ * bars, the text it reads, and the two large areas of the first page.
  */
 @theme {
   --font-sans:
@@ -109,58 +109,15 @@ body {
   line-break: strict;
 }
 
-/* The first page */
-.home > section {
-  margin-top: 8rem;
-}
-
-@media (width >= 64rem) {
-  .home > section {
-    margin-top: 11rem;
-  }
-}
-
 :lang(zh) :is(h1, h2, h3, h4) {
   letter-spacing: 0;
   line-height: 1.35;
-}
-
-/* The figure on the first page */
-.curtain-thread {
-  stroke: var(--color-thread);
-  stroke-width: 1px;
-  vector-effect: non-scaling-stroke;
-}
-
-.curtain-tip {
-  fill: var(--color-pen);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .curtain-play .curtain-thread {
-    animation: thread 700ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-    animation-delay: calc(var(--i) * 16ms + 150ms);
-  }
-  .curtain-play .curtain-tip {
-    animation: tip 240ms ease-out backwards;
-    animation-delay: calc(var(--i) * 16ms + 420ms);
-  }
-}
-
-@keyframes thread {
-  from {
-    transform: scaleY(0);
-  }
 }
 
 @keyframes tip {
   from {
     opacity: 0;
   }
-}
-
-.curtain-probe {
-  touch-action: pan-y;
 }
 
 /* A text that streams through the library in the browser */
@@ -250,42 +207,35 @@ body {
 
 /* All updates of an answer added up, one bar for each library */
 .race-choices {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
 }
 
 .race-choice {
-  position: relative;
   display: flex;
-  flex-direction: column;
-  border-top: 1px solid var(--color-fd-border);
-  padding-block: 0.875rem 0.5rem;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.5rem 0.875rem;
+  border-radius: 6px;
   color: var(--color-fd-muted-foreground);
-  font-size: 0.875rem;
-  line-height: 1.4;
+  font-size: 0.9375rem;
   cursor: pointer;
 }
 
 .race-times {
-  margin-bottom: 0.125rem;
-  font-size: 1.875rem;
   font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 
-.race-choice:is(:hover, :has(:checked)) {
+.race-choice:hover {
+  background: var(--color-fd-accent);
   color: var(--color-fd-foreground);
 }
 
-.race-choice:has(:checked)::before {
-  position: absolute;
-  inset: -2px 0 auto;
-  height: 3px;
+.race-choice:has(:checked) {
   background: var(--color-fd-foreground);
-  content: '';
+  color: var(--color-fd-background);
 }
 
 .race-choice:has(:focus-visible) {
@@ -318,7 +268,7 @@ body {
 
 .race-bar {
   width: calc((100% - 7.5rem) * var(--part));
-  min-width: 3px;
+  min-width: 5px;
   height: 100%;
   background: var(--color-thread);
   transform-origin: 0 50%;
@@ -331,20 +281,18 @@ body {
   white-space: nowrap;
 }
 
-.race-row:is([data-library='deltadown-styled'], [data-library='streamdown']) dt {
+.race-row[data-library='deltadown-styled'] :is(dt, .race-ms) {
   color: var(--color-fd-foreground);
+  font-weight: 650;
 }
 
-.race-row[data-library='deltadown-styled'] :is(dt, .race-ms) {
-  font-weight: 600;
+.race-row[data-library='deltadown-styled'] .race-ms {
+  font-size: 1.75rem;
+  letter-spacing: -0.03em;
 }
 
 .race-row[data-library='deltadown-styled'] .race-bar {
-  background: var(--color-pen);
-}
-
-.race-row[data-library='streamdown'] .race-bar {
-  background: var(--color-fd-foreground);
+  background: var(--color-slash);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -374,8 +322,8 @@ body {
 }
 
 .race-here {
-  border: 1px solid var(--color-fd-foreground);
-  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--color-fd-foreground);
+  border-radius: 6px;
   padding: 0.5rem 1rem;
   font-weight: 500;
   cursor: pointer;
@@ -387,16 +335,9 @@ body {
 }
 
 @media (width < 40rem) {
-  .race-choices {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.25rem 1rem;
-  }
   .race-choice {
-    padding-block: 0.5rem 0.375rem;
+    padding: 0.375rem 0.625rem;
     font-size: 0.8125rem;
-  }
-  .race-times {
-    font-size: 1.25rem;
   }
   .race-rows {
     margin-top: 1.5rem;
@@ -808,4 +749,374 @@ body {
 
 .styled-demo > button:hover {
   color: var(--color-fd-foreground);
+}
+
+/* The first page */
+.home {
+  --side: max(1.25rem, calc((100vw - 75rem) / 2));
+  overflow-x: clip;
+}
+
+.home-part {
+  padding: clamp(4.5rem, 9vw, 8rem) var(--side);
+}
+
+.home h1 {
+  font-size: clamp(2.875rem, 5.4vw, 4.75rem);
+  font-weight: 680;
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+.home h2 {
+  font-size: clamp(2.125rem, 3.7vw, 3.25rem);
+  font-weight: 660;
+  line-height: 1.06;
+  letter-spacing: -0.038em;
+  text-wrap: balance;
+}
+
+.home:lang(zh) h1,
+:lang(zh) .home h1 {
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+:lang(zh) .home h2 {
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.home-lead {
+  display: grid;
+  gap: 1.25rem 3.75rem;
+  margin-bottom: 3rem;
+}
+
+.home-lead > p {
+  color: var(--color-fd-muted-foreground);
+  line-height: 1.6;
+}
+
+@media (width >= 60rem) {
+  .home-lead {
+    grid-template-columns: minmax(0, 1fr) 26rem;
+    align-items: end;
+  }
+}
+
+.home-button {
+  display: inline-block;
+  border: 1.5px solid var(--color-fd-foreground);
+  border-radius: 6px;
+  padding: 0.75rem 1.375rem;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.home-button[data-main] {
+  background: var(--color-fd-foreground);
+  color: var(--color-fd-background);
+}
+
+.home-button:hover {
+  opacity: 0.82;
+}
+
+/* The slope is the one of the slash in the logo, made steeper to leave room for the words. */
+.hero-side {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4rem 1.25rem 3rem;
+  background: #ffb928;
+  clip-path: polygon(0 2.5rem, 100% 0, 100% 100%, 0 100%);
+}
+
+@media (width >= 64rem) {
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 13fr) minmax(0, 12fr);
+    min-height: min(46rem, calc(100svh - 3.5rem));
+  }
+  .hero-side {
+    padding: 3rem var(--side) 3rem 7rem;
+    clip-path: polygon(6.5rem 0, 100% 0, 100% 100%, 0 100%);
+  }
+}
+
+.answer-card {
+  width: 100%;
+  max-width: 31rem;
+  border-radius: 10px;
+  background: var(--color-fd-popover);
+  color: var(--color-fd-foreground);
+  box-shadow: 0 1.5rem 3.5rem -1.25rem rgb(122 77 0 / 45%);
+}
+
+/* Both layers share one cell. The hidden one is the finished text and keeps the height. */
+.answer-card > div {
+  display: grid;
+  padding: 1.625rem 1.75rem 1.25rem;
+}
+
+.answer-card > div > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.answer-card .answer {
+  font-size: 0.9375rem;
+}
+
+.answer-card h3 {
+  font-size: 1.1875rem;
+  letter-spacing: -0.01em;
+}
+
+.answer-card .tag-stock {
+  border: 0;
+  border-radius: 4px;
+  padding: 0.15em 0.5em;
+  background: #fff1cf;
+  color: #6b4300;
+  font-weight: 600;
+}
+
+.answer-card .tag-stock span {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.dark .answer-card .tag-stock {
+  background: #43310c;
+  color: #ffd98a;
+}
+
+.answer-card .tag-source {
+  border: 1px solid var(--color-fd-border);
+  border-radius: 1rem;
+  padding: 0.1em 0.6em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.answer-card footer {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid var(--color-fd-border);
+  padding: 0.75rem 1.75rem;
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Two libraries side by side, on a dark ground in both themes */
+.home-dark {
+  background: #17181b;
+  color: var(--color-fd-foreground);
+}
+
+.duel-side {
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #232529;
+}
+
+.duel-side header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 1rem 1.5rem;
+  font-size: 1.125rem;
+}
+
+.duel-clock {
+  font-size: 1.875rem;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.duel-side[data-ours] .duel-clock {
+  color: var(--color-slash);
+}
+
+.duel-bar {
+  height: 6px;
+  background: #383b42;
+}
+
+.duel-bar i {
+  display: block;
+  height: 100%;
+  background: #8b8e99;
+  transform-origin: 0 50%;
+}
+
+.duel-side[data-ours] .duel-bar i {
+  background: var(--color-slash);
+}
+
+.duel-pane > div {
+  height: 22rem;
+  overflow: hidden;
+  padding: 1.25rem 1.5rem;
+}
+
+.duel-pane:empty {
+  height: 22rem;
+}
+
+@media (width < 48rem) {
+  .duel-pane > div,
+  .duel-pane:empty {
+    height: 13rem;
+  }
+}
+
+.home-dark .race-here:hover {
+  background: var(--color-fd-foreground);
+  color: #17181b;
+}
+
+/* One write in three browsers */
+.browsers {
+  display: grid;
+  gap: 2.5rem 3.5rem;
+}
+
+@media (width >= 48rem) {
+  .browsers {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.browsers dt {
+  font-size: 1.75rem;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+
+.browsers small {
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.browsers dd {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.375rem 1rem;
+  margin-top: 1rem;
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.browsers dd b {
+  order: 1;
+  font-weight: 500;
+}
+
+.browsers dd i {
+  order: 2;
+  grid-column: 1 / -1;
+  width: calc(100% * var(--part));
+  min-width: 5px;
+  height: 1.125rem;
+  background: var(--color-thread);
+}
+
+.browsers dd[data-ours] {
+  color: var(--color-fd-foreground);
+  font-weight: 600;
+}
+
+.browsers dd[data-ours] b {
+  font-weight: 650;
+}
+
+.browsers dd[data-ours] i {
+  background: var(--color-slash);
+}
+
+/* A list of frameworks next to the code for one of them */
+.frameworks {
+  border-top: 2px solid var(--color-fd-foreground);
+}
+
+.frameworks [role='tablist'] {
+  display: flex;
+  overflow-x: auto;
+}
+
+.frameworks [role='tab'] {
+  flex: none;
+  padding: 0.875rem 1rem;
+  color: var(--color-fd-muted-foreground);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.frameworks [role='tab']:is(:hover, [aria-selected='true']) {
+  color: var(--color-fd-foreground);
+}
+
+.frameworks [role='tab'][aria-selected='true'] {
+  box-shadow: inset 0 -3px var(--color-slash);
+}
+
+.home-code {
+  min-width: 0;
+  background: #17181b;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.home-code figure {
+  margin: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+@media (width >= 60rem) {
+  .frameworks {
+    display: grid;
+    grid-template-columns: 18.75rem minmax(0, 1fr);
+  }
+  .frameworks [role='tablist'] {
+    flex-direction: column;
+  }
+  .frameworks [role='tab'] {
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--color-fd-border);
+    padding: 1.125rem 1.75rem 1.125rem 0;
+    font-size: 1.5rem;
+    letter-spacing: -0.02em;
+  }
+  .frameworks [role='tab'][aria-selected='true'] {
+    box-shadow: none;
+  }
+  .frameworks [role='tab'][aria-selected='true']::after {
+    content: '→' / '';
+  }
+  .frameworks .home-code {
+    border-radius: 0 0 10px;
+  }
+}
+
+/* Yellow in both themes, so its text is always dark. */
+.home-yellow {
+  --color-fd-foreground: #17181b;
+  --color-fd-background: #fcfcfd;
+  --color-fd-muted-foreground: #4a3300;
+  background: #ffb928;
+  color: #17181b;
 }

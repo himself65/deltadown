@@ -18,6 +18,8 @@ export default defineConfig(
     '**/bench/',
     '**/results/',
     'packages/deltadown/proofs/',
+    // Code that the website shows. The frameworks are not installed here.
+    'apps/website/samples/',
   ]),
   { linterOptions: { reportUnusedDisableDirectives: 'error', reportUnusedInlineConfigs: 'error' } },
   js.configs.recommended,

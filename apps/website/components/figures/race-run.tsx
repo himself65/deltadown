@@ -5,10 +5,10 @@ import { createRoot } from 'react-dom/client';
 import texts from '@/data/texts.json';
 import type { Library, TextName } from '@/lib/results';
 
-type Message = ComponentType<{ children: string }>;
+export type Message = ComponentType<{ children: string }>;
 
 /** Each library as in bench/website. */
-const load: Partial<Record<Library, () => Promise<Message>>> = {
+export const load: Partial<Record<Library, () => Promise<Message>>> = {
   'deltadown-styled': async () => {
     const [{ StyledMarkdown }, { html }] = await Promise.all([import('@deltadown/react/ui'), import('@deltadown/react/html')]);
     const options = { footnotes: true };
@@ -30,7 +30,7 @@ const load: Partial<Record<Library, () => Promise<Message>>> = {
 const task = () => new Promise((done) => setTimeout(done));
 
 /** Draws one text from its first characters to the last. Yields the milliseconds spent so far. */
-async function* draw(Message: Message, text: string, step: number) {
+export async function* draw(Message: Message, text: string, step: number) {
   const box = document.createElement('div');
   box.hidden = true;
   document.body.append(box);

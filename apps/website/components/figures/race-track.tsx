@@ -55,6 +55,8 @@ export function RaceTrack({
   useEffect(() => () => running?.abort(), [running]);
 
   const race = must(races.find(({ id }) => id === text));
+  // The fastest one comes first. The order stays the same while a run on this device adds its own.
+  const order = racers.map((id, i) => ({ id, i })).sort((a, b) => (race.totals[a.i] ?? 0) - (race.totals[b.i] ?? 0));
   const mine = here[text];
   const totals = mine ?? race.totals;
   const longest = Math.max(...totals);
@@ -96,14 +98,14 @@ export function RaceTrack({
         {races.map(({ id, label, totals }) => (
           <label key={id} className="race-choice">
             <input type="radio" name="race" className="sr-only" checked={id === text} onChange={() => { choose(id); }} />
-            <span className="race-times">{Math.round(times(here[id] && !(running && id === text) ? here[id] : totals))}×</span>
             <span>{label}</span>
+            <span className="race-times">{Math.round(times(here[id] && !(running && id === text) ? here[id] : totals))}×</span>
           </label>
         ))}
       </fieldset>
 
       <dl key={mine ? text : round} className="race-rows" data-play={mine ? undefined : ''}>
-        {racers.map((id, i) => (
+        {order.map(({ id, i }) => (
           <div key={id} className="race-row" data-library={id}>
             <dt>{names[i]}</dt>
             <dd
