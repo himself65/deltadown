@@ -178,7 +178,38 @@ export function appendSibling(
   if (/[*_~]/.test(prefix)) return;
   const done = lf ? extendList(state, prefix, links, inline)?.next : state;
   if (!done || done.spaces) return;
-  const list = done.token;
+  return joinSibling(done.token, done.token.raw + '\n', marker, line, lex);
+}
+
+// A streaming view can withhold the next bullet and leave exactly the
+// separator on the preceding list. This LF already belongs to list.raw.
+export function afterListBreak(
+  list: Tokens.List,
+  line: string,
+  lex: (text: string) => TokensList,
+): TokensList | undefined {
+  const marker = list.raw[0];
+  if (
+    list.ordered ||
+    list.loose ||
+    !marker ||
+    !line.startsWith(marker) ||
+    !wordItem.test(line) ||
+    /[<\t\r\n\u2028\u2029[\]\\\x60]/.test(line) ||
+    !/\S\n$/.test(list.raw) ||
+    list.raw.includes('<')
+  )
+    return;
+  return joinSibling(list, list.raw, marker, line, lex);
+}
+
+function joinSibling(
+  list: Tokens.List,
+  prefix: string,
+  marker: string,
+  line: string,
+  lex: (text: string) => TokensList,
+): TokensList | undefined {
   const last = list.items.at(-1);
   if (
     !last ||
@@ -197,7 +228,7 @@ export function appendSibling(
   const items = list.items.slice();
   items[items.length - 1] = { ...last, raw: last.raw + '\n' };
   items.push(item);
-  suffix[0] = { ...list, items, raw: list.raw + '\n' + fresh.raw };
+  suffix[0] = { ...list, items, raw: prefix + fresh.raw };
   return suffix;
 }
 

@@ -28,7 +28,14 @@ import {
   type OpenInline,
 } from './inline.js';
 import { classifyItemBody, extendItemBody, type OpenItemBody } from './item-body.js';
-import { appendSibling, classifyList, extendList, type OpenList, spacedList } from './item-tail.js';
+import {
+  afterListBreak,
+  appendSibling,
+  classifyList,
+  extendList,
+  type OpenList,
+  spacedList,
+} from './item-tail.js';
 import { resumeList, resumeNestedTasks } from './list.js';
 import {
   classifyLiteral,
@@ -441,7 +448,15 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
       const first = snapshot[count];
       const list = isToken(first, 'list') ? first : undefined;
       if (list && !list.items[0]?.task) {
-        local = resumeList(list, tail, lex);
+        if (
+          !parent &&
+          !closed &&
+          firstBracket === Infinity &&
+          list.raw.endsWith('\n') &&
+          list.raw.length + chunk.length === tail.length
+        )
+          local = afterListBreak(list, chunk, lex);
+        if (!local && stats.lexCalls === initialCalls) local = resumeList(list, tail, lex);
       } else {
         if (top) local = paragraphs(tail, closed !== undefined);
         if (local) stats.paragraphs++;

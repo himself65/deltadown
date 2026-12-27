@@ -1,4 +1,5 @@
 import Incremental.Checkpoint
+import Incremental.TightSibling
 
 /-!
 # Resuming an ordinary list at a confirmed sibling
@@ -9,7 +10,10 @@ item raws partition the trimmed list and include all internal separators.
 The separately supplied ending is Marked's outer raw adjustment, including
 a single trailing space. The caller verifies neutral reference context, including
 any use during recovery, and excludes task or anchor effects without
-literal source markers.
+literal source markers. Outside recovery, the final old raw may be
+a single bullet if the updated suffix at exactly that offset now passes
+the same non-rule test. The caller verifies a preceding LF and a positive
+offset before delegating to the suffix lexer.
 
 A row witnesses looseness through a blank before its successor or a direct
 multi-line spacer. These witnesses must be stable in the retained prefix.
@@ -141,5 +145,46 @@ theorem resume_correct (emit : Bool → Row → α) (promote : α → α)
       rw [retained_loose kept fresh (List.any_eq_true.mpr seen), prior, tight]
       simp [raw, List.append_assoc, promote_correct emit promote law]
   · rfl
+
+/-- When the last item was exactly one unit, rewind that unit as well.
+The fresh source still begins with that marker. The old token's empty
+body is discarded, and the original mode and promotion checks apply. -/
+theorem bare_correct (emit : Bool → Row → α) (promote : α → α)
+    (law : PromotionLaw emit promote) (kept fresh : List Row) (marker : UInt16)
+    (delta ending rest : Text) (same : raw fresh ++ rest = marker :: delta) :
+    let old : List Row := [⟨[marker], false⟩]
+    let before := raw (kept ++ old)
+    let src := before ++ delta
+    let offset := before.length - 1
+    src.drop offset = marker :: delta ∧
+      resume promote src offset kept (render emit none (kept ++ old) [])
+        (render emit none fresh ending) =
+        if clear src && compatible kept (loose (kept ++ old)) (loose fresh) then
+          some (render emit none (kept ++ fresh) ending)
+        else none := by
+  dsimp only
+  constructor
+  · simp [raw]
+  · have source : raw (kept ++ [⟨[marker], false⟩]) ++ delta = raw (kept ++ fresh) ++ rest := by
+      simpa [raw, List.append_assoc] using congrArg (raw kept ++ ·) same.symm
+    rw [source]
+    simpa [rewind] using resume_correct emit promote law none none kept
+      [⟨[marker], false⟩] fresh [] ending rest
+
+/-- When the stream pauses just after the separator, the LF already
+belongs to the list. Stamp the previous item once, then expose the
+new line with its own trailing-space projection. TightSibling supplies
+the item-level reconstruction under the same tight, independent cut. -/
+theorem pause_correct (marker : Text) (lex : Text → List α)
+    (src : TightSibling.Input) (step : TightSibling.Step) :
+    let before := src.source marker ++ step.finish.chunk ++ [10]
+    let fresh := TightSibling.snapshot marker (TightSibling.full marker lex ⟨[], step.next⟩)
+    let next := TightSibling.advance src step
+    let out := TightSibling.snapshot marker (TightSibling.full marker lex next)
+    next.source marker = before ++ marker ++ step.next ∧
+      out.raw = before ++ fresh.raw ∧ out.spacer = fresh.spacer := by
+  refine ⟨?_, (TightSibling.splice marker lex src step).1,
+    (TightSibling.splice marker lex src step).2.1⟩
+  simp [TightSibling.partition, TightSibling.Step.chunk, List.append_assoc]
 
 end Incremental.Siblings

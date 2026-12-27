@@ -161,3 +161,46 @@ test('a settled link leaves the next list and table independent until a label ca
     }
   }
 });
+
+test('confirm a bare final bullet from the new suffix without revisiting the previous item', () => {
+  for (const marker of ['-', '+', '*']) {
+    const initial = `${marker} **摘要** 文字\n${marker}`;
+    const stream = createIncrementalLexer(settings);
+    const before = stream.write(initial);
+    const units = stream.stats.lexUnits;
+    const next = ' **Item ';
+    const after = stream.write(next);
+    assert.equal(stream.stats.lexUnits - units, marker.length + next.length);
+    assert.equal(tokenAt(before, 0, 'list').items[0], tokenAt(after, 0, 'list').items[0]);
+    assert.deepStrictEqual(after, full.lexer(initial + next));
+    assert.deepStrictEqual(before, full.lexer(initial));
+    for (const delta of [next, ' - -', ' * *', ' [x] task', ' <a>', 'text', '  \n\nend', ' _']) {
+      replay([initial, delta, '2** test', '\n\n[id]: /url']);
+    }
+  }
+});
+
+test('a withheld bullet can arrive just after a list line feed', () => {
+  const first = '- **A** body\n- **B** text\n';
+  const next = '- **Label ';
+  const stream = createIncrementalLexer(settings);
+  const prior = stream.update(first);
+  const units = stream.stats.lexUnits;
+  const after = stream.update(first + next);
+  assert.equal(stream.stats.lexUnits - units, next.length);
+  assert.deepStrictEqual(prior, full.lexer(first));
+  assert.deepStrictEqual(after, full.lexer(first + next));
+  for (const end of ['\n', ' \n', '\n\n', '\t\n']) {
+    for (const part of [
+      next,
+      '- - -',
+      '---',
+      '- [x] task',
+      '* next',
+      '- <a>',
+      '- text\n  - child',
+    ]) {
+      replay(['- **A** body' + end, part, ' x', '\n\nend']);
+    }
+  }
+});
