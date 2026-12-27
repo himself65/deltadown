@@ -1,0 +1,187 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { cases } from './cases.mjs';
+
+const read = (name) => JSON.parse(readFileSync('results/' + name + '.json', 'utf8'));
+const { samples, info } = read('timing');
+const audit = read('audit');
+const memory = read('memory');
+const names = Object.keys(Object.values(samples)[0].runs);
+const median = (a) => {
+  const s = a.toSorted((x, y) => x - y);
+  return (s[Math.floor((a.length - 1) / 2)] + s[Math.floor(a.length / 2)]) / 2;
+};
+const p95 = (a) => a.toSorted((x, y) => x - y)[Math.ceil(a.length * 0.95) - 1];
+const ratio = (a, b) => (b ? a + '/' + b : '—');
+const summary = {};
+const ids = cases().map((x) => x.id);
+for (const id of ids) {
+  summary[id] = {};
+  const { runs, updates } = samples[id];
+  assert.equal(audit[id].incremental.exact, updates);
+  for (const name of names) {
+    const group = runs[name];
+    assert.equal(group.length, info.rounds);
+    assert.ok(group.every((r) => r.writes.length === updates));
+    const speedup = group.map((r, i) => r.wall / runs.incremental[i].wall);
+    summary[id][name] = {
+      wall: median(group.map((t) => t.wall)),
+      cpu: median(group.map((t) => t.cpu)),
+      p95: p95(group.flatMap((t) => t.writes)),
+      close: median(group.map((t) => t.end)),
+      pairedSpeedup: median(speedup),
+      wins: speedup.filter((v) => v > 1).length,
+    };
+  }
+}
+const lines = [];
+function table(header, rows) {
+  const row = (cells) => '| ' + cells.join(' | ') + ' |';
+  lines.push(row(header), row(header.map((_, i) => (i ? '---:' : '---'))), ...rows.map(row), '');
+}
+lines.push(
+  '# Incremental Marked benchmark',
+  '',
+  'Node ' +
+    info.version +
+    ' on ' +
+    info.cpu +
+    ', ' +
+    info.os +
+    ' ' +
+    info.arch +
+    '. Stock Marked 18.1.2, ' +
+    info.rounds +
+    ' measured streams per case and implementation. All input is synthetic. See the [method and limits](../BENCHMARK.md) before comparing different output contracts.',
+  '',
+  '## Matched full-token comparisons',
+  '',
+  'Times are median cumulative milliseconds for all writes in a stream. The multiplier is the median per-round baseline time divided by incremental time. Above 1× favors incremental. Wins count rounds with a lower incremental wall time.',
+  '',
+);
+table(
+  [
+    'Input',
+    'Bytes',
+    'Writes',
+    'Incremental',
+    'Full',
+    'Vecto PR',
+    'Vecto main',
+    'vs full',
+    'vs PR',
+    'vs main',
+    'Wins vs main',
+  ],
+  ids.map((id) => {
+    const s = summary[id],
+      m = s['vecto-main'];
+    return [
+      id,
+      samples[id].bytes,
+      samples[id].updates,
+      ...['incremental', 'full', 'vecto', 'vecto-main'].map((n) => s[n].wall.toFixed(3)),
+      ...['full', 'vecto', 'vecto-main'].map((n) => s[n].pairedSpeedup.toFixed(2) + '×'),
+      ratio(m.wins, info.rounds),
+    ];
+  }),
+);
+lines.push(
+  '## Prefix agreement and reuse',
+  '',
+  'Full checks include the array metadata. Payload compares only array elements. Links compares the link dictionary. End compares the final payload after an explicit close where available. Raw split checks use a fresh splitter as their own reference.',
+  '',
+);
+const count = ids.reduce((sum, k) => sum + samples[k].updates, 0);
+table(
+  ['Arm', 'Full checks', 'Payload', 'Links', 'End payload', 'Full inputs', 'Lexer units'],
+  names.map((name) => {
+    const a = ids.map((k) => audit[k][name]);
+    const sum = (field) =>
+      a[0][field] == null ? null : a.reduce((s, r) => s + Number(r[field]), 0);
+    if (name === 'split')
+      return [name, '—', ratio(sum('rawExact'), count) + ' raw', '—', '—', '—', '—'];
+    return [
+      name,
+      ...['exact', 'payload', 'links'].map((f) => ratio(sum(f), count)),
+      ratio(sum('finalPayload'), ids.length),
+      sum('fullInputs') ?? '—',
+      sum('lexUnits') ?? '—',
+    ];
+  }),
+);
+lines.push(
+  'For incremental, the numerator is the number of identical object references on consecutive writes. The denominator counts deeply equal reference blocks or rows at the same position. Spaces are excluded. Full inputs count Marked calls that received the whole current source, including initial reads. Conservative fallback is a subset of those writes.',
+  '',
+);
+table(
+  [
+    'Input',
+    'Blocks',
+    'Rows',
+    'Full inputs',
+    'Fallback',
+    'Table updates',
+    'Literal updates',
+    'Lexer units',
+    'Full units',
+  ],
+  ids.map((id) => {
+    const a = audit[id].incremental;
+    return [
+      id,
+      ratio(a.sameBlocks, a.equalBlocks),
+      ratio(a.sameRows, a.equalRows),
+      a.fullInputs,
+      a.stats.fallback,
+      a.stats.tables,
+      a.stats.literals,
+      a.lexUnits,
+      audit[id].full.lexUnits,
+    ];
+  }),
+);
+lines.push(
+  '## Per-case results',
+  '',
+  'Wall and process CPU are medians per entire stream. P95 is the pooled 95th percentile per write. Close is separate and includes timing overhead. Heap values show the sampled peak and post-GC retention in a separate cold run, in MiB above the empty stream. Missing metadata and different outputs are not interchangeable with the complete token contract.',
+  '',
+);
+for (const id of ids) {
+  lines.push('### ' + id, '');
+  table(
+    [
+      'Arm',
+      'Wall ms',
+      'CPU ms',
+      'P95 µs',
+      'Close ms',
+      'Peak MiB',
+      'Retained MiB',
+      'Blocks',
+      'Rows',
+      'Full inputs',
+    ],
+    names.map((n) => {
+      const m = summary[id][n],
+        heap = memory[id][n],
+        a = audit[id][n];
+      return [
+        n,
+        m.wall.toFixed(3),
+        m.cpu.toFixed(3),
+        (1000 * m.p95).toFixed(2),
+        m.close.toFixed(3),
+        ...[heap.sampledPeak, heap.retained].map((v) => (v / 1048576).toFixed(2)),
+        ratio(a.sameBlocks, a.equalBlocks),
+        ratio(a.sameRows, a.equalRows),
+        a.fullInputs ?? '—',
+      ];
+    }),
+  );
+}
+lines.push(
+  '[Raw time samples](timing.json) · [Memory samples](memory.json) · [Prefix audit](audit.json) · [Calculated metrics](summary.json)',
+);
+writeFileSync('results/README.md', lines.join('\n') + '\n');
+writeFileSync('results/summary.json', JSON.stringify(summary, null, 2) + '\n');
