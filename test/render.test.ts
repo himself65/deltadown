@@ -253,3 +253,78 @@ test('an interrupted table with fewer rows does not duplicate the new last row',
   assert.equal(parser.parse(input), marked.parse(input));
   assert.equal(parser.parse(`${input} Heading`), marked.parse(`${input} Heading`));
 });
+
+test('literal updates preserve completed siblings and carry the exact trailing spaces', () => {
+  const start = '1. Already **done**\n2. Next\n   - Earlier\n   - A';
+  const chunks = [' ', ' ', 'new', ' item ', 'grows', '   ', 'today'];
+  const { snapshots, stats } = replay([start, ...chunks]);
+  assert.equal(stats.lexCalls, 1);
+  assert.equal(stats.literals, chunks.length);
+  const lists = snapshots.map((snapshot) => tokenAt(snapshot, 0, 'list'));
+  const first = lists[0];
+  const nested = (list: Tokens.List) => tokenAt(list.items[1]?.tokens ?? [], -1, 'list');
+  assert.ok(first);
+  for (const list of lists.slice(1)) {
+    assert.equal(list.items[0], first.items[0]);
+    assert.equal(nested(list).items[0], nested(first).items[0]);
+  }
+  const parser = new Marked(createIncrementalLexer().extension);
+  const after = start + chunks.join('');
+  const expected = marked.parse(after);
+  parser.parse(start);
+  const strong = vi.spyOn(Renderer.prototype, 'strong');
+  try {
+    assert.equal(parser.parse(after), expected);
+    assert.equal(strong.mock.calls.length, 0);
+  } finally {
+    strong.mockRestore();
+  }
+});
+
+test('rechecks the list for a URL split across writes, blank lines and late definitions', () => {
+  const { stats } = replay([
+    '- A',
+    ' w',
+    'ww',
+    '.example.com',
+    '\n- Next',
+    '  ',
+    '\n\n- [x] Done',
+    '\n- [ref]',
+    '\n\n[ref]: /a',
+  ]);
+  assert.ok(stats.literals >= 2);
+  assert.ok(stats.lexCalls > 1);
+  assert.ok(stats.fallback);
+});
+
+test('a confirmed sibling fences off a tight prefix until a blank line makes it loose', () => {
+  const first = '7. **stable**\n8. Grow';
+  const at = first.indexOf('8.');
+  const next = ' **bold**\n9. ';
+  const { snapshots, stats } = replay([first, next]);
+  assert.equal(stats.lexUnits, first.length + first.length - at + next.length);
+  const [previous, after] = snapshots;
+  assert.ok(previous && after);
+  const initial = tokenAt(previous, 0, 'list');
+  const current = tokenAt(after, 0, 'list');
+  assert.equal(current.start, 7);
+  assert.equal(initial.items[0], current.items[0]);
+  const { snapshots: changed } = replay([first, next, 'Third', '\n\n10. Loose']);
+  const final = changed.at(-1);
+  assert.ok(final);
+  assert.equal(tokenAt(final, 0, 'list').loose, true);
+});
+
+test('retains the exact source across undecided markers and list interruptions', () => {
+  for (const chunks of [
+    ['- a\n- b\n-', '--', '\n\nAfter'],
+    ['- a\n- b', ' ', '\n', '  - c', '\n  - d', '  ', '\n\n  more'],
+    ['1) one\n2) two', '\n3', ') three', '\n\n4) four'],
+    ['- a\n- b', '  ', '**bold**', '\n# next\n\n[x]', '\n\n[x]: /late'],
+    ['- a\n- b', '\n\n> q', '\n\n- next'],
+    ['- [ ] a\n- b', '  ', '\n- [x] c', '\n\n- d'],
+    ['- <a>\n- b', ' www.', 'example.com', '</a>'],
+  ])
+    replay(chunks);
+});

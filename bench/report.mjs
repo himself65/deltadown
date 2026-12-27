@@ -64,7 +64,7 @@ lines.push(
 const original = new Set(originalCases().map((c) => c.id));
 for (const first of [true, false]) {
   lines.push(
-    first ? '### Original workloads' : '### Additional independently written workloads',
+    first ? '### Original workloads' : '### Additional rail workloads',
     '',
   );
   table(

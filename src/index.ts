@@ -9,6 +9,7 @@ import {
 import { canResume, splitAt } from './boundaries.js';
 import { extensionFor } from './hook.js';
 import { classifyInline, extendInline, type OpenInline } from './inline.js';
+import { classifyList, extendList, type OpenList, resumeList } from './list.js';
 import { classifyLiteral, extendLiteral, type OpenLiteral, paragraphs } from './literals.js';
 import { appendPrefix, isToken, retain, withLinks } from './snapshot.js';
 import { classifyTable, extendTable, type OpenTable } from './table.js';
@@ -16,10 +17,11 @@ import type { IncrementalLexer, LexerStats } from './types.js';
 
 export type { IncrementalLexer, LexerStats } from './types.js';
 
-type OpenBlock = OpenLiteral | OpenTable | OpenInline;
+type OpenBlock = OpenLiteral | OpenTable | OpenInline | OpenList;
 
 function classify(token: Token, links: Links | undefined): OpenBlock | undefined {
   if (isToken(token, 'table')) return classifyTable(token);
+  if (isToken(token, 'list')) return classifyList(token);
   return classifyLiteral(token) ?? (!links ? classifyInline(token) : undefined);
 }
 
@@ -84,6 +86,11 @@ export function createIncrementalLexer(): IncrementalLexer {
     state: OpenBlock,
     chunk: string,
   ): { tokens: TokensList; next?: OpenBlock } | undefined {
+    if (state.kind === 'list') {
+      const result = extendList(state, chunk, snapshot.links);
+      if (result) stats.literals++;
+      return result;
+    }
     if (state.kind === 'table') {
       const result = extendTable(state, chunk, lex, lexInline, snapshot.links, stats);
       if (result) stats.tables++;
@@ -120,7 +127,7 @@ export function createIncrementalLexer(): IncrementalLexer {
       const result = open && extend(open, chunk);
       if (result?.next) {
         open = result.next;
-        tail = open.token.raw;
+        tail = open.kind === 'list' ? open.token.raw + open.spaces : open.token.raw;
         snapshot = appendPrefix(snapshot, count, result.tokens);
         return snapshot;
       }
@@ -128,8 +135,13 @@ export function createIncrementalLexer(): IncrementalLexer {
       tail += chunk;
     }
     if (!local && !recovering && !links) {
-      local = paragraphs(tail);
-      if (local) stats.paragraphs++;
+      const first = snapshot[count];
+      if (isToken(first, 'list')) {
+        local = resumeList(first, tail, lex);
+      } else {
+        local = paragraphs(tail);
+        if (local) stats.paragraphs++;
+      }
     }
     if (!local) {
       if (!count) stats.full++;

@@ -64,7 +64,7 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "npm run build:lib && vitest run && node test/adversarial.ts",
-    "test:extended": "npm run build:lib && node test/adversarial.ts 998712 10000 && node test/table-edges.ts 6181705 10000",
+    "test:extended": "npm run build:lib && node test/adversarial.ts 998712 10000 && node test/table-edges.ts 6181705 10000 && node test/list-edges.ts 1234 10000",
     "test:specs": "npm run build:lib && node test/specs.ts",
     "test:stress": "npm run build:lib && node test/stress.ts",
     "test:e2e": "npm run build:demo && playwright test",
