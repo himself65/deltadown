@@ -3,6 +3,7 @@ import { isToken, withLinks } from './snapshot.js';
 
 export type OpenLiteral =
   | { kind: 'heading'; token: Tokens.Heading; last: string; spaces: string }
+  | { kind: 'ascii'; token: Tokens.Paragraph; last: string }
   | { kind: 'plain'; token: Tokens.Paragraph; last: string }
   | { kind: 'html-gap'; token: Tokens.HTML; blank: boolean }
   | {
@@ -106,6 +107,21 @@ export function closeFence(
   return { ...state.token, raw: state.token.raw + chunk.slice(0, end), text };
 }
 
+// A tilde immediately after an ASCII space can open a deletion,
+// but cannot close one. Keep the entire paragraph available if a
+// possible closer later appears. Single intraword underscores cannot
+// open emphasis, and the alphabet excludes URL and entity syntax.
+function asciiTail(last: string, chunk: string): string | undefined {
+  if (/[^a-zA-Z0-9 .,/&_~-]/.test(chunk)) return;
+  const input = last + chunk;
+  if (/www\./i.test(input)) return;
+  for (let i = last.length; i < input.length; i++) {
+    if (input[i] === '~' && input[i - 1] !== ' ') return;
+    if (input[i] === '_' && !/[a-zA-Z0-9]/.test(input.charAt(i - 1))) return;
+  }
+  return input.slice(-3);
+}
+
 export function classifyLiteral(token: Token): OpenLiteral | undefined {
   if (isToken(token, 'paragraph') && token.tokens.length === 1) {
     const first = token.tokens[0];
@@ -115,6 +131,10 @@ export function classifyLiteral(token: Token): OpenLiteral | undefined {
       (literalLine(token.raw) || unfinished.test(token.raw))
     ) {
       return { kind: 'plain', token, last: token.raw.slice(-3) };
+    }
+    if (/^[a-zA-Z]/.test(token.raw) && isToken(first, 'text') && first.text === token.raw) {
+      const last = asciiTail('', token.raw);
+      if (last !== undefined) return { kind: 'ascii', token, last };
     }
   }
   if (
@@ -180,8 +200,9 @@ export function literalTail(last: string, chunk: string): string | undefined {
 }
 
 export function extendLiteral(state: OpenLiteral, chunk: string): OpenLiteral | undefined {
-  if (state.kind === 'plain') {
-    const last = literalTail(state.last, chunk);
+  if (state.kind === 'plain' || state.kind === 'ascii') {
+    const last =
+      state.kind === 'ascii' ? asciiTail(state.last, chunk) : literalTail(state.last, chunk);
     if (last === undefined) return;
     const raw = state.token.raw + chunk;
     const first = state.token.tokens[0];
@@ -189,7 +210,7 @@ export function extendLiteral(state: OpenLiteral, chunk: string): OpenLiteral | 
     const text = { ...first, raw, text: raw };
     const token = { ...state.token, raw, text: raw, tokens: [text] };
     return {
-      kind: 'plain',
+      kind: state.kind,
       token,
       last,
     };

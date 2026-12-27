@@ -42,3 +42,4 @@ import Incremental.Cjk
 import Incremental.LogMarker
 import Incremental.Shortcut
 import Incremental.Interrupt
+import Incremental.Tilde
