@@ -51,4 +51,5 @@ import Incremental.TagPipes
 import Incremental.TagMask
 import Incremental.FlatTags
 import Incremental.TagCursor
+import Incremental.TagEdit
 import Incremental.Rewind

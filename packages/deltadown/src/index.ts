@@ -20,7 +20,13 @@ import {
 } from './boundaries.js';
 import { compileGrammar, type Grammar, type MarkdownOptions } from './grammar.js';
 import { extensionFor } from './hook.js';
-import { classifyInline, continueParagraph, extendInline, type OpenInline } from './inline.js';
+import {
+  classifyInline,
+  continueParagraph,
+  editTagBody,
+  extendInline,
+  type OpenInline,
+} from './inline.js';
 import { classifyItemBody, extendItemBody, type OpenItemBody } from './item-body.js';
 import { classifyList, extendList, type OpenList, spacedList } from './item-tail.js';
 import { resumeList, resumeNestedTasks } from './list.js';
@@ -511,6 +517,27 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
   }
 
   function replace(input: string): TokensList {
+    if (
+      !parent &&
+      !failed &&
+      !recovering &&
+      !links &&
+      firstBracket === Infinity &&
+      grammar?.tags &&
+      open?.kind === 'inline'
+    ) {
+      const next = editTagBody(open, source, input);
+      if (next) {
+        const tokens = snapshot.slice();
+        tokens[count] = next.token;
+        snapshot = withLinks(tokens, snapshot.links);
+        stats.writes++;
+        normalizedLength += input.length - source.length;
+        open = next;
+        tail = next.token.raw;
+        return snapshot;
+      }
+    }
     if (!count || failed || recovering || links || !preservesCut(source, tail, input)) {
       reset();
       return write(input);

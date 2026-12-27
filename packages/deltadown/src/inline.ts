@@ -2,7 +2,7 @@ import type { Token, Tokens } from 'marked';
 import type { Grammar } from './grammar.js';
 import { hasLinkCursor } from './link-run.js';
 import { literalTail, type OpenLiteral } from './literals.js';
-import { isProse, isToken, type Prose } from './snapshot.js';
+import { detach, isProse, isToken, type Prose } from './snapshot.js';
 import { plainSpans, simpleSpans } from './spans.js';
 import { isOpenTag, isPendingTag, isTag, type TagToken } from './tags.js';
 
@@ -280,6 +280,49 @@ export function classifyInline(token: Token, grammar?: Grammar): OpenInline | un
   }
   if (token.raw.includes('\r')) return;
   return advance(token, 0, token.raw, undefined, grammar?.cjk);
+}
+
+// Snapshot producers sometimes emit a complete pair before filling the
+// literal body. Keep the same single masked atom and all preceding spans.
+// A competing opener, code delimiter or block boundary needs the lexer.
+// Keep the marker name fresh as well (see projectTags).
+const unsafeBody = /[<\x60\r\n\u2028\u2029[\]|\\]|miq/;
+
+export function editTagBody(
+  state: OpenInline,
+  source: string,
+  input: string,
+): OpenInline | undefined {
+  const { token } = state;
+  if (
+    state.lines ||
+    state.pending ||
+    !isToken(token, 'paragraph') ||
+    state.index !== token.tokens.length ||
+    token.raw !== token.text
+  )
+    return;
+  const last = token.tokens.at(-1);
+  if (!last || !isTag(last) || !last.done) return;
+  const close = `</${last.name}>`;
+  const at = token.raw.length - last.raw.length;
+  if (token.raw.indexOf('<') !== at || !last.raw.endsWith(close) || !input.endsWith(close)) return;
+
+  // Only the single-line tail uses raw offsets. Earlier CRLFs can make
+  // its position in the full input differ from the normalized cursor.
+  const offset = source.length - token.raw.length;
+  const start = source.length - close.length - last.text.length;
+  if (input.length - close.length < start || !input.startsWith(source.slice(0, start))) return;
+  if (unsafeBody.test(last.text) || unsafeBody.test(input.slice(start, -close.length))) return;
+
+  const raw = offset ? detach(input.slice(offset)) : input;
+  const tokens = token.tokens.slice();
+  tokens[state.index - 1] = {
+    ...last,
+    raw: raw.slice(at),
+    text: raw.slice(start - offset, -close.length),
+  };
+  return { ...state, token: { ...token, raw, text: raw, tokens } };
 }
 
 // List grammar has already selected a single text job. A completed
