@@ -1,32 +1,56 @@
 import { getDefaults, Hooks, Lexer } from 'marked';
+import { classifyInline, extendInline } from './inline.js';
 
-// Stock GFM only. A checkpoint is an offset in the original string and an
-// index into the previous, read-only snapshot. No rendered HTML is cached.
+// A boundary between verified top-level tokens. A quote ends at an
+// unquoted blank line. A list can still gain another item across the gap.
 const initial = { offset: 0, index: 0 };
 const startsContainer = /^[\s>+*\d-]/;
 const blankRow = /^[^\S\n]+$/m;
 const specials = /[^\p{L}\p{M}\p{N} .,，。！?？、：；’'“”()%–—-]/u;
 
-function splitAt(tokens, start, src) {
-  let cursor = start.offset;
-  let cut = start;
-  let container = false;
-  for (let i = start.index; i < tokens.length; i++) {
+function splitAt(tokens, src) {
+  let cursor = 0;
+  let cut = initial;
+  let list = false;
+  for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
     if (!src.startsWith(t.raw, cursor)) break;
+    // Inline anchors can suppress URLs in later paragraphs. Keep the
+    // containing block in the live suffix until the stream is reset.
+    if (t.raw.includes('<') && !['html', 'code', 'def'].includes(t.type)) break;
     cursor += t.raw.length;
-    if (t.type !== 'space') container = t.type === 'list' || t.type === 'blockquote';
-    // The first character after the gap must already be present. A later
-    // indent or another bullet can still extend the preceding container.
+    // Marked trims Unicode whitespace from list.raw and can emit it as a
+    // separate paragraph. A later item can still make that list loose.
+    if (t.type !== 'space' && (!list || t.raw.trim())) list = t.type === 'list';
     if (
       cursor < src.length &&
       src.endsWith('\n\n', cursor) &&
-      !(container ? startsContainer : /\s/).test(src[cursor])
+      !(list ? startsContainer : /\s/).test(src[cursor])
     ) {
       cut = { offset: cursor, index: i + 1 };
     }
   }
   return cut;
+}
+
+// A new ]: can finish a multiline label anywhere in an earlier block.
+// A title can absorb even a blank line. Resume only after every marker
+// belongs to a stable top-level definition. Backslash-escaped titles
+// can change interpretation when a later closing quote arrives.
+function canResume(tokens, cut, src) {
+  if (!cut.index || src.lastIndexOf(']:') >= cut.offset) return false;
+  let end = 0;
+  for (let i = 0; i < cut.index; i++) {
+    const { raw, type } = tokens[i];
+    end += raw.length;
+    if (!raw.includes(']:')) continue;
+    if (type !== 'def' || raw.includes('\\')) return false;
+    // A later quote can turn a second ">" from the URL into title text.
+    if (raw.includes('<') && !/^[^<>]*<[^<>]*>[^<>]*$/.test(raw)) return false;
+    if (!src.startsWith('\n\n', end) && !(raw.endsWith('\n') && !/[ \t"'(]/.test(src[end])))
+      return false;
+  }
+  return true;
 }
 
 function appendPrefix(prev, count, suffix) {
@@ -37,15 +61,40 @@ function appendPrefix(prev, count, suffix) {
   return list;
 }
 
+function literalLine(text) {
+  return /^\p{L}/u.test(text) && !specials.test(text) && !/www\./i.test(text);
+}
+
+// Stock GFM has only one possible interpretation of these runs of single
+// literal lines. Every separator must be an exact pair of newlines. A
+// partial delimiter, indent, reference, URL or markup returns to Marked.
+function paragraphs(src) {
+  if (!src.includes('\n\n') || !/^\p{L}/u.test(src)) return;
+  const parts = src.split('\n\n');
+  const tokens = [];
+  for (let i = 0; i < parts.length; i++) {
+    const text = parts[i];
+    if (i) tokens.push({ type: 'space', raw: '\n\n' });
+    if (!text && i === parts.length - 1) break;
+    if (!literalLine(text)) return;
+    tokens.push({
+      type: 'paragraph',
+      raw: text,
+      text,
+      tokens: [{ type: 'text', raw: text, text, escaped: false }],
+    });
+  }
+  tokens.links = Object.create(null);
+  return tokens;
+}
+
 function classify(t) {
   if (
     t.type === 'paragraph' &&
     t.tokens.length === 1 &&
     t.tokens[0].type === 'text' &&
     t.tokens[0].text === t.raw &&
-    /^\p{L}/u.test(t.raw) &&
-    !specials.test(t.raw) &&
-    !/www\./i.test(t.raw)
+    literalLine(t.raw)
   ) {
     return { kind: 'plain', last: t.raw.slice(-3) };
   }
@@ -59,7 +108,7 @@ function classify(t) {
       };
     }
   }
-  if (t.type !== 'table' || blankRow.test(t.raw)) return;
+  if (t.type !== 'table' || t.raw.includes('<') || blankRow.test(t.raw)) return;
   const body = t.raw.indexOf('\n', t.raw.indexOf('\n') + 1) + 1;
   if (!body) return;
   const complete = t.raw.lastIndexOf('\n') + 1;
@@ -77,7 +126,7 @@ function classify(t) {
 // Never expose the synthetic header in the output or edit an old snapshot.
 function extendTable(state, before, chunk, lex) {
   const tail = state.pending + chunk;
-  if (blankRow.test(tail)) return;
+  if (chunk.includes('<') || blankRow.test(tail)) return;
   const tokens = lex(state.header + tail);
   const t = tokens[0];
   if (t?.type !== 'table') return;
@@ -155,82 +204,124 @@ function retain(old, token) {
 }
 
 export function createIncrementalLexer() {
-  let source, snapshot, cut, open, unsafe, bracket, stats;
+  let source, snapshot, count, tail, open, links, recovering, previousCR, bracket, stats;
+  let options;
+
   function lex(text) {
     stats.lexCalls++;
     stats.lexUnits += text.length;
-    return Lexer.lex(text, getDefaults());
+    const lexer = new Lexer(options);
+    // Definitions resolve from the start of the document. Never give a
+    // mutable lexer the dictionary owned by an earlier snapshot.
+    if (links) Object.assign(lexer.tokens.links, links);
+    return lexer.lex(text);
+  }
+
+  function lexInline(text) {
+    stats.inlineCalls++;
+    stats.inlineUnits += text.length;
+    return Lexer.lexInline(text, options);
   }
 
   function reset() {
-    source = '';
-    cut = initial;
-    open = undefined;
-    unsafe = false;
-    bracket = false;
-    stats = { writes: 0, lexCalls: 0, lexUnits: 0, full: 0, fallback: 0, tables: 0, literals: 0 };
-    snapshot = new Lexer(getDefaults()).tokens;
+    options = getDefaults();
+    source = tail = '';
+    count = 0;
+    open = links = undefined;
+    recovering = previousCR = bracket = false;
+    stats = {
+      writes: 0,
+      lexCalls: 0,
+      lexUnits: 0,
+      inlineCalls: 0,
+      inlineUnits: 0,
+      paragraphs: 0,
+      full: 0,
+      fallback: 0,
+      tables: 0,
+      literals: 0,
+    };
+    snapshot = new Lexer(options).tokens;
+  }
+
+  function extend(chunk) {
+    const previous = snapshot.at(-1);
+    if (open.kind === 'table') {
+      const result = extendTable(open, previous, chunk, lex);
+      if (result) stats.tables++;
+      return result;
+    }
+    const inline = open.kind === 'inline';
+    const result = inline
+      ? extendInline(open, previous, chunk, lexInline)
+      : extendLiteral(open, previous, chunk);
+    if (!result) return;
+    if (!inline) stats.literals++;
+    const tokens = [result.token];
+    tokens.links = snapshot.links;
+    return { tokens, next: result.next };
   }
 
   function write(chunk) {
     if (typeof chunk !== 'string') throw new TypeError('Expected a string chunk');
     if (!chunk) return snapshot;
     stats.writes++;
-    // Reference definitions can change old inline tokens. HTML anchors
-    // carry state across blocks. CRLF can straddle writes. Stay on the
-    // stock path until reset once source offsets or context become unsafe.
-    unsafe ||= /[\r<]|\]:/.test(chunk) || (bracket && chunk.startsWith(':'));
-    bracket = chunk.endsWith(']');
+    // Match Marked's normalization before using offsets. Keep the raw
+    // source separately for update() and document-wide recovery.
     source += chunk;
-    if (unsafe) {
-      open = undefined;
-      stats.fallback++;
-      stats.full++;
-      return (snapshot = lex(source));
-    }
+    if (previousCR && chunk[0] === '\n') chunk = chunk.slice(1);
+    previousCR = chunk.endsWith('\r');
+    if (!chunk) return snapshot;
+    if (chunk.includes('\r')) chunk = chunk.replace(/\r\n?/g, '\n');
+    recovering ||= chunk.includes(']:') || (bracket && chunk[0] === ':');
+    bracket = chunk.endsWith(']');
 
     let local;
-    if (open) {
-      const previous = snapshot.at(-1);
-      if (open.kind === 'table') {
-        const result = extendTable(open, previous, chunk, lex);
-        if (result) {
-          stats.tables++;
-          local = result.tokens;
-          if (result.next) {
-            open = result.next;
-            return (snapshot = appendPrefix(snapshot, cut.index, local));
-          }
-        }
-      } else {
-        const result = extendLiteral(open, previous, chunk);
-        if (result) {
-          stats.literals++;
-          open = result.next;
-          const tokens = [result.token];
-          tokens.links = snapshot.links;
-          return (snapshot = appendPrefix(snapshot, cut.index, tokens));
-        }
+    if (recovering) {
+      open = links = undefined;
+      count = 0;
+      stats.fallback++;
+      tail = source.replace(/\r\n?/g, '\n');
+    } else {
+      const result = open && extend(chunk);
+      if (result?.next) {
+        open = result.next;
+        tail = result.tokens[0].raw;
+        return (snapshot = appendPrefix(snapshot, count, result.tokens));
       }
+      local = result?.tokens;
+      tail += chunk;
+    }
+    if (!local && !recovering && !links) {
+      local = paragraphs(tail);
+      if (local) stats.paragraphs++;
     }
     if (!local) {
-      if (cut.offset === 0) stats.full++;
-      local = lex(source.slice(cut.offset));
+      if (!count) stats.full++;
+      local = lex(tail);
     }
 
-    // A matching prefix can include a previously tentative last block
-    // that has just become stable. Preserve its identity too.
-    for (let i = 0; i < local.length; i++) {
-      const old = snapshot[cut.index + i];
-      local[i] = retain(old, local[i]);
-      if (local[i] !== old) break;
+    // Only restore identities in a region whose link context is unchanged.
+    if (!recovering) {
+      for (let i = 0; i < local.length; i++) {
+        const old = snapshot[count + i];
+        local[i] = retain(old, local[i]);
+        if (local[i] !== old) break;
+      }
     }
-    snapshot = appendPrefix(snapshot, cut.index, local);
-    cut = splitAt(snapshot, cut, source);
+    snapshot = appendPrefix(snapshot, count, local);
+    const cut = splitAt(local, tail);
+    if (recovering) {
+      if (!canResume(local, cut, tail)) return snapshot;
+      recovering = false;
+      if (Object.keys(snapshot.links).length) links = snapshot.links;
+    }
+    count += cut.index;
+    tail = tail.slice(cut.offset);
     const last = snapshot.at(-1);
     open =
-      snapshot.length === cut.index + 1 && last.raw.length === source.length - cut.offset
-        ? classify(last)
+      snapshot.length === count + 1 && last.raw === tail
+        ? (classify(last) ?? (!links ? classifyInline(last) : undefined))
         : undefined;
     return snapshot;
   }
