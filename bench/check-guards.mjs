@@ -12,7 +12,8 @@ const guards = [
   ['inline', '!token.inRawBlock &&', '', 'open <code> state reaches the following text'],
   ['inline', "!/[[\\]\\\\`<]/.test(token.text) &&", '', 'markup inside a link label'],
   ['inline', String.raw`/^<\/?[a-zA-Z][a-zA-Z0-9-]*>$/.test(token.raw)`, 'true', 'a comment holding > and a backtick'],
-  ['inline', 'if (!prose(span.raw)) break;', '', 'emphasis inside an unfinished link target'],
+  ['inline', 'if (limit < raw.length) break;', '', 'emphasis inside an unfinished link target'],
+  ['inline', 'if (/[A-Za-z0-9._+@-]$/.test(span.raw) && /^[A-Za-z0-9._+@-]/.test(next.raw)) break;', '', 'a later domain absorbs apparent emphasis'],
   ['list', ' || /<a/i.test(src)) return;', ') return;', 'an open <a > in an earlier sibling'],
   ['list', 'if (recovering && Object.keys(suffix.links).length) return;', '', 'a definition after a sibling changes a retained link'],
   ['list', "if (child.type === 'text') child.type = 'paragraph';", '', 'an earlier gap promotes only direct text children'],
@@ -47,7 +48,7 @@ const narrow = [
   ['boundaries', String.raw`src[i - 1] === '\\' || `, '', 'with escapes, a blank line in the label or a split marker'],
   ['boundaries', String.raw`[\s>*+\-\d.)]`, String.raw`[\s*+\-\d.)]`, 'in every container that can hold one'],
   ['boundaries', String.raw`\d{1,9}(?:$|`, String.raw`\d{1,9}(?:`, JSON.stringify('10. b')],
-  ['boundaries', String.raw`\d{1,9}`, String.raw`\d{1,8}`, JSON.stringify('123456789. b')],
+  ['boundaries', String.raw`\d{1,9}(?:$|`, String.raw`\d{1,8}(?:$|`, JSON.stringify('123456789. b')],
   ['boundaries', String.raw`[*+-](?:\s|$)|`, '', 'text that only starts like a marker ends it'],
   ['boundaries', "if (src[i] === ']') return false;", "if (src[i] === ']') return true;", 'a link followed by a colon'],
 ];
