@@ -72,6 +72,9 @@ export function tagExtension(rules: TagRules): TokenizerExtension & RendererExte
     name: 'tag',
     level: 'inline',
     tokenizer(src): TagToken | undefined {
+      // Marked also keeps a raw context inside inline code/pre/script.
+      // A pending literal tag must not swallow the closing HTML tag.
+      if (this.lexer.state.inRawBlock) return;
       const start = opening(src);
       if (!start) return;
       const { name, attributes, end } = start;

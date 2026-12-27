@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { Marked } from 'marked';
+import { Marked, marked } from 'marked';
 import {
   createIncrementalLexer,
   createMarkdownExtension,
@@ -30,11 +30,15 @@ let prefixes = 0;
 for (const row of rows) {
   const { name, chunks, steps }: Example = JSON.parse(row);
   const stream = createIncrementalLexer(settings);
+  const code = createIncrementalLexer(settings);
   let source = 'See ';
   stream.write(source);
+  code.write('See <code>');
   for (const [i, chunk] of chunks.entries()) {
     source += chunk;
     const current = stream.write(chunk);
+    // Outside the model, the same opening must stay literal in a raw job.
+    assert.deepStrictEqual(code.write(chunk), marked.lexer(source.replace('See ', 'See <code>')));
     assert.deepStrictEqual(current, reader.lexer(source), source);
     const tag = tokenAt(current, 0, 'paragraph').tokens[1];
     assert.ok(tag && isTag(tag), source);
