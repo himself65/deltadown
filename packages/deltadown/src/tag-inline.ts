@@ -6,10 +6,35 @@ import {
   type TokensList,
 } from 'marked';
 import { isToken } from './snapshot.js';
+import { BlockLexer, plainSpan } from './spans.js';
 import { openLeaf, trailingBreaks } from './tag-context.js';
 import type { TagGrammar } from './tags.js';
 
 type Inline = (src: string, tokens?: Token[]) => Token[];
+
+// In an empty, neutral job a line of literal gaps and declared tags
+// already has its final shape. Check each gap before reading a tag:
+// escapes, code, HTML and unresolved delimiters need the masked parser.
+// Build privately so a late rejection leaves the queued job untouched.
+export function flatTags(grammar: TagGrammar, src: string, live: boolean): Token[] | undefined {
+  if (/[\r\n]/.test(src)) return;
+  const spans: Token[] = [];
+  let from = 0;
+  while (from < src.length) {
+    const at = src.indexOf('<', from);
+    if (at !== from) {
+      const gap = plainSpan(at < 0 ? src.slice(from) : src.slice(from, at));
+      if (!gap) return;
+      spans.push(gap);
+      if (at < 0) break;
+    }
+    const tag = grammar.read(src.slice(at), live);
+    if (!tag) return;
+    spans.push(tag);
+    from = at + tag.raw.length;
+  }
+  return spans;
+}
 
 // Marked resolves the boundaries of emphasis and links before recursively
 // tokenizing their contents. Supply one neutral inline HTML atom per tag
@@ -105,6 +130,20 @@ export function tagContext(grammar: TagGrammar): TokenizerExtension {
         // Recursive emphasis and link jobs already contain masked text.
         if (!job || !text.includes('<')) return inline(text, job);
         leaf ??= openLeaf(lexer.tokens, breaks) ?? [];
+        // Keep public one-shot extensions composable with other tokenizers.
+        if (
+          lexer instanceof BlockLexer &&
+          !job.length &&
+          !lexer.state.inLink &&
+          !lexer.state.inRawBlock
+        ) {
+          const spans = flatTags(grammar, text, job === leaf);
+          if (spans) {
+            for (const span of spans) job.push(span);
+            lexer.spanJobs++;
+            return job;
+          }
+        }
         return projectTags(grammar, lexer.tokens, inline, text, job === leaf, job);
       };
     },

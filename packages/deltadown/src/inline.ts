@@ -291,7 +291,14 @@ export function classifyItemInline(
 ): OpenInline | undefined {
   if (/[\r\n\u2028\u2029]/.test(text)) return;
   if (!startsText.test(text)) return;
-  return advance({ type: 'paragraph', raw: text, text, tokens }, 0, text, undefined, cjk);
+  const token: Tokens.Paragraph = { type: 'paragraph', raw: text, text, tokens };
+  const stable = advance(token, 0, text, undefined, cjk);
+  if (stable) return stable;
+  // The leading word rules out a thematic break. The list frame is
+  // settled even if the first emphasis span is still entirely provisional.
+  if (/^\*\*[\p{L}\p{N}]/u.test(text))
+    return { kind: 'inline', token, index: 0, pending: text, cjk };
+  return;
 }
 
 // The scanner has already accepted the opener. While the body

@@ -22,7 +22,7 @@ import { compileGrammar, type Grammar, type MarkdownOptions } from './grammar.js
 import { extensionFor } from './hook.js';
 import { classifyInline, continueParagraph, extendInline, type OpenInline } from './inline.js';
 import { classifyItemBody, extendItemBody, type OpenItemBody } from './item-body.js';
-import { classifyList, extendList, type OpenList } from './item-tail.js';
+import { classifyList, extendList, type OpenList, spacedList } from './item-tail.js';
 import { resumeList, resumeNestedTasks } from './list.js';
 import {
   classifyLiteral,
@@ -36,7 +36,7 @@ import { labelsClosed, rebind, startsLocally } from './references.js';
 import { appendPrefix, detach, isToken, type Prose, retain, withLinks } from './snapshot.js';
 import { BlockLexer, simpleBlocks } from './spans.js';
 import { classifyTable, extendTable, type OpenTable } from './table.js';
-import { inlineReader } from './tag-inline.js';
+import { flatTags, inlineReader } from './tag-inline.js';
 import type { IncrementalLexer, LexerStats } from './types.js';
 import { syntaxExtension, syntaxOf, withSyntax } from './with-syntax.js';
 
@@ -153,10 +153,14 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
   }
 
   function lexInline(text: string): Token[] {
+    const tags = !links && grammar?.tags && text.includes('<') ? grammar.tags : undefined;
+    if (tags) {
+      const spans = flatTags(tags, text, true);
+      if (spans) return spans;
+    }
     stats.inlineCalls++;
     stats.inlineUnits += text.length;
-    if (!links && grammar?.tags && text.includes('<'))
-      return inlineReader(grammar.tags, text, options);
+    if (tags) return inlineReader(tags, text, options);
     if (!links) return Lexer.lexInline(text, options);
     const lexer = new Lexer(options);
     Object.assign(lexer.tokens.links, links);
@@ -501,7 +505,9 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
     open =
       snapshot.length === count + 1 && last?.raw === tail
         ? classify(last, links, grammar)
-        : undefined;
+        : !links
+          ? spacedList(snapshot, count, tail, grammar?.cjk)
+          : undefined;
   }
 
   function replace(input: string): TokensList {

@@ -1,7 +1,8 @@
-import type { Links, Token, Tokens } from 'marked';
+import type { Links, Token, Tokens, TokensList } from 'marked';
 import { classifyItemInline, extendInline, type OpenInline } from './inline.js';
 import { literalLine, literalTail } from './literals.js';
 import { isToken, withLinks } from './snapshot.js';
+import { simpleSpans } from './spans.js';
 
 export interface OpenList {
   kind: 'list';
@@ -91,6 +92,37 @@ export function classifyList(
   return;
 }
 
+// A first chunk or a new sibling may end with a space before we have a
+// cursor. Undo only the two exact display forms produced by listSnapshot.
+// Never treat a real line break or another block as pending spaces.
+export function spacedList(
+  tokens: TokensList,
+  at: number,
+  tail: string,
+  cjk?: boolean,
+): OpenList | undefined {
+  const list = tokens[at];
+  if (!isToken(list, 'list') || !tail.endsWith(' ')) return;
+  const raw = tail.trimEnd();
+  const spaces = tail.slice(raw.length);
+  if (!/^ +$/.test(spaces) || !list.items.at(-1)?.text.startsWith('**')) return;
+  if (spaces.length === 1) {
+    if (tokens.length !== at + 1 || list.raw !== `${raw}\n`) return;
+  } else {
+    const spacer = tokens[at + 1];
+    if (
+      tokens.length !== at + 2 ||
+      !isToken(spacer, 'space') ||
+      spacer.raw !== spaces ||
+      list.raw !== raw
+    )
+      return;
+  }
+  const open = classifyList({ ...list, raw }, false, cjk);
+  if (open?.inline) return { ...open, spaces };
+  return;
+}
+
 export function extendList(
   state: OpenList,
   chunk: string,
@@ -109,7 +141,14 @@ export function extendList(
   const body = delta.trimEnd();
   const spaces = delta.slice(body.length);
   if (inline && body) {
-    inline = extendInline(inline, body, lexInline);
+    if (!inline.index && !inline.head) {
+      // No spans to keep yet. Retry just this inline job until its first
+      // cut is safe, then resume from that cut on subsequent writes.
+      const text = inline.pending + body;
+      inline = classifyItemInline(text, simpleSpans(text) ?? lexInline(text), inline.cjk);
+    } else {
+      inline = extendInline(inline, body, lexInline);
+    }
     if (!inline) return;
   }
   const token = body ? appendToList(state.token, body, inline) : state.token;
