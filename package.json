@@ -15,15 +15,15 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "npm run build -w deltadown && npm run build -w @deltadown/react",
+    "build": "npm run build -w deltadown -w @deltadown/react -w @deltadown/dom -w @deltadown/vue -w @deltadown/svelte -w @deltadown/solid -w @deltadown/angular",
     "build:demo": "npm run build -w @deltadown/demo",
     "build:website": "npm run build && npm run build -w @deltadown/website",
     "dev": "npm run dev -w @deltadown/demo",
     "dev:website": "npm run build && npm run dev -w @deltadown/website",
-    "typecheck": "npm run build && npm run typecheck -w deltadown -w @deltadown/react -w @deltadown/demo",
+    "typecheck": "npm run build && npm run typecheck -w deltadown -w @deltadown/react -w @deltadown/dom -w @deltadown/vue -w @deltadown/svelte -w @deltadown/solid -w @deltadown/angular -w @deltadown/demo",
     "lint": "biome check --error-on-warnings . && eslint . --max-warnings 0",
     "format": "biome check --write . && eslint . --fix",
-    "test": "npm test -w deltadown -w @deltadown/react -w @deltadown/demo",
+    "test": "npm test -w deltadown -w @deltadown/react -w @deltadown/dom -w @deltadown/vue -w @deltadown/svelte -w @deltadown/solid -w @deltadown/angular -w @deltadown/demo",
     "test:e2e": "npm run test:e2e -w @deltadown/demo",
     "test:website": "npm run types -w @deltadown/website && npm run examples -w @deltadown/website && npm run links -w @deltadown/website",
     "test:package": "npm run build -w deltadown && node packages/deltadown/scripts/check-package.ts",

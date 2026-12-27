@@ -1,0 +1,81 @@
+# @deltadown/svelte
+
+Draws Markdown that is still arriving, with Svelte 5. What did not change is not drawn again.
+
+```svelte
+<script>
+  import { Markdown } from '@deltadown/svelte';
+  import '@deltadown/svelte/styles.css';
+
+  const { answer, streaming } = $props();
+</script>
+
+<div class="deltadown">
+  <Markdown text={answer} {streaming} />
+</div>
+```
+
+Give it the complete text so far with every update. The output is plain elements: no wrapper and no styles of its own. For the styles, put it in an element with the class `deltadown`.
+
+Install it with `deltadown` and exactly Marked 18.1.2:
+
+```sh
+npm install --save-exact marked@18.1.2 deltadown @deltadown/svelte
+```
+
+It needs Svelte 5.20 or later. It also draws on the server, and takes over that page in the browser.
+
+## Props
+
+| Prop | What it does |
+| --- | --- |
+| `text` | The complete text so far |
+| `streaming` | `true` by default. Pass `false` with the last text: a `**` that was never closed is then shown as it is |
+| `tags` | Components for your own tags, by tag name |
+| `components` | Your components or element names in place of the plain elements, by name. Also `codeBlock` and `math` |
+| `options` | The grammar, as for `createIncrementalLexer` |
+| `html` | Pass `html` from this package to draw the HTML in the text, without anything that can run |
+| `id` | The start of the ids of footnotes. By default every component has its own |
+
+You can write the objects in place. New objects with the same entries do not draw anything again.
+
+## Components
+
+```svelte
+<Markdown
+  text={answer}
+  {streaming}
+  options={{ tags: { reference: { attributes: ['url'] } } }}
+  tags={{ stock: Stock, reference: Reference }}
+  components={{ h1: 'h2', a: Link, img: 'img', codeBlock: Code }}
+/>
+```
+
+| Component for | Props |
+| --- | --- |
+| A tag | `name`, `text`, `attributes`, `done` |
+| `codeBlock` | `code`, `language`, `meta`, `done` |
+| `math`, with `options={{ math: true }}` | `text`, `display`, `done` |
+| An element, such as `a` | Its attributes, and the snippet `children` if it can contain something |
+
+`done` is `false` until the closing tag, fence or mark has arrived. `Stock.svelte` can be:
+
+```svelte
+<script lang="ts">
+  import type { TagProps } from '@deltadown/svelte';
+
+  const { text, done }: TagProps = $props();
+</script>
+
+<b class:loading={!done}>{text}</b>
+```
+
+Check the attributes of a tag before you use them as an address: they come from the model.
+
+## What it leaves out
+
+- Links with a protocol other than `http`, `https`, `mailto` and `tel` are shown as text.
+- Pictures are shown as their text until you pass `components={{ img: 'img' }}`. The address of a picture can carry what the model knows to any server.
+- HTML in the text is shown as text, except for `<br>`, until you pass `html`.
+
+[MIT](LICENSE)

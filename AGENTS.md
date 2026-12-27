@@ -16,7 +16,10 @@
 | `src/boundaries.ts`, `references.ts`, `snapshot.ts` | Stable cuts, link context, value and reference reuse |
 | `src/table.ts`, `inline.ts`, `literals.ts`, `list.ts`, `spans.ts`, `link-run.ts` | Conservative fast paths |
 | `src/hook.ts`, `render.ts` | Marked integration, delegation and HTML fragment reuse |
+| `src/view/` | `deltadown/view`: what to draw, shared by all framework packages. Keep it free of frameworks and of the DOM |
 | `packages/react/` | `@deltadown/react` |
+| `packages/dom/` | `@deltadown/dom`, for vanilla JavaScript |
+| `packages/{vue,svelte,solid,angular}/` | Thin packages on top of `deltadown/view`. All run `test/conformance.ts` |
 | `fixtures/` | Shared deterministic inputs for Node and browser |
 | `apps/demo/` | Browser demo and its Playwright tests in `e2e/` |
 | `apps/demo/src/engine/` | Worker, timing and parity checks |

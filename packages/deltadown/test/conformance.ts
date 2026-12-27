@@ -162,6 +162,8 @@ export function conformance(
       async () => {
         const text = 'a <kbd onclick="x()">K</kbd> <script>alert(1)</script><b>c</b>';
         same(await once(text, { html: true }), '<p>a <kbd>K</kbd> <b>c</b></p>');
+        const pre = await once('<pre>\na\nb</pre>', { html: true });
+        assert.match(pre, /<pre[^>]*>a\nb<\/pre>/);
       },
     ],
     ...safe.map(([text, expected]): [string, () => Promise<void>] => [
