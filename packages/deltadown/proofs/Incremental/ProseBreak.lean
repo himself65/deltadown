@@ -126,8 +126,8 @@ theorem write_correct (raw chunk : Text) :
     s.done ++ tokens (scan (s.last ++ delta raw chunk)) =
       tokens (scan (view (raw ++ chunk)).text) := by
   have eq : (view (raw ++ chunk)).text = (view raw).text ++ delta raw chunk := by
-    rw [show view (raw ++ chunk) = Fence.write (view raw) chunk from
-      (Fence.write_correct [] raw chunk).symm, Fence.write, delta]
+    rw [show view (raw ++ chunk) = HeldLine.write (view raw) chunk from
+      (HeldLine.write_correct raw chunk).symm, HeldLine.write, delta]
     split
     · simp
     · exact List.append_assoc _ _ _

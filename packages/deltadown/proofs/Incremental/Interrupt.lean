@@ -33,6 +33,15 @@ private def atx (s : Text) : Bool :=
     | [u] => [32, 9, 10].contains u
     | _ => false
 
+-- After a paragraph the line has to be complete. A line separator or a
+-- paragraph separator turns the heading back into prose, which joins it.
+private def headingLine (s : Text) : Bool :=
+  let n := (s.takeWhile (· == 35)).length
+  1 ≤ n && n ≤ 6 && match (s.drop n).splitOn 10 with
+    | [title, []] => title.head?.all ([32, 9] : Text).contains &&
+      title.all fun u => u != 13 && u != 0x2028 && u != 0x2029
+    | _ => false
+
 private def fence (s : Text) : Bool :=
   match s.splitOn 10 with
   | [line, []] =>
@@ -57,8 +66,9 @@ private def item : Text → Bool
 def itemWitness (s : Text) : Bool :=
   indented item s && s.getLast?.any (fun u => !delimiterUnit u)
 
-def blockWitness (s : Text) : Bool :=
-  indented (fun t => atx t || fence t) s || itemWitness s
+def blockWitness (above : Above) (s : Text) : Bool :=
+  indented (fun t => (if above == .paragraph then headingLine t else atx t) || fence t) s ||
+    itemWitness s
 
 -- Numbers other than exactly "1" can end the preceding list but can
 -- still be absorbed by a paragraph or a table.
@@ -74,15 +84,29 @@ def numberWitness (s : Text) : Bool :=
 -- The delimiter is made of colons, hyphens, spaces and pipes with at
 -- least one pipe. This is the Setext interruption test. A positive
 -- table token from Marked independently checks columns and alignment.
+-- Some headers only continue the paragraph because they cannot interrupt it.
+-- Parsed alone they start a definition, HTML, code or a list.
+private def opensOther (header : Text) : Bool :=
+  [32, 32, 32, 32].isPrefixOf header || indented (fun t =>
+    let n := (t.takeWhile digit).length
+    let ends := fun (rest : Text) => rest.head?.any ([32, 9] : Text).contains
+    t.head?.any ([9, 91, 60] : Text).contains ||
+      match t with
+      | u :: rest => (bullet u && ends rest) ||
+        (1 ≤ n && n ≤ 9 && match t.drop n with
+          | p :: more => stop p && ends more
+          | [] => false)
+      | [] => false) header
+
 def tableWitness (s : Text) : Bool :=
   match s.splitOn 10 with
   | [header, row, []] =>
     !header.isEmpty && row.contains 124 && row.all (fun u => [58, 45, 32, 124].contains u) &&
-        !(indented (fun t => t.head? == some 91) header)
+        !opensOther header
   | _ => false
 
 def witness (above : Above) (table : Bool) (s : Text) : Bool :=
-  (above != .other && blockWitness s) ||
+  (above != .other && blockWitness above s) ||
   (above == .list && numberWitness s) ||
   (above == .paragraph && table && tableWitness s)
 

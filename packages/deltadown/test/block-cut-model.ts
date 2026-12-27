@@ -57,7 +57,7 @@ for (const row of rows) {
   if (example.cut && example.kind === 'list') gaps++;
   if (example.cut && example.kind !== 'list') lines++;
 }
-assert.deepStrictEqual([rows.length, gaps, lines], [165, 58, 40]);
+assert.deepStrictEqual([rows.length, gaps, lines], [165, 58, 34]);
 console.log(
   `Lean / bundled JS / Marked agree on ${String(4 * rows.length)} prefixes of ${String(2 * rows.length)} streams, including ${String(2 * gaps)} list cuts and ${String(2 * lines)} single-line cuts.`,
 );

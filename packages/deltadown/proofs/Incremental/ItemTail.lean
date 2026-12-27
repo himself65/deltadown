@@ -114,7 +114,7 @@ def snapshot (frame : Frame σ) (state : State α) : Snapshot σ α :=
     frame.siblings, frame.loose, frame.marker ++ body, body, frame.loose,
     ⟨frame.loose, body, body, state.spans⟩, spacer⟩
 
-/-- The synthetic LF belongs only to the displayed outer raw. The real
+/-- A single trailing space belongs only to the displayed outer raw. The
 pending spaces recover the source exactly, including between writes. -/
 theorem snapshot_fields (frame : Frame σ) (lex : Text → List α) (src : Text) :
     let state := full lex src

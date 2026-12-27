@@ -103,9 +103,9 @@ function replay(row: ListCase | SiblingCase | (TailCase & TailContext), newline:
       if (row.detect) resumed++;
       else skippedLists++;
     } else if (row.before) {
-      // A quote closes a title whose label or title started before the list.
-      assert.equal(after.length, 1);
-      assert.ok(tokenAt(after, 0, 'def').title.includes('~~~'));
+      // Neither a label nor a title crosses the blank line before the list.
+      assert.equal(after.length, initial.length);
+      assert.equal(after.links.x?.title, undefined);
     }
     write('\n\n[x]: /late\n\nAfter [x]');
   } else if (row.kind === 'sibling') {

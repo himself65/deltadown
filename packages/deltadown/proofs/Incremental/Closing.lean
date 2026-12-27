@@ -20,7 +20,7 @@ structure Code where
   deriving Repr, DecidableEq
 
 private def atLine (token : State) (delta : Text) : Bool :=
-  if delta = [] then token.afterLF || token.text.isEmpty else delta.getLast? == some 10
+  if delta = [] then token.afterLF else delta.getLast? == some 10
 
 /-- A run split across chunks, an earlier run or a mid-line delimiter
 cannot take this path. The following units are checked separately. -/
@@ -28,9 +28,7 @@ def candidate (marker : UInt16) (width : Nat) (s : Guarded) (delta run : Text) :
   if (s.count = 0 ∨ (delta ++ run).head? ≠ some marker) ∧
       (scan marker width s.count delta).isSome ∧ atLine s.token delta ∧
       run = replicate width marker then
-    let text := if delta = [] then s.token.text
-      else s.token.text ++ (if s.token.afterLF then [10] else []) ++ delta.dropLast
-    some ⟨s.token.raw ++ delta ++ run, text⟩
+    some ⟨s.token.raw ++ delta ++ run, (Fence.write s.token delta).text⟩
   else none
 
 /-- The same whole-body reference as Fence.exact_close_correct applies
@@ -58,16 +56,7 @@ theorem candidate_correct (marker : UInt16) (width : Nat) (header body delta run
         (by change (header.getLast? == some 10) = true; simp [openingLF])
       apply beq_iff_eq.mp
       exact start.symm.trans line
-    · rw [← write_correct]
-      unfold Fence.write
-      by_cases empty : delta = []
-      · simp [empty]
-      · simp only [ite_eq_right empty]
-        unfold atLine at line
-        rw [ite_eq_right empty] at line
-        change _ = _ ++ _ ++ (if delta.getLast? == some 10 then delta.dropLast else delta)
-        rw [ite_eq_left line]
-        rfl
+    · rw [write_correct]
   · contradiction
 
 inductive Pending where

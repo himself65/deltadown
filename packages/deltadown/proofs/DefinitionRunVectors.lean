@@ -55,7 +55,7 @@ def main : IO Unit := do
   emit [item "[__proto__]: /one\n" "__proto__" "/one",
         item "[constructor]: /two\n" "constructor" "/two"] "[c" steps
   -- A failed guard stops the run even if later definitions are safe.
-  for bad in [item "[x]: /tw\\*o\n" "x" "/tw*o", item "[x]: <one>>\n" "x" "one>"] do
+  for bad in [item "[x]: /tw\\*o\n" "x" "/tw*o", item "[x]: <one\\*>\n" "x" "one*"] do
     let after := [("]: /last", [bad, b].filterMap Block.binding ++ [link "c" "/last"])]
     emit [bad, b] "[c" after
     emit [a, bad, b] "[c" after

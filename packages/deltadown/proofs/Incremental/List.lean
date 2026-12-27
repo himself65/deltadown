@@ -25,12 +25,12 @@ def write (s : State) (chunk : Text) : State :=
   let delta := full (s.spaces ++ chunk)
   ⟨s.body ++ delta.body, delta.spaces⟩
 
-/-- Visible list raw and optional space token. The synthetic LF never
-enters the state used by the next write. -/
+/-- Visible list raw and optional space token. A single space stays at
+the end of the list raw, but the state for the next write keeps it apart. -/
 def visible (s : State) : Text × Option Text :=
   match s.spaces with
   | [] => (s.body, none)
-  | [_] => (s.body ++ [10], none)
+  | [u] => (s.body ++ [u], none)
   | _ :: _ :: _ => (s.body, some s.spaces)
 
 private theorem restore (src : Text) :
@@ -82,7 +82,7 @@ theorem heading_prefix (marker src : Text) (chunks : List Text) (n : Nat) :
 example : heading [35, 35, 32] ([[32, 32], [66, 32]].foldl write (full [65])) =
     ([35, 35, 32, 65, 32, 32, 66, 32], [65, 32, 32, 66]) := by decide
 
-example : visible (write (full [45, 32, 97]) [32]) = ([45, 32, 97, 10], none) := by decide
+example : visible (write (full [45, 32, 97]) [32]) = ([45, 32, 97, 32], none) := by decide
 example : visible (write (full [45, 32, 97, 32]) [32]) =
     ([45, 32, 97], some [32, 32]) := by decide
 example : visible ([[32], [], [32], [98]].foldl write (full [45, 32, 97])) =

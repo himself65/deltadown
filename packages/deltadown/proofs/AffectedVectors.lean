@@ -53,7 +53,6 @@ def main : IO Unit := do
       ("A [spare] and [target]", "target"),
       ("Read [MAP]", "map"),
       ("See [ A \t B ]", "a b"),
-      ("See [a\n b]", "a b"),
       ("[title][ref] and ![image][ref]", "ref"),
       ("Read [ref][]", "ref"),
       ("Read [__proto__]", "__proto__"),
@@ -69,6 +68,8 @@ def main : IO Unit := do
       ("![\\[a\\\\[b]](/img)", "a\\[b")] do
     emit source key [source]
   emit "# Read [ref]" "ref" ["Read [ref]"]
+  -- The text of a paragraph drops the indentation of its lines.
+  emit "See [a\n b]" "a b" ["See [a\nb]"]
   emit "> See [a\n> b]" "a b" ["See [a\nb]"]
   emit "- Read [map]\n- Keep [other]\n- Last [spare]" "map"
     ["Read [map]", "Keep [other]", "Last [spare]"]

@@ -1,4 +1,4 @@
-// Regression tests from a review of deltadown against stock Marked 18.1.2.
+// Regression tests from a review of deltadown against stock Marked 18.4.4.
 // The tests in finding 4 each protect a guard: they fail when that guard is removed.
 import assert from 'node:assert/strict';
 import { setFlagsFromString } from 'node:v8';

@@ -15,10 +15,8 @@ namespace Incremental.Cells
 abbrev Text := List UInt16
 abbrev LogicalRow := List (Option UInt16)
 
--- WhiteSpace and LineTerminator units used by String.prototype.trim.
-private def space (u : UInt16) : Bool :=
-  (9 <= u && u <= 13) || (0x2000 <= u && u <= 0x200a) ||
-    [32, 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff].contains u
+-- Other white space, such as U+3000, is content of the cell.
+private def space (u : UInt16) : Bool := u == 32 || u == 9
 
 def trim (s : Text) : Text := ((s.dropWhile space).reverse.dropWhile space).reverse
 

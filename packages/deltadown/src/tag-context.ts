@@ -6,6 +6,8 @@ import { isOpenTag } from './tags.js';
 // unterminated cell at the physical end of the row can still receive input.
 const lastCells = new WeakMap<Tokens.Table, Token[] | undefined>();
 
+const content = /[^ \t]/;
+
 function lastCell(table: Tokens.Table) {
   const row = table.raw.slice(table.raw.lastIndexOf('\n') + 1);
   let start = 0;
@@ -14,10 +16,10 @@ function lastCell(table: Tokens.Table) {
     let j = i;
     while (j > start && row[j - 1] === '\\') j--;
     if ((i - j) % 2) continue;
-    if (start || row.slice(0, i).trim()) column++;
+    if (start || content.test(row.slice(0, i))) column++;
     start = i + 1;
   }
-  if (!row.slice(start).trim()) return;
+  if (!content.test(row.slice(start))) return;
   return table.rows.at(-1)?.[column]?.tokens;
 }
 
