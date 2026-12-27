@@ -26,7 +26,7 @@
     "test": "npm test -w deltadown -w @deltadown/react -w @deltadown/dom -w @deltadown/vue -w @deltadown/svelte -w @deltadown/solid -w @deltadown/angular -w @deltadown/demo",
     "test:e2e": "npm run test:e2e -w @deltadown/demo",
     "test:website": "npm run types -w @deltadown/website && npm run examples -w @deltadown/website && npm run links -w @deltadown/website",
-    "test:package": "npm run build -w deltadown && node packages/deltadown/scripts/check-package.ts",
+    "test:package": "npm run build && node packages/deltadown/scripts/check-package.ts && node scripts/pack.mjs",
     "check": "npm run lint && npm run typecheck && npm test && npm run test:e2e",
     "changeset": "changeset",
     "version:packages": "changeset version && npm install --package-lock-only --ignore-scripts"

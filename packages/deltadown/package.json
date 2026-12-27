@@ -4,6 +4,8 @@
   "description": "Append-only GFM token snapshots and a per-stream Marked lexer hook",
   "license": "MIT",
   "author": "Alex Yang (himself65)",
+  "homepage": "https://deltadown.dev",
+  "bugs": "https://github.com/himself65/deltadown/issues",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/himself65/deltadown.git",
@@ -16,7 +18,6 @@
     "incremental",
     "lexer"
   ],
-  "private": true,
   "type": "module",
   "exports": {
     ".": {

@@ -9,6 +9,7 @@
       "packages/*/scripts/**",
       "packages/*/*.ts",
       "packages/*/*.json",
+      "scripts/**",
       "apps/demo/src/**",
       "apps/demo/e2e/**",
       "apps/demo/*.ts",

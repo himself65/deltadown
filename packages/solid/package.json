@@ -4,6 +4,8 @@
   "description": "Draws streaming Markdown with Solid. Only what changed is drawn again.",
   "license": "MIT",
   "author": "Alex Yang (himself65)",
+  "homepage": "https://deltadown.dev",
+  "bugs": "https://github.com/himself65/deltadown/issues",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/himself65/deltadown.git",
@@ -17,7 +19,6 @@
     "ai",
     "llm"
   ],
-  "private": true,
   "type": "module",
   "exports": {
     ".": {

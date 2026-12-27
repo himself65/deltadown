@@ -1,9 +1,9 @@
-name: Stage reviewed npm package
+name: Stage reviewed npm packages
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: Exact version without the v prefix
+      tag:
+        description: The release tag again, such as v0.1.0 or @deltadown/react@0.0.2
         required: true
         type: string
 
@@ -19,14 +19,12 @@ jobs:
       github.event.repository.private == false &&
       vars.NPM_STAGING_ENABLED == 'true' &&
       github.ref_type == 'tag' &&
-      github.ref_name == format('v{0}', inputs.version)
+      github.ref_name == inputs.tag
     uses: ./.github/workflows/ci.yml
 
   prepare:
     needs: verify
     runs-on: ubuntu-latest
-    outputs:
-      channel: ${{ steps.version.outputs.channel }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,24 +33,13 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - id: version
-        run: |
-          node --input-type=module <<'JS'
-          import pkg from './packages/deltadown/package.json' with { type: 'json' };
-          import { appendFileSync } from 'node:fs';
-          if (pkg.private || pkg.version === '0.0.0' || pkg.name !== 'deltadown'
-            || process.env.GITHUB_REF_NAME !== 'v' + pkg.version) {
-            throw new Error('Expected a public package and an exact release tag');
-          }
-          const channel = pkg.version.includes('-') ? 'next' : 'latest';
-          appendFileSync(process.env.GITHUB_OUTPUT, 'channel=' + channel + '\n');
-          JS
       - run: npm ci
-      - run: npm run test:package -- "$RUNNER_TEMP/checked"
+      # Checks the tag and the versions, and keeps only what npm does not have yet.
+      - run: npm run test:package -- "$RUNNER_TEMP/checked" --tag "$GITHUB_REF_NAME"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: checked
-          path: ${{ runner.temp }}/checked/*.tgz
+          path: ${{ runner.temp }}/checked
           if-no-files-found: error
           retention-days: 1
 
@@ -72,6 +59,9 @@ jobs:
         with:
           name: checked
       - run: npm install --global --ignore-scripts npm@11.21.3
-      - env:
-          CHANNEL: ${{ needs.prepare.outputs.channel }}
-        run: npm stage publish ./deltadown-*.tgz --ignore-scripts --access public --tag "$CHANNEL"
+      # The folder is the dist-tag and the names keep the order: a package comes after those it needs.
+      - run: |
+          shopt -s nullglob
+          for file in latest/*.tgz next/*.tgz; do
+            npm stage publish "./$file" --ignore-scripts --access public --tag "${file%%/*}"
+          done
