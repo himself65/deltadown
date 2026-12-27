@@ -109,3 +109,21 @@ test('stable blocks are reused on writes that contain tags', () => {
   assert.equal(stream.stats.full, full);
   assert.deepStrictEqual(stream.update('replacement'), marked.lexer('replacement'));
 });
+
+test('raw HTML code cannot start a literal tag or consume its closing delimiter', () => {
+  for (const name of ['code', 'pre', 'script']) {
+    for (const inner of ['<stock>X</stock>', '<stock>X', '<reference url="/doc">']) {
+      const parser = new Marked(createIncrementalLexer(settings).extension);
+      const stream = createIncrementalLexer(settings);
+      const sample = `Read <${name}>${inner}</${name}> now`;
+      let source = '';
+      for (const unit of sample) {
+        source += unit;
+        assert.deepStrictEqual(stream.write(unit), marked.lexer(source), source);
+        assert.equal(parser.parse(source), marked.parse(source), source);
+      }
+      const block = tokenAt(stream.write(' <stock>EXM</stock>'), 0, 'paragraph');
+      assert.equal(block.tokens.filter(isTag).length, 1);
+    }
+  }
+});

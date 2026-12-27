@@ -147,7 +147,7 @@ The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.le
 
 [TextHead vectors](TextHeadVectors.lean) and the [consumer](../test/text-head-model.ts) check partial text replay, merged adjacent text and the presence or absence of the escaped field.
 
-[Tag vectors](TagVectors.lean) and the [consumer](../test/tag-model.ts) check literal bodies, attribute filtering, closing delimiters split at each position and adjacent tags inside an inline job.
+[Tag vectors](TagVectors.lean) and the [consumer](../test/tag-model.ts) check literal bodies, attribute filtering, closing delimiters split at each position and adjacent tags inside an inline job. Outside this model the consumer replays each vector inside inline HTML code and checks that recognition stays disabled while Marked reports raw text.
 
 [Dialect vectors](DialectVectors.lean) and the [consumer](../test/dialect-model.ts) check the CJK lookbehind guard, complete replay input and unaffected fence appends under both option settings.
 
