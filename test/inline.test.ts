@@ -458,3 +458,28 @@ test('a pending LF retains settled spans until a later line changes the block', 
     check(['One\n', 'Two', '\n', delimiter, '\n\nNext']);
   }
 });
+
+test('letter-led literal lines replace just the final text after a hard break', () => {
+  const stream = createIncrementalLexer();
+  const first = 'A **plan**  \nNext';
+  let input = 'A **plan**  ';
+  stream.write(input);
+  const prior = stream.stats;
+  const initial = stream.write('\nNext');
+  const br = tokenAt(tokenAt(initial, 0, 'paragraph').tokens, 2, 'br');
+  input = first;
+  for (const chunk of [' ', '  \r', '\nThird \nFourth', '  \nThen  \nwww']) {
+    input += chunk;
+    const current = stream.write(chunk);
+    assert.deepStrictEqual(current, marked.lexer(input));
+    assert.equal(tokenAt(current, 0, 'paragraph').tokens[2], br);
+    assert.equal(stream.stats.lexCalls, prior.lexCalls);
+    assert.equal(stream.stats.inlineCalls, prior.inlineCalls);
+  }
+  for (const chunk of ['.example.org', ' and *more', '\nlines*', '\n---']) {
+    input += chunk;
+    assert.deepStrictEqual(stream.write(chunk), marked.lexer(input));
+  }
+  assert.deepStrictEqual(initial, marked.lexer(first));
+  check(['First  \nSecond  \nThird', '  \nFourth', '\n', ':-', '\nRow']);
+});
