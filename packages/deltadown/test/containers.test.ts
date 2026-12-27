@@ -41,7 +41,7 @@ function replay(parts: readonly string[], options?: Parameters<typeof session>[0
 }
 
 const cite = (i: number) =>
-  `甲${i}<reference url="https://a.io/x_${i}">出处_${i}</reference>，见 <stock>A_${i}</stock> 和 [丙](https://b.io/y_${i})。`;
+  `甲${String(i)}<reference url="https://a.io/x_${String(i)}">出处_${String(i)}</reference>，见 <stock>A_${String(i)}</stock> 和 [丙](https://b.io/y_${String(i)})。`;
 const quoted = (tokens: readonly Token[]) => tokenAt(tokens, 0, 'blockquote').tokens;
 const item = (tokens: readonly Token[]) => tokenAt(tokens, 0, 'list').items[0]?.tokens ?? [];
 
@@ -70,7 +70,7 @@ for (const [name, start, next, first] of [
         const { tokens, units } = write(text.slice(at, at + 9));
         // The first two parts may still choose the state to continue from.
         if (i < 3) continue;
-        assert.ok(units <= 2 * text.length, `${units} units at ${i}`);
+        assert.ok(units <= 2 * text.length, `${String(units)} units at ${String(i)}`);
         if (!first) continue;
         const kept = first(tokens);
         assert.ok(kept);
@@ -169,7 +169,10 @@ test('an item can start with anything but a thematic break', () => {
       for (let at = 0; at < text.length; at += 9) {
         const { tokens, units } = write(text.slice(at, at + 9));
         if (i < 2) continue;
-        assert.ok(units <= 3 * text.length, `${units} units at ${i} after ${start}`);
+        assert.ok(
+          units <= 3 * text.length,
+          `${String(units)} units at ${String(i)} after ${start}`,
+        );
         const kept = tokenAt(tokens, 0, 'list').items[0];
         saved ??= kept;
         assert.strictEqual(kept, saved);
@@ -261,7 +264,7 @@ test('a gap in an item of a loose list does not re-read the other items', () => 
     for (let i = 0; i < 30; i++) {
       for (const part of [`${gap}- **丙**`, '丁', '\n\n  戊己', '庚辛']) {
         const { units } = write(part);
-        if (i > 1) assert.ok(units <= 60, `${units} units at ${i}`);
+        if (i > 1) assert.ok(units <= 60, `${String(units)} units at ${String(i)}`);
       }
     }
     finish();
@@ -274,7 +277,7 @@ test('a new line of plain text does not re-read the item above it', () => {
     write('- 甲\n  - 乙');
     for (let i = 0; i < 30; i++) {
       const { units } = write(`${next}丙丁戊己庚`);
-      if (i > 1) assert.ok(units <= 60, `${units} units at ${i}`);
+      if (i > 1) assert.ok(units <= 60, `${String(units)} units at ${String(i)}`);
     }
     finish();
   }

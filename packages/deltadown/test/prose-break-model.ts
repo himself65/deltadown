@@ -74,7 +74,7 @@ function check({ first, fixed, steps }: Example, newline: string) {
 
 const rows = vectors.trim().split('\n');
 for (const row of rows) {
-  const example: Example = JSON.parse(row);
+  const example = JSON.parse(row) as Example;
   check(example, '\n');
   check(example, '\r\n');
 }
@@ -96,6 +96,6 @@ for (const chunks of [
   for (const chunk of chunks) write(chunk);
 }
 console.log(
-  `Lean / bundled JS / Marked agree on ${modeled} prefixes of ${rows.length * 2} streams ` +
-    `with ${retained} retained hard breaks. JS / Marked agree on ${prefixes - modeled} extra prefixes.`,
+  `Lean / bundled JS / Marked agree on ${String(modeled)} prefixes of ${String(rows.length * 2)} streams ` +
+    `with ${String(retained)} retained hard breaks. JS / Marked agree on ${String(prefixes - modeled)} extra prefixes.`,
 );

@@ -118,7 +118,7 @@ test('uncommitted titles and labels may cross blank lines', () => {
     ['[r]\n\n> [r]: /one\n\nhello', ' [r]'],
     ['[a]: /a\n\nB\n\n[c]', ': /late'],
   ] as const)
-    replay(['[x]\n\n', prefix, ...suffix]);
+    replay(['[x]\n\n', prefix, ...Array.from(suffix)]);
 });
 
 test('an actual blank line can close a quote while a list may continue', () => {

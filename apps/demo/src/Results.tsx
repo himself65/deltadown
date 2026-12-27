@@ -68,9 +68,9 @@ function Summary({ result }: { result: Result }) {
 }
 
 function Trace({ source, delta, units }: { source: string; delta: string; units: number }) {
-  const log = useRef<HTMLElement>(null);
+  const logRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    const element = log.current;
+    const element = logRef.current;
     if (!element || !source) return;
     const follow = () => {
       element.scrollTop = element.scrollHeight;
@@ -78,12 +78,14 @@ function Trace({ source, delta, units }: { source: string; delta: string; units:
     follow();
     const resize = new ResizeObserver(follow);
     resize.observe(element);
-    return () => resize.disconnect();
+    return () => {
+      resize.disconnect();
+    };
   }, [source]);
   return (
     <div className="trace">
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users need to scroll the source independently. */}
-      <section ref={log} className="source" tabIndex={0} aria-label="Markdown stream">
+      <section ref={logRef} className="source" tabIndex={0} aria-label="Markdown stream">
         <code>
           {source.slice(0, source.length - delta.length)}
           <mark>{delta}</mark>
@@ -97,14 +99,18 @@ function Trace({ source, delta, units }: { source: string; delta: string; units:
           <span>Marked</span>
           <b>{count(source.length)}</b>
           <div className="track">
-            <i style={{ width: `${(100 * source.length) / Math.max(units, source.length)}%` }} />
+            <i
+              style={{
+                width: `${String((100 * source.length) / Math.max(units, source.length))}%`,
+              }}
+            />
           </div>
         </div>
         <div className="inc">
           <span>Incremental</span>
           <b>{count(units)}</b>
           <div className="track">
-            <i style={{ width: `${(100 * units) / Math.max(units, source.length)}%` }} />
+            <i style={{ width: `${String((100 * units) / Math.max(units, source.length))}%` }} />
           </div>
         </div>
       </div>
@@ -119,23 +125,25 @@ export function Results({
   name,
 }: Request & { result: Result; name: string }) {
   const [current, setCurrent] = useState(chunks.length);
-  const [playing, setPlaying] = useState(false);
+  const [started, setStarted] = useState(false);
+  const playing = started && current < chunks.length;
   const fraction = chunks.length === 1 ? 1 : (current - 1) / (chunks.length - 1);
   function select(i: number) {
-    setPlaying(false);
+    setStarted(false);
     setCurrent(i);
   }
   useEffect(() => {
     if (!playing) return;
-    if (current >= chunks.length) {
-      setPlaying(false);
-      return;
-    }
     const id = setTimeout(
-      () => setCurrent(current + 1),
+      () => {
+        setCurrent(current + 1);
+        if (current + 1 >= chunks.length) setStarted(false);
+      },
       Math.max(35, Math.min(200, 9000 / chunks.length)),
     );
-    return () => clearTimeout(id);
+    return () => {
+      clearTimeout(id);
+    };
   }, [playing, current, chunks.length]);
 
   function download() {
@@ -154,7 +162,9 @@ export function Results({
     link.href = url;
     link.download = 'deltadown.json';
     link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 1000);
   }
   return (
     <>
@@ -182,7 +192,7 @@ export function Results({
               aria-label={playing ? 'Pause replay' : 'Play replay'}
               onClick={() => {
                 if (current === chunks.length) setCurrent(1);
-                setPlaying(!playing);
+                setStarted(!playing);
               }}
             >
               {playing ? (
@@ -200,9 +210,11 @@ export function Results({
               step={1}
               value={current}
               aria-label="Chunk"
-              onChange={(e) => select(e.target.valueAsNumber)}
+              onChange={(e) => {
+                select(e.target.valueAsNumber);
+              }}
               style={{
-                background: `linear-gradient(to right, var(--accent) ${100 * fraction}%,var(--rule) ${100 * fraction}%)`,
+                background: `linear-gradient(to right, var(--accent) ${String(100 * fraction)}%,var(--rule) ${String(100 * fraction)}%)`,
               }}
             />
             <span>

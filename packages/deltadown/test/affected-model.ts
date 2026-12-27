@@ -5,13 +5,17 @@ import { createIncrementalLexer } from 'deltadown';
 import { Marked, marked, type Token, type TokensList } from 'marked';
 import { tokenAt } from './tokens.ts';
 
-type Step = {
+interface Step {
   append: string;
   links: { key: string; href: string; title: string | null }[];
   changed: string[];
   selected: boolean[];
-};
-type Example = { start: string; jobs: string[]; steps: Step[] };
+}
+interface Example {
+  start: string;
+  jobs: string[];
+  steps: Step[];
+}
 
 function inputs(block: Token): string[] {
   switch (block.type) {
@@ -128,7 +132,7 @@ const lines = execFileSync(
   .trim()
   .split('\n');
 for (const line of lines) {
-  const example: Example = JSON.parse(line);
+  const example = JSON.parse(line) as Example;
   replay(example, '\n');
   replay(example, '\r\n');
 }
@@ -160,5 +164,5 @@ assert.equal(skipped, 336);
 assert.equal(sharedRows, 108);
 assert.equal(sharedCells, 314);
 console.log(
-  `Lean / bundled JS / Marked agree on ${prefixes} prefixes. Replayed ${replayed} jobs and skipped ${skipped} bracketed jobs on dictionary changes. Retained ${sharedRows} row and ${sharedCells} cell references.`,
+  `Lean / bundled JS / Marked agree on ${String(prefixes)} prefixes. Replayed ${String(replayed)} jobs and skipped ${String(skipped)} bracketed jobs on dictionary changes. Retained ${String(sharedRows)} row and ${String(sharedCells)} cell references.`,
 );

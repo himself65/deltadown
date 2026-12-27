@@ -73,8 +73,14 @@ test('tag grammar is isolated and its allowlist is copied at construction', () =
     () => createIncrementalLexer({ tags: { stock: { attributes: ['a*'] } } }),
     TypeError,
   );
-  assert.throws(() => createIncrementalLexer(JSON.parse('{"tags":{"unknown":[]}}')), TypeError);
-  assert.throws(() => createIncrementalLexer(JSON.parse('{"tags":{"stock":[]}}')), TypeError);
+  assert.throws(
+    () => createIncrementalLexer(JSON.parse('{"tags":{"unknown":[]}}') as MarkdownOptions),
+    TypeError,
+  );
+  assert.throws(
+    () => createIncrementalLexer(JSON.parse('{"tags":{"stock":[]}}') as MarkdownOptions),
+    TypeError,
+  );
 });
 
 test('code spans and blocks precede tag recognition', () => {

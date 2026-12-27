@@ -74,7 +74,7 @@ function replay(steps: Step[], newline: string) {
 
 const streams = vectors.trim().split('\n');
 for (const line of streams) {
-  const steps: Step[] = JSON.parse(line);
+  const steps = JSON.parse(line) as Step[];
   replay(steps, '\n');
   replay(steps, '\r\n');
 }
@@ -88,6 +88,6 @@ assert.deepStrictEqual(counts, {
 });
 const prefixes = counts.open + counts.pending + counts.stable + counts.delegate;
 console.log(
-  `Lean / bundled JS / Marked agree on ${prefixes} prefixes of ${counts.open} closing fence streams, ` +
-    `including ${counts.delegate} delegations (${counts.recovering} reference recoveries).`,
+  `Lean / bundled JS / Marked agree on ${String(prefixes)} prefixes of ${String(counts.open)} closing fence streams, ` +
+    `including ${String(counts.delegate)} delegations (${String(counts.recovering)} reference recoveries).`,
 );

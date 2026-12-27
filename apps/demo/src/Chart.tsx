@@ -25,7 +25,7 @@ export function Chart({
   const x = (i: number) => (i / length) * 100;
   const y = (t: number) => (1 - t / max) * 100;
   const plot = (times: number[]) =>
-    `M0 100 ${times.map((t, i) => `L${x(i + 1)} ${y(t)}`).join(' ')}`;
+    `M0 100 ${times.map((t, i) => `L${String(x(i + 1))} ${String(y(t))}`).join(' ')}`;
   const stockPath = plot(stock);
   const incPath = plot(incremental);
   const ticks = Math.min(length, 5);
@@ -54,12 +54,12 @@ export function Chart({
       </div>
       <div className="plot">
         {[4, 3, 2, 1, 0].map((tick) => (
-          <span className="gridline" key={tick} style={{ top: `${(4 - tick) * 25}%` }}>
+          <span className="gridline" key={tick} style={{ top: `${String((4 - tick) * 25)}%` }}>
             <span>{Number(((tick * max) / 4).toPrecision(3))} ms</span>
           </span>
         ))}
         {points.map((point) => (
-          <span className="tick" style={{ left: `${x(point)}%` }} key={point}>
+          <span className="tick" style={{ left: `${String(x(point))}%` }} key={point}>
             <span>{point}</span>
           </span>
         ))}
@@ -86,18 +86,24 @@ export function Chart({
             vectorEffect="non-scaling-stroke"
           />
         </svg>
-        <div className="cursor" style={{ left: `${x(selected)}%` }}>
-          <i className="stock" style={{ top: `${y(stock[selected - 1] ?? 0)}%` }} />
-          <i className="inc" style={{ top: `${y(incremental[selected - 1] ?? 0)}%` }} />
+        <div className="cursor" style={{ left: `${String(x(selected))}%` }}>
+          <i className="stock" style={{ top: `${String(y(stock[selected - 1] ?? 0))}%` }} />
+          <i className="inc" style={{ top: `${String(y(incremental[selected - 1] ?? 0))}%` }} />
         </div>
         <button
           type="button"
           className="scrub"
           aria-label="Select a chunk on the time chart"
           aria-describedby="chart-description"
-          onMouseMove={(e) => setHovered(index(e))}
-          onMouseLeave={() => setHovered(undefined)}
-          onClick={(e) => onSelect(e.detail ? index(e) : (current % length) + 1)}
+          onMouseMove={(e) => {
+            setHovered(index(e));
+          }}
+          onMouseLeave={() => {
+            setHovered(undefined);
+          }}
+          onClick={(e) => {
+            onSelect(e.detail ? index(e) : (current % length) + 1);
+          }}
           onKeyDown={(e) => {
             if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
               e.preventDefault();
@@ -105,10 +111,10 @@ export function Chart({
             }
           }}
         />
-        {hovered && (
+        {hovered !== undefined && hovered > 0 && (
           <div
             className={`tooltip ${x(hovered) > 50 ? 'flip' : ''}`}
-            style={{ left: `${x(hovered)}%` }}
+            style={{ left: `${String(x(hovered))}%` }}
           >
             Chunk {hovered}
             <span className="stock">

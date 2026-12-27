@@ -4,7 +4,7 @@ import { createIncrementalLexer } from 'deltadown';
 import { marked, type Token, type Tokens, type TokensList } from 'marked';
 import { tokenAt } from './tokens.ts';
 
-type ListCase = {
+interface ListCase {
   kind: 'list';
   before: string;
   pendingTitle: boolean;
@@ -14,18 +14,21 @@ type ListCase = {
   markers: number[];
   claimed: number[];
   accept: boolean;
-};
-type TailContext = { prior: string; detect: boolean };
-type TailCase = {
+}
+interface TailContext {
+  prior: string;
+  detect: boolean;
+}
+interface TailCase {
   kind: 'tail';
   left: string;
   right: string;
   first: boolean;
   contexts: TailContext[];
   accept: boolean;
-};
+}
 
-type SiblingCase = {
+interface SiblingCase {
   kind: 'sibling';
   kept: string;
   left: string;
@@ -36,7 +39,7 @@ type SiblingCase = {
   outer: boolean;
   probe: boolean;
   accept: boolean;
-};
+}
 type Example = ListCase | TailCase | SiblingCase;
 
 function nestedCode(token: Token): Tokens.Code[] {
@@ -102,7 +105,7 @@ function replay(row: ListCase | SiblingCase | (TailCase & TailContext), newline:
     } else if (row.before) {
       // A quote closes a title whose label or title started before the list.
       assert.equal(after.length, 1);
-      assert.ok(tokenAt(after, 0, 'def').title?.includes('~~~'));
+      assert.ok(tokenAt(after, 0, 'def').title.includes('~~~'));
     }
     write('\n\n[x]: /late\n\nAfter [x]');
   } else if (row.kind === 'sibling') {
@@ -172,7 +175,7 @@ const lines = execFileSync(
   .trim()
   .split('\n');
 for (const line of lines) {
-  const row: Example = JSON.parse(line);
+  const row = JSON.parse(line) as Example;
   for (const nl of ['\n', '\r\n']) {
     if (row.kind !== 'tail') replay(row, nl);
     else for (const context of row.contexts) replay({ ...row, ...context }, nl);
@@ -187,5 +190,5 @@ assert.equal(resumed, 36);
 assert.equal(rebound, 24);
 assert.equal(localOnly, 16);
 console.log(
-  `Lean / bundled JS / Marked agree on ${prefixes} marker prefixes, ${skippedLists} lists and ${skippedTails} tails filtered before recovery, ${joined} sibling joins, ${resumed} resumptions and ${rebound} tail rebindings (${localOnly} via local witnesses alone).`,
+  `Lean / bundled JS / Marked agree on ${String(prefixes)} marker prefixes, ${String(skippedLists)} lists and ${String(skippedTails)} tails filtered before recovery, ${String(joined)} sibling joins, ${String(resumed)} resumptions and ${String(rebound)} tail rebindings (${String(localOnly)} via local witnesses alone).`,
 );

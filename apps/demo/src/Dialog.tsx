@@ -48,7 +48,9 @@ export function InputDialog({
         spellCheck={false}
         value={value}
         aria-label="Markdown input"
-        onChange={(event) => setValue(event.target.value)}
+        onChange={(event) => {
+          setValue(event.target.value);
+        }}
       />
       <footer>
         <span>
@@ -58,7 +60,9 @@ export function InputDialog({
           type="button"
           className="primary"
           disabled={!value.length || value.length > maxLength}
-          onClick={() => apply(value)}
+          onClick={() => {
+            apply(value);
+          }}
         >
           Run benchmark
         </button>

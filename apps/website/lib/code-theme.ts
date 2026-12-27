@@ -13,7 +13,7 @@ function theme(
     style: {
       'editor.background': c.back,
       'editor.foreground': c.ink,
-      syntax: Object.fromEntries([
+      syntax: Object.fromEntries<{ color: string; font_style?: 'italic'; font_weight?: number }>([
         ...of(c.faint, ['comment', 'comment.doc', 'comment.documentation', 'predictive', 'hint']),
         ...of(c.word, ['keyword', 'keyword.operator', 'preproc', 'tag', 'label', 'title']),
         ...of(c.text, [

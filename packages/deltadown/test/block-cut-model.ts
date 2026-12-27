@@ -51,7 +51,7 @@ const rows = vectors.trim().split('\n');
 let gaps = 0;
 let lines = 0;
 for (const row of rows) {
-  const example: Example = JSON.parse(row);
+  const example = JSON.parse(row) as Example;
   replay(example, '\n');
   replay(example, '\r\n');
   if (example.cut && example.kind === 'list') gaps++;
@@ -59,7 +59,7 @@ for (const row of rows) {
 }
 assert.deepStrictEqual([rows.length, gaps, lines], [165, 58, 40]);
 console.log(
-  `Lean / bundled JS / Marked agree on ${4 * rows.length} prefixes of ${2 * rows.length} streams, including ${2 * gaps} list cuts and ${2 * lines} single-line cuts.`,
+  `Lean / bundled JS / Marked agree on ${String(4 * rows.length)} prefixes of ${String(2 * rows.length)} streams, including ${String(2 * gaps)} list cuts and ${String(2 * lines)} single-line cuts.`,
 );
 
 // Independent contexts are premises of the model. Exercise changes

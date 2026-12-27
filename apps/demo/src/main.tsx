@@ -11,7 +11,11 @@ import './style.css';
 
 type Mode = Request['mode'];
 type Modal = 'method' | 'api' | 'input';
-type Settings = { input: Input; size: number; mode: Mode };
+interface Settings {
+  input: Input;
+  size: number;
+  mode: Mode;
+}
 
 function Controls({
   settings,
@@ -68,7 +72,9 @@ function Controls({
           <select
             id="size"
             value={size}
-            onChange={(e) => change({ ...settings, size: Number(e.target.value) })}
+            onChange={(e) => {
+              change({ ...settings, size: Number(e.target.value) });
+            }}
           >
             {input.id !== 'custom' && <option value={0}>Original splits</option>}
             {sizes.map((s) => (
@@ -87,7 +93,9 @@ function Controls({
             <button
               type="button"
               key={value}
-              onClick={() => change({ ...settings, mode: value })}
+              onClick={() => {
+                change({ ...settings, mode: value });
+              }}
               aria-pressed={mode === value}
             >
               {value === 'html' ? 'HTML' : 'Tokens'}
@@ -122,7 +130,11 @@ function Benchmark({
     return { chunks: size ? split(input.text, size) : input.chunks, mode };
   }, [settings]);
   const { status, running, stop } = useBenchmark(request);
-  const toggle = running ? stop : () => change({ ...settings });
+  const toggle = running
+    ? stop
+    : () => {
+        change({ ...settings });
+      };
   return (
     <>
       <Controls settings={settings} change={change} edit={edit} running={running} toggle={toggle} />
@@ -156,8 +168,14 @@ function App() {
   const [light, setLight] = useState(false);
   const [modal, setModal] = useState<Modal>();
   if (!defaultInput) throw new Error('Default sample unavailable');
-  const [settings, change] = useState<Settings>({ input: defaultInput, size: 128, mode: 'tokens' });
-  const close = () => setModal(undefined);
+  const [settings, setSettings] = useState<Settings>({
+    input: defaultInput,
+    size: 128,
+    mode: 'tokens',
+  });
+  const close = () => {
+    setModal(undefined);
+  };
   return (
     <div className="page" data-theme={light ? 'light' : 'dark'}>
       <header className="site">
@@ -167,11 +185,23 @@ function App() {
             deltadown
           </div>
           <nav>
-            <button type="button" aria-label="Methodology" onClick={() => setModal('method')}>
+            <button
+              type="button"
+              aria-label="Methodology"
+              onClick={() => {
+                setModal('method');
+              }}
+            >
               <BookOpen size={16} />
               <span>Methodology</span>
             </button>
-            <button type="button" aria-label="API guide" onClick={() => setModal('api')}>
+            <button
+              type="button"
+              aria-label="API guide"
+              onClick={() => {
+                setModal('api');
+              }}
+            >
               <CodeXml size={17} />
               <span>API guide</span>
             </button>
@@ -179,7 +209,9 @@ function App() {
               type="button"
               className="theme"
               aria-label={`Switch to ${light ? 'dark' : 'light'} theme`}
-              onClick={() => setLight(!light)}
+              onClick={() => {
+                setLight(!light);
+              }}
             >
               {light ? <Moon size={18} /> : <Sun size={18} />}
             </button>
@@ -194,7 +226,13 @@ function App() {
           </div>
           <Prompt />
         </div>
-        <Benchmark settings={settings} change={change} edit={() => setModal('input')} />
+        <Benchmark
+          settings={settings}
+          change={setSettings}
+          edit={() => {
+            setModal('input');
+          }}
+        />
       </main>
       <footer className="wrap">
         <span>deltadown</span>
@@ -205,7 +243,7 @@ function App() {
           text={settings.input.text}
           close={close}
           apply={(text) => {
-            change({
+            setSettings({
               ...settings,
               input: { id: 'custom', label: 'Custom Markdown', chunks: [], text },
               size: settings.size || 128,

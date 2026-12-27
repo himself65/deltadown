@@ -315,14 +315,14 @@ let paragraphStreams = 0;
 let paragraphPrefixes = 0;
 const vectors = stdout.trim().split('\n');
 for (const line of vectors) {
-  const steps:
+  const steps = JSON.parse(line) as
     | Step[]
     | { closing: ClosingStep }
     | { guard: GuardStep[] }
     | { rebind: RebindStep[] }
     | { list: ListStep[] }
     | { paragraph: ParagraphStep }
-    | { rich: RichStep[] } = JSON.parse(line);
+    | { rich: RichStep[] };
   if (!Array.isArray(steps)) {
     if ('closing' in steps) {
       checkClosing(steps.closing);
@@ -401,11 +401,11 @@ assert.equal(listStreams, 128);
 assert.equal(paragraphStreams, 64);
 assert.equal(tableStreams, 256);
 console.log(
-  `Lean / bundled JS / Marked agree on ${prefixes} prefixes of ${tableStreams} table/fence streams, ` +
-    `${closingVectors * 4} prefixes of ${closingVectors * 2} exact fence streams, ` +
-    `${guardPrefixes} prefixes of ${guardStreams} split fence guards, ` +
-    `${listPrefixes} prefixes of ${listStreams} list/heading streams, ` +
-    `${paragraphPrefixes} prefixes of ${paragraphStreams} paragraph streams, ` +
-    `${richPrefixes} prefixes of ${richStreams} rich streams (${richAccepted} accepted by the model) and ` +
-    `${reboundPrefixes} prefixes of ${reboundStreams} reference streams.`,
+  `Lean / bundled JS / Marked agree on ${String(prefixes)} prefixes of ${String(tableStreams)} table/fence streams, ` +
+    `${String(closingVectors * 4)} prefixes of ${String(closingVectors * 2)} exact fence streams, ` +
+    `${String(guardPrefixes)} prefixes of ${String(guardStreams)} split fence guards, ` +
+    `${String(listPrefixes)} prefixes of ${String(listStreams)} list/heading streams, ` +
+    `${String(paragraphPrefixes)} prefixes of ${String(paragraphStreams)} paragraph streams, ` +
+    `${String(richPrefixes)} prefixes of ${String(richStreams)} rich streams (${String(richAccepted)} accepted by the model) and ` +
+    `${String(reboundPrefixes)} prefixes of ${String(reboundStreams)} reference streams.`,
 );

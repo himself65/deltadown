@@ -62,7 +62,7 @@ function replay({ first, steps }: Example) {
 }
 
 const rows = vectors.trim().split('\n');
-for (const row of rows) replay(JSON.parse(row));
+for (const row of rows) replay(JSON.parse(row) as Parameters<typeof replay>[0]);
 assert.deepStrictEqual([rows.length, prefixes, delegated], [127, 654, 126]);
 console.log(
   'Lean / bundled JS / Marked agree on 654 prefixes of 127 type-6 and type-7 HTML streams, including 126 blank lines.',

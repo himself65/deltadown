@@ -24,7 +24,7 @@ const rows = execFileSync(
 let discarded = 0;
 let fences = 0;
 for (const row of rows) {
-  const { enabled, kind, tail, chunk, pending, replay, input }: Example = JSON.parse(row);
+  const { enabled, kind, tail, chunk, pending, replay, input } = JSON.parse(row) as Example;
   const options = { cjkEmphasis: enabled, singleTilde: false, cjkUrlBoundary: true };
   const stream = createIncrementalLexer(options);
   const reference = new Marked(createMarkdownExtension(options));
@@ -49,5 +49,5 @@ for (const row of rows) {
 }
 assert.deepStrictEqual([rows.length, discarded, fences], [70, 25, 4]);
 console.log(
-  `Lean / JS / configured Marked agree on ${rows.length} cursor decisions, including ${discarded} rejected cuts and ${fences} fence appends.`,
+  `Lean / JS / configured Marked agree on ${String(rows.length)} cursor decisions, including ${String(discarded)} rejected cuts and ${String(fences)} fence appends.`,
 );

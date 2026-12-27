@@ -52,7 +52,7 @@ function session() {
 }
 
 for (const row of rows) {
-  const example: Example = JSON.parse(row);
+  const example = JSON.parse(row) as Example;
   const start = String.fromCharCode(...example.start);
   if (example.original) original++;
   if (example.accepted) assert.ok(example.settled, start);
@@ -62,7 +62,7 @@ for (const row of rows) {
     const { stream, write, check } = session();
     const previous = write(start);
     assert.equal(previous[1]?.type, example.token, start);
-    assert.equal(previous[1]?.raw, example.raw, start);
+    assert.equal(previous[1].raw, example.raw, start);
     const before = stream.stats;
     const next = write(append);
     const after = stream.stats;
@@ -131,6 +131,6 @@ assert.equal(prefixes, 750);
 assert.equal(extra, 144);
 assert.equal(rejected, 84);
 console.log(
-  `Lean / bundled JS / Marked agree on ${prefixes} prefixes, including ${held} original ` +
-    `CJK cuts, ${extra} other retained spans and ${rejected} full replays.`,
+  `Lean / bundled JS / Marked agree on ${String(prefixes)} prefixes, including ${String(held)} original ` +
+    `CJK cuts, ${String(extra)} other retained spans and ${String(rejected)} full replays.`,
 );

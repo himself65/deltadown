@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { createIncrementalLexer } from 'deltadown';
 import { Marked, marked } from 'marked';
 
-type Example = {
+interface Example {
   prior: number[];
   chunk: number[];
   stable: number[][];
@@ -15,7 +15,7 @@ type Example = {
   previous: boolean;
   detect: boolean;
   whole: boolean;
-};
+}
 
 const decode = (units: number[]) => String.fromCharCode(...units);
 const normalize = (text: string) => text.replace(/\r\n?/g, '\n');
@@ -37,7 +37,7 @@ let recovered = 0;
 let whole = 0;
 
 for (const line of lines) {
-  const row: Example = JSON.parse(line);
+  const row = JSON.parse(line) as Example;
   const before = decode(row.prior);
   const chunk = decode(row.chunk);
   const source = before + chunk;
@@ -108,5 +108,5 @@ assert.equal(skippedAbsent, 40);
 assert.equal(skippedClosed, 60);
 assert.equal(skippedDestination, 30);
 console.log(
-  `Lean / bundled JS / Marked agree on ${lines.length * 2} marker-prefix writes, ${split} split markers and ${splitCRLF} split CRLFs. Skipped ${skippedAbsent} recoveries without an opener, ${skippedClosed} after a closed label and ${skippedDestination} with impossible destinations.`,
+  `Lean / bundled JS / Marked agree on ${String(lines.length * 2)} marker-prefix writes, ${String(split)} split markers and ${String(splitCRLF)} split CRLFs. Skipped ${String(skippedAbsent)} recoveries without an opener, ${String(skippedClosed)} after a closed label and ${String(skippedDestination)} with impossible destinations.`,
 );

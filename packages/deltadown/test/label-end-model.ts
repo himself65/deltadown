@@ -71,7 +71,7 @@ function replay(row: Example, newline: string) {
 }
 
 for (const line of rows) {
-  const row: Example = JSON.parse(line);
+  const row = JSON.parse(line) as Example;
   replay(row, '\n');
   replay(row, '\r\n');
 }
@@ -83,5 +83,5 @@ assert.equal(split, 134);
 assert.equal(resumed, 18);
 assert.equal(rebound, 158);
 console.log(
-  `Lean / bundled JS / Marked agree on ${prefixes} label-end prefixes, ${filtered} filtered by label or destination, ${withoutOpener} without openers, ${split} split markers, ${resumed} resumed intervals and ${rebound} resolved references.`,
+  `Lean / bundled JS / Marked agree on ${String(prefixes)} label-end prefixes, ${String(filtered)} filtered by label or destination, ${String(withoutOpener)} without openers, ${String(split)} split markers, ${String(resumed)} resumed intervals and ${String(rebound)} resolved references.`,
 );

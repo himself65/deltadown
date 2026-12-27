@@ -271,7 +271,7 @@ test('literal updates preserve completed siblings and carry the exact trailing s
   const parser = new Marked(createIncrementalLexer().extension);
   const after = start + chunks.join('');
   const expected = marked.parse(after);
-  parser.parse(start);
+  void parser.parse(start);
   const strong = vi.spyOn(Renderer.prototype, 'strong');
   try {
     assert.equal(parser.parse(after), expected);
@@ -577,7 +577,7 @@ test('an exact closer can wait for a gap across writes or reopen as body text', 
     const initial = `${marker}ts\nline\n`;
     for (const gap of ['', '\n', '\n\n']) {
       const remaining = '\n\n'.slice(gap.length);
-      const { stats } = replay([initial, marker + gap, ...remaining, 'Next paragraph']);
+      const { stats } = replay([initial, marker + gap, ...Array.from(remaining), 'Next paragraph']);
       assert.equal(stats.lexCalls, 0);
       replay([initial, marker + gap, ' reopen\n', marker, '\n\n[x]: /x']);
       replay([initial, marker + gap, ' \n\n', 'Next']);

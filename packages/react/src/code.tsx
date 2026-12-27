@@ -48,7 +48,7 @@ export function createHighlight(options: HighlightOptions): ComponentType<CodeBl
       start ??= Promise.all([options.themes.light, options.themes.dark].map(named)).then(
         async (themes) => {
           highlighter = await createHighlighterCore({
-            themes: themes as ThemeInput[],
+            themes: themes,
             langs: [],
             engine: createJavaScriptRegexEngine({ forgiving: true }),
           });
@@ -56,7 +56,8 @@ export function createHighlight(options: HighlightOptions): ComponentType<CodeBl
         },
       );
       promise = start.then(async (core) => {
-        const input = options.languages[language] as LanguageInput;
+        const input = options.languages[language];
+        if (!input) throw new Error(`Unknown language: ${language}`);
         const module = await (typeof input === 'function' ? input() : input);
         const grammars = [
           ('default' in module ? module.default : module) as LanguageRegistration[],
@@ -89,7 +90,7 @@ export function createHighlight(options: HighlightOptions): ComponentType<CodeBl
     // A space has no color of its own. With the next word it needs no element.
     let space = '';
     for (const { content, htmlStyle } of result.tokens[0] ?? []) {
-      const style = toStyle(htmlStyle as Record<string, string>);
+      const style = toStyle(htmlStyle ?? {});
       if (/\S/.test(content) || style.textDecoration) {
         pieces.push({ content: space + content, style });
         space = '';
@@ -99,19 +100,20 @@ export function createHighlight(options: HighlightOptions): ComponentType<CodeBl
     return { pieces, state: result.grammarState };
   }
 
-  // biome-ignore lint/correctness/noComponentHookFactories: Called once, outside of components.
   return function Highlight({ code, language: name }: CodeBlockProps) {
     const language = name.toLowerCase();
     const known = Object.hasOwn(options.languages, language);
     const [, draw] = useReducer((count: number) => count + 1, 0);
     // Only what the text itself decides is kept, so a drawing that React throws away does no harm.
-    const last = useRef<Colored>(undefined);
+    const lastRef = useRef<Colored>(undefined);
     useEffect(() => {
       if (!known || ready.has(language)) return;
       let mounted = true;
       // Code without colors is better than none, for example without a connection.
       load(language).then(
-        () => mounted && draw(),
+        () => {
+          if (mounted) draw();
+        },
         () => loading.delete(language),
       );
       return () => {
@@ -121,8 +123,8 @@ export function createHighlight(options: HighlightOptions): ComponentType<CodeBl
 
     const grammar = ready.get(language);
     if (!highlighter || !grammar) return <Plain code={code} />;
-    let now = last.current;
-    if (!now || now.language !== language || !code.startsWith(now.source))
+    let now = lastRef.current;
+    if (now?.language !== language || !code.startsWith(now.source))
       now = { language, source: '', lines: [], state: undefined };
     const end = code.lastIndexOf('\n') + 1;
     if (end > now.source.length) {
@@ -135,7 +137,7 @@ export function createHighlight(options: HighlightOptions): ComponentType<CodeBl
       }
       now = { language, source: code.slice(0, end), lines, state };
     }
-    last.current = now;
+    lastRef.current = now;
     const rest = color(highlighter, grammar, code.slice(end), now.state).pieces;
     return <Lines lines={[...now.lines, rest]} />;
   };
@@ -146,7 +148,7 @@ function toStyle(style: Record<string, string>): CSSProperties {
   return Object.fromEntries(
     Object.entries(style).map(([key, value]) => {
       const name = key.replace('--shiki-light-', '');
-      const camel = name.replace(/-(\w)/g, (_, char) => char.toUpperCase());
+      const camel = name.replace(/-(\w)/g, (_, char: string) => char.toUpperCase());
       return [name.startsWith('--') ? name : camel, value];
     }),
   );

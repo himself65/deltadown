@@ -80,9 +80,9 @@ function replay(steps: Step[]) {
 }
 
 const examples = vectors.trim().split('\n');
-for (const line of examples) replay(JSON.parse(line));
+for (const line of examples) replay(JSON.parse(line) as Parameters<typeof replay>[0]);
 assert.deepStrictEqual([examples.length, escaped, skipped, probes, unicode], [50, 186, 208, 20, 8]);
 console.log(
-  `Lean / bundled JS / Marked agree on ${skipped + probes} table updates in ${examples.length} streams, ` +
-    `${escaped} cell projections, ${skipped} skipped probes, ${probes} probes and ${unicode} Unicode interruptions.`,
+  `Lean / bundled JS / Marked agree on ${String(skipped + probes)} table updates in ${String(examples.length)} streams, ` +
+    `${String(escaped)} cell projections, ${String(skipped)} skipped probes, ${String(probes)} probes and ${String(unicode)} Unicode interruptions.`,
 );

@@ -38,12 +38,12 @@ export default function StyledDemo({ locale, text }: { locale: string; text: str
   const streaming = end < text.length;
   useEffect(() => {
     if (!streaming) return;
-    const timer = setTimeout(() => setEnd(end + 6), 24);
-    return () => clearTimeout(timer);
+    const timer = setTimeout(() => { setEnd(end + 6); }, 24);
+    return () => { clearTimeout(timer); };
   }, [end, streaming]);
   return (
     <div className="styled-demo not-prose">
-      <button type="button" onClick={() => setEnd(streaming ? text.length : 1)}>
+      <button type="button" onClick={() => { setEnd(streaming ? text.length : 1); }}>
         {streaming ? pick(locale, { en: 'Show all', zh: '直接看完' }) : pick(locale, { en: 'Play', zh: '播放' })}
       </button>
       <StyledMarkdown

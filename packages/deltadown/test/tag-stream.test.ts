@@ -104,7 +104,7 @@ test('only the final writable leaf can keep unfinished markup', () => {
       const src = before + partial;
       const ongoing = (input: string) => {
         const found: string[] = [];
-        reader.walkTokens(reader.lexer(input), (t) => {
+        void reader.walkTokens(reader.lexer(input), (t) => {
           if (isTag(t) && !t.done) found.push(t.text);
           if (isPendingTag(t)) found.push(t.raw);
         });

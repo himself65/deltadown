@@ -4,7 +4,7 @@ import { createIncrementalLexer } from 'deltadown';
 import { Lexer, Marked, marked, type TokensList } from 'marked';
 import { tokenAt } from './tokens.ts';
 
-type Step = {
+interface Step {
   chunk: string;
   raw: string;
   item: string;
@@ -12,8 +12,13 @@ type Step = {
   spacer: string;
   pending: string;
   code: string | null;
-};
-type Example = { steps: Step[]; loose: boolean; fixed: string; short: string };
+}
+interface Example {
+  steps: Step[];
+  loose: boolean;
+  fixed: string;
+  short: string;
+}
 
 let projected = 0;
 let fences = 0;
@@ -50,7 +55,10 @@ function replay({ steps, loose, fixed, short }: Example, newline: string) {
     assert.equal(item.raw, step.item);
     assert.equal(item.text, step.body);
     assert.equal(actual[1]?.raw ?? '', step.spacer);
-    assert.equal(list.items[0]?.raw + step.item + step.pending, source.replace(/\r\n/g, '\n'));
+    assert.equal(
+      String(list.items[0]?.raw) + step.item + step.pending,
+      source.replace(/\r\n/g, '\n'),
+    );
     const keep = loose ? 2 : 1;
     assert.equal(
       item.tokens
@@ -113,7 +121,7 @@ const lines = execFileSync(
   .trim()
   .split('\n');
 for (const line of lines) {
-  const example: Example = JSON.parse(line);
+  const example = JSON.parse(line) as Example;
   replay(example, '\n');
   replay(example, '\r\n');
 }
@@ -151,5 +159,5 @@ for (const [initial, delta, more] of invalidations) {
   assert.deepStrictEqual(old, marked.lexer(initial));
 }
 console.log(
-  `Lean / bundled JS / Marked agree on ${projected} list body prefixes. Checked ${fences} fence extensions, ${paragraphs} paragraph suffixes, ${gaps} pending gaps, ${rejected} short lines and ${invalidations.length} grammar changes.`,
+  `Lean / bundled JS / Marked agree on ${String(projected)} list body prefixes. Checked ${String(fences)} fence extensions, ${String(paragraphs)} paragraph suffixes, ${String(gaps)} pending gaps, ${String(rejected)} short lines and ${String(invalidations.length)} grammar changes.`,
 );

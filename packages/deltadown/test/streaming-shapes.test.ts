@@ -115,6 +115,9 @@ test('common answer shapes read each unit a constant number of times', () => {
   ]) {
     const short = units(part.repeat(Math.ceil(1024 / part.length)), 16) / 1024;
     const long = units(part.repeat(Math.ceil(4096 / part.length)), 16) / 4096;
-    assert.ok(long < Math.max(6, short * 1.5), `${JSON.stringify(part)}: ${short} then ${long}`);
+    assert.ok(
+      long < Math.max(6, short * 1.5),
+      `${JSON.stringify(part)}: ${String(short)} then ${String(long)}`,
+    );
   }
 });

@@ -22,7 +22,7 @@ test('literal declarations accept prompt names and reject code or block grammar'
     assert.throws(() => createMarkdownExtension({ tags: { [name]: {} } }), TypeError);
   }
   assert.throws(() => createMarkdownExtension({ tags: { Foo: {}, foo: {} } }), TypeError);
-  for (const rule of [{ content: 'markdown' }, { tokenizer() {} }, ['href'], null]) {
+  for (const rule of [{ content: 'markdown' }, { tokenizer: () => undefined }, ['href'], null]) {
     assert.throws(
       () => Reflect.apply(createIncrementalLexer, null, [{ tags: { test: rule } }]),
       TypeError,
@@ -46,7 +46,7 @@ test('pipes are literal inside complete tags in headers, rows and attribute valu
     table.rows[0]?.map((cell) => cell.text),
     ['\uE000\uE001 | 1', raw, 'end'],
   );
-  assert.deepStrictEqual(table.rows[0]?.[1]?.tokens, [
+  assert.deepStrictEqual(table.rows[0][1]?.tokens, [
     {
       type: 'tag',
       name: 'antArtifact',
@@ -85,7 +85,7 @@ test('backticks and comments in adjacent columns cannot consume a literal cell',
     ['x<i title="', '">'],
   ]) {
     const body = '<tool_result>a|b</tool_result>';
-    const src = `a|b|c\n-|-|-\n${a}|${body}|${b}`;
+    const src = `a|b|c\n-|-|-\n${String(a)}|${body}|${String(b)}`;
     assert.equal(tokenAt(reader.lexer(src), 0, 'table').rows[0]?.[1]?.text, body);
   }
 });

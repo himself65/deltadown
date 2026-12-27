@@ -48,7 +48,7 @@ export function compileGrammar(options: MarkdownOptions): Grammar {
   if (singleTilde === false) {
     const underlying = tokenizer.del;
     tokenizer.del = function (src, masked, before) {
-      if (src[0] === '~' && src[1] !== '~') return;
+      if (src.startsWith('~') && src[1] !== '~') return;
       return underlying ? underlying.call(this, src, masked, before) : false;
     };
   }
@@ -60,6 +60,7 @@ export function compileGrammar(options: MarkdownOptions): Grammar {
       extension.extensions = [tagContext(tags), tagExtension(tags)];
       extension.hooks = {
         provideLexer(block) {
+          // eslint-disable-next-line @typescript-eslint/unbound-method -- A static method that does not use `this`.
           if (block) return Lexer.lex;
           return (src, options) => inlineReader(tags, src, options);
         },

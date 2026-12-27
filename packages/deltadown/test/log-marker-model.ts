@@ -86,7 +86,7 @@ function replay({ kind, steps }: Example, newline: string) {
 }
 
 for (const row of rows) {
-  const example: Example = JSON.parse(row);
+  const example = JSON.parse(row) as Example;
   replay(example, '\n');
   replay(example, '\r\n');
 }
@@ -97,8 +97,8 @@ assert.equal(entered, 100);
 assert.equal(withdrawn, 12);
 assert.equal(resumed, 10);
 console.log(
-  `Lean / bundled JS / Marked agree on ${prefixes} prefixes, ${skipped} rejected markers and ` +
-    `${entered} entries into recovery. ${withdrawn} previous bindings were removed and ${resumed} streams resumed.`,
+  `Lean / bundled JS / Marked agree on ${String(prefixes)} prefixes, ${String(skipped)} rejected markers and ` +
+    `${String(entered)} entries into recovery. ${String(withdrawn)} previous bindings were removed and ${String(resumed)} streams resumed.`,
 );
 
 // On the next line '>' can be a quote prefix, not a destination.

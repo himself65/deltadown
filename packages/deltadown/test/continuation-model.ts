@@ -94,7 +94,7 @@ function check({ first, fixed, steps }: Example, newline: string) {
 
 const rows = vectors.trim().split('\n');
 for (const row of rows) {
-  const example: Example = JSON.parse(row);
+  const example = JSON.parse(row) as Example;
   check(example, '\n');
   check(example, '\r\n');
 }
@@ -124,7 +124,7 @@ for (const parts of [
   for (const part of parts) write(part);
 }
 console.log(
-  `Lean / bundled JS / Marked agree on ${modeled} prefixes of ${2 * rows.length} streams, ` +
-    `including ${counts.append} continuations, ${counts.close} gaps and ${counts.delegate} delegations. ` +
-    `JS / Marked agree on ${prefixes - modeled} extra prefixes.`,
+  `Lean / bundled JS / Marked agree on ${String(modeled)} prefixes of ${String(2 * rows.length)} streams, ` +
+    `including ${String(counts.append)} continuations, ${String(counts.close)} gaps and ${String(counts.delegate)} delegations. ` +
+    `JS / Marked agree on ${String(prefixes - modeled)} extra prefixes.`,
 );

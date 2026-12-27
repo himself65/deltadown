@@ -108,7 +108,7 @@ export function checkSyntax(seed: number, documents: number): number {
   const next = random(seed);
   let checks = 0;
   for (let n = 0; n < documents; n++) {
-    const options = settings[n % settings.length] as MarkdownOptions;
+    const options = settings[n % settings.length] ?? {};
     const doc = Array.from({ length: 2 + next(22) }, () => pieces[next(pieces.length)]).join('');
     const fresh = (source: string) => createIncrementalLexer(options).write(source);
     const stream = createIncrementalLexer(options);
@@ -125,7 +125,8 @@ export function checkSyntax(seed: number, documents: number): number {
       const expected = fresh(prefix);
       assert.deepStrictEqual(tokens, expected, message);
       // The same text with its end taken back, or with a change in the middle.
-      const other = prefix.slice(0, next(at + 1)) + (next(3) ? '' : pieces[next(pieces.length)]);
+      const other =
+        prefix.slice(0, next(at + 1)) + String(next(3) ? '' : pieces[next(pieces.length)]);
       assert.deepStrictEqual(
         edited.update(other),
         fresh(other),

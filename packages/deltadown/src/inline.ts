@@ -76,7 +76,7 @@ function selfContained(token: Token): boolean {
       (token.type === 'em' &&
         token.tokens.length === 1 &&
         isToken(token.tokens[0], 'strong') &&
-        token.raw[0] === token.text[0] &&
+        token.raw.startsWith(token.text.charAt(0)) &&
         token.tokens[0].raw === token.text &&
         !opener.test(token.tokens[0].text))
     );
@@ -119,7 +119,7 @@ function selfContained(token: Token): boolean {
       !/[[\]\\`<]/.test(token.text) &&
       !/[\s()[\]\\`<>]/.test(token.href.replace(/\([^()]*\)/g, '')) &&
       !/[[\]\\`<>]/.test(token.href) &&
-      !/[()[\]\\`<>"]/.test(token.title || '') &&
+      !/[()[\]\\`<>"]/.test(token.title ?? '') &&
       token.raw === `${prefix}[${token.text}](${token.href}${title})`
     );
   }
@@ -172,7 +172,7 @@ function advance(
       // grow into a competing same-name opener with quoted attributes.
       if (span.text.includes('<')) break;
       if (!span.done) {
-        if (!next && span.raw.indexOf('<', 1) < 0) {
+        if (!next && !span.raw.includes('<', 1)) {
           return {
             kind: 'inline',
             token,
@@ -443,11 +443,13 @@ export function continueParagraph(
     // Even a letter-led continuation can complete a code span, emphasis,
     // a link or a hard break. Never settle across that uncertain suffix.
     const simple = pending.includes('\n')
-      ? !pending.includes('  \n') && plainSpans(pending)
+      ? pending.includes('  \n')
+        ? undefined
+        : plainSpans(pending)
       : simpleSpans(pending);
     const suffix =
-      (state.kind === 'inline' && afterTag(state, pending, lexInline)) ||
-      simple ||
+      (state.kind === 'inline' ? afterTag(state, pending, lexInline) : undefined) ??
+      simple ??
       lexInline(pending);
     const joined = state.kind === 'inline' ? resume(state, suffix) : suffix;
     if (!joined) return;

@@ -36,17 +36,17 @@ function table(count: number, escaped: boolean) {
   return (
     header +
     series(count, (n) => {
-      const name = `[${site(n)}](/sites/${n % sites.length})`;
+      const name = `[${String(site(n))}](/sites/${String(n % sites.length)})`;
       const note = escaped && n % 2 ? 'east \\| west' : n % 3 ? 'verified' : '`check`';
       return (
         '| ' +
-        n +
+        String(n) +
         ' | ' +
         name +
         ' | *' +
-        animal(n) +
+        String(animal(n)) +
         '* | **' +
-        amount(n) +
+        String(amount(n)) +
         '** | ' +
         note +
         ' |\n'
@@ -63,23 +63,23 @@ function survey() {
       const extra = [
         '> Avoid the lower path after rain. Look for fresh tracks near the bridge.\n\n',
         '- [x] Check the recorder\n- [x] Save the track\n- [ ] Review the audio\n\n',
-        `\`\`\`sh\nnode count.js --visit ${n} --period dawn\n\`\`\`\n\n`,
+        `\`\`\`sh\nnode count.js --visit ${String(n)} --period dawn\n\`\`\`\n\n`,
         '| Time | Sky |\n| --- | --- |\n| Dawn | Clear |\n| Dusk | Cloudy |\n\n',
       ][n % 4];
       return (
         '## Visit ' +
-        n +
+        String(n) +
         ' at ' +
-        place +
+        String(place) +
         '\n\n' +
         'The **' +
-        animal(n) +
+        String(animal(n)) +
         '** count rose to ' +
-        amount(n) +
+        String(amount(n)) +
         '. We spent *twenty minutes* on each transect and kept a separate audio log.\n\n' +
-        extra +
+        String(extra) +
         'Compare the [earlier notes](/log/' +
-        (n - 1) +
+        String(n - 1) +
         ') and run `verify` before marking the visit ~~pending~~ complete.\n\n'
       );
     }) +
@@ -94,18 +94,18 @@ function lateDefinitions() {
       18,
       (n) =>
         '## Stop ' +
-        n +
+        String(n) +
         '\n\n' +
         '> ' +
-        site(n) +
+        String(site(n)) +
         ' is on the [walk][map].\n>\n> - Morning count\n>   - ' +
-        animal(n) +
+        String(animal(n)) +
         ' sightings near marker ' +
-        n +
+        String(n) +
         '\n> - Evening count\n\n' +
         '1. Open the [field notes][log] and compare both visits.\n' +
         '   - Record ' +
-        amount(n) +
+        String(amount(n)) +
         ' sightings.\n' +
         '   - Attach the [recording][audio].\n' +
         '2. Check the **weather log** before leaving the site.\n\n',
@@ -120,23 +120,23 @@ export function originalCases() {
     100,
     (n) =>
       'We returned to ' +
-      site(n) +
+      String(site(n)) +
       ' before sunrise on day ' +
-      n +
+      String(n) +
       ' and waited by the water for the first calls to carry across the valley. ',
   ).trimEnd();
   const rich = series(
     48,
     (n) =>
       'At **' +
-      site(n) +
+      String(site(n)) +
       '** we saw *' +
-      amount(n) +
+      String(amount(n)) +
       '* tracks on the muddy path. ' +
       'The [observation log](/log/' +
-      n +
+      String(n) +
       ') lists `' +
-      animal(n) +
+      String(animal(n)) +
       '` as the likely source. ',
   ).trimEnd();
   const fence =
@@ -145,13 +145,13 @@ export function originalCases() {
       190,
       (n) =>
         '  { site: "' +
-        site(n) +
+        String(site(n)) +
         '", day: ' +
-        n +
+        String(n) +
         ', count: ' +
-        amount(n) +
+        String(amount(n)) +
         ', id: "visit-' +
-        n +
+        String(n) +
         '" },\n',
     ) +
     ']\n```\n\nEach record represents one visit.\n';
@@ -159,13 +159,13 @@ export function originalCases() {
     100,
     (n) =>
       'On day ' +
-      n +
+      String(n) +
       ' the team recorded ' +
-      amount(n) +
+      String(amount(n)) +
       ' separate ' +
-      animal(n) +
+      String(animal(n)) +
       ' sightings near ' +
-      site(n) +
+      String(site(n)) +
       '.\n\n',
   );
   return [

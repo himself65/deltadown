@@ -111,7 +111,7 @@ for (let i = 0; i < nested.length; i += 16) {
 }
 assert.ok(read > 2 * nested.length);
 console.log(
-  `Nested emphasis over 16-unit chunks consumed ${read} prototype units for ${nested.length} raw units.`,
+  `Nested emphasis over 16-unit chunks consumed ${String(read)} prototype units for ${String(nested.length)} raw units.`,
 );
 
 // The child already spent the speculative pass, then the gap makes the whole
@@ -192,6 +192,6 @@ for (const first of starts) {
 }
 
 console.log(
-  `Verified ${writes} writes including ${twoPasses} two-pass writes. Observed peak input ratios`,
+  `Verified ${String(writes)} writes including ${String(twoPasses)} two-pass writes. Observed peak input ratios`,
   peaks,
 );

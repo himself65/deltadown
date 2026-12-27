@@ -55,7 +55,7 @@ function replay(example: Example, newline: string) {
 
 const examples = vectors.trim().split('\n');
 for (const line of examples) {
-  const example: Example = JSON.parse(line);
+  const example = JSON.parse(line) as Example;
   replay(example, '\n');
   replay(example, '\r\n');
 }

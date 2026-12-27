@@ -1,5 +1,5 @@
 import type { Links, Token, TokensList } from 'marked';
-import { isToken } from './snapshot.js';
+import { isToken, noLinks } from './snapshot.js';
 
 interface Boundary {
   /** End of the stable source, in normalized UTF-16 units. */
@@ -244,7 +244,7 @@ function fixedDefinition(raw: string): boolean {
 export function definitionRun(tokens: TokensList, src: string, inherited?: Links) {
   let index = 0;
   let offset = 0;
-  const links: Links = Object.create(null);
+  const links = noLinks();
   for (const token of tokens) {
     if (!isToken(token, 'def')) break;
     const { raw, tag, href, title } = token;

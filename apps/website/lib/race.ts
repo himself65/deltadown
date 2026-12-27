@@ -1,3 +1,4 @@
+import { must } from '@/lib/must';
 import type { Library, TextName } from './results';
 
 export const racers: Library[] = ['deltadown-styled', 'streamdown', 'react-markdown', 'markdown-to-jsx'];
@@ -11,4 +12,4 @@ export interface Race {
 }
 
 /** How many times less the first one needs than Streamdown. */
-export const times = ([ours, streamdown]: number[]) => streamdown! / ours!;
+export const times = ([ours, streamdown]: number[]) => must(streamdown) / must(ours);

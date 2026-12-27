@@ -19,7 +19,8 @@ export function syntaxOf({ math, footnotes }: MarkdownOptions): Syntax | undefin
   return { math: !!math, singleDollar, footnotes: !!footnotes };
 }
 
-const escapeHtml = (text: string) => text.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
+const escapeHtml = (text: string) =>
+  text.replace(/[&<>"]/g, (char) => `&#${String(char.charCodeAt(0))};`);
 
 /** The grammar without formulas and footnotes, and how to write both as HTML. */
 export function syntaxExtension(options: MarkdownOptions): MarkedExtension {
@@ -42,7 +43,7 @@ export function syntaxExtension(options: MarkdownOptions): MarkedExtension {
         name: 'footnoteReference',
         renderer(token) {
           if (!isFootnoteReference(token)) return false;
-          return `<sup><a href="#fn-${token.number}">${token.number}</a></sup>`;
+          return `<sup><a href="#fn-${String(token.number)}">${String(token.number)}</a></sup>`;
         },
       },
       {
@@ -50,7 +51,7 @@ export function syntaxExtension(options: MarkdownOptions): MarkedExtension {
         renderer(token) {
           if (!isFootnote(token)) return false;
           const { number, tokens } = token;
-          return `<div class="footnote" id="fn-${number}"><sup>${number}</sup>\n${this.parser.parse(tokens)}</div>\n`;
+          return `<div class="footnote" id="fn-${String(number)}"><sup>${String(number)}</sup>\n${this.parser.parse(tokens)}</div>\n`;
         },
       },
     ],
@@ -92,7 +93,7 @@ export function withSyntax(
   function rewrite(chunk: string): string {
     source += chunk;
     if (!chunk) return chunk;
-    const skip = carriage && chunk[0] === '\n';
+    const skip = carriage && chunk.startsWith('\n');
     carriage = chunk.endsWith('\r');
     if (skip) chunk = chunk.slice(1);
     return chunk.includes('\r') ? chunk.replace(/\r\n?/g, '\n') : chunk;

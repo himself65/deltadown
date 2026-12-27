@@ -18,6 +18,7 @@ let depth = 0;
 // The library does not say which text it hands to Marked, so listen at Marked's
 // entry points. Only the outermost call counts, the others work on parts of it.
 for (const name of ['lex', 'blockTokens', 'inlineTokens'] satisfies Method[]) {
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- It is called with `apply`.
   const original = Lexer.prototype[name] as (this: Lexer, ...args: unknown[]) => unknown;
   Object.assign(Lexer.prototype, {
     [name](this: Lexer, ...args: unknown[]) {

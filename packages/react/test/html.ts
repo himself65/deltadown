@@ -14,7 +14,7 @@ function lines(node: Node, inPre = false): string[] {
     text = '';
   };
   for (const child of node.childNodes) {
-    if (child.nodeType === 3) text += child.textContent;
+    if (child.nodeType === 3) text += String(child.textContent);
     // React asks for pictures early with <link rel="preload">.
     if (!(child instanceof HTMLElement) || child.tagName === 'LINK') continue;
     flush();
@@ -30,7 +30,7 @@ function lines(node: Node, inPre = false): string[] {
 function attribute(name: string, value: string): string {
   if (name === 'class' && value.includes('task-list')) return '';
   if (name === 'align') return `align=${value}`;
-  if (name === 'style') return `align=${/text-align:\s*(\w+)/.exec(value)?.[1]}`;
+  if (name === 'style') return `align=${String(/text-align:\s*(\w+)/.exec(value)?.[1])}`;
   // The browser encodes the address of a link. Marked does it in the HTML.
   if (name === 'href' || name === 'src') return `${name}=${encodeURI(value).replace(/%25/g, '%')}`;
   return `${name}=${value}`;

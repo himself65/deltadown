@@ -1,6 +1,6 @@
 import { released } from '@/lib/shared';
 
-type Props = { children: React.ReactNode };
+interface Props { children: React.ReactNode }
 
 /** Text for the time after the first npm release, and for the time until then. */
 export const Released = ({ children }: Props) => (released ? children : null);

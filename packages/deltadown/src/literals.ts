@@ -1,5 +1,5 @@
 import { Lexer, type Token, type Tokens, type TokensList } from 'marked';
-import { isProse, isToken, type Prose, withLinks } from './snapshot.js';
+import { isProse, isToken, noLinks, type Prose, withLinks } from './snapshot.js';
 
 export type OpenLiteral =
   | { kind: 'heading'; token: Tokens.Heading; last: string; spaces: string }
@@ -53,7 +53,7 @@ export function paragraphs(src: string, afterGap: boolean): TokensList | undefin
       tokens: [{ type: 'text', raw: text, text, escaped: false }],
     });
   }
-  return withLinks(tokens, Object.create(null));
+  return withLinks(tokens, noLinks());
 }
 
 // One unmatched run remains literal while the appended text contains
@@ -89,7 +89,7 @@ export function closeFence(
   state: Extract<OpenLiteral, { kind: 'fence' }>,
   chunk: string,
 ): Tokens.Code | undefined {
-  if (state.run && chunk[0] === state.delimiter[0]) return;
+  if (state.run && chunk.startsWith(state.delimiter.charAt(0))) return;
   const start = chunk.indexOf(state.delimiter);
   if (start < 0) return;
   const lineStart = start ? chunk[start - 1] === '\n' : state.afterLF || !state.token.text.length;

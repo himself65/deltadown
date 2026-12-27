@@ -1,3 +1,4 @@
+import { must } from '@/lib/must';
 import type { ComponentType } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
@@ -41,7 +42,8 @@ async function* draw(Message: Message, text: string, step: number) {
       let now = start;
       // Some updates at a time, because the clock of a normal page is coarse.
       for (; end < text.length + step && now - start < 10; end += step) {
-        flushSync(() => root.render(<Message>{text.slice(0, end)}</Message>));
+        // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- The time of each update is measured.
+        flushSync(() => { root.render(<Message>{text.slice(0, end)}</Message>); });
         now = performance.now();
       }
       yield (spent += now - start);
@@ -64,7 +66,7 @@ export async function run(
   signal: AbortSignal,
   show: (library: number, ms: number) => void,
 ) {
-  const messages = await Promise.all(libraries.map((library) => load[library]!()));
+  const messages = await Promise.all(libraries.map((library) => must(load[library])()));
   for (const [i, Message] of messages.entries()) {
     const once = async (name: TextName, seen?: (ms: number) => void) => {
       let ms = 0;
@@ -80,7 +82,7 @@ export async function run(
     let sum = 0;
     let rounds = 0;
     do {
-      sum += await once(text, rounds ? undefined : (ms) => show(i, ms));
+      sum += await once(text, rounds ? undefined : (ms) => { show(i, ms); });
       rounds++;
     } while (sum < 60);
     show(i, sum / rounds);

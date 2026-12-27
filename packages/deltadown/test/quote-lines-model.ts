@@ -85,7 +85,7 @@ function check({ steps, retain, reject }: Example, newline: string) {
 
 const rows = vectors.trim().split('\n');
 for (const row of rows) {
-  const example: Example = JSON.parse(row);
+  const example = JSON.parse(row) as Example;
   check(example, '\n');
   check(example, '\r\n');
 }
@@ -112,7 +112,7 @@ for (const parts of [
   for (const part of parts) write(part);
 }
 console.log(
-  `Lean / bundled JS / Marked agree on ${modeled} explicit quote prefixes of ${rows.length * 2} streams ` +
-    `with ${retained} retained children. JS / Marked agree on ${rejected} guard exits and ` +
-    `${prefixes - modeled - rejected} extra prefixes.`,
+  `Lean / bundled JS / Marked agree on ${String(modeled)} explicit quote prefixes of ${String(rows.length * 2)} streams ` +
+    `with ${String(retained)} retained children. JS / Marked agree on ${String(rejected)} guard exits and ` +
+    `${String(prefixes - modeled - rejected)} extra prefixes.`,
 );

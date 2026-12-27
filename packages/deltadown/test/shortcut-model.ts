@@ -5,12 +5,15 @@ import { createIncrementalLexer } from 'deltadown';
 import { Marked, marked, type TokensList } from 'marked';
 import { tokenAt } from './tokens.ts';
 
-type Example = {
+interface Example {
   key: string;
   inputs: string[];
   steps: { chunk: string; tokens: unknown[][] }[];
-};
-type Rejected = { key: string; reject: string };
+}
+interface Rejected {
+  key: string;
+  reject: string;
+}
 
 let prefixes = 0;
 let jobs = 0;
@@ -94,7 +97,7 @@ const lines = execFileSync(
   .split('\n');
 for (const newline of ['\n', '\r\n']) {
   for (const line of lines) {
-    const row: Example | Rejected = JSON.parse(line);
+    const row = JSON.parse(line) as Example | Rejected;
     if ('reject' in row) fallback(row.reject, row.key, newline);
     else replay(row, newline);
   }
@@ -109,5 +112,5 @@ assert.equal(prefixes, 328);
 assert.equal(retained, 320);
 assert.equal(delegated, 46);
 console.log(
-  `Lean / bundled JS / Marked agree on ${prefixes} prefixes and ${jobs} shortcut jobs. Checked ${updates} rebindings without direct inline calls, ${retained} retained paragraphs and ${delegated} delegated jobs.`,
+  `Lean / bundled JS / Marked agree on ${String(prefixes)} prefixes and ${String(jobs)} shortcut jobs. Checked ${String(updates)} rebindings without direct inline calls, ${String(retained)} retained paragraphs and ${String(delegated)} delegated jobs.`,
 );

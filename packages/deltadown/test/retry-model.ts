@@ -87,11 +87,11 @@ function replay(steps: Step[]) {
 }
 
 const rows = vectors.trim().split('\n');
-for (const row of rows) replay(JSON.parse(row));
+for (const row of rows) replay(JSON.parse(row) as Parameters<typeof replay>[0]);
 assert.equal(rows.length, 84);
 assert.equal(failures, 120);
 assert.equal(retries, 96);
 console.log(
-  `Lean / bundled JS / Marked agree on ${rows.length} recovery streams with ${failures} injected failures, ` +
-    `${retries} full retries and ${successes} successful operations per API.`,
+  `Lean / bundled JS / Marked agree on ${String(rows.length)} recovery streams with ${String(failures)} injected failures, ` +
+    `${String(retries)} full retries and ${String(successes)} successful operations per API.`,
 );

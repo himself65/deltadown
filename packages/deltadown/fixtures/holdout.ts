@@ -18,7 +18,7 @@ function stream(id: string, text: string, count: number, seed: number) {
 
 const stations = ['Lock Street', 'Museum', 'West End', 'Parc des Îles', 'Canal', 'East Market'];
 const at = (i: number) => stations[i % stations.length];
-const train = (i: number) => `R${201 + i}`;
+const train = (i: number) => `R${String(201 + i)}`;
 const sequence = (n: number, item: (i: number) => string) =>
   Array.from({ length: n }, (_, i) => item(i)).join('');
 
@@ -39,11 +39,11 @@ function localizationReview() {
       'On ' +
       train(i) +
       ' near ' +
-      at(i) +
+      String(at(i)) +
       ', check cue ' +
-      (i + 1) +
+      String(i + 1) +
       '. ' +
-      examples[i % examples.length] +
+      String(examples[i % examples.length]) +
       ' ',
   ).trimEnd();
 }
@@ -71,7 +71,7 @@ function references() {
         '### ' +
         train(i) +
         ' at ' +
-        at(i) +
+        String(at(i)) +
         '\n\n' +
         'See the [lift map][ramps] in the [guide][] before boarding. ' +
         'Pick up a [pass][day] on the platform.\n\n' +
@@ -92,17 +92,17 @@ function board() {
     ':---- | :---------- | :------: | -----: | -----\r\n' +
     sequence(256, (i) => {
       const minute = 18 * 60 + i;
-      const time = `${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, '0')}`;
-      const note = i % 13 ? ` | ${notes[(i * 5) % notes.length]}` : '';
+      const time = `${String(Math.floor(minute / 60))}:${String(minute % 60).padStart(2, '0')}`;
+      const note = i % 13 ? ` | ${String(notes[(i * 5) % notes.length])}` : '';
       return (
         '[' +
         train(i) +
         '](/run/' +
         train(i) +
         ') | ' +
-        at(i) +
+        String(at(i)) +
         ' | ' +
-        ((i % 7) + 1) +
+        String((i % 7) + 1) +
         ' | ' +
         time +
         note +
@@ -129,9 +129,9 @@ function dispatchLog() {
       'The crew of ' +
       train(i) +
       ' called from ' +
-      at(i) +
+      String(at(i)) +
       '. ' +
-      remarks[i % remarks.length] +
+      String(remarks[i % remarks.length]) +
       '\n\n',
   ).trimEnd();
 }
@@ -140,7 +140,7 @@ function displayPreview() {
   return (
     '## Platform display preview\n\nThe local controller generated this fallback board.\n\n' +
     '<pre class="departures">\n' +
-    sequence(80, (i) => `  <span data-run="${train(i)}">${at(i)} &amp; beyond</span>\n`) +
+    sequence(80, (i) => `  <span data-run="${train(i)}">${String(at(i))} &amp; beyond</span>\n`) +
     '</pre>\n\nUse the same order in the **print view**.\n\n' +
     '~~~~csv\nrun,station,track,carriages,status\n' +
     sequence(
@@ -148,9 +148,9 @@ function displayPreview() {
       (i) =>
         train(i) +
         ',"' +
-        at(i) +
+        String(at(i)) +
         '",' +
-        ((i % 7) + 1) +
+        String((i % 7) + 1) +
         ',' +
         (i % 2 ? '8,local' : '6,express') +
         '\n',
@@ -163,7 +163,7 @@ function inspections() {
   return sequence(
     18,
     (i) =>
-      `${i + 1}. Inspect the signs at **${at(i)}**.\n` +
+      `${String(i + 1)}. Inspect the signs at **${String(at(i))}**.\n` +
       `    - Check that the departure time for ${train(i)} is visible from both ends of the platform.\n` +
       '    - Confirm the printed map matches the accessible route through the building.\n',
   ).trimEnd();

@@ -25,7 +25,6 @@ interface Drawing {
  * diagram, and a diagram is drawn when its block of code is complete.
  */
 export function createDiagram(config: MermaidConfig = {}): ComponentType<CodeBlockProps> {
-  // biome-ignore lint/correctness/noComponentHookFactories: Called once, outside of components.
   return function Diagram({ code, done }: CodeBlockProps) {
     const { labels, filename } = useContext(KitContext);
     const [copy, save] = [useControl('diagram', 'copy'), useControl('diagram', 'download')];
@@ -41,8 +40,10 @@ export function createDiagram(config: MermaidConfig = {}): ComponentType<CodeBlo
       let mounted = true;
       setProblem(undefined);
       draw(id, code, { ...(isDark(ref.current) && { theme: 'dark' }), ...config }).then(
-        (next) => mounted && setDrawing(next),
-        (error) => {
+        (next) => {
+          if (mounted) setDrawing(next);
+        },
+        (error: unknown) => {
           if (!mounted) return;
           setDrawing(undefined);
           setProblem(error instanceof Error ? error.message : String(error));
@@ -63,12 +64,18 @@ export function createDiagram(config: MermaidConfig = {}): ComponentType<CodeBlo
             <IconButton
               icon="picture"
               label={labels.downloadPicture}
-              onClick={() => toPng(drawing).then((blob) => download(`${filename}.png`, blob))}
+              onClick={() => {
+                void toPng(drawing).then((blob) => {
+                  download(`${filename}.png`, blob);
+                });
+              }}
             />
             <IconButton
               icon="download"
               label={labels.download}
-              onClick={() => download(`${filename}.svg`, drawing.svg, 'image/svg+xml')}
+              onClick={() => {
+                download(`${filename}.svg`, drawing.svg, 'image/svg+xml');
+              }}
             />
           </>
         )}
@@ -87,7 +94,9 @@ export function createDiagram(config: MermaidConfig = {}): ComponentType<CodeBlo
                 <IconButton
                   icon="fullscreen"
                   label={labels.fullscreen}
-                  onClick={() => setOpen(true)}
+                  onClick={() => {
+                    setOpen(true);
+                  }}
                 />
               )}
             </>
@@ -111,7 +120,9 @@ export function createDiagram(config: MermaidConfig = {}): ComponentType<CodeBlo
             kind="screen"
             label={labels.fullscreen}
             buttons={buttons}
-            onClose={() => setOpen(false)}
+            onClose={() => {
+              setOpen(false);
+            }}
           >
             <Zoom drawing={drawing} alt={code} />
           </Overlay>
@@ -142,7 +153,9 @@ function draw(id: string, code: string, config: MermaidConfig): Promise<Drawing>
     } as MermaidConfig);
     return toDrawing((await mermaid.render(id, code)).svg);
   });
-  queue = next.catch(() => {});
+  queue = next.catch(() => {
+    // `draw` reports it. The next diagram is drawn anyway.
+  });
   return next;
 }
 
@@ -179,9 +192,12 @@ async function toPng({ url, width, height }: Drawing): Promise<Blob> {
   canvas.width = width * scale;
   canvas.height = height * scale;
   canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('No picture'))), 'image/png'),
-  );
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error('No picture'));
+    }, 'image/png');
+  });
 }
 
 /** Light text means a dark page. */
@@ -200,15 +216,16 @@ function Zoom({ drawing, alt }: { drawing: Drawing; alt: string }) {
   const { labels } = useContext(KitContext);
   const start = { scale: 1, x: 0, y: 0 };
   const [view, setView] = useState(start);
-  const box = useRef<HTMLDivElement>(null);
-  const zoom = (factor: number) =>
+  const boxRef = useRef<HTMLDivElement>(null);
+  const zoom = (factor: number) => {
     setView(({ scale, x, y }) => {
       const next = Math.min(8, Math.max(0.25, scale * factor));
       return { scale: next, x: (x * next) / scale, y: (y * next) / scale };
     });
+  };
   useEffect(() => {
     // React listens to the wheel without the right to stop the page from scrolling.
-    const element = box.current;
+    const element = boxRef.current;
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
       zoom(Math.exp(-event.deltaY / 300));
@@ -224,9 +241,11 @@ function Zoom({ drawing, alt }: { drawing: Drawing; alt: string }) {
   return (
     <>
       <div
-        ref={box}
+        ref={boxRef}
         data-md="zoom"
-        onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
+        onPointerDown={(event) => {
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
         onPointerMove={move}
       >
         <img
@@ -235,13 +254,33 @@ function Zoom({ drawing, alt }: { drawing: Drawing; alt: string }) {
           height={drawing.height}
           alt={alt}
           draggable={false}
-          style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
+          style={{
+            transform: `translate(${String(view.x)}px, ${String(view.y)}px) scale(${String(view.scale)})`,
+          }}
         />
       </div>
       <div data-md="choices">
-        <IconButton icon="zoomOut" label={labels.zoomOut} onClick={() => zoom(1 / 1.25)} />
-        <IconButton icon="reset" label={labels.resetZoom} onClick={() => setView(start)} />
-        <IconButton icon="zoomIn" label={labels.zoomIn} onClick={() => zoom(1.25)} />
+        <IconButton
+          icon="zoomOut"
+          label={labels.zoomOut}
+          onClick={() => {
+            zoom(1 / 1.25);
+          }}
+        />
+        <IconButton
+          icon="reset"
+          label={labels.resetZoom}
+          onClick={() => {
+            setView(start);
+          }}
+        />
+        <IconButton
+          icon="zoomIn"
+          label={labels.zoomIn}
+          onClick={() => {
+            zoom(1.25);
+          }}
+        />
       </div>
     </>
   );

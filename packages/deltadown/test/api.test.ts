@@ -7,8 +7,9 @@ import { tokenAt } from './tokens.js';
 const head = 'A | B\n:--- | ---:\n';
 const title = '# Example\n\n';
 const rows = '| a | one |\n| b | **two** |\n';
-const assertSnapshot = (tokens: TokensList, text: string) =>
+const assertSnapshot = (tokens: TokensList, text: string) => {
   assert.deepStrictEqual(tokens, marked.lexer(text));
+};
 
 test('reuse completed rows and keep older snapshots readable', () => {
   const stream = createIncrementalLexer();
@@ -133,7 +134,7 @@ test('delegate unsupported configurations and token consumers to Marked', () => 
     },
     {
       walkTokens(t) {
-        if (t.type === 'text') t.text += '.';
+        if (t.type === 'text') t.text = `${String(t.text)}.`;
       },
     },
   ];

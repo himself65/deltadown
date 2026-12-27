@@ -7,7 +7,7 @@ const x = (ms: number) => ((Math.log10(ms) + 3) / (Math.log10(20) + 3)) * 100;
 const ticks = [0.001, 0.01, 0.1, 1, 10];
 
 const uses = (engine: string, locale: string) =>
-  pick(locale, {
+  pick<Record<string, string>>(locale, {
     en: {
       V8: 'Chrome, Node.js, Android WebView',
       SpiderMonkey: 'Firefox',
@@ -22,7 +22,7 @@ const uses = (engine: string, locale: string) =>
       'JavaScriptCore, no JIT': 'iOS App 里直接调用',
       Hermes: 'React Native',
     },
-  } as { en: Record<string, string>; zh: Record<string, string> })[engine];
+  })[engine];
 
 /** The 95th percentile of one write in each engine, next to Marked reading all text again. */
 export function Engines({ locale }: { locale: string }) {
@@ -39,7 +39,7 @@ export function Engines({ locale }: { locale: string }) {
             </th>
             <th aria-hidden className="relative hidden w-1/2 sm:table-cell">
               {ticks.map((ms) => (
-                <span key={ms} className="absolute bottom-3 -translate-x-1/2 text-xs font-normal" style={{ left: `calc(2rem + (100% - 4rem) * ${x(ms) / 100})` }}>
+                <span key={ms} className="absolute bottom-3 -translate-x-1/2 text-xs font-normal" style={{ left: `calc(2rem + (100% - 4rem) * ${String(x(ms) / 100)})` }}>
                   {ms}
                 </span>
               ))}
@@ -60,11 +60,11 @@ export function Engines({ locale }: { locale: string }) {
               <td aria-hidden className="hidden px-8 sm:table-cell">
                 <div className="relative h-6">
                   {ticks.map((ms) => (
-                    <i key={ms} className="absolute -inset-y-3.5 w-px bg-fd-border" style={{ left: `${x(ms)}%` }} />
+                    <i key={ms} className="absolute -inset-y-3.5 w-px bg-fd-border" style={{ left: `${String(x(ms))}%` }} />
                   ))}
-                  <i className="absolute top-1/2 h-px bg-thread" style={{ left: `${x(write.p95)}%`, width: `${x(again.p95) - x(write.p95)}%` }} />
-                  <i className="absolute top-1/2 size-2.5 -translate-1/2 bg-pen" style={{ left: `${x(write.p95)}%` }} />
-                  <i className="absolute top-1/2 size-2.5 -translate-1/2 border border-fd-foreground bg-fd-background" style={{ left: `${x(again.p95)}%` }} />
+                  <i className="absolute top-1/2 h-px bg-thread" style={{ left: `${String(x(write.p95))}%`, width: `${String(x(again.p95) - x(write.p95))}%` }} />
+                  <i className="absolute top-1/2 size-2.5 -translate-1/2 bg-pen" style={{ left: `${String(x(write.p95))}%` }} />
+                  <i className="absolute top-1/2 size-2.5 -translate-1/2 border border-fd-foreground bg-fd-background" style={{ left: `${String(x(again.p95))}%` }} />
                 </div>
               </td>
               <td className="text-end whitespace-nowrap">{digits(again.p95)} ms</td>
@@ -74,8 +74,8 @@ export function Engines({ locale }: { locale: string }) {
       </table>
       <figcaption className="mt-5 max-w-[75ch] text-sm leading-relaxed text-fd-muted-foreground">
         {t(
-          `95th percentile over an answer of ${count(about.characters)} characters, ${about.step} per write, on ${about.machine}. Each step of the scale is ten times the one before it.`,
-          `一个 ${count(about.characters)} 字符的回答，每次写入 ${about.step} 个，取第 95 百分位，机器是 ${about.machine}。横轴每一格是前一格的十倍。`,
+          `95th percentile over an answer of ${count(about.characters)} characters, ${String(about.step)} per write, on ${about.machine}. Each step of the scale is ten times the one before it.`,
+          `一个 ${count(about.characters)} 字符的回答，每次写入 ${String(about.step)} 个，取第 95 百分位，机器是 ${about.machine}。横轴每一格是前一格的十倍。`,
         )}
       </figcaption>
     </figure>

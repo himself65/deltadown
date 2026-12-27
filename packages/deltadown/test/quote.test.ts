@@ -14,7 +14,7 @@ test('a quoted list grows without re-reading earlier quoted paragraphs or list i
   const first = tokenAt(before, 0, 'blockquote');
   const initial = stream.stats;
   for (let i = 0; i < 60; i++) {
-    for (const chunk of ['\r', '\n>', ' ', `- **Step** ${i}`]) {
+    for (const chunk of ['\r', '\n>', ' ', `- **Step** ${String(i)}`]) {
       source += chunk;
       const tokens = stream.write(chunk);
       assert.deepStrictEqual(tokens, marked.lexer(source));

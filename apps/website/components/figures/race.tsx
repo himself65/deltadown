@@ -22,8 +22,8 @@ export function Race({ locale }: { locale: string }) {
       step={about.step}
       size={Math.round(sizes.reduce((sum, size) => sum + size, 0) / 10_000) * 10}
       machine={pick(locale, {
-        en: `Chromium ${about.chromium.split('.')[0]}, production React ${about.versions.react}, ${about.machine}.`,
-        zh: `Chromium ${about.chromium.split('.')[0]}，React ${about.versions.react} 生产版，${about.machine}。`,
+        en: `Chromium ${String(about.chromium.split('.')[0])}, production React ${about.versions.react}, ${about.machine}.`,
+        zh: `Chromium ${String(about.chromium.split('.')[0])}，React ${about.versions.react} 生产版，${about.machine}。`,
       })}
     />
   );

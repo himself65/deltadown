@@ -21,7 +21,7 @@ let prefixes = 0;
 for (const config of [undefined, grammar]) {
   const reference = config ? new Marked(createMarkdownExtension(config)) : new Marked();
   for (const line of rows) {
-    const { old, input, kept }: { old: string; input: string; kept: boolean } = JSON.parse(line);
+    const { old, input, kept } = JSON.parse(line) as { old: string; input: string; kept: boolean };
     const tokens = createIncrementalLexer(config);
     const html = new Marked(createIncrementalLexer(config).extension);
     const prior = tokens.update(old);
@@ -46,5 +46,5 @@ for (const config of [undefined, grammar]) {
 assert.equal(rows.length, 97);
 assert.ok(retained > 0 && retained < rows.length * 2);
 console.log(
-  `Lean / JS agree on ${retained} retained and ${rows.length * 2 - retained} discarded cuts, ${prefixes} subsequent token and HTML comparisons.`,
+  `Lean / JS agree on ${String(retained)} retained and ${String(rows.length * 2 - retained)} discarded cuts, ${String(prefixes)} subsequent token and HTML comparisons.`,
 );

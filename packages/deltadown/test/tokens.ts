@@ -16,6 +16,9 @@ export function tokenAt<K extends MarkedToken['type']>(
   type: K,
 ) {
   const token = tokens.at(index);
-  assert.ok(matches(token, type), `Expected a ${type} at index ${index}, got ${token?.type}`);
+  assert.ok(
+    matches(token, type),
+    `Expected a ${type} at index ${String(index)}, got ${String(token?.type)}`,
+  );
   return token;
 }

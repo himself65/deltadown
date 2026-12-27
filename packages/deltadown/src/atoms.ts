@@ -49,8 +49,8 @@ export type Atom = MathToken | FootnoteReferenceToken | FootnoteToken | string;
 // Marked reads three private-use characters as letters: `\ue000`, a number and `\ue001` within a
 // line. A block is a heading with nothing but `\ue002`, a number and `\ue001`: like a formula or a
 // note, a heading ends a paragraph, is one line, and can stand in a list or a quote.
-export const inlineAtom = (index: number) => `\ue000${index}\ue001`;
-export const blockAtom = (index: number) => `# \ue002${index}\ue001`;
+export const inlineAtom = (index: number) => `\ue000${String(index)}\ue001`;
+export const blockAtom = (index: number) => `# \ue002${String(index)}\ue001`;
 
 const marker = /# \ue002(\d+)\ue001|\ue000(\d+)\ue001/g;
 const block = /^\ue002(\d+)\ue001$/;
@@ -89,7 +89,7 @@ export class Restorer {
     // A token of Marked stays the same while the formula in it grows.
     const known = this.cache.get(token);
     if (known?.atoms.every((atom, i) => this.atoms[known.first + i] === atom)) return [known.next];
-    const heading = token.type === 'heading' && block.exec(token.text);
+    const heading = token.type === 'heading' && block.exec((token as Tokens.Heading).text);
     const atom = heading && this.atoms[Number(heading[1])];
     let next: Token;
     if (atom && typeof atom === 'object') {
@@ -115,7 +115,8 @@ export class Restorer {
       else if (key === 'tokens') next[key] = this.list(field as Token[]);
       else if (key === 'items')
         next[key] = (field as Token[]).map((item) => this.token(item)[0] ?? item);
-      else if (key === 'header') next[key] = Array.isArray(field) ? this.row(field) : field;
+      else if (key === 'header')
+        next[key] = Array.isArray(field) ? this.row(field as Tokens.TableCell[]) : field;
       else if (key === 'rows')
         next[key] = (field as Tokens.TableCell[][]).map((row) => this.row(row));
       // The attributes of a tag.

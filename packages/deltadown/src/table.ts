@@ -104,7 +104,7 @@ function cells(
       if (!text) continue;
     }
     const previous = old?.[i];
-    if (previous && text === previous.text) result.push(previous);
+    if (previous?.text === text) result.push(previous);
     else {
       same = false;
       result.push(cell(state, text, align[i] ?? null, inline));
@@ -160,7 +160,7 @@ export function extendTable(
   if (markup ? /<a/i.test(tail) : chunk.includes('<')) return;
   // Pipe-led lines cannot interrupt the table. Marked matches row
   // text with dot, so Unicode line separators still require its rule.
-  if (!markup && tail[0] === '|' && !/[\u2028\u2029]|\n(?!\||$)/.test(tail)) {
+  if (!markup && tail.startsWith('|') && !/[\u2028\u2029]|\n(?!\||$)/.test(tail)) {
     return continueTable(state, chunk, tail, inline, links);
   }
   if (blankRow.test(tail)) return;

@@ -4,7 +4,10 @@ import { createIncrementalLexer } from 'deltadown';
 import { marked } from 'marked';
 
 type Charge = [length: number, reads: number[]];
-type Example = { chunks: string[]; charges: Charge[] };
+interface Example {
+  chunks: string[];
+  charges: Charge[];
+}
 
 let exact = 0;
 let prefixes = 0;
@@ -56,7 +59,7 @@ const lines = execFileSync(
   .trim()
   .split('\n');
 for (const line of lines) {
-  const { chunks, charges }: Example = JSON.parse(line);
+  const { chunks, charges } = JSON.parse(line) as Example;
   assert.equal(chunks.length, charges.length);
   check(chunks, charges);
   if (!chunks.some((s) => s.includes('\r'))) {
@@ -76,5 +79,5 @@ for (const source of [
 assert.equal(exact, 28);
 assert.equal(double, 4);
 console.log(
-  `Checked block input bounds on ${prefixes} prefixes, including ${exact} Lean predictions and ${double} two-call recoveries.`,
+  `Checked block input bounds on ${String(prefixes)} prefixes, including ${String(exact)} Lean predictions and ${String(double)} two-call recoveries.`,
 );

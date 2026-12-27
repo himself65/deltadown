@@ -1,3 +1,4 @@
+import { must } from '@/lib/must';
 import { ServerCodeBlock } from 'fumadocs-ui/components/codeblock.rsc';
 import Link from 'next/link';
 import { Curtain } from '@/components/figures/curtain';
@@ -18,7 +19,7 @@ export default async function Page({ params }: PageProps<'/[lang]'>) {
   const text = sample('stream', lang);
   const size = lang === 'zh' ? 8 : 16;
   const writes = record(pieces(text, size));
-  const hermes = engines.results.find(({ engine }) => engine === 'Hermes')!;
+  const hermes = must(engines.results.find(({ engine }) => engine === 'Hermes'));
   const { least, most } = range();
   return (
     <main className="home mx-auto w-full max-w-(--fd-layout-width) px-4 sm:px-6">

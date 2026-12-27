@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createIncrementalLexer } from 'deltadown';
-import { Marked, marked, type TokensList } from 'marked';
+import { Marked, marked, type Tokens, type TokensList } from 'marked';
 import { tokenAt } from './tokens.ts';
 
 interface Tag {
@@ -65,9 +65,9 @@ function check(example: Example, split: boolean) {
   const first = tokenAt(before, 0, kind);
   if (tags) {
     const observed: Tag[] = [];
-    marked.walkTokens([first], (token) => {
+    void marked.walkTokens([first], (token) => {
       if (token.type !== 'html' || token.block || !('inLink' in token)) return;
-      const { raw, inLink, inRawBlock } = token;
+      const { raw, inLink, inRawBlock } = token as Tokens.Tag;
       observed.push({ raw: Array.from(raw, (unit) => unit.charCodeAt(0)), inLink, inRawBlock });
     });
     assert.deepStrictEqual(observed, tags, raw);
@@ -104,7 +104,7 @@ function check(example: Example, split: boolean) {
 const rows = vectors.trim().split('\n');
 let additional = 0;
 for (const row of rows) {
-  const example: Example = JSON.parse(row);
+  const example = JSON.parse(row) as Example;
   if (example.old) assert.ok(example.accept);
   else if (example.accept) additional++;
   check(example, false);
@@ -159,5 +159,5 @@ const closed = 'Text <a href="/x">x</a>';
   assert.equal(after.links.x?.title, 'title\n\nText <a>ok</a>\n\nNext end');
 }
 console.log(
-  `Lean / bundled JS / Marked agree on ${rows.length} anchor cases (${additional} new cuts). Including recovery, ${prefixes} prefixes of ${streams} streams checked.`,
+  `Lean / bundled JS / Marked agree on ${String(rows.length)} anchor cases (${String(additional)} new cuts). Including recovery, ${String(prefixes)} prefixes of ${String(streams)} streams checked.`,
 );

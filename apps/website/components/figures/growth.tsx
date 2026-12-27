@@ -19,8 +19,8 @@ export function Growth({ locale }: { locale: string }) {
         lines: libraries.map((library) => result(text, library).line),
       }))}
       note={pick(locale, {
-        en: `Time for one update of ${about.step} characters, from the text to the DOM. Style, layout and paint not included.`,
-        zh: `每次更新 ${about.step} 个字符，从拿到文字到写进 DOM 的时间，不含样式、布局和绘制。`,
+        en: `Time for one update of ${String(about.step)} characters, from the text to the DOM. Style, layout and paint not included.`,
+        zh: `每次更新 ${String(about.step)} 个字符，从拿到文字到写进 DOM 的时间，不含样式、布局和绘制。`,
       })}
     />
   );

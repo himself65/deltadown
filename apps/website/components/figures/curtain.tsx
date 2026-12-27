@@ -27,13 +27,13 @@ export function Curtain({
   const again = writes.reduce((sum, w) => sum + w.end, 0);
   const read = writes.reduce((sum, w) => sum + units(w), 0);
   const label = pick(locale, {
-    en: `${writes.length} writes. Starting over each time, Marked reads ${again.toLocaleString('en')} characters. With this library it is ${read.toLocaleString('en')}, new text included.`,
-    zh: `共 ${writes.length} 次写入。每次从头解析，Marked 一共要读 ${again.toLocaleString('en')} 个字符。用这个库，连新到的字一起是 ${read.toLocaleString('en')} 个。`,
+    en: `${String(writes.length)} writes. Starting over each time, Marked reads ${again.toLocaleString('en')} characters. With this library it is ${read.toLocaleString('en')}, new text included.`,
+    zh: `共 ${String(writes.length)} 次写入。每次从头解析，Marked 一共要读 ${again.toLocaleString('en')} 个字符。用这个库，连新到的字一起是 ${read.toLocaleString('en')} 个。`,
   });
   return (
     <Probe text={text} writes={writes} again={again} read={read} locale={locale} className={className} slot={children}>
       <svg
-        viewBox={`0 0 ${writes.length} ${text.length}`}
+        viewBox={`0 0 ${String(writes.length)} ${String(text.length)}`}
         preserveAspectRatio="none"
         role="img"
         aria-label={label}

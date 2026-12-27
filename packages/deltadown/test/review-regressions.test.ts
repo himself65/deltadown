@@ -6,6 +6,7 @@ import { runInNewContext } from 'node:vm';
 import { createIncrementalLexer } from 'deltadown';
 import { Lexer, Marked, type MarkedExtension, marked } from 'marked';
 import { describe, test } from 'vitest';
+import { tokenAt } from './tokens.ts';
 
 function everyPrefix(chunks: string[]) {
   const stream = createIncrementalLexer();
@@ -32,7 +33,7 @@ function failOnce(run: () => unknown) {
   }
 }
 
-const sentence = (i: number) => `Item ${i} crosses the river just before dawn`;
+const sentence = (i: number) => `Item ${String(i)} crosses the river just before dawn`;
 const repeat = (n: number, line: (i: number) => string) =>
   Array.from({ length: n }, (_, i) => line(i));
 
@@ -51,7 +52,7 @@ describe('finding 1: a write that throws must not lose its chunk', () => {
     assert.deepStrictEqual(empty.write(''), marked.lexer(`abc${lost}`));
 
     const parser = new Marked(createIncrementalLexer().extension);
-    parser.parse('abc');
+    void parser.parse('abc');
     failOnce(() => parser.parse(`abc${lost}`));
     assert.equal(parser.parse(`abc${lost}`), marked.parse(`abc${lost}`));
   });
@@ -74,8 +75,11 @@ describe('finding 1: a write that throws must not lose its chunk', () => {
     let text = '';
     for (const chunk of ['abc', ` [x](${nested(Math.ceil(depth * 1.3))}`, ')', ' end']) {
       text += chunk;
-      const actual = parser.parse(text);
-      assert.ok(actual === stock.parse(text), `after "${chunk.slice(0, 9)}": ${actual}`);
+      const actual = parser.parse(text, { async: false });
+      assert.ok(
+        actual === stock.parse(text, { async: false }),
+        `after "${chunk.slice(0, 9)}": ${actual}`,
+      );
     }
   });
 
@@ -84,16 +88,14 @@ describe('finding 1: a write that throws must not lose its chunk', () => {
     const stream = createIncrementalLexer();
     failOnce(() => stream.write(header));
     const before = stream.write('');
-    const first = before[0];
-    assert.ok(first?.type === 'table');
+    const first = tokenAt(before, 0, 'table');
     const full = stream.stats.full;
     const after = stream.write('|foo|bar|\n');
     assert.deepStrictEqual(after, marked.lexer(`${header}|foo|bar|\n`));
     assert.deepStrictEqual(before, marked.lexer(header));
     assert.equal(stream.stats.full, full);
     assert.equal(stream.stats.tables, 1);
-    const next = after[0];
-    assert.ok(next?.type === 'table');
+    const next = tokenAt(after, 0, 'table');
     assert.equal(next.rows[0], first.rows[0]);
   });
 
@@ -116,7 +118,7 @@ describe('finding 1: a write that throws must not lose its chunk', () => {
 
 describe('finding 2: the latest result holds memory in proportion to the text', () => {
   setFlagsFromString('--expose-gc');
-  const gc: () => void = runInNewContext('gc');
+  const gc = runInNewContext('gc') as () => void;
   const held = (api: 'write' | 'parse', lines: string[]) => {
     const stream = createIncrementalLexer();
     const parser = new Marked(stream.extension);
@@ -142,10 +144,25 @@ describe('finding 2: the latest result holds memory in proportion to the text', 
     ['a list through write()', 'write', '', (i) => `- ${sentence(i)}\n`],
     ['a task list through write()', 'write', '', (i) => `- [ ] ${sentence(i)}\n`],
     ['a loose task list through write()', 'write', '', (i) => `- [ ] ${sentence(i)}\n\n`],
-    ['a run of links through write()', 'write', '', (i) => `[${sentence(i)}](https://a.b/${i})\n`],
+    [
+      'a run of links through write()',
+      'write',
+      '',
+      (i) => `[${sentence(i)}](https://a.b/${String(i)})\n`,
+    ],
     ['text after an inline <', 'write', 'Use `Vec<T>`.\n\n', (i) => `${sentence(i)}, **ok**.\n\n`],
-    ['a table through parse()', 'parse', '|a|b|\n|-|-|\n', (i) => `|${sentence(i)}|${i}|\n`],
-    ['a code fence through parse()', 'parse', '```js\n', (i) => `call(${i}, "${sentence(i)}");\n`],
+    [
+      'a table through parse()',
+      'parse',
+      '|a|b|\n|-|-|\n',
+      (i) => `|${sentence(i)}|${String(i)}|\n`,
+    ],
+    [
+      'a code fence through parse()',
+      'parse',
+      '```js\n',
+      (i) => `call(${String(i)}, "${sentence(i)}");\n`,
+    ],
   ];
   for (const [name, api, head, line] of inputs) {
     test(name, { timeout: 30_000 }, () => {
@@ -189,35 +206,59 @@ describe('finding 3: one marker must not make every later write start over', () 
 
 describe('finding 4: guards that no other suite covers', () => {
   // src/inline.ts
-  test('open <code> state reaches the following text', () => everyPrefix(['a <code> ', 'b']));
-  test('markup inside a link label', () => everyPrefix(['a [<code>](b) ', 'c']));
-  test('a comment holding > and a backtick', () => everyPrefix(['a <!-- > ` --> *b* ', '`']));
-  test('emphasis inside an unfinished link target', () => everyPrefix(['a [b](**c** ', ')']));
-  test('a later domain absorbs apparent emphasis', () => everyPrefix(['._a_.', 'y@x.io']));
+  test('open <code> state reaches the following text', () => {
+    everyPrefix(['a <code> ', 'b']);
+  });
+  test('markup inside a link label', () => {
+    everyPrefix(['a [<code>](b) ', 'c']);
+  });
+  test('a comment holding > and a backtick', () => {
+    everyPrefix(['a <!-- > ` --> *b* ', '`']);
+  });
+  test('emphasis inside an unfinished link target', () => {
+    everyPrefix(['a [b](**c** ', ')']);
+  });
+  test('a later domain absorbs apparent emphasis', () => {
+    everyPrefix(['._a_.', 'y@x.io']);
+  });
   // src/list.ts
-  test('an open <a > in an earlier sibling', () => everyPrefix(['- <a >b\n- www.', 'c']));
-  test('a definition after a sibling changes a retained link', () =>
-    everyPrefix(['Intro\n\n- [id]\n- peer', '\n\n[id]: /new']));
-  test('an earlier gap promotes only direct text children', () =>
-    everyPrefix(['- first\n\n- **second**\n  - nested', ' with [more](/page)', '\n- third']));
-  test('a new blank changes earlier items as well', () =>
-    everyPrefix(['- first\n- **second**', '\n\n- third']));
+  test('an open <a > in an earlier sibling', () => {
+    everyPrefix(['- <a >b\n- www.', 'c']);
+  });
+  test('a definition after a sibling changes a retained link', () => {
+    everyPrefix(['Intro\n\n- [id]\n- peer', '\n\n[id]: /new']);
+  });
+  test('an earlier gap promotes only direct text children', () => {
+    everyPrefix(['- first\n\n- **second**\n  - nested', ' with [more](/page)', '\n- third']);
+  });
+  test('a new blank changes earlier items as well', () => {
+    everyPrefix(['- first\n- **second**', '\n\n- third']);
+  });
   // src/boundaries.ts
-  test('an earlier anchor is still open after a code span', () =>
-    everyPrefix(['See <a href="/">`</a>`\n\nwww.', 'example.org']));
-  test('a title crossing a blank line and a quote marker', () =>
-    everyPrefix(['[a]:> "\n\n>', '"']));
+  test('an earlier anchor is still open after a code span', () => {
+    everyPrefix(['See <a href="/">`</a>`\n\nwww.', 'example.org']);
+  });
+  test('a title crossing a blank line and a quote marker', () => {
+    everyPrefix(['[a]:> "\n\n>', '"']);
+  });
   // Keep these two in mind when fixing finding 3. A later quote or parenthesis can still turn
   // a finished code block into part of a definition.
-  test('a label that opens before a finished code block', () =>
-    everyPrefix(['[x\n\n```\na]: /u "t\n```\n\nb', '"']));
-  test('the same with an escaped bracket inside the code', () =>
-    everyPrefix(['[x\n\n```\n\\[a]: /u "t\n```\n\nb', '"']));
+  test('a label that opens before a finished code block', () => {
+    everyPrefix(['[x\n\n```\na]: /u "t\n```\n\nb', '"']);
+  });
+  test('the same with an escaped bracket inside the code', () => {
+    everyPrefix(['[x\n\n```\n\\[a]: /u "t\n```\n\nb', '"']);
+  });
   // src/render.ts
-  test('a table row that turns into a fence', () => everyPrefix(['a|b\n-|-\n1|2\n~~', '~']));
-  test('two code blocks do not share escaped text', () =>
-    everyPrefix(['```\na', '\n```\n\n```\n', 'b']));
-  test('a finished code block before an open one', () => everyPrefix(['```\na\n```\n\n```\nb']));
+  test('a table row that turns into a fence', () => {
+    everyPrefix(['a|b\n-|-\n1|2\n~~', '~']);
+  });
+  test('two code blocks do not share escaped text', () => {
+    everyPrefix(['```\na', '\n```\n\n```\n', 'b']);
+  });
+  test('a finished code block before an open one', () => {
+    everyPrefix(['```\na\n```\n\n```\nb']);
+  });
 
   // src/hook.ts
   const settings: Record<string, MarkedExtension> = {

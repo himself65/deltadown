@@ -21,13 +21,14 @@ function everyPrefix(chunks: string[]) {
 
 // Every two-way split and every single character, so no marker can hide inside one write.
 function everySplit(text: string) {
-  everyPrefix([...text]);
+  everyPrefix(Array.from(text));
   for (let i = 1; i < text.length; i++) everyPrefix([text.slice(0, i), text.slice(i)]);
 }
 
 const chunksOf = (text: string) => text.match(/[\s\S]{1,24}/g) ?? [];
 const words = ['river', 'stone', 'quiet', 'lamp', 'garden', 'copper', 'winter', 'signal'];
-const phrase = (i: number) => `${words[i % 8]} ${words[(i * 3 + 1) % 8]} ${words[(i * 5 + 2) % 8]}`;
+const phrase = (i: number) =>
+  `${String(words[i % 8])} ${String(words[(i * 3 + 1) % 8])} ${String(words[(i * 5 + 2) % 8])}`;
 const repeat = (n: number, block: (i: number) => string) =>
   Array.from({ length: n }, (_, i) => block(i)).join('');
 const prose = repeat(40, (i) => `The ${phrase(i)} stayed near the ${phrase(i + 3)}.\n\n`);
@@ -46,7 +47,7 @@ describe('finished blocks are not lexed again', () => {
     ['a link followed by a colon', `- Updated [[\`a1b2c3\`](https://a.b/c)]:\n  - d\n\n${prose}`],
     [
       'a dated heading after a list',
-      repeat(30, (i) => `3.${i}.0 2026-01-02\n===\n- ${phrase(i)}\n- b\n\n`),
+      repeat(30, (i) => `3.${String(i)}.0 2026-01-02\n===\n- ${phrase(i)}\n- b\n\n`),
     ],
     [
       'a bold line after a list',
@@ -198,7 +199,7 @@ describe('completed definitions keep their source and first binding', () => {
     const stream = createIncrementalLexer();
     let source = '';
     for (let i = 0; i < 48; i++) {
-      const line = `[key ${i}]: /page/${i} "Chapter ${i}"\n`;
+      const line = `[key ${String(i)}]: /page/${String(i)} "Chapter ${String(i)}"\n`;
       source += line;
       const before = stream.stats.lexUnits;
       const previous = stream.end();

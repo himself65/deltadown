@@ -92,6 +92,7 @@ export function createMarkdownExtension(options: MarkdownOptions): MarkedExtensi
     hooks: {
       provideLexer(block) {
         if (block) return (source) => createIncrementalLexer(options).write(source);
+        // eslint-disable-next-line @typescript-eslint/unbound-method -- A static method that does not use `this`.
         return inline?.call(this, false) ?? Lexer.lexInline;
       },
     },
@@ -251,7 +252,7 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
   // A definition can end in this chunk only if a label could start at the last bracket before it.
   function defines(chunk: string): boolean {
     if (firstBracket === Infinity) return false;
-    const split = bracket && chunk[0] === ':';
+    const split = bracket && chunk.startsWith(':');
     if (!split && !chunk.includes(']:')) return false;
     const text = tail + chunk;
     const start = normalizedLength - text.length;
@@ -293,7 +294,7 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
     // Match Marked's normalization before using offsets. Keep the raw
     // source separately for update() and document-wide recovery.
     source += chunk;
-    if (previousCR && chunk[0] === '\n') chunk = chunk.slice(1);
+    if (previousCR && chunk.startsWith('\n')) chunk = chunk.slice(1);
     previousCR = chunk.endsWith('\r');
     if (!chunk) return snapshot;
     if (chunk.includes('\r')) chunk = chunk.replace(/\r\n?/g, '\n');

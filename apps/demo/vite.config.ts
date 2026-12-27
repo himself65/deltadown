@@ -22,7 +22,7 @@ export default defineConfig({
         ]) {
           this.emitFile({
             type: 'asset',
-            fileName: `licenses/${name.split('/').at(-1)}.txt`,
+            fileName: `licenses/${String(name.split('/').at(-1))}.txt`,
             source: readFileSync(
               new URL(`../../node_modules/${name}/LICENSE`, import.meta.url),
               'utf8',
