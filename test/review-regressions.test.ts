@@ -199,7 +199,7 @@ describe('finding 4: guards that no other suite covers', () => {
   test('a definition after a sibling changes a retained link', () =>
     everyPrefix(['Intro\n\n- [id]\n- peer', '\n\n[id]: /new']));
   test('an earlier gap promotes only direct text children', () =>
-    everyPrefix(['- first\n\n- **second**\n  - nested', ' with [more](/page)']));
+    everyPrefix(['- first\n\n- **second**\n  - nested', ' with [more](/page)', '\n- third']));
   test('a new blank changes earlier items as well', () =>
     everyPrefix(['- first\n- **second**', '\n\n- third']));
   // src/boundaries.ts

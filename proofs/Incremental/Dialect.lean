@@ -1,18 +1,19 @@
 import Std
 
 /-!
-# Withdrawing an inline cut under CJK emphasis
+# Choosing an inline cut under CJK emphasis
 
 The current block, including any list marker and trailing spaces, survives
 separately from the provisional inline cursor. The caller has normalized
 line endings and established the block boundary and cursor kind. Under
-CJK emphasis an underscore may open beside punctuation and a variation
-selector may make the tokenizer look behind the retained cut.
+CJK emphasis an underscore in settled prose may still open beside
+punctuation, and the tokenizer looks behind a variation selector.
 
-The block branch passes the whole current block to ordinary processing.
-That processing may still use its own list, block or inline shortcuts.
-The model covers selection and input preservation. Marked grammar, cursor
-classification and correctness of unguarded continuations remain external.
+A cursor with either hazard is never created. The block branch then passes
+the whole current block to ordinary processing. Any other cursor survives,
+whatever later writes add to its pending text. Completed tags settle as
+atoms, so their contents are not prose here. Marked grammar, cursor
+classification and correctness of the continuations remain external.
 -/
 namespace Incremental.Dialect
 
@@ -33,11 +34,24 @@ structure Cursor where
 
 def Cursor.tail (s : Cursor) := s.prior ++ s.pending
 
-def hazard (u : UInt16) : Bool :=
-  u == 95 || (0xfe00 ≤ u && u ≤ 0xfe0f)
+def Cursor.append (s : Cursor) (chunk : Text) : Cursor :=
+  { s with pending := s.pending ++ chunk }
 
-def withdraw (enabled : Bool) (s : Cursor) (chunk : Text) : Bool :=
-  enabled && sensitive s.kind && (s.tail.any hazard || chunk.any hazard)
+/-- The full-width marks after which a word can start without a space. -/
+def wide (u : UInt16) : Bool :=
+  [0x3001, 0x3002, 0x300a, 0x300b, 0xff01, 0xff08, 0xff09, 0xff0c, 0xff1a,
+    0xff1b, 0xff1f, 0x201c, 0x201d].contains u
+
+def selector (u : UInt16) : Bool := 0xfe00 ≤ u && u ≤ 0xfe0f
+
+/-- The cut separates a selector from the mark that it modifies. -/
+def Cursor.splits (s : Cursor) : Bool :=
+  s.prior.getLast?.any wide && s.pending.head?.any selector
+
+/-- Only the CJK rules reopen an underscore. A cut before a selector is
+refused under either setting, which costs a stock stream nothing in practice. -/
+def reject (enabled : Bool) (s : Cursor) : Bool :=
+  sensitive s.kind && (s.splits || enabled && s.prior.any (· == 95))
 
 inductive Plan where
   | block (input : Text)
@@ -45,45 +59,47 @@ inductive Plan where
   deriving DecidableEq
 
 def plan (enabled : Bool) (s : Cursor) (chunk : Text) : Plan :=
-  if withdraw enabled s chunk then .block (s.tail ++ chunk)
+  if reject enabled s then .block (s.tail ++ chunk)
   else .resume (s.pending ++ chunk)
 
 variable {enabled : Bool} {s : Cursor} {chunk : Text}
 
-/-- Scanning tail and delta separately also catches hazards before the
-old cut. An occurrence at either edge of the write is sufficient. -/
-theorem withdraw_iff :
-    withdraw enabled s chunk ↔ enabled ∧ (s.kind = .inline ∨ s.kind = .list) ∧
-      ∃ u ∈ s.tail ++ chunk, u = 95 ∨ 0xfe00 ≤ u ∧ u ≤ 0xfe0f := by
-  rw [withdraw, ← List.any_append]
-  cases eq : s.kind <;> simp [-List.any_append, sensitive, List.any_eq_true, hazard]
+theorem reject_iff :
+    reject enabled s ↔ (s.kind = .inline ∨ s.kind = .list) ∧
+      (s.splits ∨ enabled ∧ 95 ∈ s.prior) := by
+  cases eq : s.kind <;> simp [reject, sensitive, eq]
 
-/-- A visible hazard discards the entire inline cursor, including any
-chosen split inside a text token. The pending input alone is insufficient. -/
+/-- An underscore in settled prose discards the entire inline cursor.
+The pending input alone is insufficient. -/
 theorem discard_cut (active : enabled) (kind : s.kind = .inline ∨ s.kind = .list)
-    {u : UInt16} (atRisk : u ∈ s.tail ++ chunk)
-    (hit : u = 95 ∨ 0xfe00 ≤ u ∧ u ≤ 0xfe0f) :
-    plan enabled s chunk = .block (s.tail ++ chunk) := by
-  have drop := withdraw_iff.mpr ⟨active, kind, u, atRisk, hit⟩
+    (hit : 95 ∈ s.prior) : plan enabled s chunk = .block (s.tail ++ chunk) := by
+  have drop := reject_iff.mpr ⟨kind, .inr ⟨active, hit⟩⟩
   simp [plan, drop]
 
-/-- A different previous split cannot alter replay of the same block. -/
-theorem replay_independent {other : Cursor} (drop : withdraw enabled s chunk)
-    (kind : other.kind = s.kind) (same : other.tail = s.tail) :
-    plan enabled other chunk = .block (s.tail ++ chunk) := by
-  have also : withdraw enabled other chunk := by
-    simpa [withdraw, same, kind] using drop
-  simp [plan, also, same]
+/-- Later text never revisits the decision, not even an underscore or a
+selector in it. A cut at a mark always has a first pending unit. -/
+theorem append_keeps (some : s.pending ≠ []) :
+    reject enabled (s.append chunk) = reject enabled s := by
+  cases eq : s.pending with
+  | nil => exact absurd eq some
+  | cons u rest => simp [reject, Cursor.splits, Cursor.append, eq]
+
+/-- Any sequence of later writes resumes from the same cut. -/
+theorem resume_all (keep : reject enabled s = false) (some : s.pending ≠ [])
+    (next : Text) : plan enabled (s.append chunk) next =
+      .resume (s.pending ++ chunk ++ next) := by
+  rw [plan, append_keeps some, keep]
+  rfl
 
 /-- The continuation may rebuild text tokens or decline its own fast path.
-Only cases in which this guard survives need its ordinary correctness law. -/
+Only cursors that this guard admits need its ordinary correctness law. -/
 theorem resolve_correct {α : Type} (block resume : Text → α)
-    (valid : withdraw enabled s chunk = false →
+    (valid : reject enabled s = false →
       resume (s.pending ++ chunk) = block (s.tail ++ chunk)) :
     (match plan enabled s chunk with
       | .block src => block src
       | .resume src => resume src) = block (s.tail ++ chunk) := by
-  cases eq : withdraw enabled s chunk with
+  cases eq : reject enabled s with
   | true => simp [plan, eq]
   | false => simpa [plan, eq] using valid eq
 

@@ -63,7 +63,7 @@ function appendToList(list: Tokens.List, chunk: string, inline?: OpenInline): To
 
 // A non-task item with one unchanged physical line has the same
 // inline job in tight and loose lists. Its outer block type differs.
-function richTail(list: Tokens.List): OpenInline | undefined {
+function richTail(list: Tokens.List, cjk?: boolean): OpenInline | undefined {
   const item = list.items.at(-1);
   if (!item || item.task || item.tokens.length !== 1 || !item.raw.endsWith(item.text)) return;
   const block = item.tokens[0];
@@ -75,14 +75,18 @@ function richTail(list: Tokens.List): OpenInline | undefined {
   )
     return;
   if (!/^ {0,3}(?:[-*+]|\d{1,9}[.)]) +$/.test(item.raw.slice(0, -item.text.length))) return;
-  return classifyItemInline(item.text, block.tokens);
+  return classifyItemInline(item.text, block.tokens, cjk);
 }
 
-export function classifyList(token: Tokens.List, inherited: boolean): OpenList | undefined {
+export function classifyList(
+  token: Tokens.List,
+  inherited: boolean,
+  cjk?: boolean,
+): OpenList | undefined {
   if (token.raw.endsWith('\n') || token.raw.includes('<')) return;
   if (endsInProse(token)) return { kind: 'list', token, last: token.raw.slice(-3), spaces: '' };
   if (inherited || /\[[xX ]\] +\S/.test(token.raw)) return;
-  const inline = richTail(token);
+  const inline = richTail(token, cjk);
   if (inline) return { kind: 'list', token, last: '', spaces: '', inline };
   return;
 }

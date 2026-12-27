@@ -36,6 +36,11 @@ export function isPendingTag(token: Token): token is PendingTag {
   return token.type === 'text' && 'pending' in token && token.pending === true;
 }
 
+/** A tag at the very end of the input that a later write can complete. */
+export function isOpenTag(token: Token | undefined): boolean {
+  return !!token && (isPendingTag(token) || (isTag(token) && !token.done));
+}
+
 interface Definition {
   name: string;
   fields: Set<string>;
@@ -88,8 +93,22 @@ function protectedWidth(raw: string, table: boolean) {
 
 export class TagGrammar {
   readonly names: Map<string, Definition>;
+  private readonly inert: RegExp;
   constructor(rules: TagRules) {
     this.names = declarations(rules);
+    // Declared names never open an HTML block inside a paragraph, and
+    // neither does a comparison. The start of a name at the very end is
+    // still text, except for the four names that interrupt even there.
+    const names = Array.from(this.names.keys()).join('|');
+    this.inert = new RegExp(
+      `<(?:(?=[\\s\\d])|/?(?:${names})(?=[\\s/>])|(?!(?:script|pre|style|textarea)$)/?[a-z0-9_-]*$)`,
+      'gi',
+    );
+  }
+
+  /** Hide every '<' that is no HTML yet. Check a name at the very end again with the next write. */
+  maskNames(text: string): string {
+    return text.includes('<') ? text.replace(this.inert, 'x') : text;
   }
 
   readonly active = new WeakSet<TokensList>();

@@ -93,7 +93,8 @@ function replay({ steps, loose, fixed, short }: Example, newline: string) {
       fences++;
     } else {
       const tail = tokenAt(old.tokens, -1, 'paragraph');
-      assert.equal(units, tail.raw.length + delta.length, source);
+      // Plain text extends the last paragraph without the lexer.
+      assert.ok(units <= tail.raw.length + delta.length, source);
       paragraphs++;
     }
   }
@@ -141,9 +142,10 @@ const invalidations: [string, string, string][] = [
 for (const [initial, delta, more] of invalidations) {
   const stream = createIncrementalLexer();
   const old = stream.write(initial);
-  const calls = stream.stats.lexCalls;
+  const before = stream.stats;
   const next = stream.write(delta);
-  assert.ok(stream.stats.lexCalls > calls, initial + delta);
+  const { lexCalls, inlineCalls } = stream.stats;
+  assert.ok(lexCalls + inlineCalls > before.lexCalls + before.inlineCalls, initial + delta);
   assert.deepStrictEqual(stream.write(more), marked.lexer(initial + delta + more));
   assert.deepStrictEqual(next, marked.lexer(initial + delta));
   assert.deepStrictEqual(old, marked.lexer(initial));

@@ -82,11 +82,11 @@ console.log(
 
 // The proof assumes neutral context and a single ordinary line. Check
 // that changing those conditions still gives Marked the full block.
+// A nested list is not among them: the body of the outer item reads it.
 const rejected: [string, string][] = [
   ['- **Bold** text', '\n  - nested'],
   ['- [ ] **Bold** text', ' words'],
   ['- See <a href="/x">\n- **Bold** text', ' www.example.org'],
-  ['- outer\n  - **Bold** text', ' more'],
   ['[id]: /early\n\n- **Bold** text', ' [id]'],
   ['- **Bold** text', '\t'],
   ['- **Bold** text', '\u00a0'],

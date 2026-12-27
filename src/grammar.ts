@@ -35,12 +35,13 @@ export function createMarkdownExtension(options: MarkdownOptions): MarkedExtensi
 export interface Grammar {
   extension: MarkedExtension;
   tags?: TagGrammar;
+  cjk?: boolean;
 }
 
 export function compileGrammar(options: MarkdownOptions): Grammar {
   const extension: MarkedExtension = {};
-  const grammar: Grammar = { extension };
   const { cjkEmphasis, singleTilde, cjkUrlBoundary } = options;
+  const grammar: Grammar = { extension, cjk: !!cjkEmphasis };
   const tokenizer: TokenizerObject = cjkEmphasis ? { ...markedCjkFriendly().tokenizer } : {};
   if (singleTilde === false) {
     const underlying = tokenizer.del;

@@ -33,9 +33,11 @@ def main : IO Unit := do
         ("x_：", "a", "_"), ("x_： ", "a", "_"), ("x__：", "a", "__"),
         ("x_：", "a", "@x.io"),
         ("，", "\uFE0E*:", "*"), ("x。", "\uFE00**:", "**"),
-        ("x。", "\uFE0E~~:", "~~"), ("x。", "\uFE0F*:", "*")] do
+        ("x。", "\uFE0E~~:", "~~"), ("x。", "\uFE0F*:", "*"),
+        -- Each immediate neighbour of the selectors leaves the cut alone.
+        ("x。", "\uFDFF*:", "*"), ("x。", "\uFE10*:", "*")] do
       emit kind (marker ++ prior) pending chunk
-    -- Exercise a newly arriving trigger and each immediate range neighbour.
+    -- An underscore or a selector in a later write leaves the cut alone.
     for chunk in ["_id", "\uFE00@x.io", "\uFE0F@x.io", "\uFDFF@x.io",
         "\uFE10@x.io", "@x.io"] do
       emit kind (marker ++ "x/：") "a" chunk

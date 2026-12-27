@@ -4,9 +4,10 @@ import Std
 # Explicit blockquote lines
 
 The caller has isolated one quote and normalized line endings. Each physical
-line starts with '>' in column zero. We exclude tabs, additional '>', HTML,
-bracket openers and Unicode line separators. An unmarked continuation or a
-blank outside the quote must be reconsidered by the outer block lexer.
+line starts with '>' in column zero. We exclude tabs and Unicode line
+separators. A further '>' belongs to the child, which reads a nested quote
+the same way. An unmarked continuation or a blank outside the quote must be
+reconsidered by the outer block lexer, and so must a link definition.
 
 The quote owns a single terminal LF in raw. Only the next marker makes
 that LF visible to the child. An empty quoted line still counts as a line.
@@ -23,7 +24,7 @@ inductive Mode where
   deriving DecidableEq, Repr
 
 def allowed (u : UInt16) : Bool :=
-  u != 10 && ![9, 13, 60, 62, 91, 0x2028, 0x2029].contains u
+  u != 10 && ![9, 13, 0x2028, 0x2029].contains u
 
 def step (m : Mode) (u : UInt16) : Option (Mode × Text) :=
   match m with

@@ -3,7 +3,8 @@ import { localMarkers } from './boundaries.js';
 import { literalLine } from './literals.js';
 import { detach, isToken } from './snapshot.js';
 
-const sibling = /^ {0,3}(?:[-*+]|\d{1,9}[.)]) +(?:\p{L}|\[|\x60|\*\*[\p{L}\x60])/u;
+// The first line has a character that no thematic break has.
+const sibling = /^ {0,3}(?:[-*+]|\d{1,9}[.)]) +[*_ -]*[^\s*_-]/;
 
 // A confirmed sibling with a non-rule body cannot turn into a
 // thematic break or be absorbed into the preceding item. Start Marked

@@ -1,10 +1,10 @@
 import { Lexer, type Token, type Tokens, type TokensList } from 'marked';
-import { isToken, withLinks } from './snapshot.js';
+import { isProse, isToken, type Prose, withLinks } from './snapshot.js';
 
 export type OpenLiteral =
   | { kind: 'heading'; token: Tokens.Heading; last: string; spaces: string }
-  | { kind: 'ascii'; token: Tokens.Paragraph; last: string }
-  | { kind: 'plain'; token: Tokens.Paragraph; last: string }
+  | { kind: 'ascii'; token: Prose; last: string }
+  | { kind: 'plain'; token: Prose; last: string }
   | { kind: 'html-gap'; token: Tokens.HTML; blank: boolean }
   | {
       kind: 'html';
@@ -123,7 +123,7 @@ function asciiTail(last: string, chunk: string): string | undefined {
 }
 
 export function classifyLiteral(token: Token): OpenLiteral | undefined {
-  if (isToken(token, 'paragraph') && token.tokens.length === 1) {
+  if (isProse(token) && token.tokens.length === 1) {
     const first = token.tokens[0];
     if (
       isToken(first, 'text') &&

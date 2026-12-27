@@ -90,9 +90,9 @@ for (const row of rows) {
   check(example, '\r\n');
 }
 const modeled = prefixes - rejected;
-assert.equal(rows.length, 44);
-assert.equal(modeled, 454);
-assert.equal(rejected, 44);
+assert.equal(rows.length, 38);
+assert.equal(modeled, 444);
+assert.equal(rejected, 28);
 assert.equal(retained, 16);
 
 // Raw split CRLF and surrogates, plus further writes after the guard

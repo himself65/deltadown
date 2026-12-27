@@ -43,7 +43,9 @@ def main : IO Unit := do
   emit ["> # Title", "\n>", "\n>     code", "\n>     ", "more", "\n>"]
   emit ["> ```js", "\n> const n = 1", "\n>", " ``", "`", "\n>\n> next"]
   emit ["> |a|b|", "\n> |-", "|-:|", "\n> |1|2|", "\n> |3", "|4|", "\n"]
-  for next in ["lazy", " ---", "\nOutside", " > indent", ">> nested", "> > more",
-      ">\tTabbed", "> [id]", "> <a>", "> X\u2028Y", "> X\u2029Y"] do
+  emit ["> Alpha", "\n>\n> See [id]", " or <b>", "x</b> <a hr", "ef=\"u\">", "\n> www.a.io"]
+  emit ["> Alpha", "\n>> nested", " text", "\n>", " > more", "\n> lazy", "\n>\n>", ">", " > deep"]
+  for next in ["lazy", " ---", "\nOutside", " > indent", ">\tTabbed", "> X\u2028Y",
+      "> X\u2029Y"] do
     emit ["> Start", " text", "\n"] (some next)
     emit ["> Start", "\n> More"] (some ("\n" ++ next))

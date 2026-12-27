@@ -114,12 +114,12 @@ console.log(
   `Nested emphasis over 16-unit chunks consumed ${read} prototype units for ${nested.length} raw units.`,
 );
 
-// One child attempt already spent the speculative pass. If the final
-// parent pass throws, retry the original source including the failed CR.
+// The child already spent the speculative pass, then the gap makes the whole
+// list loose. If the final parent pass throws, retry the original source including the failed CR.
 {
   const stream = createIncrementalLexer();
-  const before = '- Intro\n\n  A';
-  const delta = '\n  ---\r';
+  const before = '- # Intro\n  A';
+  const delta = '\n\n  B\r';
   const saved = stream.write(before);
   const { lex } = Lexer.prototype;
   const calls: boolean[] = [];
