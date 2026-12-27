@@ -1,50 +1,50 @@
-# P4 compared with P3 and VectoJS
+# P5 compared with P4 and VectoJS
 
-Each fresh child measures a single implementation. All six orders run, each with 16 warmups and 24 measured streams per document. For each group, divide the control median by the current median. The reported speedup is the median of these six ratios. Above 1× favors P4. A dash excludes a control with any token or link mismatch.
+Each fresh child process measures one implementation. Each of the six execution orders includes 16 warmups and 24 measured streams per input and implementation. For each order, divide the control median by the P5 median. The reported speedup is the median of these six ratios. Values above 1× favor P5. A dash excludes the control for that input if any token or link differs from stock Marked.
 
-v26.15.1 · Apple M5 Max · Marked 18.1.2 · 2101 synthetic prefixes. The controls are [P3](https://github.com/himself65/marked-incremental/tree/722d2873200977c380f9601277b58724ae8341fa) and [VectoJS main](../bench/baselines/vecto-hawk.md). The 15 suite inputs keep their original chunks. The additional cases target 48 UTF-16 units with seed 1978823. The two alternate splits repeat the same source with seed 1978824.
+v26.15.1 · Apple M5 Max · Marked 18.1.2 · 2101 synthetic prefixes. The controls are [P4](https://github.com/himself65/marked-incremental/tree/e79c5aef8f17817ed46330ab0682bb7a0cafa434) and [VectoJS main](../bench/baselines/vecto-hawk.md). The 15 suite inputs keep their original chunks. The additional cases target 48 UTF-16 units with seed 1978823. The two alternate splits repeat the same source with seed 1978824.
 
 [Driver](../bench/isolated.mjs) · [Samples](isolated-phase.json) · [Method and limits](../BENCHMARK.md#isolated-processes)
 
-| Input | Writes | Block calls P3 → P4 | vs P3 | Groups won | vs VectoJS | Groups won |
+| Input | Writes | Block calls P4 → P5 | vs P4 | Groups won | vs VectoJS | Groups won |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| mixed-gfm | 61 | 21 → 8 | 1.428× | 5/6 | 3.146× | 6/6 |
-| table-500 | 72 | 1 → 1 | 1.005× | 3/6 | 122.684× | 6/6 |
-| table-random-200 | 83 | 3 → 3 | 1.063× | 3/6 | 100.775× | 6/6 |
-| plain-long | 64 | 0 → 0 | 1.048× | 5/6 | 159.273× | 6/6 |
-| rich-long | 64 | 0 → 0 | 1.129× | 5/6 | 113.745× | 6/6 |
-| fence-long | 64 | 2 → 0 | 2.564× | 6/6 | 45.783× | 6/6 |
-| late-defs | 73 | 69 → 69 | 0.997× | 3/6 | 1.453× | 6/6 |
-| short-paragraphs | 52 | 0 → 0 | 1.044× | 4/6 | 4.156× | 6/6 |
-| cue-review | 79 | 0 → 0 | 1.046× | 3/6 | 26.410× | 6/6 |
-| last-bus | 107 | 31 → 31 | 0.909× | 2/6 | 2.157× | 6/6 |
-| transfer-guide | 94 | 94 → 94 | 1.118× | 4/6 | 6.099× | 6/6 |
-| departure-board | 103 | 2 → 2 | 0.972× | 3/6 | 76.392× | 6/6 |
-| dispatch-log | 63 | 0 → 0 | 0.980× | 3/6 | 4.435× | 6/6 |
-| display-preview | 71 | 3 → 2 | 1.311× | 5/6 | 4.938× | 6/6 |
-| inspections | 217 | 95 → 95 | 1.197× | 5/6 | 26.114× | 6/6 |
-| js | 135 | 2 → 0 | 1.683× | 6/6 | 23.458× | 6/6 |
-| docs | 114 | 2 → 0 | 1.342× | 6/6 | 19.660× | 6/6 |
-| types | 123 | 3 → 3 | 1.027× | 3/6 | 10.495× | 6/6 |
-| refs | 52 | 2 → 2 | 1.054× | 5/6 | — | — |
-| js-alt | 133 | 2 → 0 | 1.517× | 6/6 | 20.251× | 6/6 |
-| docs-alt | 111 | 2 → 0 | 1.409× | 6/6 | 16.940× | 6/6 |
-| checklist | 44 | 44 → 16 | 12.780× | 6/6 | 15.575× | 6/6 |
-| loose | 46 | 46 → 46 | 1.001× | 3/6 | 0.988× | 3/6 |
-| nested | 76 | 76 → 76 | 0.991× | 3/6 | 1.550× | 6/6 |
+| mixed-gfm | 61 | 8 → 8 | 1.060× | 5/6 | 4.040× | 6/6 |
+| table-500 | 72 | 1 → 1 | 0.926× | 2/6 | 142.978× | 6/6 |
+| table-random-200 | 83 | 3 → 3 | 0.971× | 3/6 | 82.242× | 6/6 |
+| plain-long | 64 | 0 → 0 | 1.048× | 3/6 | 167.425× | 6/6 |
+| rich-long | 64 | 0 → 0 | 1.001× | 3/6 | 128.095× | 6/6 |
+| fence-long | 64 | 0 → 0 | 1.015× | 3/6 | 46.243× | 6/6 |
+| late-defs | 73 | 69 → 69 | 1.116× | 5/6 | 1.564× | 5/6 |
+| short-paragraphs | 52 | 0 → 0 | 1.061× | 4/6 | 4.530× | 6/6 |
+| cue-review | 79 | 0 → 0 | 1.283× | 5/6 | 30.388× | 6/6 |
+| last-bus | 107 | 31 → 31 | 1.029× | 4/6 | 2.145× | 5/6 |
+| transfer-guide | 94 | 94 → 94 | 1.228× | 5/6 | 6.955× | 6/6 |
+| departure-board | 103 | 2 → 2 | 1.165× | 5/6 | 94.393× | 6/6 |
+| dispatch-log | 63 | 0 → 0 | 1.206× | 5/6 | 5.720× | 6/6 |
+| display-preview | 71 | 2 → 2 | 1.081× | 3/6 | 5.847× | 6/6 |
+| inspections | 217 | 95 → 95 | 1.275× | 6/6 | 24.063× | 6/6 |
+| js | 135 | 0 → 0 | 1.130× | 5/6 | 26.445× | 6/6 |
+| docs | 114 | 0 → 0 | 1.220× | 5/6 | 26.295× | 6/6 |
+| types | 123 | 3 → 3 | 1.275× | 6/6 | 12.821× | 6/6 |
+| refs | 52 | 2 → 2 | 1.267× | 6/6 | — | — |
+| js-alt | 133 | 0 → 0 | 1.147× | 4/6 | 31.643× | 6/6 |
+| docs-alt | 111 | 0 → 0 | 1.238× | 5/6 | 20.855× | 6/6 |
+| checklist | 44 | 16 → 16 | 1.335× | 5/6 | 18.205× | 6/6 |
+| loose | 46 | 46 → 16 | 21.778× | 6/6 | 18.186× | 6/6 |
+| nested | 76 | 76 → 81 | 6.907× | 6/6 | 7.793× | 6/6 |
 
 ## Task item reuse
 
 Each sample contains 80 tasks. The tight list uses single newlines, the loose list uses blank lines, and each nested item has a formatted child. Count equal items at the same index in consecutive Marked snapshots, then check whether the implementation reused that object. This counts opportunities across writes. Whole-source calls are a subset of block calls. A local scan or array copy still costs time.
 
-| Input | P4 full calls | Equal items | Reused by P4 | Reused by P3 | Reused by VectoJS |
+| Input | P5 full calls | Equal items | Reused by P5 | Reused by P4 | Reused by VectoJS |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| checklist | 1 | 1679 | 1663 | 0 | 0 |
-| loose | 46 | 1772 | 0 | 0 | 0 |
-| nested | 76 | 2913 | 0 | 0 | 0 |
+| checklist | 1 | 1679 | 1663 | 1663 | 0 |
+| loose | 1 | 1772 | 1756 | 0 | 0 |
+| nested | 9 | 2913 | 2662 | 0 | 0 |
 
-## Excluded updates
+## Mismatches that exclude an input
 
-- VectoJS on refs, writes 52
+- VectoJS on `refs` at write 52
 
 Rebuild with `npm run bench:isolated`. Recheck the saved samples and regenerate this report with `npm run bench:phase` after setting up the same controls.

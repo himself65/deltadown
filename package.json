@@ -88,6 +88,8 @@
     "bench:isolated": "npm run build:lib && node bench/baselines/fetch-vecto-hawk.mjs && node bench/baselines/previous.mjs && node bench/baselines/previous.mjs --p2 && node bench/baselines/previous.mjs --p4 && node bench/isolated.mjs && node bench/isolated.mjs --local && node bench/isolated.mjs --fences && node bench/isolated.mjs --phase && npm run bench:phase",
     "bench:readmes": "npm run build:lib && node bench/baselines/fetch-vecto-hawk.mjs && node bench/baselines/previous.mjs --p4 && node bench/readmes.mjs",
     "bench:phase": "node bench/isolated.mjs --phase --report",
+    "bench:webagent": "npm run build:lib && node bench/webagent.mjs",
+    "bench:verify": "node bench/recording.mjs && node bench/target.mjs && node bench/isolated.mjs --phase --report && node bench/readmes.mjs --report",
     "bench:target": "node bench/target.mjs",
     "bench:mixed": "node bench/mixed.mjs",
     "bench:html": "node bench/output.mjs",
