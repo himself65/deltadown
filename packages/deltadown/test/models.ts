@@ -27,6 +27,7 @@ import './tag-pipes-model.ts';
 import './dialect-model.ts';
 import './tag-model.ts';
 import './text-head-model.ts';
+import './inline-replay-model.ts';
 import './tilde-model.ts';
 import './interrupt-model.ts';
 import './shortcut-model.ts';

@@ -48,6 +48,7 @@ import Incremental.Shortcut
 import Incremental.Interrupt
 import Incremental.Tilde
 import Incremental.TextHead
+import Incremental.InlineReplay
 import Incremental.Tag
 import Incremental.Dialect
 import Incremental.TagPipes

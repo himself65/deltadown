@@ -26,6 +26,7 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 | [Interrupt.item_visible、table_lines、accept_iff、accept_append、resume_correct](Incremental/Interrupt.lean) | 确认中断前缀在追加后仍成立，复用原块并重读后缀。段落之后的标题要等整行结束，因为行分隔符会让它变回正文 | 原始顶层分界、表格和上下文由 Marked 识别，已完成的中断标记阻止前块继续增长 |
 | [Tilde.scan_append、marker_guard、step_exact、write_correct](Incremental/Tilde.lean) | 追加后重现完整扫描结果，保留可能闭合的原始文字 | 受限 ASCII 串在 Marked 中为单个文字段落，遇到可能闭合的波浪线、URL 或其它语法时回退 |
 | [TextHead.advance_source、advance_twice、pending_length、resume_text、replay_source、resume_correct](Incremental/TextHead.lean) | 切点推进不丢原文，合并相邻文字时保留第一个 token 的 escaped 字段 | 词首可以独立重读，前段不受迟到的实体、分隔符、链接或换行影响。具体准入规则在 TypeScript 中对照验证 |
+| [InlineReplay.window、last_correct、append_correct、replay_correct、coalesce_correct](Incremental/InlineReplay.lean) | 直接检查相邻两个 UTF-16 单元与先切片后检查得到相同的最后一个词首。复制一次稳定前缀后逐个追加，保证顺序、合并文字的 escaped 字段和实体冲突时的回退 | 规则只读两个单元，调用方每次设置正则位置，后缀是连续的 token 数组。未完成的标签视为独立节点，切点稳定性和行内解析由其他路径负责 |
 | [Tag.project_iff、partition、held_prefix、longest、push_exact、closed_stable、finish](Incremental/Tag.lean) | 属性投影与原文重组，暂存闭合符号的最长未完成后缀，仅重读该后缀和增量，完整闭合后首次匹配稳定 | 已知固定开标签、已解析属性和字面闭合符号。独立行、代码范围与跨块语法由调用方负责 |
 | [Dialect.reject_iff、discard_cut、append_keeps、resume_all、resolve_correct](Incremental/Dialect.lean) | 中日韩语法下，已确认的正文含下划线，或切点分开变体选择符与它前面的标点时，不建立行内切点，完整重读当前块。其余切点不受后续写入影响 | 假设分块与游标分类正确，接纳的续写符合当前语法。已完成的标签和链接视为整体，内部的下划线不计入正文。未对第三方插件或正则作完整证明 |
 | [TagPipes.source_exact、inside_pipe、outside_pipe、scan_mask、restore_exact、cells_correct](Incremental/TagPipes.lean) | 证明标签内的竖线保留，外部竖线保持 GFM 分列与转义行为，解码后还原单元格 | 已知标签区间、单字符占位及还原位置。JS 对标签范围的识别、表格成立条件与多字符占位由测试覆盖 |
@@ -161,6 +162,10 @@ The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.le
 [Tilde vectors](TildeVectors.lean) and the [consumer](../test/tilde-model.ts) check uncertain tildes, intraword underscores, split URL prefixes and rejection with the full raw source available.
 
 [TextHead vectors](TextHeadVectors.lean) and the [consumer](../test/text-head-model.ts) check partial text replay, merged adjacent text and the presence or absence of the escaped field.
+
+[Inline replay vectors](InlineReplayVectors.lean) and the [consumer](../test/inline-replay-model.ts) compare 4,088 cut positions across 383 inputs against the sliced JavaScript expression. They cover full-width punctuation, variation selectors, whitespace, markup, isolated surrogates and pairs. The bundled lexer runs 350 two-write streams with stock and configured grammars. The checks compare complete snapshots, prefix identity, inline job lengths when applicable, pending tags and two entity conflicts.
+
+The [proof](Incremental/InlineReplay.lean) assumes a rule inspecting exactly two UTF-16 units and no surrounding context. JavaScript must set the sticky expression’s `lastIndex` before each candidate. The array law assumes dense token arrays and treats a pending tag as an atom. It proves the value and order of the emitted tokens. Allocation, reference identity, regex state and execution time remain outside the model.
 
 [Tag vectors](TagVectors.lean) and the [consumer](../test/tag-model.ts) check literal bodies, attribute filtering, closing delimiters split at each position, false alarms restored to visible text and adjacent tags inside an inline job. Outside this model the consumer replays each vector inside inline HTML code as well. Markdown code spans and fenced examples retain their original syntax.
 

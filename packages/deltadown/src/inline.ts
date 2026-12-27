@@ -53,12 +53,16 @@ function firstOpener(raw: string, cjk?: boolean): number {
 // as the start of its input, but full-width punctuation is not. The CJK rules
 // look past a variation selector as well. After punctuation "www." is text, but
 // at the start of an input it is a URL.
-const word = /^(?:[ \n]\S|[，。、：；！？（）《》“”](?![\ufe00-\ufe0fwW])[^\s\\\x60[*_~<])/;
+// The sticky match reads exactly two UTF-16 units. Always set the
+// cursor here so consecutive streams cannot inherit a previous match.
+const word = /(?:[ \n]\S|[，。、：；！？（）《》“”](?![\ufe00-\ufe0fwW])[^\s\\\x60[*_~<])/y;
 
 /** Last word start in this text without a possible opener before it, or 0. */
 function lastWord(raw: string, limit: number): number {
-  for (let at = Math.min(limit, raw.length - 1); at > 0; at--)
-    if (word.test(raw.slice(at - 1, at + 1))) return at;
+  for (let at = Math.min(limit, raw.length - 1); at > 0; at--) {
+    word.lastIndex = at - 1;
+    if (word.test(raw)) return at;
+  }
   return 0;
 }
 
@@ -213,14 +217,22 @@ function advance(
 // Marked joins adjacent text, so a settled start and the text after it are one
 // token. A numeric reference also escapes every other '&' in its run of text.
 function resume(state: OpenInline, suffix: Token[]): Token[] | undefined {
-  const tokens = state.token.tokens.slice(0, state.index);
   const { head } = state;
-  if (!head) return tokens.concat(suffix);
   const first = suffix[0];
-  if (!isToken(first, 'text') || isPendingTag(first)) return tokens.concat(head, suffix);
-  if (first.text !== first.raw && head.raw.includes('&')) return;
-  tokens.push({ ...head, raw: head.raw + first.raw, text: head.text + first.text });
-  return tokens.concat(suffix.slice(1));
+  const merge = head && isToken(first, 'text') && !isPendingTag(first);
+  if (merge && first.text !== first.raw && head.raw.includes('&')) return;
+  // Only the prefix copy is new. Avoid copying it again for concat
+  // and keep the argument count bounded for large inline suffixes.
+  const tokens = state.token.tokens.slice(0, state.index);
+  if (head)
+    tokens.push(
+      merge ? { ...head, raw: head.raw + first.raw, text: head.text + first.text } : head,
+    );
+  for (let i = merge ? 1 : 0; i < suffix.length; i++) {
+    const token = suffix[i];
+    if (token) tokens.push(token);
+  }
+  return tokens;
 }
 
 // A line can also stop after its spaces or after an incomplete delimiter
