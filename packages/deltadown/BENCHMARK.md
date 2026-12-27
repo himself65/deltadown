@@ -2,9 +2,13 @@
 
 [Measured results and raw data](results/README.md) · [Original inputs](fixtures/cases.ts) · [Additional inputs](fixtures/holdout.ts) · [Drivers](bench/arms.mjs)
 
+## Streaming AI answers
+
+For two revisions using Marked 18.4.4, see the [five-runtime replay](results/streaming-engines.md) and [paired samples](results/streaming-engines.json). Use this report for the current streaming changes. The older comparisons below use their own pinned grammar and baseline.
+
 ## What is compared
 
-The last recorded run is [P7 at d854db2](https://github.com/himself65/deltadown/tree/d854db2ec79c30f193406b3b11f487429763cd85). Use that checkout for the saved-run verification below. Later parser changes are under review and have no new timed recording.
+The historical comparison below is [P7 at d854db2](https://github.com/himself65/deltadown/tree/d854db2ec79c30f193406b3b11f487429763cd85). Use that checkout for the saved-run verification below. Later parser changes are under review and have no new timed recording.
 
 [The P7 library revision](https://github.com/himself65/deltadown/tree/32f954a035b61190471e5424b77833f93375ab31) was frozen before the first run on [14 non-README documents](results/other-docs.md). On each prefix the contract is the complete stock Marked 18.1.2 token graph including links or, in the HTML track, the exact Marked string. Controls must match every prefix to qualify for a comparison. The separate [other outputs](results/grammars.md) diagnostics include Incremark with two engines, streaming-markdown events and MD4C compiled to Wasm. They have different grammars or return different information.
 
