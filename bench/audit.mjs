@@ -1,3 +1,4 @@
+import { fingerprint } from './fingerprint.mjs';
 import { isDeepStrictEqual as same } from 'node:util';
 import assert from 'node:assert/strict';
 import { marked, Lexer } from 'marked';
@@ -115,6 +116,7 @@ for (const { id, chunks } of cases()) {
       row.finalExact = same(final, refs.at(-1));
       if (name === 'incremental' || name === 'previous') {
         row.stats = stream.stats;
+        if (name === 'incremental') row.fingerprint = fingerprint;
         assert.equal(row.lexUnits, stream.stats.lexUnits);
         if (name === 'incremental') assert.equal(stream.stats.full, fullCalls, id);
         row.lexUnits += stream.stats.inlineUnits + (stream.stats.tableUnits ?? 0);

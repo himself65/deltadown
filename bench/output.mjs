@@ -1,3 +1,4 @@
+import { fingerprint } from './fingerprint.mjs';
 // Measure the optional Marked hook, where the input is a complete prefix
 // and the result is a full HTML string. No splitter adapters or DOM.
 import assert from 'node:assert/strict';
@@ -61,4 +62,4 @@ for (const { id, chunks } of cases()) {
   console.log(id, 'verified', inputs.length, 'HTML prefixes', expected, 'cumulative bytes');
 }
 mkdirSync('results', { recursive: true });
-writeFileSync('results/html.json', JSON.stringify({ rounds, output }) + '\n');
+writeFileSync('results/html.json', JSON.stringify({ rounds, output, fingerprint }) + '\n');

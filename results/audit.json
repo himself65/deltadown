@@ -65,6 +65,7 @@
         "lexCalls": 21,
         "lexUnits": 1442,
         "plainJobs": 49,
+        "spanJobs": 0,
         "inlineCalls": 0,
         "inlineUnits": 0,
         "paragraphs": 0,
@@ -74,6 +75,10 @@
         "tables": 2,
         "tableUnits": 0,
         "literals": 0
+      },
+      "fingerprint": {
+        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
     "vecto": {
@@ -237,7 +242,7 @@
       "equalRows": 17723,
       "sameRows": 17723,
       "fullInputs": 1,
-      "lexUnits": 31823,
+      "lexUnits": 31453,
       "finalPayload": true,
       "finalExact": true,
       "stats": {
@@ -245,8 +250,9 @@
         "lexCalls": 1,
         "lexUnits": 403,
         "plainJobs": 15,
-        "inlineCalls": 81,
-        "inlineUnits": 582,
+        "spanJobs": 12,
+        "inlineCalls": 35,
+        "inlineUnits": 212,
         "paragraphs": 0,
         "full": 1,
         "fallback": 0,
@@ -254,6 +260,10 @@
         "tables": 71,
         "tableUnits": 30838,
         "literals": 0
+      },
+      "fingerprint": {
+        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
     "vecto": {
@@ -417,7 +427,7 @@
       "equalRows": 8602,
       "sameRows": 8602,
       "fullInputs": 0,
-      "lexUnits": 15545,
+      "lexUnits": 15175,
       "finalPayload": true,
       "finalExact": true,
       "stats": {
@@ -425,8 +435,9 @@
         "lexCalls": 3,
         "lexUnits": 321,
         "plainJobs": 17,
-        "inlineCalls": 78,
-        "inlineUnits": 617,
+        "spanJobs": 4,
+        "inlineCalls": 32,
+        "inlineUnits": 247,
         "paragraphs": 0,
         "full": 0,
         "fallback": 0,
@@ -434,6 +445,10 @@
         "tables": 80,
         "tableUnits": 14607,
         "literals": 0
+      },
+      "fingerprint": {
+        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
     "vecto": {
@@ -605,6 +620,7 @@
         "lexCalls": 0,
         "lexUnits": 0,
         "plainJobs": 0,
+        "spanJobs": 0,
         "inlineCalls": 0,
         "inlineUnits": 0,
         "paragraphs": 0,
@@ -614,6 +630,10 @@
         "tables": 0,
         "tableUnits": 0,
         "literals": 63
+      },
+      "fingerprint": {
+        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
     "vecto": {
@@ -785,6 +805,7 @@
         "lexCalls": 0,
         "lexUnits": 0,
         "plainJobs": 0,
+        "spanJobs": 0,
         "inlineCalls": 0,
         "inlineUnits": 0,
         "paragraphs": 0,
@@ -794,6 +815,10 @@
         "tables": 0,
         "tableUnits": 0,
         "literals": 0
+      },
+      "fingerprint": {
+        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
     "vecto": {
@@ -965,6 +990,7 @@
         "lexCalls": 2,
         "lexUnits": 11349,
         "plainJobs": 1,
+        "spanJobs": 0,
         "inlineCalls": 0,
         "inlineUnits": 0,
         "paragraphs": 0,
@@ -974,6 +1000,10 @@
         "tables": 0,
         "tableUnits": 0,
         "literals": 62
+      },
+      "fingerprint": {
+        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
     "vecto": {
@@ -1145,6 +1175,7 @@
         "lexCalls": 69,
         "lexUnits": 9675,
         "plainJobs": 152,
+        "spanJobs": 24,
         "inlineCalls": 113,
         "inlineUnits": 4221,
         "paragraphs": 0,
@@ -1154,6 +1185,10 @@
         "tables": 0,
         "tableUnits": 0,
         "literals": 1
+      },
+      "fingerprint": {
+        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
     "vecto": {
@@ -1325,6 +1360,7 @@
         "lexCalls": 0,
         "lexUnits": 0,
         "plainJobs": 0,
+        "spanJobs": 0,
         "inlineCalls": 0,
         "inlineUnits": 0,
         "paragraphs": 52,
@@ -1334,6 +1370,10 @@
         "tables": 0,
         "tableUnits": 0,
         "literals": 0
+      },
+      "fingerprint": {
+        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
     "vecto": {
@@ -1505,6 +1545,7 @@
         "lexCalls": 0,
         "lexUnits": 0,
         "plainJobs": 0,
+        "spanJobs": 0,
         "inlineCalls": 52,
         "inlineUnits": 8004,
         "paragraphs": 0,
@@ -1514,6 +1555,10 @@
         "tables": 0,
         "tableUnits": 0,
         "literals": 0
+      },
+      "fingerprint": {
+        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
     "vecto": {
@@ -1685,6 +1730,7 @@
         "lexCalls": 31,
         "lexUnits": 1870,
         "plainJobs": 52,
+        "spanJobs": 16,
         "inlineCalls": 0,
         "inlineUnits": 0,
         "paragraphs": 0,
@@ -1694,6 +1740,10 @@
         "tables": 0,
         "tableUnits": 0,
         "literals": 40
+      },
+      "fingerprint": {
+        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
     "vecto": {
@@ -1865,6 +1915,7 @@
         "lexCalls": 94,
         "lexUnits": 6465,
         "plainJobs": 43,
+        "spanJobs": 0,
         "inlineCalls": 130,
         "inlineUnits": 10226,
         "paragraphs": 0,
@@ -1874,6 +1925,10 @@
         "tables": 0,
         "tableUnits": 0,
         "literals": 0
+      },
+      "fingerprint": {
+        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
     "vecto": {
@@ -2037,16 +2092,17 @@
       "equalRows": 13270,
       "sameRows": 13270,
       "fullInputs": 0,
-      "lexUnits": 23022,
+      "lexUnits": 17230,
       "finalPayload": true,
       "finalExact": true,
       "stats": {
         "writes": 103,
         "lexCalls": 2,
         "lexUnits": 425,
-        "plainJobs": 17,
-        "inlineCalls": 560,
-        "inlineUnits": 6071,
+        "plainJobs": 20,
+        "spanJobs": 2,
+        "inlineCalls": 32,
+        "inlineUnits": 279,
         "paragraphs": 0,
         "full": 0,
         "fallback": 0,
@@ -2054,6 +2110,10 @@
         "tables": 102,
         "tableUnits": 16526,
         "literals": 0
+      },
+      "fingerprint": {
+        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
     "vecto": {
@@ -2225,6 +2285,7 @@
         "lexCalls": 0,
         "lexUnits": 0,
         "plainJobs": 0,
+        "spanJobs": 0,
         "inlineCalls": 0,
         "inlineUnits": 0,
         "paragraphs": 44,
@@ -2234,6 +2295,10 @@
         "tables": 0,
         "tableUnits": 0,
         "literals": 17
+      },
+      "fingerprint": {
+        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
     "vecto": {
@@ -2405,6 +2470,7 @@
         "lexCalls": 3,
         "lexUnits": 9097,
         "plainJobs": 1,
+        "spanJobs": 1,
         "inlineCalls": 0,
         "inlineUnits": 0,
         "paragraphs": 0,
@@ -2414,6 +2480,10 @@
         "tables": 0,
         "tableUnits": 0,
         "literals": 68
+      },
+      "fingerprint": {
+        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
     "vecto": {
@@ -2585,6 +2655,7 @@
         "lexCalls": 95,
         "lexUnits": 11258,
         "plainJobs": 132,
+        "spanJobs": 85,
         "inlineCalls": 0,
         "inlineUnits": 0,
         "paragraphs": 0,
@@ -2594,6 +2665,10 @@
         "tables": 0,
         "tableUnits": 0,
         "literals": 122
+      },
+      "fingerprint": {
+        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
     "vecto": {

@@ -1,3 +1,4 @@
+import { fingerprint } from './fingerprint.mjs';
 import { performance } from 'node:perf_hooks';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
@@ -9,6 +10,7 @@ const mixedOnly = process.argv.includes('--mixed');
 const rounds = Number(process.env.ROUNDS ?? 20);
 if (!(Number.isInteger(rounds) && rounds > 0)) throw new Error('Bad round count');
 const info = {
+  fingerprint,
   version: process.version,
   cpu: cpus()[0].model,
   os: process.platform,

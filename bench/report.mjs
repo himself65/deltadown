@@ -1,3 +1,4 @@
+import { fingerprint } from './fingerprint.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { cases, originalCases } from '../fixtures/cases.ts';
@@ -5,6 +6,7 @@ import { cases, originalCases } from '../fixtures/cases.ts';
 const read = (name) => JSON.parse(readFileSync('results/' + name + '.json', 'utf8'));
 const { samples, info } = read('timing');
 const audit = read('audit');
+assert.deepEqual(info.fingerprint, fingerprint);
 const memory = read('memory');
 const names = Object.keys(Object.values(samples)[0].runs);
 const median = (a) => {
@@ -17,6 +19,7 @@ const summary = {};
 const ids = cases().map((x) => x.id);
 for (const id of ids) {
   summary[id] = {};
+  assert.deepEqual(audit[id].incremental.fingerprint, fingerprint);
   const { runs, updates } = samples[id];
   for (const arm of ['incremental', 'previous', 'full', 'vecto', 'vecto-main']) {
     assert.equal(audit[id][arm].exact, updates, arm + ' failed on ' + id);
@@ -56,7 +59,7 @@ lines.push(
     info.rounds +
     ' measured streams per case and implementation. All input is synthetic. See the [method and limits](../BENCHMARK.md) before comparing different output contracts.',
   '',
-  '[Mixed Markdown and chunk-size analysis](../BENCHMARK.md#mixed-markdown)',
+  '[Mixed Markdown and chunk-size analysis](../BENCHMARK.md#mixed-markdown) · [Full-source controls](cross-project.md)',
   '',
   '## Matched full-token comparisons',
   '',
@@ -105,7 +108,8 @@ for (const first of [true, false]) {
       }),
   );
 }
-const { rounds, output } = read('html');
+const { rounds, output, fingerprint: htmlFingerprint } = read('html');
+assert.deepEqual(htmlFingerprint, fingerprint);
 const htmlSummary = {};
 lines.push(
   '## Full HTML through parse()',
@@ -183,7 +187,7 @@ table(
   }),
 );
 lines.push(
-  'For incremental, the numerator is the number of identical object references on consecutive writes. The denominator counts deeply equal reference blocks or rows at the same position. Inline identity is measured within changing paragraphs at the same array position. Spaces are excluded. Full inputs count writes that sent the entire raw or newline-normalized prefix to Marked. Lexer units include direct inline suffixes and table-cell calls, table recognition probes and block inputs for this library. Recoveries revisit document-wide references. Rebindings preserve the stable block structure during a recovery. Plain jobs count literal single-line inputs completed locally while Marked drains its inline queue. The local scanner can revisit text even when Marked input is zero. Wall and CPU times include those scans.',
+  'For incremental, the numerator is the number of identical object references on consecutive writes. The denominator counts deeply equal reference blocks or rows at the same position. Inline identity is measured within changing paragraphs at the same array position. Spaces are excluded. Full inputs count writes that sent the entire raw or newline-normalized prefix to Marked. Lexer units include direct inline suffixes and table-cell calls, table recognition probes and block inputs for this library. Recoveries revisit document-wide references. Rebindings preserve the stable block structure during a recovery. Plain and formatted jobs count simple single-line inputs completed locally while Marked drains its inline queue. The local scanner can revisit text even when Marked input is zero. Wall and CPU times include those scans.',
   '',
 );
 table(
@@ -199,6 +203,7 @@ table(
     'Literal updates',
     'Plain groups',
     'Plain jobs',
+    'Formatted jobs',
     'Inline calls',
     'Inline units',
     'Table probe units',
@@ -219,6 +224,7 @@ table(
       a.stats.literals,
       a.stats.paragraphs,
       a.stats.plainJobs,
+      a.stats.spanJobs,
       a.stats.inlineCalls,
       a.stats.inlineUnits,
       a.stats.tableUnits,

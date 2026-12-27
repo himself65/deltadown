@@ -1,3 +1,4 @@
+import { fingerprint } from './fingerprint.mjs';
 // Separate from bench:all. Repeat the original ten-arm rotation in fresh
 // processes, then vary chunk boundaries in a warm, naturally collected run.
 import assert from 'node:assert/strict';
@@ -15,7 +16,7 @@ const rounds = 20;
 const processes = 6;
 const sizes = [8, 16, 32, 64, 80, 128, 256];
 const seed = 22547;
-const info = { node: process.version, cpu: cpus()[0].model, rounds, processes, sizes, seed };
+const info = { fingerprint, node: process.version, cpu: cpus()[0].model, rounds, processes, sizes, seed };
 let sink = 0;
 
 function median(values) {

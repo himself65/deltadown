@@ -4,7 +4,7 @@
 
 ## Run from a fresh checkout
 
-Use a full Git checkout so setup can read P1 at `bc84fdf` and the version before the queue optimization at `6bd196e`. Use Node 26.15.1 for the recorded environment. The adapters use Node's built-in TypeScript support. All lexers use the locked Marked 18.1.2 dependency. No registry installation of this prototype is necessary.
+Use a full Git checkout so setup can read P1 at `bc84fdf` and P2 at `7b89759`. Use Node 26.15.1 for the recorded environment. The adapters use Node's built-in TypeScript support. The reference and common-engine controls use the locked Marked 18.1.2 dependency. The separate Flowdown native HTML comparison runs its own engine. No registry installation of this prototype is necessary.
 
 ```sh
 npm ci --ignore-scripts
@@ -16,13 +16,13 @@ npm run bench:all
 npm run bench:mixed
 npm run bench:target
 npm run bench:independent
-npm run bench:field
+npm run bench:snapshots
 npm run bench:isolated
 ```
 
 The first three test runs are offline after installation. The extended run also covers table interruptions, escaped pipes and split Unicode across 10,094 targeted streams. Another 10,128 streams check lists against full token snapshots and HTML, including task markers, trailing spaces, changes in indentation and late definitions. The paragraph suite checks 40,566 prefixes of 10,042 streams, including blank-line transitions, earlier snapshot immutability and HTML. The span suite checks tokens, HTML and old snapshots at 31,543 prefixes of 10,024 streams. The definition suite adds 1,618 checks from 245 streams, including nested quotes, lists, incomplete titles and duplicate definitions. The stress run uses a second generator with 800,000 streams and 2.6 million prefix checks. It also checks that later writes left older snapshots intact. The spec test downloads two [pinned Marked inputs](https://github.com/markedjs/marked/tree/5beecae42b0beb07eaccc3a732560f56867a8301/test/specs/gfm) and checks their digests. For each example it compares every character prefix, with and without a preceding heading and with a trailing paragraph. It checks Marked token equivalence under GFM. The expected HTML in those fixtures is outside the test.
 
-The benchmark setup downloads fixed upstream snapshots and license files into ignored directories. Source digests are verified before the adapters run. The benchmark scripts do not ship in the library package. Recompute only the report with `npm run bench:report`. To try a shorter smoke run set `ROUNDS=1` before running `npm run bench:all`. The full benchmark replaces the local results for all cases. The separate `bench:mixed` command always runs at full length and writes both `results/mixed.json` and `results/tails.json`.
+The benchmark setup downloads fixed upstream snapshots and license files into ignored directories. Source digests are verified before the adapters run. The benchmark scripts do not ship in the library package. Recompute only the report with `npm run bench:report`. To try a shorter smoke run set `ROUNDS=1` before running `npm run bench:all`. The full benchmark replaces the local results for all cases. The token and HTML reporting scripts verify the library and fixture fingerprints. Rebuild the library after source edits. The separate `bench:mixed` command always runs at full length and writes both `results/mixed.json` and `results/tails.json`.
 
 ## Which comparisons are meaningful?
 
@@ -41,6 +41,12 @@ The benchmark setup downloads fixed upstream snapshots and license files into ig
 
 See [VectoJS and Hawk sources](bench/baselines/vecto-hawk.md) and [Streamdown and Qwen Code sources](bench/baselines/streamdown-qwen.md) for upstream revisions, licenses, declared dependency ranges and exact adapter adjustments. Hawk and Qwen normally target Marked 17. The common-engine experiment only describes these pinned configurations. The raw splitter does less work than a full inline lexer. The CLI and Hawk expose different metadata. Only the full-token arms that passed every prefix check support direct token-equivalence comparisons on this workload.
 
+### Full-source controls
+
+[Eligibility and results](results/cross-project.md) · [Duya and Keryx](bench/baselines/extra.md) · [Flowdown](bench/baselines/flowdown.md) · [Lovia, OpenTUI and Svelte](bench/baselines/field.md)
+
+`bench:snapshots` builds the library and runs the field, extra and Flowdown drivers in three separate processes. The [same timer](bench/snapshot.mjs) alternates pairs for 12 measured rounds after four warmups. Both implementations get the full source prefix, including for token updates. A document qualifies only if every result matches stock Marked. Duya retains its terminal sanitizer but omits its CJK plugin. Keryx receives the stock renderer. Flowdown's native parser and its block splitter with Marked are separate controls. See the linked method notes before comparing them.
+
 ## Procedure
 
 1. Generate eight synthetic field-note documents and seven rail scenarios. The first six rail scenarios use different seeds and content, including CRLF, multilingual text, nested markup and references. All were used during validation. The seventh, `inspections`, was added specifically to measure a long nested list after profiling the short reply. All implementations get exactly the same strings in the same order. Uniform and deterministic weighted chunks can cut through lines, cells and escapes. No boundary hints go to the lexer.
@@ -53,37 +59,32 @@ See [VectoJS and Hawk sources](bench/baselines/vecto-hawk.md) and [Streamdown an
 
 ## Mixed Markdown
 
-We pinned [P1 at bc84fdf](https://github.com/himself65/marked-incremental/tree/bc84fdff0a9c0bed57b880753447e4c622f13448) and [VectoJS main at 571430d](bench/baselines/vecto-hawk.md). The [prior run](https://github.com/himself65/marked-incremental/blob/bc84fdff0a9c0bed57b880753447e4c622f13448/BENCHMARK.md#mixed-markdown) measured 1.11× vs VectoJS main. Use the paired results within each run to compare implementations. The host was shared, and load changed during the measurement.
+[Earlier P2 report](https://github.com/himself65/marked-incremental/blob/7b89759a93111d5c22c916bbcf26a1d8435ccc26/BENCHMARK.md#mixed-markdown) · [All 15 documents](results/README.md) · [Full-source comparisons](results/cross-project.md)
 
-**Target.** On the original 61 updates, the median paired ratio of VectoJS main time to our time must exceed 1.20 in the full suite and separately in each of six fresh processes. Each process keeps the same two warmups, ten implementations, forced GC, per-write timers and 20 measured rounds. Run `npm run bench:target` against the two complete result files. This manual check uses unrounded numbers. A ratio of 1.20 means 16.7% less elapsed time.
+We pinned [P1 at bc84fdf](https://github.com/himself65/marked-incremental/tree/bc84fdff0a9c0bed57b880753447e4c622f13448), P2 at 7b89759 and [VectoJS main at 571430d](bench/baselines/vecto-hawk.md). P1 is the previous version in the ten-arm benchmark. The isolated process tests compare P2 directly with this build. This is a shared machine. Timings from separate runs have different load and warmup histories.
+
+**Target.** The median paired ratio of VectoJS main time to our time must exceed 1.20 on the original 61 updates in the full suite and separately in each of six fresh processes. Each process keeps the same two warmups, ten implementations, forced GC, per-write timers and 20 measured rounds. Run `npm run bench:target` on the recorded results after building. The check compares unrounded medians and verifies that the bundle and input fingerprints agree. A ratio of 1.20 means 16.7% less elapsed time.
 
 | Full tokens | Median ms per stream | CPU ms | Write p95 µs | Speedup | Wins |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Current | 0.507 | 1.431 | 25.46 | — | — |
-| P1 | 0.766 | 1.725 | 25.67 | 1.40× | 20/20 |
-| VectoJS main | 0.883 | 1.982 | 29.00 | 1.66× | 20/20 |
-| VectoJS PR 338 | 0.892 | 1.781 | 28.63 | 1.67× | 20/20 |
-| Stock Marked | 8.796 | 13.149 | 273.88 | 16.71× | 20/20 |
+| Current | 0.971 | 2.586 | 50.21 | — | — |
+| P1 | 1.654 | 3.590 | 66.62 | 1.74× | 19/20 |
+| VectoJS main | 1.759 | 4.065 | 74.42 | 1.80× | 20/20 |
+| VectoJS PR 338 | 1.670 | 3.612 | 77.17 | 1.60× | 18/20 |
+| Stock Marked | 17.489 | 22.234 | 661.50 | 17.17× | 20/20 |
 
-The separate ten-arm process medians were 1.747×, 1.864×, 1.785×, 1.792×, 1.768×, 1.817×. Of 120 paired rounds, 119 favored this library and 117 cleared 1.20×. The target describes these medians on one input. Individual writes, other documents and other machines can differ.
+The six process medians were 1.664×, 1.509×, 1.502×, 1.628×, 1.575×, 1.698×. Of 120 paired rounds, 117 favored this library and 109 cleared 1.20×. The target covers the medians on one input. It cannot guarantee individual writes or other machines.
 
-### Why the time changed
+### Work per stream
 
-- A single-line paragraph, simple ATX title or quoted paragraph can now use a small scanner. It accepts self-contained words in emphasis, strong, strikethrough, code and simple root-relative links. It retains an unfinished tail as text only where a subsequent write can revisit it. If the line is known to be a paragraph but its inline syntax is complex, Marked handles the inline text. After an exact, unambiguous gap it can also handle the rest of the blocks independently. HTML state and uncertain boundaries stay with Marked.
-- In this fixture the number of block calls went from 57 to 21. Direct inline calls went from 19 to 0. Input to Marked fell from 5,761 to 1,442 UTF-16 units. The previous and current implementations both reused 98 of 112 unchanged inline children. These counters omit work inside the local scanner. Unrecognized inline syntax and complex headings can still cause repeated scans.
-- [Lean proofs and executable examples](proofs/README.md) cover successful partitioning, stable concatenation, fallback and LF ownership. The grammar assumptions are explicit. All 1,267 prefixes in the original 15 cases matched stock Marked for complete tokens with links and for HTML.
-- In [the HTML run](results/README.md), mixed GFM measured 1.15× vs P1 (9/12 wins). The HTML comparison includes tokenization and serialization. It excludes DOM work.
+The mixed fixture sent 1,442 UTF-16 units to the block lexer in 21 calls, with no direct inline calls. P1 passed 4,401 units in 57 block calls and 1,360 more units in 19 direct inline calls. Within the current block passes, 49 literal and 0 formatted inline jobs completed locally. The two versions both retained 98 of 112 unchanged inline children. These counters omit local scans and allocations. Timing includes them.
 
-### Late references
+The small scanner accepts simple paragraphs, ATX headings, quotes and self-contained inline formatting. It keeps incomplete spans tentative. New definitions can require revisiting earlier inline inputs or the whole source. [Lean models](proofs/README.md) cover partitioning, reuse and conditional equivalence. The TypeScript implementation is checked separately against Marked including all 1,267 prefixes for tokens, links and HTML.
 
-[First P2 run](https://github.com/himself65/marked-incremental/blob/52d1b3126b83d1409c21be90e8922096852f696d/BENCHMARK.md#mixed-markdown) · [Rebinding implementation](src/references.ts) · [Reference tests](test/definition-edges.ts)
-
-The initial P2 run won the mixed comparison but measured 0.95× vs VectoJS main on late definitions. The follow-up retains stable block structure when a new definition cannot close a label across the checkpoint. It revisits inline inputs containing an opening bracket, preserves unchanged results and keeps nested list and quote children. The first definition still wins. A potentially crossing label, dependent table or task queue can require full recovery. A rejected attempt can pay for both a suffix and a whole-document pass.
-
-| Input | P1 block units | Current block units | Current direct inline units | Rebindings / recoveries | vs P1 | vs VectoJS main |
+| Input | P1 block units | Current block units | Direct inline units | Rebindings / recoveries | vs P1 | vs VectoJS main |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| late-defs | 20,532 | 9,675 | 4,221 | 2/2 | 1.14× | 1.13× |
-| transfer-guide | 27,718 | 6,465 | 10,226 | 10/12 | 1.21× | 3.98× |
+| late-defs | 20,532 | 9,675 | 4,221 | 2/2 | 1.15× | 1.12× |
+| transfer-guide | 27,718 | 6,465 | 10,226 | 10/12 | 1.04× | 3.96× |
 
 ### Sensitivity to warmup and chunk size
 
@@ -95,15 +96,15 @@ Each target size uses six seeded schedules without hints, sampling between half 
 
 | Schedule | vs P1 | vs VectoJS PR | vs VectoJS main | Range vs main | Wins vs main |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Original · ten arms | 1.54× | 1.75× | 1.78× | 1.75–1.86× | 119/120 |
-| Original · warm | 2.24× | 2.85× | 2.98× | 2.81–3.32× | 94/96 |
-| 8 units · warm | 1.94× | 4.07× | 4.18× | 3.98–4.46× | 96/96 |
-| 16 units · warm | 1.94× | 3.39× | 3.44× | 3.10–3.88× | 96/96 |
-| 32 units · warm | 2.01× | 3.12× | 3.26× | 3.03–3.48× | 95/96 |
-| 64 units · warm | 2.05× | 2.61× | 2.74× | 2.53–3.19× | 95/96 |
-| 80 units · warm | 2.09× | 2.71× | 2.81× | 2.59–2.86× | 95/96 |
-| 128 units · warm | 2.00× | 2.40× | 2.49× | 2.30–2.70× | 92/96 |
-| 256 units · warm | 1.67× | 1.82× | 1.91× | 1.67–2.34× | 92/96 |
+| Original · ten arms | 1.47× | 1.62× | 1.62× | 1.50–1.70× | 117/120 |
+| Original · warm | 2.24× | 2.82× | 2.88× | 2.74–3.22× | 92/96 |
+| 8 units · warm | 1.94× | 3.86× | 3.89× | 3.33–4.40× | 96/96 |
+| 16 units · warm | 2.02× | 3.56× | 3.69× | 3.23–4.18× | 96/96 |
+| 32 units · warm | 2.02× | 3.00× | 3.23× | 2.76–3.46× | 96/96 |
+| 64 units · warm | 2.06× | 2.59× | 2.72× | 2.46–3.11× | 92/96 |
+| 80 units · warm | 2.10× | 2.58× | 2.71× | 2.43–2.84× | 90/96 |
+| 128 units · warm | 1.97× | 2.32× | 2.46× | 2.31–2.59× | 89/96 |
+| 256 units · warm | 1.83× | 2.05× | 2.10× | 1.96–2.49× | 92/96 |
 
 ### Long lines
 
@@ -113,8 +114,8 @@ After the mixed benchmark, the same warm driver streams a literal ATX heading an
 
 | Input | UTF-16 units | Prefixes | vs P1 | vs VectoJS main |
 | --- | ---: | ---: | ---: | ---: |
-| heading | 4,230 | 803 | 67.24× | 67.13× |
-| unfinished | 4,232 | 803 | 134.95× | 135.48× |
+| heading | 4,230 | 803 | 60.55× | 62.24× |
+| unfinished | 4,232 | 803 | 114.69× | 113.28× |
 
 A heading can defer trailing spaces until the next word arrives. A single unmatched marker in an otherwise literal run can stay text while the append contains no potential closer or other markup. The closing write goes back through tokenization. These are favorable cases for repeated appends to one long line. Consumers that read the entire accumulated string at every write also pay to traverse it.
 
@@ -126,85 +127,74 @@ Four synthetic replies were written separately from the original fixtures. They 
 
 | Reply | 16 units | 80 units | 192 units |
 | --- | ---: | ---: | ---: |
-| troubleshooting | 2.32× (48/48) | 1.81× (47/48) | 1.89× (48/48) |
-| workshop | 1.67× (46/48) | 1.30× (48/48) | 1.26× (48/48) |
-| menu | 1.85× (48/48) | 1.46× (47/48) | 1.47× (48/48) |
-| journal | 2.63× (48/48) | 1.93× (46/48) | 1.94× (48/48) |
+| troubleshooting | 2.46× (48/48) | 2.04× (48/48) | 1.91× (48/48) |
+| workshop | 1.50× (44/48) | 1.25× (46/48) | 1.24× (43/48) |
+| menu | 2.32× (47/48) | 1.85× (47/48) | 1.79× (47/48) |
+| journal | 2.53× (48/48) | 1.93× (47/48) | 1.96× (47/48) |
 
-Against P1, 7 of the 15 document medians for tokens were slower. The smallest ratio was 0.789× for display-preview. Against P1, 3 of the 15 document medians for HTML were slower. The smallest ratio was 0.978× for table-random-200. See [document-level wins, elapsed times, p95 and heap samples](results/README.md#eligible-comparisons-by-document).
+Against P1, 4 of the 15 document medians for tokens were slower. The smallest ratio was 0.758× for fence-long. Against P1, 4 of the 15 document medians for HTML were slower. The smallest ratio was 0.933× for short-paragraphs. See [document-level wins, elapsed times, p95 and heap samples](results/README.md#eligible-comparisons-by-document).
 
-### Plain jobs in the inline queue
+### Isolated processes
 
-[Before this optimization](https://github.com/himself65/marked-incremental/blob/6bd196e4c561ceb3a5463cb9dedb5b5b881285f1/BENCHMARK.md#different-documents) · [Source](src/spans.ts) · [Lean assumptions](proofs/README.md) · [Isolated process samples](results/isolated.json)
+[Driver](bench/isolated.mjs) · [Mixed samples](results/isolated.json) · [Local versions](results/isolated-local.json) · [Fence samples](results/isolated-fences.json)
 
-The workshop reply mixes a table, a multi-paragraph quote, nested lists and formatting in 513 UTF-16 units. Its earlier warm medians against VectoJS main were 1.06× at 80 units and 1.04× at 192. Even a short block pass can queue many small cells and list items. The lexer now fills empty destination arrays directly when a single literal token suffices. Marked still controls the queue, including checkbox tokens, recursive calls and HTML state. The mixed document skipped 49 general inline jobs. Across the three workshop schedules the 80-unit target skipped 83 and the 192-unit target skipped 71.
+The parent verifies every prefix before timing. A fresh child runs one engine across the entire input set. Six groups cover all six engine permutations, reversing the input order on alternate groups. A round consumes token counts from one original stream or three seeded streams per independent reply. Construction, closing and parity checks stay outside timing. Each child uses 16 warmups and 24 measured rounds per input. Natural GC is included. For each group we divide the control's median time by the candidate's median time. The tables report the median of those six ratios. Scheduling, host load and warmup differ across processes.
 
-The [isolation check](bench/isolated.mjs) runs after `bench:setup` has prepared VectoJS. The npm command rebuilds the current version and both historical versions and checks 1,131 prefixes including links in the parent process. Six groups cover all six engine orders. Each child times just one engine over all 13 inputs, reversing input order on alternate groups. A round consumes token counts from one original mixed stream or three seeded streams per independent input. Creation and closing stay outside timing. Natural GC is included. Each child uses 16 warmups and 24 measured rounds per input. For each group we divide the control's median time by the current build's median time. The table reports the median of the six ratios. It estimates sensitivity to sharing JIT feedback across engines. Separate processes also experience different host load.
+The mixed run covers 1,131 prefixes. The local comparison repeats all 1,267 prefixes in the suite, using P1 as the third engine. A value below 1.00× means the current build was slower. The ranges and win counts show how stable each comparison was.
 
-| Input | vs previous queue behavior | vs VectoJS main | Range vs VectoJS | Wins vs VectoJS |
-| --- | ---: | ---: | ---: | ---: |
-| mixed-gfm | 1.13× | 2.73× | 1.93–4.80× | 6/6 |
-| troubleshooting-16 | 1.10× | 2.15× | 1.95–2.67× | 6/6 |
-| troubleshooting-80 | 1.09× | 1.85× | 1.61–2.76× | 6/6 |
-| troubleshooting-192 | 1.23× | 1.66× | 1.46–2.64× | 6/6 |
-| workshop-16 | 1.14× | 1.71× | 1.06–2.59× | 6/6 |
-| workshop-80 | 1.16× | 1.21× | 1.16–1.84× | 6/6 |
-| workshop-192 | 1.21× | 1.33× | 1.19–1.64× | 6/6 |
-| menu-16 | 1.01× | 1.72× | 1.59–2.48× | 6/6 |
-| menu-80 | 1.16× | 1.50× | 1.32–1.68× | 6/6 |
-| menu-192 | 1.31× | 1.47× | 1.24–1.68× | 6/6 |
-| journal-16 | 1.25× | 2.61× | 1.74–3.47× | 6/6 |
-| journal-80 | 1.12× | 1.88× | 1.83–2.52× | 6/6 |
-| journal-192 | 1.19× | 2.02× | 1.65–2.24× | 6/6 |
+| Input | vs P2 | Range vs P2 | vs VectoJS main | Range vs VectoJS main | Wins vs VectoJS main |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| mixed-gfm | 0.96× | 0.59–1.21× | 2.45× | 1.82–5.26× | 6/6 |
+| troubleshooting-16 | 1.12× | 0.60–2.13× | 2.41× | 1.16–4.44× | 6/6 |
+| troubleshooting-80 | 1.19× | 0.60–1.28× | 1.99× | 1.52–2.16× | 6/6 |
+| troubleshooting-192 | 1.22× | 1.06–1.48× | 1.86× | 1.61–2.24× | 6/6 |
+| workshop-16 | 1.17× | 0.93–1.35× | 1.51× | 1.30–1.92× | 6/6 |
+| workshop-80 | 0.99× | 0.73–1.33× | 1.06× | 0.87–1.34× | 4/6 |
+| workshop-192 | 1.00× | 0.91–1.30× | 1.29× | 1.12–1.47× | 6/6 |
+| menu-16 | 1.03× | 0.86–1.34× | 2.00× | 1.54–2.54× | 6/6 |
+| menu-80 | 1.46× | 1.18–1.64× | 1.71× | 1.46–2.16× | 6/6 |
+| menu-192 | 1.32× | 1.05–1.60× | 1.73× | 1.46–1.92× | 6/6 |
+| journal-16 | 1.14× | 0.96–1.25× | 2.66× | 1.90–3.97× | 6/6 |
+| journal-80 | 1.24× | 0.88–1.52× | 1.87× | 1.51–2.67× | 6/6 |
+| journal-192 | 1.29× | 0.79–2.66× | 1.68× | 1.62–2.39× | 6/6 |
 
-### Rechecking regressions against P1
+| Input | vs P2 | Range vs P2 | vs P1 | Range vs P1 | Wins vs P1 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| mixed-gfm | 0.91× | 0.88–1.01× | 1.96× | 1.49–2.21× | 6/6 |
+| table-500 | 1.11× | 0.86–1.47× | 1.20× | 0.97–1.28× | 5/6 |
+| table-random-200 | 1.20× | 0.70–1.62× | 1.08× | 0.71–1.55× | 4/6 |
+| plain-long | 0.94× | 0.78–1.20× | 1.03× | 0.75–1.21× | 5/6 |
+| rich-long | 1.00× | 0.96–1.57× | 4.52× | 3.93–7.06× | 6/6 |
+| fence-long | 1.08× | 0.85–1.24× | 1.13× | 0.93–1.21× | 5/6 |
+| late-defs | 1.02× | 0.72–1.30× | 1.47× | 0.99–2.05× | 5/6 |
+| short-paragraphs | 0.96× | 0.82–1.11× | 0.89× | 0.82–1.02× | 1/6 |
+| cue-review | 1.05× | 0.93–1.43× | 1.06× | 0.92–1.12× | 5/6 |
+| last-bus | 1.04× | 0.86–1.13× | 1.37× | 0.95–1.51× | 5/6 |
+| transfer-guide | 1.03× | 0.77–1.10× | 1.45× | 1.30–1.62× | 6/6 |
+| departure-board | 1.95× | 1.50–2.22× | 1.70× | 1.20–2.08× | 6/6 |
+| dispatch-log | 1.01× | 0.87–1.11× | 1.26× | 0.90–1.37× | 5/6 |
+| display-preview | 1.14× | 0.98–1.48× | 1.35× | 0.91–1.49× | 4/6 |
+| inspections | 1.13× | 0.96–1.34× | 1.25× | 1.09–1.35× | 6/6 |
 
-A [second isolation run](results/isolated-local.json) uses the same procedure on the original 15 documents with P1 in place of VectoJS. Each round measures one full stream. All three engines passed 1,267 prefix checks. The table includes every input. Ratios below one indicate a slower current build.
+The two isolated comparisons on mixed GFM measured 0.96× and 0.91× against P2. The main comparison with VectoJS therefore gives no evidence of a mixed-input improvement over P2. On `departure-board`, direct calls to Marked inline lexing fell from 560 in P1 to 32, with 1.95× speedup against P2 in the isolated run.
 
-| Input | vs previous queue behavior | vs P1 | Range vs P1 | Wins vs P1 |
-| --- | ---: | ---: | ---: | ---: |
-| mixed-gfm | 1.073× | 2.249× | 1.79–2.66× | 6/6 |
-| table-500 | 1.023× | 1.131× | 0.94–1.53× | 4/6 |
-| table-random-200 | 1.016× | 1.132× | 0.68–1.36× | 4/6 |
-| plain-long | 0.930× | 1.095× | 1.05–1.29× | 6/6 |
-| rich-long | 1.147× | 4.805× | 2.89–8.08× | 6/6 |
-| fence-long | 0.922× | 0.905× | 0.74–1.13× | 3/6 |
-| late-defs | 1.248× | 1.657× | 1.04–2.13× | 6/6 |
-| short-paragraphs | 1.094× | 1.086× | 0.87–1.29× | 4/6 |
-| cue-review | 1.093× | 1.149× | 0.93–1.39× | 4/6 |
-| last-bus | 1.180× | 1.457× | 1.12–1.81× | 6/6 |
-| transfer-guide | 1.165× | 1.697× | 1.33–1.98× | 6/6 |
-| departure-board | 1.268× | 0.965× | 0.72–1.52× | 3/6 |
-| dispatch-log | 1.160× | 1.253× | 1.00–1.97× | 5/6 |
-| display-preview | 1.043× | 1.163× | 0.99–1.97× | 5/6 |
-| inspections | 1.231× | 0.976× | 0.63–1.27× | 3/6 |
+The ordinary `fence-long` case changed direction with the timing procedure. In the full suite the current build took a median 88.73 µs on its first write, 27.11 µs for the sum of 62 middle writes and 70.35 µs on its last write. P1 took 60.42, 37.05 and 57.81 µs respectively. These independent medians exclude loop overhead. The closing write delegates the entire 11,157-unit code block back to Marked. In separate warm processes this input measured 1.13× against P1 and 1.08× against P2 with both ranges spanning 1.00×.
 
-The isolated median remained below P1 on fence-long, departure-board and inspections. All three ranged across parity. For fence-long the three forward groups favored this build and the three reverse groups favored P1. For display-preview the direction changed between the main suite and this run. Load, scheduling, repeated input order and warmup all vary, so this experiment cannot attribute the gaps to a single cause.
+### Code fences and cross-block definitions
 
-### Additional snapshot comparisons
+The fence run uses the same isolated procedure with seeded boundaries targeting 48 UTF-16 units. `js` emits JavaScript template literals. `docs` encloses ordinary code examples inside a four-backtick fence. `types` has a closed link before a TypeScript fence and repeated index signatures. `refs` completes a reference label that began before a fence. The current build and P2 must agree with stock Marked at every update. A mismatch in the third arm excludes the speedup on that document.
 
-[Adapters, source revisions and contracts](bench/baselines/field.md) · [Raw timings](results/field.json)
+| Input | Writes | Block calls P2 → current | Recoveries P2 → current | vs P2 | vs VectoJS main |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| js | 135 | 135 → 2 | 0 → 0 | 15.96× | 11.30× |
+| docs | 114 | 114 → 2 | 0 → 0 | 10.96× | 10.75× |
+| types | 123 | 122 → 3 | 122 → 3 | 12.37× | 10.04× |
+| refs | 52 | 2 → 2 | 1 → 1 | 0.95× | — |
 
-Both sides receive complete cumulative strings. HTML includes UTF-8 byte counting. These controls use the same Marked 18.1.2 engine with adaptations documented above. Timing ratios require matching output at every prefix of the document. A dash indicates a different token graph. The OpenTUI Marked snapshot omitted the array's links metadata and missed two payloads in late-defs. The Svelte windowing control matched 1,267 payloads and 704 complete graphs. Both HTML controls matched all 1,267 HTML outputs.
+The guard tracks short runs across writes. Reaching the opening width delegates to Marked even in the middle of a line. A bracket before the fence can still force full recovery. On `refs`, VectoJS matched 51 of 52 prefixes. The last write returned a paragraph and code block where the full parser had a definition. A minimal reproduction uses the two chunks `"[a\n\n~~~\nx"` and `"]: /p"`. The mismatch is specific to the pinned control.
 
-| Document | HTML vs Lovia | HTML vs Svelte windowing + stock renderer | Tokens vs Svelte windowing |
-| --- | ---: | ---: | ---: |
-| mixed-gfm | 2.25× | 2.74× | — |
-| table-500 | 26.64× | 21.79× | 64.79× |
-| table-random-200 | 24.89× | 20.20× | — |
-| plain-long | 21.18× | 18.45× | 24.69× |
-| rich-long | 26.02× | 24.51× | 48.72× |
-| fence-long | 5.13× | 4.42× | — |
-| late-defs | 2.07× | 1.63× | — |
-| short-paragraphs | 2.48× | 2.66× | — |
-| cue-review | 15.45× | 14.33× | 19.60× |
-| last-bus | 3.02× | 1.75× | — |
-| transfer-guide | 5.28× | 1.13× | — |
-| departure-board | 12.69× | 16.42× | 16.33× |
-| dispatch-log | 2.90× | 2.77× | — |
-| display-preview | 3.61× | 7.01× | 8.25× |
-| inspections | 19.74× | 13.64× | 17.63× |
+Some leads were small. On `late-defs` against Flowdown blocks with Marked, the median was 1.040× and only 7 of 12 pairs favored this build. On `workshop-80` against VectoJS main in isolated processes, the median was 1.060× and 4 of 6 groups favored this build.
 
-The controls cover specific algorithms and output contracts. Raw block splitting, renderer events, native rendering and DOM updates need separate measurements. These results cannot establish a ranking across every Markdown implementation.
+These experiments measure selected implementations and output contracts. They exclude UI painting, DOM work, native text layout and mobile bridges. They cannot establish a global speed ranking.
 
 [Marked discussion #4566](https://github.com/markedjs/marked/discussions/4566) · [Browser demo](demo/README.md)
