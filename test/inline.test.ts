@@ -81,7 +81,10 @@ test('only the unfinished suffix enters the inline lexer', () => {
   assert.deepStrictEqual(stream.write(chunk), marked.lexer(prefix + tail + chunk));
   assert.equal(stream.stats.lexCalls, prior.lexCalls);
   assert.equal(stream.stats.inlineCalls, prior.inlineCalls + 1);
-  assert.equal(stream.stats.inlineUnits - prior.inlineUnits, tail.length + chunk.length);
+  assert.equal(
+    stream.stats.inlineUnits - prior.inlineUnits,
+    tail.trimStart().length + chunk.length,
+  );
 });
 
 test('seeded combinations of complete and ambiguous syntax match at random boundaries', () => {
@@ -165,7 +168,7 @@ test('close a paragraph at a verified blank line and lex only the unsettled text
   assert.equal(closed.tokens[1], before.tokens[1]);
   assert.equal(closed.tokens[3], before.tokens[3]);
   assert.equal(stream.stats.lexUnits - prior.lexUnits, next.length);
-  assert.equal(stream.stats.inlineUnits - prior.inlineUnits, ' *before lunch today!*'.length);
+  assert.equal(stream.stats.inlineUnits - prior.inlineUnits, '*before lunch today!*'.length);
   const later = stream.write(' for tomorrow');
   assert.equal(later[0], closed);
 });

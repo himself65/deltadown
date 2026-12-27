@@ -9,7 +9,7 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 | 模型和定理 | 保证 | 前提 |
 | --- | --- | --- |
 | [Affected.changed_iff、skip_correct、forest_correct、table_correct](Incremental/Affected.lean) | 比较两份字典，包括新增、移除、目标与标题变化。与变化无关的行内输入保持原结果，表格按表头、行和单元格复用 | 切点稳定，实际读取的键都在保守估计内，行内结果只依赖其读取的键。锚点跨任务时回退，反斜杠或非 ASCII 内容携带方括号时重算 |
-| [Continuation.scan_append、scan_clear、line_starts、write_correct、plain_stable、inline_correct、close_correct、close_inline_correct](Incremental/Continuation.lean) | 在字母开头的续行保留末尾 LF，证明续写、精确空行和行内后缀拼接 | 假设初始段落与行内切点稳定。字母与空白谓词参数化，分隔线和 HTML 交回块解析器 |
+| [Continuation.scan_append、scan_clear、line_starts、write_correct、plain_stable、inline_correct、close_correct、close_inline_correct](Incremental/Continuation.lean) | 在字母开头的续行及已确认的缩进文字前保留末尾 LF，证明续写、精确空行和行内后缀拼接 | 假设初始段落与行内切点稳定。字母与空白谓词参数化，分隔线和 HTML 交回块解析器 |
 | [HtmlGap.pending_correct、scan_append、scan_correct、trim_safe、window_correct、write_correct、every_prefix、first_line_fixed](Incremental/HtmlGap.lean) | 证明跨写入的空行扫描、末尾 LF 状态及首次空行之前每个前缀的 raw 与 text | 第 6 类标签未消耗 LF，或第 7 类标签已在首行闭合并遇到 LF。证明追加保持首行，标签分类由 Marked 判定 |
 | [MarkerPrefix.absent_safe、closed_safe、normalized_offset、split_offset、detect_new](Incremental/MarkerPrefix.lean) | 在归一化 UTF-16 坐标上排除没有起点或已被前缀中右括号关闭的标签，证明拆开的标记仍可检测 | 稳定 token 的 raw 与活跃尾部拼成全文，之前未解决的定义标题仍需恢复，容器保留方括号与转义，真实定义需有可能成立的目标 |
 | [Adopt.partition、no_pending、fresh_label、no_markers、inherited_exact、first_wins](Incremental/Adopt.lean) | 新定义与前一块在同一次写入到达时，保留前缀分区与已有字典。没有新标记的区域不能引入绑定，重复定义保留首次绑定 | 切点已由块解析器确认，新增定义及未决标题必须有标记。下次写入仍需重新绑定或全量回退 |
@@ -19,11 +19,13 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 | [QuoteLines.scan_append、projection、write_correct](Incremental/QuoteLines.lean) | 任意分块剥离显式引用标记与至多一个空格，暂存末尾换行。子流即使重判旧 token，组合结果仍与完整投影一致 | 只接纳逐行从首列开始的单层引用，不含制表符、左方括号、尖括号或 Unicode 行分隔符。假设子流追加等价且没有外部链接上下文 |
 | [ItemBody.restore、visible_delta、strip_indent、short_line、project_append、write_correct、every_prefix、snapshot_fields、fence_correct、suffix_correct](Incremental/ItemBody.lean) | 证明续行缩进投影、尾空白复原、列表与末项快照、未闭合围栏增量以及松散列表末段拼接 | 列表前缀与内容列已确认，空行以外的续行有足够空格。围栏未闭合，或已确认空行两侧独立且末段使用非顶层语法。排除制表符和跨段行内状态 |
 | [Adjacent.opener_append、different、partition](Incremental/Adjacent.lean) | 证明后继列表的缩进、类别与首个正文字符不因追加改变，两种换行归属给出一致切点 | 前列表始于已确认切点，Marked 已识别两个独立顶层列表，有序与无序不同。引用与 HTML 状态需单独处理 |
+| [Settles.includes_cjk、observe_stable、email_barrier、append_correct](Incremental/Cjk.lean) | 完整字符的见证在追加后保留，切点两侧不同时属于邮箱字符集 | 需要独立的行内片段、稳定的分隔符和可从此处重新解析的后缀。裸网址单独处理 |
 | [Cjk.partition、ascii_barrier、append_correct、advance_correct](Incremental/Cjk.lean) | 证明已闭合行内片段与后续中日韩文字分区及推进，指定字符不能跨接 ASCII 模式 | 只在已确认可独立复用的强调、删除线、代码之后切分。网址路径本身能包含中文，仍由 Marked 判断旧片段稳定性 |
 | [LogMarker.possible_ok、reject_append、no_definition、bounded_no_definition](Incremental/LogMarker.lean) | 在同一行向后最多查看 128 个 UTF-16 单元。普通目标、空格和字母组合可永久排除这一处定义 | 假设冒号后的本行内容不因容器处理而变化。其他标记、旧绑定撤销和多行标题仍交给恢复流程 |
 | [Shortcut.parse_sound、direct_correct、raw_correct、rebind_correct、same_link、compose](Incremental/Shortcut.lean) | 证明简单引用开关、原文复原与连续重绑定。标题由缺失变为空字符串时，投影不变并保留对象 | 仅处理段首 ASCII 标签与无标记的文字后缀。标签归一化、单一行内任务和上下文独立性由输入条件与 Marked 确保 |
 | [Interrupt.item_visible、table_lines、accept_iff、accept_append、resume_correct](Incremental/Interrupt.lean) | 确认中断前缀在追加后仍成立，复用原块并重读后缀 | 原始顶层分界、表格和上下文由 Marked 识别，已完成的中断标记阻止前块继续增长 |
 | [Tilde.scan_append、marker_guard、step_exact、write_correct](Incremental/Tilde.lean) | 追加后重现完整扫描结果，保留可能闭合的原始文字 | 受限 ASCII 串在 Marked 中为单个文字段落，遇到可能闭合的波浪线、URL 或其它语法时回退 |
+| [TextHead.advance_source、advance_twice、pending_length、resume_text、replay_source、resume_correct](Incremental/TextHead.lean) | 切点推进不丢原文，合并相邻文字时保留第一个 token 的 escaped 字段 | 词首可以独立重读，前段不受迟到的实体、分隔符、链接或换行影响。具体准入规则在 TypeScript 中对照验证 |
 | [Anchor.traversal_correct、final_reset、unchanged、rebind_safe、neutral_prefix、resume_correct、preserves_cut](Incremental/Anchor.lean) | 计算可见行内任务的最终链接状态。链接和图片的标签退出时恢复外部状态。存在锚点和引用的块在字典改变时回退 | 任务顺序与标签状态可信。遇到可能隐藏旧任务的引用块保守处理。块输入稳定，不含 `[` 的行内投影不依赖引用字典 |
 | [LabelEnd.ends_complete、range_safe、detect_new](Incremental/LabelEnd.lean) | 检查最近的方括号和起点所在行的前缀，可以排除不会形成定义的 `]:`，含两次写入之间切开的标记 | 原文按 UTF-16 归一化，切点有效，容器只剥离允许的前缀，保留标签的括号和转义 |
 | [BlockCuts.no_extension、fixed_line、resume_correct](Incremental/BlockCuts.lean) | 空行后看最多 12 个单元，若已不可能接续列表，追加也不会使其成为可接续的起点。ATX 标题或分隔线行已结束且后面已有非空白字符时可以切开 | 按 Marked 的项目符号和缩进规则，顶层块原文和行分类稳定，锚点与引用不跨过该边界 |
@@ -111,7 +113,7 @@ The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.le
 
 [Affected vectors](AffectedVectors.lean) and the [consumer](../test/affected-model.ts) track dictionary changes at the actual inline input after block and table transformations. The model assumes a conservative read set and dictionary locality. Runtime tests cover case folding, whitespace, escaping, saved snapshots and affected table cells.
 
-[Continuation vectors](ContinuationVectors.lean) and the [consumer](../test/continuation-model.ts) replay 1,482 prefixes with LF and CRLF. The consumer checks exact tokens and HTML, the pending suffix, retained spans and delegation for possible block changes. Extra cases exercise non-BMP letters and split surrogates.
+[Continuation vectors](ContinuationVectors.lean) and the [consumer](../test/continuation-model.ts) replay 1,482 prefixes with LF and CRLF. The consumer checks exact tokens and HTML, the pending suffix, retained spans and delegation for possible block changes. The line predicate also admits a confirmed indented word in these vectors. The wider TypeScript line-start grammar, including incomplete markers, is checked by differential tests. Extra cases exercise non-BMP letters and split surrogates.
 
 [HtmlGap vectors](HtmlGapVectors.lean) and the [consumer](../test/html-gap-model.ts) cover all 63 type-6 names, complete type-7 tags, end tags, split whitespace, CRLF and 126 blank-line delegations across 654 prefixes. The tests also check ambiguous names, provisional tags, multiline closing tags and an earlier label that can absorb a block.
 
@@ -131,7 +133,7 @@ The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.le
 
 [Adjacent vectors](AdjacentVectors.lean) and the [consumer](../test/adjacent-model.ts) compare 552 prefixes, including a change of list type, bare markers, tabs, thematic breaks and a tentative table delimiter that lets a paragraph absorb a list.
 
-[Cjk vectors](CjkVectors.lean) and the [consumer](../test/cjk-model.ts) check unspaced letters after self-contained emphasis, deletions and code, including two successive cuts, URL paths, email addresses, HTML and snapshot retention.
+[Cjk vectors](CjkVectors.lean) and the [consumer](../test/cjk-model.ts) check unspaced letters after self-contained emphasis, deletions and code, including two successive cuts, scalar boundaries split across writes, possible underscore spans swallowed by email addresses, URL paths, email addresses, HTML and snapshot retention.
 
 [LogMarker vectors](LogMarkerVectors.lean) and the [consumer](../test/log-marker-model.ts) cover 542 prefixes including the exact lookahead boundary, surrogate pairs, title openers, retractions of earlier bindings and a separate quote regression where crossing the physical line would lose a link.
 
@@ -140,6 +142,8 @@ The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.le
 [Interrupt vectors](InterruptVectors.lean) and the [consumer](../test/interrupt-model.ts) check top-level interrupts and ambiguous negative controls with LF and CRLF.
 
 [Tilde vectors](TildeVectors.lean) and the [consumer](../test/tilde-model.ts) check uncertain tildes, intraword underscores, split URL prefixes and rejection with the full raw source available.
+
+[TextHead vectors](TextHeadVectors.lean) and the [consumer](../test/text-head-model.ts) check partial text replay, merged adjacent text and the presence or absence of the escaped field.
 
 [Anchor vectors](AnchorVectors.lean) and the [consumer](../test/anchor-model.ts) check 478 prefixes of 108 streams, with link and image label scope, tables, lists, quotes and late definitions. A lazy quote can retain inline jobs absent from the token tree. A possible anchor in a block containing a quote keeps that block live. A changed dictionary forces full recovery when a retained block has both an anchor candidate and a bracket.
 

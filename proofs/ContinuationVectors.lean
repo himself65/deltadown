@@ -17,8 +17,15 @@ private def emit (fixed initial : String) (chunks : List String) : IO Unit := do
   let mut steps := #[]
   for chunk in chunks, i in [:chunks.length] do
     let delta := bmp chunk
-    let next := write letter state delta
-    unless next = full letter (state.raw ++ delta) do
+    -- A completed indented word can be admitted as one lookahead.
+    -- Only instantiate the more permissive predicate when all the
+    -- spaces at this line start are followed by a visible letter.
+    let after := if state.afterLF then delta else delta.drop 1
+    let padded := (state.afterLF || delta.head? == some 10) && after.head? == some 32 &&
+      (after.dropWhile (· == 32)).head?.any letter
+    let confirmed := fun u => letter u || (padded && u == 32)
+    let next := write confirmed state delta
+    unless next = full confirmed (state.raw ++ delta) do
       throw (IO.userError "Resuming the line guard changed the result")
     let project := fun (kind : String) (raw text rest : Text) => Json.mkObj [
       ("kind", toJson kind), ("chunk", toJson chunk), ("raw", toJson (string raw)),
@@ -30,7 +37,7 @@ private def emit (fixed initial : String) (chunks : List String) : IO Unit := do
       state := s
     | none =>
       unless i + 1 = chunks.length do throw (IO.userError "Expected an open paragraph")
-      match close letter space state delta with
+      match close confirmed space state delta with
       | some (extra, rest) =>
         let text := state.text ++ extra
         steps := steps.push (project "close" text text rest)

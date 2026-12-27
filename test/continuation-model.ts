@@ -101,7 +101,7 @@ for (const row of rows) {
 const modeled = prefixes;
 assert.equal(rows.length, 192);
 assert.equal(modeled, 1482);
-assert.deepStrictEqual(counts, { append: 714, close: 180, delegate: 204, reuse: 596 });
+assert.deepStrictEqual(counts, { append: 726, close: 180, delegate: 192, reuse: 604 });
 
 // Outside the model, an already-delegated line can change the entire
 // interpretation again. Also check split CRLF and non-BMP letters.
