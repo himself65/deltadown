@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { conformance } from '../../deltadown/test/conformance.js';
 import { type CodeBlockProps, createMarkdown, html, type TagProps } from '../src/index.js';
 
@@ -46,6 +46,17 @@ test('adds to a text node and keeps it', () => {
   markdown.write(' two');
   expect(root.firstChild?.firstChild).toBe(node);
   expect(node?.textContent).toBe('One two');
+});
+
+test('adds to a block of code without writing it again', () => {
+  const root = document.createElement('div');
+  const markdown = createMarkdown(root);
+  markdown.write('```js\nconst a');
+  const node = root.querySelector('code')?.firstChild as Text;
+  const replaced = vi.spyOn(node, 'replaceData');
+  markdown.write(' = 1;');
+  expect(node.data).toBe('const a = 1;\n');
+  expect(replaced).toHaveBeenCalledExactlyOnceWith(7, 1, ' = 1;\n');
 });
 
 test('gives a component its last element, and only when something changed', () => {

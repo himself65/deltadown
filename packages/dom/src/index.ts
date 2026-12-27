@@ -73,7 +73,8 @@ export function createMarkdown(root: Element, settings: MarkdownSettings = {}): 
   const page = root.ownerDocument;
   const drawn: Drawn[] = [];
   let text = '';
-  root.replaceChildren();
+  // Not `replaceChildren` or `append`: the DOM that Angular has on the server lacks them.
+  while (root.firstChild) root.firstChild.remove();
 
   /** The component of the application for a view, if there is one. */
   const find = (view: ElementView | PartView): Component<object> | undefined => {
@@ -116,11 +117,7 @@ export function createMarkdown(root: Element, settings: MarkdownSettings = {}): 
     const last = old.view;
     if (view.kind === 'text') {
       if (last.kind !== 'text') return false;
-      const node = old.node as Text;
-      if (view.text.startsWith(last.text)) {
-        // A selection in the text stays.
-        if (view.text.length > last.text.length) node.appendData(view.text.slice(last.text.length));
-      } else node.data = view.text;
+      setText(old.node as Text, last.text, view.text);
       old.view = view;
       return true;
     }
@@ -131,7 +128,7 @@ export function createMarkdown(root: Element, settings: MarkdownSettings = {}): 
     if (component && !same) {
       const next = component(view.props, node);
       if (next !== node) {
-        if (view.kind === 'element') next.append(...node.childNodes);
+        if (view.kind === 'element') while (node.firstChild) next.appendChild(node.firstChild);
         node.replaceWith(next);
         node = old.node = next;
       }
@@ -153,7 +150,7 @@ export function createMarkdown(root: Element, settings: MarkdownSettings = {}): 
       if (old && (old.view === view || change(old, view))) continue;
       const made = make(view);
       if (old) old.node.replaceWith(made.node);
-      else parent.append(made.node);
+      else parent.appendChild(made.node);
       drawn[i] = made;
     }
     for (const { node } of drawn.splice(next.length)) node.remove();
@@ -172,6 +169,17 @@ export function createMarkdown(root: Element, settings: MarkdownSettings = {}): 
       update(text, false);
     },
   };
+}
+
+/** Only the end changes, so a selection stays and the browser has less to do. */
+function setText(node: Text, last: string, text: string): void {
+  // `startsWith` reads long texts one character at a time in V8. Equal slices are compared at once.
+  const starts = (length: number) => text.slice(0, length) === last.slice(0, length);
+  const all = last.length;
+  // Code ends with a line break, and the next piece comes before it.
+  const kept = last.endsWith('\n') && !starts(all) ? all - 1 : all;
+  if (starts(kept)) node.replaceData(kept, all - kept, text.slice(kept));
+  else node.data = text;
 }
 
 const isPart = (view: View): view is PartView => view.kind !== 'text' && view.kind !== 'element';
