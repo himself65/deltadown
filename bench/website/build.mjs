@@ -1,4 +1,5 @@
-// One page per library with the production build of React, and the size of each library alone.
+// One page per library with the production build of React, one script for all engines, and the size
+// of each library alone.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { build } from 'vite';
@@ -25,6 +26,7 @@ async function bundle(entry, options = {}) {
       build: {
         write: false,
         minify: true,
+        target: options.target,
         lib: { entry, formats: [options.format ?? 'iife'], name: 'bench' },
         rolldownOptions: { external: options.external, output: { codeSplitting: false } },
       },
@@ -63,6 +65,7 @@ if (import.meta.main) {
     writeFileSync(`${root}/dist/${name}.js`, page);
     sizes.react[name] = await size(message);
   }
+  writeFileSync(`${root}/dist/engine.js`, await bundle(`${root}/src/engine.js`, { target: 'es2020' }));
   for (const [name, code] of Object.entries(parsers)) {
     const entry = `${root}/dist/${name.replace(/\W/g, '-')}-parser.js`;
     writeFileSync(entry, code);

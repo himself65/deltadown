@@ -21,6 +21,10 @@ Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) f
 
 The [manual workflow](.github/workflows/release.yml) verifies the selected version tag, reruns CI, checks the tarball and transfers only that artifact to a separate job with OIDC. It requests [npm staging](https://docs.npmjs.com/staged-publishing/). No stored npm token is needed. Review the version, SHA, dist-tag and contents in npm before approving with 2FA. Reject a bad stage. For a bad published build, ship a corrected version and deprecate the affected one.
 
+## The React package
+
+`packages/react` is not an npm workspace. Changesets and the release workflow do not see it: they version and publish `deltadown` only. Decide before its first release whether it becomes a workspace with a version of its own or is packed by hand after the core. Its peer dependency names one exact version of `deltadown`, so it needs a release for each release of the core until 1.0. The `@deltadown` scope on npm has not been reserved.
+
 ## Native consumers after 1.0
 
 Once a stable 1.0 release is available, validate the released archive in the target JavaScript engines before switching a streaming reader. Keep the reader's configured grammar as the reference. The standalone lexer targets stock Marked, and the hook delegates custom tokenizers to Marked. A successful render through that fallback does not demonstrate incremental parsing.

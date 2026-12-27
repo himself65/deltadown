@@ -1,12 +1,13 @@
 {
-  "name": "deltadown-bench-libraries",
+  "name": "deltadown-bench-website",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
     "react": "node react.mjs",
     "stays": "node stays.mjs",
-    "parsers": "node parsers.mjs"
+    "parsers": "node parsers.mjs",
+    "engines": "node engines.mjs"
   },
   "dependencies": {
     "@deltadown/react": "file:../../packages/react",

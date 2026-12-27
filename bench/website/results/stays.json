@@ -1,33 +1,33 @@
 {
   "about": {
     "characters": 1658,
-    "step": 1,
-    "updates": 1658
+    "step": 4,
+    "updates": 415
   },
   "results": {
     "deltadown": {
-      "updates": 3,
-      "characters": 15,
+      "updates": 1,
+      "characters": 1,
       "sameText": true
     },
     "streamdown": {
-      "updates": 21,
-      "characters": 81,
+      "updates": 10,
+      "characters": 52,
       "sameText": true
     },
     "streamdown-plain": {
-      "updates": 21,
-      "characters": 81,
+      "updates": 10,
+      "characters": 52,
       "sameText": true
     },
     "react-markdown": {
-      "updates": 24,
-      "characters": 271,
+      "updates": 18,
+      "characters": 180,
       "sameText": true
     },
     "markdown-to-jsx": {
-      "updates": 4,
-      "characters": 5,
+      "updates": 3,
+      "characters": 4,
       "sameText": true
     }
   }

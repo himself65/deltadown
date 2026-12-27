@@ -1,6 +1,7 @@
 // How long one update of a chat message takes: from the text so far to the DOM, in Chromium with
-// the production build of React. Each library has its own browser. The libraries take turns, the
-// first round is dropped, and each update counts with the median of the other rounds.
+// the production build of React. Each library has its own browser and draws some answers first, so
+// that its code is warm. Then the libraries take turns, and each update counts with the median of
+// all rounds.
 //
 //   node react.mjs [rounds] [characters per update] [text ...]
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -10,7 +11,7 @@ import { chromium } from 'playwright';
 import { libraries } from './build.mjs';
 import { texts } from './texts.mjs';
 
-const [rounds = 7, step = 24] = process.argv.slice(2, 4).map(Number);
+const [rounds = 5, step = 24] = process.argv.slice(2, 4).map(Number);
 const names = process.argv.length > 4 ? process.argv.slice(4) : Object.keys(texts);
 const root = import.meta.dirname;
 
@@ -68,17 +69,17 @@ const stream = (page, text) =>
 
 const pages = {};
 for (const library of Object.keys(libraries)) pages[library] = await open(library);
+for (const { page } of Object.values(pages))
+  for (let i = 0; i < 5; i++) await stream(page, texts.answer.text);
 
 const results = [];
 for (const name of names) {
   const { label, text } = texts[name];
   const runs = Object.fromEntries(Object.keys(libraries).map((library) => [library, []]));
-  for (let i = 0; i <= rounds; i++) {
+  for (let i = 0; i < rounds; i++) {
     const order = Object.keys(libraries);
-    for (const library of [...order.slice(i % order.length), ...order.slice(0, i % order.length)]) {
-      const run = await stream(pages[library].page, text);
-      if (i) runs[library].push(run);
-    }
+    for (const library of [...order.slice(i % order.length), ...order.slice(0, i % order.length)])
+      runs[library].push(await stream(pages[library].page, text));
   }
   console.log(`\n${label}: ${text.length} characters, ${Math.ceil(text.length / step)} updates`);
   for (const [library, list] of Object.entries(runs)) {
