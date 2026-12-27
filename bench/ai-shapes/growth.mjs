@@ -30,7 +30,6 @@ const known = new Set([
   'one paragraph, line breaks and bold',
   'raw JSON without a fence',
   'log lines [INFO]: in prose',
-  'one long Chinese paragraph',
 ]);
 
 const cases = shapes.filter(([kind]) => kind === group);

@@ -38,3 +38,4 @@ import Incremental.ReadBudget
 import Incremental.QuoteLines
 import Incremental.ItemBody
 import Incremental.Adjacent
+import Incremental.Cjk
