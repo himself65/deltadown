@@ -30,7 +30,10 @@ test('loads the production worker from a nested URL and replays the measured str
   await page.getByRole('button', { name: 'Export JSON' }).click();
   const data = JSON.parse(await readFile(await (await pending).path(), 'utf-8'));
   expect(data.mode).toBe('html');
-  expect(data.stats.inlineCalls).toBeGreaterThan(0);
+  expect(data.stats.writes).toBe(64);
+  expect(data.stats.lexCalls).toBe(0);
+  expect(data.stats.inlineCalls).toBe(0);
+  expect(data.units).toEqual(Array(64).fill(0));
   expect(data.stock).toHaveLength(64);
   expect(data.incremental).toHaveLength(64);
   expect(data.mismatch).toBeNull();

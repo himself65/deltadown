@@ -75,7 +75,7 @@ test('only the unfinished suffix enters the inline lexer', () => {
   const stream = createIncrementalLexer();
   const prefix = 'A **bold** and `code`';
   const tail = ' [description';
-  const chunk = '](/example)';
+  const chunk = '](/example "title")';
   stream.write(prefix + tail);
   const prior = stream.stats;
   assert.deepStrictEqual(stream.write(chunk), marked.lexer(prefix + tail + chunk));
@@ -155,8 +155,8 @@ test('close a paragraph at a verified blank line and lex only the unsettled text
   const start = `${stable} *before`;
   const first = stream.write(start);
   const prior = stream.stats;
-  const delta = ' lunch*';
-  const next = '## Schedule';
+  const delta = ' lunch today!*';
+  const next = '## Schedule ###';
   const second = stream.write(`${delta}\n\n${next}`);
   const before = tokenAt(first, 0, 'paragraph');
   const closed = tokenAt(second, 0, 'paragraph');
@@ -165,7 +165,7 @@ test('close a paragraph at a verified blank line and lex only the unsettled text
   assert.equal(closed.tokens[1], before.tokens[1]);
   assert.equal(closed.tokens[3], before.tokens[3]);
   assert.equal(stream.stats.lexUnits - prior.lexUnits, next.length);
-  assert.equal(stream.stats.inlineUnits - prior.inlineUnits, ' *before lunch*'.length);
+  assert.equal(stream.stats.inlineUnits - prior.inlineUnits, ' *before lunch today!*'.length);
   const later = stream.write(' for tomorrow');
   assert.equal(later[0], closed);
 });
@@ -211,4 +211,47 @@ test('ambiguous newlines, anchor state and split URLs still go through the stock
     [' text\n\n\n', '\n---'],
   ])
     check(['Read **this** first', ...tail]);
+});
+
+test('simple lines and pending tail use no Marked calls and preserve the last stable span', () => {
+  const stream = createIncrementalLexer();
+  let source = '# Plan\n\n> Take **notes**\n\nRead *one* ~~old~~ `code` [two words](/a/';
+  const first = stream.write(source);
+  assert.deepStrictEqual(first, marked.lexer(source));
+  const old = tokenAt(first, 4, 'paragraph');
+  const suffix = '2) done.\n\n## Next\n';
+  const completed = stream.write(suffix);
+  assert.deepStrictEqual(first, marked.lexer(source));
+  source += suffix;
+  assert.deepStrictEqual(completed, marked.lexer(source));
+  assert.equal(tokenAt(completed, 4, 'paragraph').tokens[5], old.tokens[5]);
+  assert.equal(completed[2], first[2]);
+  assert.equal(stream.stats.lexCalls + stream.stats.inlineCalls, 0);
+});
+
+test('unresolved references and unsupported syntax fall back without leaking partial tokens', () => {
+  for (const input of [
+    '### [two words](/page/',
+    '> Item *one* and \\*two*',
+    'See **one** then **nested *words* here**',
+    'See **one** then www.site.test',
+    'Read **one** then ![image](/file)',
+    'Use <a>**one**</a>',
+    '## Title ###',
+    '> Title\n> next',
+    'Text\n===',
+    'A **one**\n\n   indented',
+  ]) {
+    const stream = createIncrementalLexer();
+    assert.deepStrictEqual(stream.write(input), marked.lexer(input), input);
+    assert.equal(stream.stats.lexCalls, 1, input);
+  }
+});
+
+test('a simple open line still admits reclassification at any later write', () => {
+  check(['Read **two** ', '[notes]', '\n\n[notes]', ': /url']);
+  check(['Read *two*', '\n', '===', '\n\n> Quote', '\n> continuation']);
+  check(['Name | **value**', '\n--', '- | ---\n', 'a | b']);
+  check(['## **Heading**\n\n> Quote', '\n', '\n> Another', '\n\n## New', ' ###']);
+  check(['Read **one** with [some', ' label](/a/', '1) now', ' and [open](/a']);
 });

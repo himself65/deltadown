@@ -1,8 +1,8 @@
 import Lean
 import Incremental
 
-/-! Emit actual computed states of the proved transition functions. No Markdown
-parser is implemented here. A single unpadded literal cell makes 'id' an
+/-! Emit actual computed states of the proved transition functions. The rich span scanner
+implements a small subset of ASCII markup. A single unpadded literal cell makes 'id' an
 observable row parser. JSON arrays preserve split UTF-16 surrogate pairs. -/
 
 open Lean Incremental
@@ -74,6 +74,16 @@ private def paragraphVector (spans : List String) (tail : String)
     ("before", Json.arr before), ("chunk", units chunk),
     ("raw", units raw), ("spans", toJson (tokens.map units)), ("rest", units rest)])]
 
+private def richVector (chunks : List Text) : Json := Id.run do
+  let mut steps := #[]
+  let mut src : Text := []
+  for chunk in chunks do
+    src := src ++ chunk
+    let spans := (Rich.Simple.parse src).map (fun ts => ts.map (fun t =>
+      Json.mkObj [("type", toJson t.kind), ("raw", units t.raw)]))
+    steps := steps.push (Json.mkObj [("chunk", units chunk), ("spans", toJson spans)])
+  return Json.mkObj [("rich", Json.arr steps)]
+
 def main : IO Unit := do
   let inputs : List Text := [
     [65, 13, 10, 66, 67, 10, 68, 13],
@@ -94,3 +104,18 @@ def main : IO Unit := do
     for (body, ending) in bodies do
       for parts in splits body do
         IO.println (← paragraphVector spans tail parts ending).compress
+
+  for span in ["*one*", "**ok**", "~~no~~", "`hi`", "[x](/a)"] do
+    for parts in splits (bmp span) do
+      IO.println (richVector (bmp "Read " :: parts ++ [bmp " ", bmp "and *ok*"])).compress
+  for src in [
+    "Read **two words** then *one* and ~~gone~~ with `code` or [some label](/a/1) today",
+    "Use **one** and [foo](/a-b/2) here",
+    "Try *a* and **nested *words* here**",
+    "Try *one* then \\*two*",
+    "Go **now** to <b>HTML</b>",
+    "See `one` and www.example.org",
+    "Read ~~one~~ then [no](https://example.org)",
+    "Try *one* then **incomplete"] do
+    IO.println (richVector [bmp src]).compress
+    IO.println (richVector ((bmp src).map (fun u => [u]))).compress

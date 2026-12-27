@@ -1,6 +1,7 @@
 import type { Token, Tokens } from 'marked';
 import type { OpenLiteral } from './literals.js';
 import { isToken } from './snapshot.js';
+import { simpleSpans } from './spans.js';
 
 export interface OpenInline {
   kind: 'inline';
@@ -116,7 +117,7 @@ export function extendInline(
 ): OpenInline | undefined {
   if (/[\r\n]/.test(chunk)) return;
   const pending = state.pending + chunk;
-  const tail = plainSpans(pending) ?? lexInline(pending);
+  const tail = simpleSpans(pending) ?? lexInline(pending);
   const raw = state.token.raw + chunk;
   const tokens = state.token.tokens.slice(0, state.index).concat(tail);
   return advance({ ...state.token, raw, text: raw, tokens }, state.index, pending);
@@ -138,16 +139,9 @@ export function closeParagraph(
   if (!delta) return state.token;
   const pending = state.kind === 'inline' ? state.pending + delta : raw;
   // After a committed span pending begins with a delimiter and a space,
-  // or just a space. A literal run has no possible opener or GFM URL.
-  const suffix = plainSpans(pending) ?? lexInline(pending);
+  // or just a space. Unsupported spans need the full pending inline pass.
+  const suffix = simpleSpans(pending) ?? lexInline(pending);
   const tokens =
     state.kind === 'inline' ? state.token.tokens.slice(0, state.index).concat(suffix) : suffix;
   return { type: 'paragraph', raw, text: raw, tokens };
-}
-
-/** A single line without GFM inline openers, entities or URL markers. */
-export function plainSpans(text: string): Token[] | undefined {
-  if (!text) return [];
-  if (/[\\`*_[~<@:&]|www\./i.test(text)) return;
-  return [{ type: 'text', raw: text, text, escaped: false }];
 }

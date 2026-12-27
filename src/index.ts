@@ -13,6 +13,7 @@ import { classifyInline, closeParagraph, extendInline, type OpenInline } from '.
 import { classifyList, extendList, type OpenList, resumeList } from './list.js';
 import { classifyLiteral, extendLiteral, type OpenLiteral, paragraphs } from './literals.js';
 import { appendPrefix, isToken, retain, withLinks } from './snapshot.js';
+import { simpleBlocks } from './spans.js';
 import { classifyTable, extendTable, type OpenTable } from './table.js';
 import type { IncrementalLexer, LexerStats } from './types.js';
 
@@ -148,6 +149,7 @@ export function createIncrementalLexer(): IncrementalLexer {
       } else {
         local = paragraphs(tail, closed !== undefined);
         if (local) stats.paragraphs++;
+        else local = simpleBlocks(tail);
       }
     }
     if (!local) {

@@ -9,7 +9,7 @@ export interface LexerStats {
   /** Direct inline passes on a paragraph suffix. Counted separately from block calls. */
   inlineCalls: number;
   inlineUnits: number;
-  /** Writes requiring a pass over the entire source, including the initial write. */
+  /** Whole-source block calls to Marked. Local scans are excluded. */
   full: number;
   /** Writes routed to the stock lexer for cross-block state. */
   fallback: number;
