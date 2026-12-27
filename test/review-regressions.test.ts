@@ -193,6 +193,7 @@ describe('finding 4: guards that no other suite covers', () => {
   test('markup inside a link label', () => everyPrefix(['a [<code>](b) ', 'c']));
   test('a comment holding > and a backtick', () => everyPrefix(['a <!-- > ` --> *b* ', '`']));
   test('emphasis inside an unfinished link target', () => everyPrefix(['a [b](**c** ', ')']));
+  test('a later domain absorbs apparent emphasis', () => everyPrefix(['._a_.', 'y@x.io']));
   // src/list.ts
   test('an open <a > in an earlier sibling', () => everyPrefix(['- <a >b\n- www.', 'c']));
   test('a definition after a sibling changes a retained link', () =>

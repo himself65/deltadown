@@ -149,7 +149,9 @@ describe('a real definition still rebinds earlier text', () => {
   test('a previously closed label rules out recovery on a split marker', () => {
     const stream = createIncrementalLexer();
     const first = 'See [guide](/url).\n\nUse `key]';
-    const next = ':` here.';
+    // Stop before a second word can independently rule out the destination.
+    const next = ':`';
+    everyPrefix([first, ':` here.']);
     stream.write(first);
     assert.deepStrictEqual(stream.write(next), marked.lexer(first + next));
     assert.equal(stream.stats.fallback, 0);
@@ -162,8 +164,9 @@ describe('a real definition still rebinds earlier text', () => {
     everySplit('[old]\r\n\r\n[new\r\n\r\nname]: /url');
     const stream = createIncrementalLexer();
     stream.write('See `key]');
-    const input = ':` then [unrelated]';
-    assert.deepStrictEqual(stream.write(input), marked.lexer('See `key]:` then [unrelated]'));
+    everyPrefix(['See `key]', ':` then [unrelated]']);
+    const input = ':` [unrelated]';
+    assert.deepStrictEqual(stream.write(input), marked.lexer('See `key]:` [unrelated]'));
     assert.equal(stream.stats.fallback, 0);
   });
   test('when a later quote or parenthesis closes its title', () => {
