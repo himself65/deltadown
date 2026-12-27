@@ -207,6 +207,21 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
     return snapshot;
   }
 
+  // Only consult old labels on an actual boundary. A closed link in a
+  // settled block cannot reach through a bracket-free tail. Definitions
+  // are handled by recovery before this path can run.
+  function independentExit(chunk: string, gap: string): boolean {
+    if (parent || links) return false;
+    if (firstBracket === Infinity) return true;
+    return (
+      count > 0 &&
+      chunk.includes(gap) &&
+      !chunk.includes('[') &&
+      !tail.includes('[') &&
+      labelsClosed(snapshot, count)
+    );
+  }
+
   function extend(
     state: OpenBlock,
     chunk: string,
@@ -228,7 +243,7 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
     }
     if (state.kind === 'list') {
       const result = extendList(state, chunk, snapshot.links, lexInline);
-      if (!result && !parent && !links && firstBracket === Infinity) {
+      if (!result && independentExit(chunk, '\n')) {
         const tokens = appendSibling(state, chunk, snapshot.links, lex, lexInline);
         if (tokens) return { tokens };
       }
@@ -244,7 +259,7 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
         snapshot.links,
         stats,
         !!grammar?.tags,
-        !parent && !links && firstBracket === Infinity,
+        independentExit(chunk, '\n\n'),
       );
       if (result) stats.tables++;
       return result;

@@ -142,3 +142,22 @@ test('a blank table exit parses the next block and keeps a rewritten list behind
     replay([table, next, ' a', '\n\n[ref]']);
   }
 });
+
+test('a settled link leaves the next list and table independent until a label can cross', () => {
+  const link = '见 [示例](https://example.org)\n\n';
+  for (const [body, delta, cost] of [
+    ['- **价格** 说明', '。\n- **风险', 6],
+    ['|a|b|\n|-|-|\n|x|y', ' |\n\n1', 1],
+  ] as const) {
+    const stream = createIncrementalLexer(settings);
+    const first = stream.write(link + body);
+    const before = stream.stats.lexUnits;
+    const second = stream.write(delta);
+    assert.equal(stream.stats.lexUnits - before, cost);
+    assert.equal(first[0], second[0]);
+    assert.deepStrictEqual(second, full.lexer(link + body + delta));
+    for (const prior of [link, '[unclosed\n\n', '[a][id]\n\n', '[x\\]\n\n', '[id]: /url\n\n']) {
+      replay([prior + body, delta, ' [id]', '\n\n[id]: /late']);
+    }
+  }
+});

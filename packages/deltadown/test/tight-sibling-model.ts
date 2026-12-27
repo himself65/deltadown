@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createIncrementalLexer, createMarkdownExtension } from 'deltadown';
-import { Marked, type Tokens, type TokensList } from 'marked';
+import { Marked, type Token, type Tokens, type TokensList } from 'marked';
 import { tokenAt } from './tokens.ts';
 
 interface Step {
@@ -9,6 +9,12 @@ interface Step {
   raw: string;
   spacer: string;
   items: { raw: string; text: string; spans: { type: string; raw: string }[] }[];
+}
+
+interface Fixture {
+  prior: string[];
+  independent: boolean;
+  steps: (Step | { chunk: string })[];
 }
 
 const vectors = execFileSync(
@@ -19,7 +25,7 @@ const vectors = execFileSync(
   .trim()
   .split('\n');
 
-function compare(step: Step, tokens: TokensList) {
+function compare(step: Step, tokens: Token[]) {
   const list = tokenAt(tokens, 0, 'list');
   assert.equal(list.loose, false);
   assert.equal(list.ordered, false);
@@ -51,6 +57,8 @@ function strong(item: Tokens.ListItem) {
 }
 
 let joins = 0;
+let prefixed = 0;
+let blocked = 0;
 let reused = 0;
 let rejected = 0;
 let prefixes = 0;
@@ -66,14 +74,16 @@ for (const options of [
   const reader = options ? new Marked(createMarkdownExtension(options)) : new Marked();
   for (const newline of ['\n', '\r\n']) {
     for (const row of vectors) {
-      const steps = JSON.parse(row) as (Step | { chunk: string })[];
+      const { prior: blocks, steps, independent } = JSON.parse(row) as Fixture;
+      let kept: Token[] | undefined;
       const stream = createIncrementalLexer(options);
       const renderer = new Marked(createIncrementalLexer(options).extension);
       const history: [TokensList, TokensList][] = [];
       let source = '';
       let previous: Tokens.List | undefined;
       for (const step of steps) {
-        const delta = step.chunk.replaceAll('\n', newline);
+        const input = previous ? step.chunk : blocks.join('') + step.chunk;
+        const delta = input.replaceAll('\n', newline);
         source += delta;
         const before = stream.stats;
         const actual = stream.write(delta);
@@ -88,11 +98,26 @@ for (const options of [
           rejected++;
           continue;
         }
-        const list = compare(step, actual);
+        kept ??= actual.slice(0, blocks.length);
+        assert.deepStrictEqual(
+          kept.map((block) => block.raw),
+          blocks,
+        );
+        const list = compare(step, actual.slice(blocks.length));
         if (previous) {
           const lf = step.chunk.indexOf('\n');
+          const units = stream.stats.lexUnits - before.lexUnits;
+          const line = step.chunk.length - lf - 1;
+          if (!independent) {
+            assert.ok(units > line, source);
+            blocked++;
+            previous = list;
+            continue;
+          }
+          for (const [i, token] of kept.entries()) assert.strictEqual(actual[i], token, source);
+          if (blocks.length) prefixed++;
           assert.equal(stream.stats.lexCalls - before.lexCalls, 1, source);
-          assert.equal(stream.stats.lexUnits - before.lexUnits, step.chunk.length - lf - 1, source);
+          assert.equal(units, line, source);
           for (const [index, prior] of previous.items.slice(0, -1).entries()) {
             assert.strictEqual(list.items[index], prior, source);
           }
@@ -115,9 +140,9 @@ for (const options of [
   }
 }
 assert.deepStrictEqual(
-  [vectors.length, prefixes, joins, reused, rejected],
-  [81, 1224, 864, 240, 36],
+  [vectors.length, prefixes, joins, reused, rejected, prefixed, blocked],
+  [96, 1464, 936, 288, 36, 72, 108],
 );
 console.log(
-  `Lean / JS / Marked agree on ${String(prefixes)} tight list prefixes, with ${String(joins)} new siblings and ${String(rejected)} space rejections.`,
+  `Lean / JS / Marked agree on ${String(prefixes)} tight list prefixes, with ${String(joins)} new siblings, including ${String(prefixed)} after settled links, ${String(blocked)} label rejections and ${String(rejected)} space rejections.`,
 );

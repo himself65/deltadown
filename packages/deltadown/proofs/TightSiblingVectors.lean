@@ -37,7 +37,15 @@ private def step (state : State Span) (left next : String) : Step :=
   let pending := (state.active.spans.drop 1).flatMap Span.raw
   ⟨⟨1, pending, bmp left⟩, bmp next⟩
 
-private def stream (marker : Text) (earlier : List Text) (left padding last : String) : IO Unit := do
+-- These list bodies and writes are bracket-free. Only a label in the
+-- earlier block raws could reach the new sibling.
+private def emit (prior : List String) (steps : Array Json) : IO Unit := do
+  let independent := prior.isEmpty || MarkerPrefix.closed (prior.map bmp)
+  IO.println (Json.mkObj [("prior", toJson prior), ("independent", toJson independent),
+    ("steps", Json.arr steps)]).compress
+
+private def stream (marker : Text) (earlier : List Text) (left padding last : String)
+    (prior : List String := []) : IO Unit := do
   let initial : Input := ⟨earlier, bmp "**营收** rose"⟩
   let mut state := full marker parse initial
   let mut steps := #[← encode marker (initial.source marker) state]
@@ -48,7 +56,7 @@ private def stream (marker : Text) (earlier : List Text) (left padding last : St
       | throw (IO.userError "Admitted fixture was rejected")
     steps := steps.push (← encode marker (input.chunk marker) updated)
     state := updated
-  IO.println (Json.arr steps).compress
+  emit prior steps
 
 -- Unabsorbed trailing spaces on the previous item require the original
 -- grammar. Emit only the input and the decision for these cases.
@@ -58,8 +66,8 @@ private def reject (marker : Text) (stored delta : String) : IO Unit := do
   let input := step state delta "**Cost** fell"
   if (push marker suffix parse state input).isSome then
     throw (IO.userError "Untrimmed item should have been rejected")
-  IO.println (Json.arr #[← encode marker (initial.source marker) state,
-    Json.mkObj [("chunk", str (input.chunk marker))]]).compress
+  emit [] #[← encode marker (initial.source marker) state,
+    Json.mkObj [("chunk", str (input.chunk marker))]]
 
 def main : IO Unit := do
   for bullet in ["- ", "* ", "+ "] do
@@ -71,3 +79,7 @@ def main : IO Unit := do
             stream marker earlier left padding last
     for (stored, delta) in [("", " "), (" ", ""), ("  ", " ")] do
       reject marker stored delta
+    let link := ["See [link](/saved)", "\n\n"]
+    for prior in [link, link ++ ["Context", "\n\n"], ["See [open", "\n\n"],
+        ["See [escaped\\]", "\n\n"], link ++ ["Another [", "\n\n"]] do
+      stream marker [] "" "" "2026 report" prior

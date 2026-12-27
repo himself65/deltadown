@@ -170,11 +170,10 @@ export function appendSibling(
 ): TokensList | undefined {
   if (!state.inline || state.token.loose || state.token.ordered) return;
   const lf = chunk.indexOf('\n');
-  if (lf < 0 || chunk.indexOf('\n', lf + 1) >= 0 || /[<\t\r\u2028\u2029[\]\\\x60]/.test(chunk))
-    return;
+  if (lf < 0 || chunk.includes('\n', lf + 1) || /[<\t\r\u2028\u2029[\]\\\x60]/.test(chunk)) return;
   const line = chunk.slice(lf + 1);
   const marker = state.token.raw[0];
-  if (line[0] !== marker || !wordItem.test(line)) return;
+  if (!marker || !line.startsWith(marker) || !wordItem.test(line)) return;
   const prefix = chunk.slice(0, lf);
   if (/[*_~]/.test(prefix)) return;
   const done = lf ? extendList(state, prefix, links, inline)?.next : state;
@@ -183,7 +182,7 @@ export function appendSibling(
   const last = list.items.at(-1);
   if (
     !last ||
-    last.raw[0] !== marker ||
+    !last.raw.startsWith(marker) ||
     !wordItem.test(last.raw) ||
     last.raw.slice(2) !== last.text ||
     /[\n\r\t\x60\\]/.test(last.text)

@@ -2,6 +2,7 @@ import Incremental.Stream
 import Incremental.Paragraph
 import Incremental.Pipes
 import Incremental.BlockCuts
+import Incremental.MarkerPrefix
 
 /-!
 # A final pipe-led row followed by a blank gap and a new block
@@ -10,7 +11,9 @@ Input is normalized. The header, links and row parser are fixed. The
 caller supplies an independent top-level context with no pending labels,
 anchors, inherited links, recovery or literal markup. The grammar premise
 is that a clean pipe-led line continues a table and exactly two LFs
-before a non-whitespace unit start an independent suffix.
+before a non-whitespace unit start an independent suffix. A closed
+link can occur in an earlier settled block when neither the active table
+nor this write contains an opening bracket.
 -/
 namespace Incremental.TableExit
 open BlockCuts (Text space)
@@ -89,5 +92,27 @@ theorem rows_exact (s : Table.State UInt16 Row) (delta rest : Text)
   have last := Table.scan_prefix s.pending delta []
   rw [List.append_nil] at last
   simp [last, Table.scan, Table.renderRows, nonempty]
+
+/-- The closed prefix excludes labels at every position, including in
+the independent block after the gap. Prefixing the incremental exit
+and prefixing the whole-table result give identical token sequences. -/
+theorem prefixed_correct {Token : Type} (prior : List Token) (tokenRaw : Token → Text)
+    (emit : Result Row Blocks → List Token) (header body delta rest chunk : Text)
+    (partition : chunk = delta ++ [10, 10] ++ rest)
+    (closed : MarkerPrefix.closed (prior.map tokenRaw) = true)
+    (clean : 91 ∉ header ++ body ++ chunk) :
+    (∀ i pending, ¬ Fence.OpenLabel ((prior.map tokenRaw).flatten ++
+      (header ++ body ++ chunk).take i) pending) ∧
+    prior ++ emit (close cellRow lex (Table.full cellRow (lines header) (lines body)) delta rest) =
+      prior ++ emit ⟨Table.full cellRow (lines header) (lines (body ++ delta)), [10, 10], lex rest⟩ ∧
+    lines (prior.map tokenRaw).flatten ++
+      (close cellRow lex (Table.full cellRow (lines header) (lines body)) delta rest).table.raw ++
+      lines [10, 10] ++ lines rest = lines ((prior.map tokenRaw).flatten ++ header ++ body ++ chunk) := by
+  refine ⟨?_, by rw [close_correct], ?_⟩
+  · intro i pending
+    exact MarkerPrefix.closed_safe _ _ closed (fun h => clean (List.mem_of_mem_take h)) pending
+  · have raw := source_exact cellRow lex header body delta rest chunk partition
+    simpa [close, lines, List.append_assoc] using
+      congrArg (lines (prior.map tokenRaw).flatten ++ ·) raw
 
 end Incremental.TableExit

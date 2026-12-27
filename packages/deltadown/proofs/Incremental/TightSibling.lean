@@ -1,4 +1,5 @@
 import Incremental.ItemTail
+import Incremental.MarkerPrefix
 
 /-!
 # Finishing one tight item and starting its sibling in a single write
@@ -8,6 +9,8 @@ bullet followed by one space, and two ordinary one-line bodies. The new
 item has the same grammar in isolation. No link, task, inherited inline
 state or other grammar decision crosses the cut. Earlier items here are
 single-line text jobs. The only trailing whitespace is ASCII space.
+A verified stable prefix may contain a closed link, with no inherited
+definition or recovery. The list and new write have no opening bracket.
 -/
 namespace Incremental.TightSibling
 open ListTail (Text)
@@ -142,5 +145,26 @@ theorem every_prefix (law : Rich.LocalLaw raw read reference)
       rw [List.take_succ_cons, List.foldlM_cons, List.foldl_cons,
         push_correct raw read reference law marker src step cut, clear]
       exact ih _ _ rest
+
+/-- A previously closed link cannot open a label at any offset through
+the new sibling. In that fixed block context, prefixing the incremental
+snapshot gives the same tokens as prefixing a fresh parse. -/
+theorem prefixed_correct {Token : Type} (prior : List Token) (tokenRaw : Token → Text)
+    (emit : ItemTail.Snapshot (Child α) α → List Token)
+    (law : Rich.LocalLaw raw read reference) (marker : Text) (src : Input) (step : Step)
+    (cut : Cut (reference []) src step)
+    (clear : (ListTail.full (src.active ++ step.finish.chunk)).spaces = [])
+    (closed : MarkerPrefix.closed (prior.map tokenRaw) = true)
+    (clean : 91 ∉ src.source marker ++ step.chunk marker) :
+    (∀ i pending, ¬ Fence.OpenLabel ((prior.map tokenRaw).flatten ++
+      (src.source marker ++ step.chunk marker).take i) pending) ∧
+    (push marker (Rich.resolve raw read reference []) (reference [])
+      (full marker (reference []) src) step).map (fun s => prior ++ emit (snapshot marker s)) =
+        some (prior ++ emit (snapshot marker (full marker (reference []) (advance src step)))) := by
+  constructor
+  · intro i pending
+    exact MarkerPrefix.closed_safe _ _ closed (fun h => clean (List.mem_of_mem_take h)) pending
+  · rw [push_correct raw read reference law marker src step cut, clear]
+    rfl
 
 end Incremental.TightSibling

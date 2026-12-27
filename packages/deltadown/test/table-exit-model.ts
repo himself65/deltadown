@@ -5,6 +5,7 @@ import { Marked, type TokensList } from 'marked';
 import { tokenAt } from './tokens.ts';
 
 interface Input {
+  prior: string[];
   initial: string;
   chunk: string;
 }
@@ -26,6 +27,7 @@ const vectors = execFileSync(
   .split('\n');
 
 let exits = 0;
+let prefixed = 0;
 let rejected = 0;
 let retained = 0;
 let prefixes = 0;
@@ -50,17 +52,26 @@ for (const options of [undefined, { cjkEmphasis: true, tags: { stock: {}, refere
         prefixes++;
         return actual;
       }
-      const prior = tokenAt(write(fixture.initial), 0, 'table');
+      const offset = fixture.prior.length;
+      const first = write(fixture.prior.join('') + fixture.initial);
+      const kept = first.slice(0, offset);
+      assert.deepStrictEqual(
+        kept.map((block) => block.raw),
+        fixture.prior,
+      );
+      const prior = tokenAt(first, offset, 'table');
       const before = stream.stats;
       const tokens = write(fixture.chunk);
       const units = stream.stats.lexUnits - before.lexUnits;
       if ('rest' in fixture) {
-        const table = tokenAt(tokens, 0, 'table');
+        const table = tokenAt(tokens, offset, 'table');
+        for (const [i, token] of kept.entries()) assert.strictEqual(tokens[i], token, row);
+        if (offset) prefixed++;
         assert.equal(stream.stats.lexCalls - before.lexCalls, 1, row);
         assert.equal(units, fixture.rest.length, row);
         assert.equal(table.raw, fixture.raw);
-        assert.equal(tokenAt(tokens, 1, 'space').raw, fixture.gap);
-        assert.deepStrictEqual(tokens.slice(2), reader.lexer(fixture.rest).slice());
+        assert.equal(tokenAt(tokens, offset + 1, 'space').raw, fixture.gap);
+        assert.deepStrictEqual(tokens.slice(offset + 2), reader.lexer(fixture.rest).slice());
         assert.deepStrictEqual(
           table.rows.map((cells) => cells.map((cell) => cell.text)),
           fixture.rows,
@@ -84,9 +95,9 @@ for (const options of [undefined, { cjkEmphasis: true, tags: { stock: {}, refere
   }
 }
 assert.deepStrictEqual(
-  [vectors.length, exits, retained, rejected, prefixes],
-  [70, 192, 192, 88, 1120],
+  [vectors.length, exits, retained, rejected, prefixes, prefixed],
+  [84, 208, 208, 128, 1344, 16],
 );
 console.log(
-  `Lean / JS / Marked agree on ${String(prefixes)} table prefixes with ${String(exits)} direct exits and ${String(rejected)} guarded exits.`,
+  `Lean / JS / Marked agree on ${String(prefixes)} table prefixes with ${String(exits)} direct exits, including ${String(prefixed)} after settled links, and ${String(rejected)} guarded exits.`,
 );
