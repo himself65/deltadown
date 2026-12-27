@@ -1,6 +1,6 @@
-import { act, type ReactNode } from 'react';
-import { createRoot } from 'react-dom/client';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { act, type ReactNode, StrictMode } from 'react';
+import { createRoot, hydrateRoot } from 'react-dom/client';
+import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import rehypeSlug from 'rehype-slug';
 import remarkBreaks from 'remark-breaks';
 import remarkMath from 'remark-math';
@@ -12,6 +12,7 @@ import { createHighlight } from '../src/code.js';
 import { html } from '../src/html.js';
 import { type CodeBlockProps, Markdown, type MathProps } from '../src/index.js';
 import { Formula } from '../src/math.js';
+import { Diagram } from '../src/mermaid.js';
 import { toCsv, toMarkdown } from '../src/table.js';
 import { StyledMarkdown } from '../src/ui.js';
 import { createPlugins } from '../src/unified.js';
@@ -428,4 +429,91 @@ describe('the styled component', () => {
     show('One two three four', false);
     expect(element.innerHTML).toBe('<div class="deltadown"><p>One two three four</p></div>');
   });
+
+  test('is the same from the server, and works in strict mode', async () => {
+    const text = samples;
+    const problems = vi.spyOn(console, 'error');
+    const node = (streaming: boolean) => (
+      <StrictMode>
+        <StyledMarkdown
+          animated
+          caret
+          images
+          streaming={streaming}
+          html={html}
+          components={{ math: Formula }}
+          languages={{ mermaid: Diagram }}
+          options={{ math: true, footnotes: true }}
+        >
+          {text}
+        </StyledMarkdown>
+      </StrictMode>
+    );
+    for (const streaming of [false, true]) {
+      const element = document.createElement('div');
+      element.innerHTML = renderToString(node(streaming));
+      const before = element.innerHTML;
+      const recovered = vi.fn();
+      const root = await act(async () =>
+        hydrateRoot(element, node(streaming), { onRecoverableError: recovered }),
+      );
+      expect(recovered).not.toHaveBeenCalled();
+      expect(element.innerHTML).toBe(before);
+      await act(async () => root.unmount());
+    }
+    // React 18 says this on a server, and here a server has a `window`.
+    const real = problems.mock.calls.filter(([text]) => !String(text).includes('useLayoutEffect'));
+    expect(real).toEqual([]);
+  });
+
+  test('every step is what a fresh drawing of the same text is', () => {
+    const { element, draw } = mount();
+    const node = (text: string) => (
+      <StyledMarkdown
+        streaming
+        images
+        html={html}
+        components={{ math: Formula }}
+        options={{ math: true, footnotes: true }}
+      >
+        {text}
+      </StyledMarkdown>
+    );
+    const ids = (html: string) => html.replace(/[\w«»:-]*note-/g, 'note-');
+    for (let end = 1; end <= samples.length; end++) {
+      const fresh = mount();
+      fresh.draw(node(samples.slice(0, end)));
+      draw(node(samples.slice(0, end)));
+      expect(ids(element.innerHTML)).toBe(ids(fresh.element.innerHTML));
+    }
+  });
 });
+
+const samples = `# A [link](https://a.example) ![b](/c.png)
+
+d[^1] **e *f*** ~~g~~ \`h\`<br>i <b class="x">j</b>
+
+- [x] k
+  1. l
+
+| m | n |
+| - | -: |
+| o | p\\|q |
+
+\`\`\`ts startLine=3
+r
+
+s
+\`\`\`
+
+<details><summary>t</summary>
+
+> u
+
+</details>
+
+[^1]: v **w**
+[^2]: x
+
+y[^2]
+`;

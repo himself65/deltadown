@@ -322,18 +322,15 @@ const Part = memo(function Part({ token }: { token: Token }): ReactNode {
     case 'code': {
       const [, language = '', meta = ''] = /^(\S*)\s*(.*)/.exec(decode(t.lang ?? '')) ?? [];
       const code = t.text.replace(/\n$/, '');
-      const block = { code, language, meta, done: isClosed(t) };
       const Block =
         (Object.hasOwn(languages ?? {}, language) && languages?.[language]) ||
         components?.codeBlock;
-      if (Block) return <Block {...block} />;
-      const props = language ? { className: `language-${language}` } : null;
+      const props = { code, language, meta };
+      if (Block) return <Block {...props} done={isClosed(t)} />;
       const Colored = highlight;
-      return element(
-        'pre',
-        null,
-        element('code', props, Colored ? <Colored {...block} /> : `${code}\n`),
-      );
+      const inside = Colored ? <Colored {...props} done={isClosed(t)} /> : `${code}\n`;
+      const name = language ? { className: `language-${language}` } : null;
+      return element('pre', null, element('code', name, inside));
     }
     case 'link': {
       const href = decode(t.href);
@@ -408,13 +405,14 @@ const plain = (tokens: Token[]): string =>
     .join('');
 
 /** Indented code ends with the text after it, and a fence with another fence. */
-function isClosed(token: Tokens.Code): boolean {
-  const fence = /^ {0,3}(`{3,}|~{3,})/.exec(token.raw)?.[1];
+function isClosed({ raw }: Tokens.Code): boolean {
+  const fence = /^ {0,3}(`{3,}|~{3,})/.exec(raw)?.[1];
   if (!fence) return true;
-  const last = token.raw.trimEnd().split('\n').at(-1)?.trim() ?? '';
-  return (
-    token.raw.includes('\n') && last.length >= fence.length && !last.replaceAll(fence.charAt(0), '')
-  );
+  let end = raw.length;
+  while (raw.charAt(end - 1) === '\n') end--;
+  const start = raw.lastIndexOf('\n', end - 1) + 1;
+  const last = start ? raw.slice(start, end).trim() : '';
+  return last.length >= fence.length && !last.replaceAll(fence.charAt(0), '');
 }
 
 /** http, https, mailto, tel, and addresses without a protocol. */
