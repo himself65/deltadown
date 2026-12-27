@@ -129,15 +129,18 @@ function replay(row: ListCase | SiblingCase | (TailCase & TailContext), newline:
       assert.notStrictEqual(after[0], initial[0]);
     }
     const probe = row.probe ? suffix.length : 0;
+    // After a rejected sibling probe, reserve the second block call
+    // for full recovery instead of trying another speculative cut.
+    const outer = row.outer && (!row.probe || row.accept);
     const fullTail = row.accept ? 0 : row.kept.length + suffix.length;
     assert.equal(
       lexer.stats.lexUnits - stats.lexUnits,
-      probe + fullTail + (row.outer ? 0 : intro.length),
+      probe + fullTail + (outer ? 0 : intro.length),
       source,
     );
-    assert.equal(lexer.stats.full - stats.full, Number(!row.outer), source);
+    assert.equal(lexer.stats.full - stats.full, Number(!outer), source);
     assert.equal(lexer.stats.fallback - stats.fallback, 1, source);
-    assert.equal(lexer.stats.rebindings - stats.rebindings, Number(row.outer), source);
+    assert.equal(lexer.stats.rebindings - stats.rebindings, Number(outer), source);
   } else {
     const initial = write(row.prior + row.left);
     const stats = lexer.stats;
