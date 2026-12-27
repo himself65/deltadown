@@ -23,6 +23,8 @@ if (id) {
   const retained = process.memoryUsage().heapUsed - before;
   console.log(JSON.stringify({ retained, sampledPeak: peak - before }));
 } else {
+  // Keep hashing and fixture preparation out of the cold heap samples.
+  const { fingerprint } = await import('./fingerprint.mjs');
   const rows = {};
   for (const { id } of cases()) {
     rows[id] = {};
@@ -36,6 +38,7 @@ if (id) {
       rows[id][name] = JSON.parse(p.stdout);
     }
     console.log(id, rows[id].incremental);
+    rows[id].incremental.fingerprint = fingerprint;
   }
   mkdirSync('results', { recursive: true });
   writeFileSync('results/memory.json', JSON.stringify(rows, null, 2) + '\n');

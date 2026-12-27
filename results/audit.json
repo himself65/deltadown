@@ -57,14 +57,14 @@
       "equalRows": 223,
       "sameRows": 223,
       "fullInputs": 0,
-      "lexUnits": 1442,
+      "lexUnits": 552,
       "finalPayload": true,
       "finalExact": true,
       "stats": {
         "writes": 61,
-        "lexCalls": 21,
-        "lexUnits": 1442,
-        "plainJobs": 49,
+        "lexCalls": 8,
+        "lexUnits": 552,
+        "plainJobs": 32,
         "spanJobs": 0,
         "inlineCalls": 0,
         "inlineUnits": 0,
@@ -77,7 +77,7 @@
         "literals": 0
       },
       "fingerprint": {
-        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "library": "ab13ac5eda767a311838f1b940784b99bfbc563c641c059bcf95bfe5aa8b3555",
         "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
@@ -262,7 +262,7 @@
         "literals": 0
       },
       "fingerprint": {
-        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "library": "ab13ac5eda767a311838f1b940784b99bfbc563c641c059bcf95bfe5aa8b3555",
         "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
@@ -447,7 +447,7 @@
         "literals": 0
       },
       "fingerprint": {
-        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "library": "ab13ac5eda767a311838f1b940784b99bfbc563c641c059bcf95bfe5aa8b3555",
         "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
@@ -632,7 +632,7 @@
         "literals": 63
       },
       "fingerprint": {
-        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "library": "ab13ac5eda767a311838f1b940784b99bfbc563c641c059bcf95bfe5aa8b3555",
         "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
@@ -817,7 +817,7 @@
         "literals": 0
       },
       "fingerprint": {
-        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "library": "ab13ac5eda767a311838f1b940784b99bfbc563c641c059bcf95bfe5aa8b3555",
         "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
@@ -982,14 +982,14 @@
       "equalRows": 0,
       "sameRows": 0,
       "fullInputs": 0,
-      "lexUnits": 11349,
+      "lexUnits": 0,
       "finalPayload": true,
       "finalExact": true,
       "stats": {
         "writes": 64,
-        "lexCalls": 2,
-        "lexUnits": 11349,
-        "plainJobs": 1,
+        "lexCalls": 0,
+        "lexUnits": 0,
+        "plainJobs": 0,
         "spanJobs": 0,
         "inlineCalls": 0,
         "inlineUnits": 0,
@@ -1002,7 +1002,7 @@
         "literals": 62
       },
       "fingerprint": {
-        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "library": "ab13ac5eda767a311838f1b940784b99bfbc563c641c059bcf95bfe5aa8b3555",
         "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
@@ -1187,7 +1187,7 @@
         "literals": 1
       },
       "fingerprint": {
-        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "library": "ab13ac5eda767a311838f1b940784b99bfbc563c641c059bcf95bfe5aa8b3555",
         "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
@@ -1372,7 +1372,7 @@
         "literals": 0
       },
       "fingerprint": {
-        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "library": "ab13ac5eda767a311838f1b940784b99bfbc563c641c059bcf95bfe5aa8b3555",
         "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
@@ -1557,7 +1557,7 @@
         "literals": 0
       },
       "fingerprint": {
-        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "library": "ab13ac5eda767a311838f1b940784b99bfbc563c641c059bcf95bfe5aa8b3555",
         "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
@@ -1742,7 +1742,7 @@
         "literals": 40
       },
       "fingerprint": {
-        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "library": "ab13ac5eda767a311838f1b940784b99bfbc563c641c059bcf95bfe5aa8b3555",
         "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
@@ -1927,7 +1927,7 @@
         "literals": 0
       },
       "fingerprint": {
-        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "library": "ab13ac5eda767a311838f1b940784b99bfbc563c641c059bcf95bfe5aa8b3555",
         "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
@@ -2112,7 +2112,7 @@
         "literals": 0
       },
       "fingerprint": {
-        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "library": "ab13ac5eda767a311838f1b940784b99bfbc563c641c059bcf95bfe5aa8b3555",
         "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
@@ -2297,7 +2297,7 @@
         "literals": 17
       },
       "fingerprint": {
-        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "library": "ab13ac5eda767a311838f1b940784b99bfbc563c641c059bcf95bfe5aa8b3555",
         "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
@@ -2462,14 +2462,14 @@
       "equalRows": 0,
       "sameRows": 0,
       "fullInputs": 0,
-      "lexUnits": 9097,
+      "lexUnits": 4718,
       "finalPayload": true,
       "finalExact": true,
       "stats": {
         "writes": 71,
-        "lexCalls": 3,
-        "lexUnits": 9097,
-        "plainJobs": 1,
+        "lexCalls": 2,
+        "lexUnits": 4718,
+        "plainJobs": 0,
         "spanJobs": 1,
         "inlineCalls": 0,
         "inlineUnits": 0,
@@ -2482,7 +2482,7 @@
         "literals": 68
       },
       "fingerprint": {
-        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "library": "ab13ac5eda767a311838f1b940784b99bfbc563c641c059bcf95bfe5aa8b3555",
         "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },
@@ -2667,7 +2667,7 @@
         "literals": 122
       },
       "fingerprint": {
-        "library": "2708af33c8448a76bbec6d7b85e8005a4614e4413c154bb912f407e350bf3785",
+        "library": "ab13ac5eda767a311838f1b940784b99bfbc563c641c059bcf95bfe5aa8b3555",
         "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
       }
     },

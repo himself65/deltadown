@@ -82,15 +82,15 @@ A long, growing table is a good fit. A late reference can change earlier paragra
 
 | Full HTML output | vs [P1](https://github.com/himself65/marked-incremental/tree/bc84fdff0a9c0bed57b880753447e4c622f13448) | vs stock Marked |
 | --- | ---: | ---: |
-| 500-row table | 1.02× | 23.33× |
-| Dense multilingual markup | 0.96× | 11.92× |
-| Long nested list | 1.24× | 14.25× |
-| Long code fence | 1.02× | 3.96× |
-| Mixed GFM | 1.35× | 13.35× |
-| Long plain text | 1.00× | 17.48× |
-| Short reply with nested lists | 1.29× | 3.24× |
+| 500-row table | 1.11× | 21.76× |
+| Dense multilingual markup | 0.98× | 11.59× |
+| Long nested list | 1.26× | 14.11× |
+| Long code fence | 1.08× | 4.17× |
+| Mixed GFM | 1.37× | 13.66× |
+| Long plain text | 1.03× | 15.57× |
+| Short reply with nested lists | 1.16× | 2.98× |
 
-On mixed GFM, full token snapshots measured 1.74× vs P1 and 1.80× vs the pinned VectoJS main. Paired medians across six processes ranged from 1.50–1.70× vs VectoJS. Two isolated comparisons on this input measured 0.91× and 0.96× vs P2. Some inputs were slower than P1. See [chunk sizes, fences and isolated processes](BENCHMARK.md#mixed-markdown) and [full-source controls](results/cross-project.md).
+On mixed GFM, full token snapshots measured 2.08× vs P1 and 2.02× vs the pinned VectoJS main. Paired medians across six processes ranged from 1.99–2.12× vs VectoJS. Isolated runs on the same input measured 1.43× vs P3. [See per-input comparisons and regressions](results/phase.md). See [chunk sizes, fences and isolated processes](BENCHMARK.md#mixed-markdown) and [full-source controls](results/cross-project.md).
 
 ## Development
 
