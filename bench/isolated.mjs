@@ -4,13 +4,29 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
+import { isDeepStrictEqual as same } from 'node:util';
 import { marked } from 'marked';
 import { cases } from '../fixtures/cases.ts';
 import { docs, targets, seeds, split } from './replies.mjs';
 
 // The local track compares the same versions on all 15 suite inputs
 // with P1 as the third engine. The default track covers mixed replies.
-const local = process.argv.includes('--local');
+const flags = process.argv.slice(2).filter((arg) => arg.startsWith('--'));
+const local = flags.includes('--local');
+const fences = flags.includes('--fences');
+function codeSamples() {
+  const js = '```js\n' + Array.from({ length: 144 }, (_, i) =>
+    'const label' + i + ' = `row ${index} of ${count}`;\n').join('') + '```\n\nDone.';
+  const types = 'See [record format](/types).\r\n\r\n```ts\n' + Array.from({ length: 144 }, (_, i) =>
+    'type Row' + i + ' = { [key: string]: number };\n').join('') + '```\n\nComplete.';
+  const docs = '````markdown\n' + 'Use `print` here.\n\n```py\nprint("hello")\n```\n\n'.repeat(120)
+    + '````\n\nNext.';
+  // A genuine reference can cross the opening line. This case must
+  // continue to exercise the global recovery path, even inside code.
+  const refs = '[crossing\n\n~~~\n' + 'value\n'.repeat(400) + ']: /page\n\n[crossing]';
+  return Object.fromEntries(Object.entries({ js, docs, types, refs }).map(([name, src]) =>
+    [name, [split(src, 48, 1978823)]]));
+}
 function replies() {
   const mixed = cases().find((x) => x.id === 'mixed-gfm').chunks;
   const inputs = { 'mixed-gfm': [mixed] };
@@ -23,10 +39,10 @@ function replies() {
 }
 const inputs = local
   ? Object.fromEntries(cases().map(({ id, chunks }) => [id, [chunks]]))
-  : replies();
+  : fences ? codeSamples() : replies();
 const engines = {
   current: async () => (await import('marked-incremental')).createIncrementalLexer,
-  beforeQueue: async () => (await import('./baselines/.before-queue/dist/index.js')).createIncrementalLexer,
+  p2: async () => (await import('./baselines/.p2/dist/index.js')).createIncrementalLexer,
 };
 if (local) engines.p1 = async () => (await import('./baselines/.prior/dist/index.js')).createIncrementalLexer;
 else engines.vecto = async () => (await import('./baselines/vecto-main.mjs')).create;
@@ -41,8 +57,9 @@ async function sample(engine, reverse) {
   const make = await engines[engine]();
   const cases = Object.entries(inputs);
   const times = {};
-  let sink = 0;
+  const consumed = {};
   for (const [name, schedules] of reverse ? cases.reverse() : cases) {
+    let sink = 0;
     const ms = times[name] = [];
     for (let r = -warmups; r < rounds; r++) {
       const streams = schedules.map(() => make());
@@ -53,31 +70,45 @@ async function sample(engine, reverse) {
       const elapsed = performance.now() - start;
       if (r >= 0) ms.push(elapsed / streams.length);
     }
+    consumed[name] = sink;
   }
-  return { times, sink };
+  return { times, consumed };
 }
 
 async function check() {
   const factories = await Promise.all(Object.values(engines).map((load) => load()));
   let prefixes = 0;
-  for (const chunks of Object.values(inputs).flat()) {
-    let prefix = '';
-    const streams = factories.map((make) => make());
-    for (const chunk of chunks) {
-      prefix += chunk;
-      const ref = marked.lexer(prefix);
-      for (const stream of streams) assert.deepStrictEqual(stream.write(chunk), ref);
-      prefixes++;
+  const counters = [];
+  const mismatches = {};
+  for (const [id, schedules] of Object.entries(inputs)) {
+    const failures = mismatches[id] = [];
+    for (const [schedule, chunks] of schedules.entries()) {
+      let prefix = '';
+      const [current, p2, baseline] = factories.map((make) => make());
+      for (const [i, chunk] of chunks.entries()) {
+        prefix += chunk;
+        const ref = marked.lexer(prefix);
+        assert.deepStrictEqual(current.write(chunk), ref, id + ' current at ' + i);
+        assert.deepStrictEqual(p2.write(chunk), ref, id + ' P2 at ' + i);
+        if (!same(baseline.write(chunk), ref)) failures.push({ schedule, index: i });
+        prefixes++;
+      }
+      counters.push({ id, schedule, writes: chunks.length, current: current.stats, p2: p2.stats });
     }
+    if (!fences) assert.equal(failures.length, 0, id + ' control mismatch');
   }
-  return prefixes;
+  return { prefixes, counters, mismatches };
 }
 
-if (process.argv[2] && process.argv[2] !== '--local') {
+if (process.argv[2] && !process.argv[2].startsWith('--')) {
   const data = await sample(process.argv[2], process.argv[3] === 'reverse');
   console.log(JSON.stringify(data));
 } else {
-  const prefixes = await check();
+  const { prefixes, counters, mismatches } = await check();
+  if (process.argv.includes('--check')) {
+    console.log(prefixes, 'prefixes checked, control differences', mismatches);
+    process.exit(0);
+  }
   const names = Object.keys(engines);
   const runs = [];
   for (let n = 0; n < 6; n++) {
@@ -87,22 +118,27 @@ if (process.argv[2] && process.argv[2] !== '--local') {
     const samples = {};
     for (const arm of order) {
       samples[arm] = JSON.parse(execFileSync(process.execPath,
-        [import.meta.filename, arm, direction, ...(local ? ['--local'] : [])], { encoding: 'utf8' }));
+        [import.meta.filename, arm, direction, ...flags], { encoding: 'utf8' }));
     }
-    assert.equal(new Set(order.map((k) => samples[k].sink)).size, 1);
+    for (const key of Object.keys(inputs)) {
+      assert.equal(samples.current.consumed[key], samples.p2.consumed[key]);
+      if (!mismatches[key].length)
+        assert.equal(samples.current.consumed[key], samples[control].consumed[key]);
+    }
     runs.push({ order, direction, samples });
   }
   const summary = {};
   for (const key of Object.keys(inputs)) {
     const result = summary[key] = {};
-    for (const arm of ['beforeQueue', control]) {
+    for (const arm of ['p2', control]) {
+      if (arm === control && mismatches[key].length) continue;
       const ratios = runs.map(({ samples }) =>
         median(samples[arm].times[key]) / median(samples.current.times[key]));
       result[arm] = { median: median(ratios), ratios };
     }
-    console.log(key, result.beforeQueue.median.toFixed(3), result[control].median.toFixed(3));
+    console.log(key, result.p2.median.toFixed(3), result[control]?.median.toFixed(3) ?? 'different output');
   }
   const info = { node: process.version, cpu: cpus()[0].model, warmups, rounds, prefixes };
-  const output = local ? 'results/isolated-local.json' : 'results/isolated.json';
-  writeFileSync(output, JSON.stringify({ info, summary, runs }) + '\n');
+  const output = local ? 'results/isolated-local.json' : fences ? 'results/isolated-fences.json' : 'results/isolated.json';
+  writeFileSync(output, JSON.stringify({ info, summary, runs, counters, mismatches }) + '\n');
 }

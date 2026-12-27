@@ -5,11 +5,11 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const beforeQueue = process.argv[2] === '--before-queue';
-const revision = beforeQueue
-  ? '6bd196e4c561ceb3a5463cb9dedb5b5b881285f1'
+const p2 = process.argv[2] === '--p2';
+const revision = p2
+  ? '7b89759a93111d5c22c916bbcf26a1d8435ccc26'
   : 'bc84fdff0a9c0bed57b880753447e4c622f13448';
-const cwd = fileURLToPath(new URL(beforeQueue ? './.before-queue/' : './.prior/', import.meta.url));
+const cwd = fileURLToPath(new URL(p2 ? './.p2/' : './.prior/', import.meta.url));
 const tsdown = fileURLToPath(new URL('../../node_modules/.bin/tsdown', import.meta.url));
 mkdirSync(cwd, { recursive: true });
 const source = execFileSync('git', [

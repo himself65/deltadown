@@ -1,3 +1,4 @@
+import { fingerprint } from './fingerprint.mjs';
 // Manual, machine-local performance check. It never selects or reruns samples.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -9,6 +10,8 @@ const id = 'mixed-gfm';
 const arm = 'vecto-main';
 const { updates, runs } = samples[id];
 const audit = read('audit')[id];
+for (const id of [info.fingerprint, env.fingerprint, audit.incremental.fingerprint])
+  assert.deepEqual(id, fingerprint, 'The benchmark, audit and current build must agree');
 assert.equal(info.version, env.node);
 assert.equal(info.cpu, env.cpu);
 assert.equal(updates, 61);

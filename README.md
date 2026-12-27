@@ -72,7 +72,7 @@ The [provideLexer hook](https://marked.js.org/using_pro#hooks) runs through `par
 
 Treat returned objects as immutable. Unchanged children may retain their identity across writes. Equal formatted cells can share inline tokens. Holding every old snapshot can consume quadratic space. Keep the latest one unless your UI needs history.
 
-`stats.full` counts block lexer calls on the entire normalized input. `stats.rebindings` counts recoveries that reused a stable prefix and checked earlier references. `stats.plainJobs` counts simple inline jobs that skipped general tokenization inside blocks. Local scans, suffix lexing and inline work still take time when `full` is zero.
+`stats.full` counts block lexer calls on the entire normalized input. `stats.rebindings` counts recoveries that reused a stable prefix and checked earlier references. `stats.plainJobs` and `stats.spanJobs` count literal and formatted inline jobs that skipped general tokenization inside blocks. Local scans, suffix lexing and inline work still take time when `full` is zero.
 
 ## Where it helps
 
@@ -80,17 +80,17 @@ A long, growing table is a good fit. A late reference can change earlier paragra
 
 [Node measurements](results/README.md) compare the same chunk sequence and consume the full UTF-8 output on every write. These are median paired speedups across 12 rounds on synthetic inputs. They exclude UI layout and painting.
 
-| Full HTML output | vs [previous version](https://github.com/himself65/marked-incremental/tree/bc84fdff0a9c0bed57b880753447e4c622f13448) | vs stock Marked |
+| Full HTML output | vs [P1](https://github.com/himself65/marked-incremental/tree/bc84fdff0a9c0bed57b880753447e4c622f13448) | vs stock Marked |
 | --- | ---: | ---: |
-| 500-row table | 0.98× | 22.36× |
-| Dense multilingual markup | 0.99× | 12.81× |
-| Long nested list | 1.11× | 13.38× |
-| Long code fence | 1.00× | 4.06× |
-| Mixed GFM | 1.15× | 11.99× |
-| Long plain text | 1.01× | 17.01× |
-| Short reply with nested lists | 1.19× | 3.04× |
+| 500-row table | 1.02× | 23.33× |
+| Dense multilingual markup | 0.96× | 11.92× |
+| Long nested list | 1.24× | 14.25× |
+| Long code fence | 1.02× | 3.96× |
+| Mixed GFM | 1.35× | 13.35× |
+| Long plain text | 1.00× | 17.48× |
+| Short reply with nested lists | 1.29× | 3.24× |
 
-For full tokens on mixed GFM we measured 1.40× vs the previous version and 1.66× vs the pinned VectoJS main snapshot. The six-process repeat gave 1.78× vs VectoJS, with process medians between 1.75× and 1.86×. Some inputs were slower than the previous version. See [results by document, chunk size and output type](BENCHMARK.md#mixed-markdown).
+On mixed GFM, full token snapshots measured 1.74× vs P1 and 1.80× vs the pinned VectoJS main. Paired medians across six processes ranged from 1.50–1.70× vs VectoJS. Two isolated comparisons on this input measured 0.91× and 0.96× vs P2. Some inputs were slower than P1. See [chunk sizes, fences and isolated processes](BENCHMARK.md#mixed-markdown) and [full-source controls](results/cross-project.md).
 
 ## Development
 
