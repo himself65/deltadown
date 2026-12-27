@@ -11,6 +11,7 @@ const titles: Record<string, string> = {
   'late-defs': 'Late references',
   'cue-review': 'Dense multilingual text',
   'last-bus': 'Short reply',
+  inspections: 'Nested lists',
   'transfer-guide': 'Reference guide',
   'departure-board': 'Table · CRLF',
   'dispatch-log': 'Dispatch log',

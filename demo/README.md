@@ -2,7 +2,7 @@
 
 Run `npm ci` then `npm run dev` from the project root. The React playground starts a fresh module worker for each benchmark. No service, account or analytics is required. Text is rendered as plain source. An export contains timings, sizes and counters, excluding the Markdown itself.
 
-The demo and Node benchmark share [14 fixtures](../fixtures/). Select **Original splits** for the recorded chunk boundaries. HTML includes full string generation. Neither mode times the DOM. A separate warmup compares every prefix. Each displayed line comes from the median-total replay of five alternating pairs. Very fast runs average multiple fresh streams within a round. The JSON records those counts. Timings vary with hardware, browser timers and load.
+The demo and Node benchmark share [15 fixtures](../fixtures/). Select **Original splits** for the recorded chunk boundaries. HTML includes full string generation. Neither mode times the DOM. A separate warmup compares every prefix. Each displayed line comes from the median-total replay of five alternating pairs. Very fast runs average multiple fresh streams within a round. The JSON records those counts. Timings vary with hardware, browser timers and load.
 
 ## Host on a subpage
 

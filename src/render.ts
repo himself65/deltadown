@@ -65,6 +65,14 @@ export class SnapshotRenderer extends Renderer {
     return html;
   }
 
+  override listitem(item: Tokens.ListItem) {
+    const cached = this.cache.blocks.get(item);
+    if (cached !== undefined) return cached;
+    const html = super.listitem(item);
+    this.cache.blocks.set(item, html);
+    return html;
+  }
+
   override blockquote(token: Tokens.Blockquote) {
     const cached = this.cache.blocks.get(token);
     if (cached !== undefined) return cached;

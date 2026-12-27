@@ -23,10 +23,39 @@ const stdout = execFileSync(
     maxBuffer: 8 * 1024 * 1024,
   },
 );
+interface ListStep {
+  chunk: number[];
+  raw: number[];
+  spacer: number[];
+}
+
+function checkList(steps: ListStep[]) {
+  const list = createIncrementalLexer();
+  let src = '- A';
+  list.write(src);
+  for (const step of steps) {
+    const chunk = decode(step.chunk);
+    src += chunk;
+    const snapshot = list.write(chunk);
+    assert.deepStrictEqual(snapshot, marked.lexer(src));
+    assert.equal(tokenAt(snapshot, 0, 'list').raw, decode(step.raw));
+    assert.equal(snapshot[1]?.raw ?? '', decode(step.spacer));
+    assert.equal(list.stats.lexCalls, 1);
+  }
+}
+
 let prefixes = 0;
+let listStreams = 0;
+let listPrefixes = 0;
 const vectors = stdout.trim().split('\n');
 for (const line of vectors) {
-  const steps: Step[] = JSON.parse(line);
+  const steps: Step[] | { list: ListStep[] } = JSON.parse(line);
+  if (!Array.isArray(steps)) {
+    checkList(steps.list);
+    listStreams++;
+    listPrefixes += steps.list.length;
+    continue;
+  }
   const table = createIncrementalLexer();
   const fence = createIncrementalLexer();
   table.write(tableHeader);
@@ -58,7 +87,8 @@ for (const line of vectors) {
   }
   assert.ok(changes > 0);
 }
-assert.equal(vectors.length, 256);
+assert.equal(listStreams, 128);
+assert.equal(vectors.length - listStreams, 256);
 console.log(
-  `Lean / bundled JS / Marked agree on ${prefixes} prefixes of ${vectors.length} streams in both contexts.`,
+  `Lean / bundled JS / Marked agree on ${prefixes} prefixes of ${vectors.length - listStreams} table/fence streams and ${listPrefixes} prefixes of ${listStreams} list streams.`,
 );

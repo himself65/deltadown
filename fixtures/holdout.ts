@@ -159,6 +159,16 @@ function displayPreview() {
   );
 }
 
+function inspections() {
+  return sequence(
+    18,
+    (i) =>
+      `${i + 1}. Inspect the signs at **${at(i)}**.\n` +
+      `    - Check that the departure time for ${train(i)} is visible from both ends of the platform.\n` +
+      '    - Confirm the printed map matches the accessible route through the building.\n',
+  ).trimEnd();
+}
+
 export function holdout() {
   return [
     stream('cue-review', localizationReview(), 79, 0x544ba121),
@@ -167,5 +177,6 @@ export function holdout() {
     stream('departure-board', board(), 103, 0x917d02c7),
     stream('dispatch-log', dispatchLog(), 63, 0xeaa871d8),
     stream('display-preview', displayPreview(), 71, 0x23ce20f1),
+    stream('inspections', inspections(), 217, 0x1b7ae903),
   ];
 }

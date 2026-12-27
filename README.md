@@ -1,6 +1,6 @@
 # marked-incremental
 
-Stream Markdown into [Marked](https://marked.js.org) without starting from the first character on every update. Each write returns the **complete token list so far**. Reuse stable blocks, completed table rows and simple inline spans while the last part is still changing.
+Stream Markdown into [Marked](https://marked.js.org) without starting from the first character on every update. Each write returns the **complete token list so far**. Reuse stable blocks, completed table rows, list items and simple inline spans while the last part is still changing.
 
 [中文](README.zh-CN.md) · [Demo](#try-it) · [Measurements](BENCHMARK.md) · [Proofs](proofs/README.md) · [Agent guide](AGENTS.md)
 
@@ -60,7 +60,7 @@ parser.parse('Read **care');
 const html = parser.parse('Read **carefully**.');
 ```
 
-The [provideLexer hook](https://marked.js.org/using_pro#hooks) runs through `parse()`. Direct `parser.lexer()` bypasses it and can disable subsequent reuse. The stock HTML path can reuse rendered blocks, table rows, inline spans and escaped code. Each call returns a full string. Sanitize untrusted HTML before displaying it.
+The [provideLexer hook](https://marked.js.org/using_pro#hooks) runs through `parse()`. Direct `parser.lexer()` bypasses it and can disable subsequent reuse. The stock HTML path can reuse rendered blocks, table rows, list items, inline spans and escaped code. Each call returns a full string. Sanitize untrusted HTML before displaying it.
 
 | Call | What to pass | What you get |
 | --- | --- | --- |
@@ -80,13 +80,15 @@ A long, growing table is a good fit. A late reference can change earlier paragra
 
 | Full HTML output | vs [previous version](https://github.com/himself65/marked-incremental/tree/73d1f4b445b95cd5093ba48d54511357083e37b4) | vs stock Marked |
 | --- | ---: | ---: |
-| 500-row table | 3.91× | 21.28× |
-| Dense multilingual markup | 12.82× | 12.53× |
-| Mixed GFM | 1.30× | 8.63× |
-| Long plain text | 1.01× | 17.92× |
-| Short reply with nested lists | 0.99× | 1.74× |
+| 500-row table | 3.95× | 21.75× |
+| Dense multilingual markup | 11.33× | 11.13× |
+| Long nested list | 9.97× | 9.89× |
+| Long code fence | 3.00× | 3.43× |
+| Mixed GFM | 1.22× | 7.59× |
+| Long plain text | 1.01× | 17.09× |
+| Short reply with nested lists | 1.32× | 2.50× |
 
-The short reply was also slower than the previous version on the token-only path (0.91×). Small timings vary with host load. Try your own chunks in the demo.
+When returning tokens alone, mixed GFM was slower than the previous version (0.89×). Long plain text was effectively unchanged for HTML. Tiny timings vary with host load. Try your own chunks in the demo.
 
 ## Development
 

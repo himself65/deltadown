@@ -31,6 +31,16 @@ private def vector (chunks : List Text) : Json := Id.run do
       ("rows", toJson (table.table.rows.map units)), ("code", units fence.text)])
   return Json.arr steps
 
+private def listVector (chunks : List Text) : Json := Id.run do
+  let mut state := ListTail.full [45, 32, 65] -- "- A"
+  let mut steps := #[]
+  for chunk in chunks do
+    state := ListTail.write state chunk
+    let (raw, spacer) := ListTail.visible state
+    steps := steps.push (Json.mkObj [
+      ("chunk", units chunk), ("raw", units raw), ("spacer", units (spacer.getD []))])
+  return Json.mkObj [("list", Json.arr steps)]
+
 def main : IO Unit := do
   let inputs : List Text := [
     [65, 13, 10, 66, 67, 10, 68, 13],
@@ -39,3 +49,5 @@ def main : IO Unit := do
   for xs in inputs do
     for chunks in splits xs do
       IO.println (vector ([] :: chunks.flatMap (fun c => [c, []]))).compress
+  for chunks in splits [32, 32, 66, 32, 0x4e00, 32, 32, 32] do
+    IO.println (listVector ([] :: chunks.flatMap (fun c => [c, []]))).compress

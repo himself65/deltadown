@@ -10,6 +10,8 @@ run_cmd do
     ``Incremental.Normalize.unchanged,
     ``Incremental.Fence.prefix_correct,
     ``Incremental.Fence.run_correct,
+    ``Incremental.ListTail.write_correct,
+    ``Incremental.ListTail.every_prefix,
     ``Incremental.Table.every_prefix,
     ``Incremental.Table.completed_prefix,
     ``Incremental.Stream.every_prefix,

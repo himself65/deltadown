@@ -15,7 +15,7 @@ export type OpenLiteral =
 
 const specials = /[^\p{L}\p{M}\p{N} .,，。！?？、：；’'“”()%–—-]/u;
 
-function literalLine(text: string): boolean {
+export function literalLine(text: string): boolean {
   return /^\p{L}/u.test(text) && !specials.test(text) && !/www\./i.test(text);
 }
 
@@ -83,11 +83,17 @@ export function classifyLiteral(token: Token): OpenLiteral | undefined {
   return undefined;
 }
 
+// A bare GFM URL can begin up to three characters before this write.
+export function literalTail(last: string, chunk: string): string | undefined {
+  if (specials.test(chunk) || (chunk.includes('.') && /www\./i.test(last + chunk))) return;
+  return chunk.length >= 3 ? chunk.slice(-3) : (last + chunk).slice(-3);
+}
+
 export function extendLiteral(state: OpenLiteral, chunk: string): OpenLiteral | undefined {
-  const raw = state.token.raw + chunk;
   if (state.kind === 'plain') {
-    // A bare GFM URL can begin up to three characters before this write.
-    if (specials.test(chunk) || (chunk.includes('.') && /www\./i.test(state.last + chunk))) return;
+    const last = literalTail(state.last, chunk);
+    if (last === undefined) return;
+    const raw = state.token.raw + chunk;
     const first = state.token.tokens[0];
     if (!first) return;
     const text = { ...first, raw, text: raw };
@@ -95,9 +101,10 @@ export function extendLiteral(state: OpenLiteral, chunk: string): OpenLiteral | 
     return {
       kind: 'plain',
       token,
-      last: chunk.length >= 3 ? chunk.slice(-3) : (state.last + chunk).slice(-3),
+      last,
     };
   }
+  const raw = state.token.raw + chunk;
   if (state.kind === 'html') {
     const joined = state.lookbehind + chunk;
     // Marked can split two trailing blank lines into a separate space
