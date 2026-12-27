@@ -6,6 +6,7 @@ import { build } from 'vite';
 
 export const libraries = {
   deltadown: '@deltadown/react',
+  'deltadown-styled': '@deltadown/react/ui',
   streamdown: 'Streamdown',
   'streamdown-plain': 'Streamdown, plain',
   'react-markdown': 'react-markdown',
