@@ -1,0 +1,93 @@
+{
+  "name": "deltadown",
+  "version": "0.0.0",
+  "description": "Append-only GFM token snapshots and a per-stream Marked lexer hook",
+  "license": "MIT",
+  "author": "Alex Yang (himself65)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/himself65/deltadown.git",
+    "directory": "packages/deltadown"
+  },
+  "keywords": [
+    "marked",
+    "markdown",
+    "streaming",
+    "incremental",
+    "lexer"
+  ],
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "npm run build && tsc --noEmit",
+    "test": "npm run build && vitest run && node test/adversarial.ts",
+    "test:extended": "npm run build && node test/adversarial.ts 998712 10000 && node test/table-edges.ts 6181705 10000 && node test/list-edges.ts 1234 10000 && node test/paragraph-edges.ts 2065 10000 && node test/span-edges.ts 572983 10000 && node test/definition-edges.ts && node test/task-edges.ts",
+    "test:specs": "npm run build && node test/specs.ts",
+    "test:growth": "npm run build && node bench/ai-shapes/growth.mjs",
+    "test:bound": "npm run build && node test/write-bound.ts",
+    "test:guards": "node bench/check-guards.mjs",
+    "test:stress": "npm run build && node test/stress.ts",
+    "prove": "cd proofs && lake build && lake env lean -DwarningAsError=true Audit.lean",
+    "test:proofs": "npm run prove && npm run build && node test/models.ts",
+    "prepack": "npm run build",
+    "bench": "node --expose-gc bench/compare.mjs",
+    "bench:setup": "npm run build && node bench/baselines/previous.mjs && node bench/baselines/fetch-vecto-hawk.mjs && node bench/baselines/setup-streamdown-qwen.mjs && node bench/baselines/check-vecto-hawk.mjs && node bench/baselines/check-streamdown-qwen.mjs",
+    "bench:audit": "node bench/audit.mjs",
+    "bench:memory": "node bench/memory.mjs",
+    "bench:report": "node bench/report.mjs",
+    "bench:all": "npm run bench:setup && npm run bench:audit && npm run bench && npm run bench:memory && npm run bench:html && npm run bench:report",
+    "bench:independent": "node bench/independent.mjs",
+    "bench:snapshots": "npm run build && node bench/field.mjs && node bench/extra.mjs && node bench/flowdown.mjs && node bench/projection.mjs && npm run bench:cross",
+    "bench:projection": "npm run build && node bench/projection.mjs",
+    "bench:cross": "node bench/cross-report.mjs",
+    "bench:flowdown": "npm run build && node bench/flowdown.mjs",
+    "bench:extra": "npm run build && node bench/extra.mjs",
+    "bench:field": "node bench/field.mjs",
+    "bench:isolated": "npm run build && node bench/baselines/fetch-vecto-hawk.mjs && node bench/baselines/previous.mjs && node bench/baselines/previous.mjs --p2 && node bench/baselines/previous.mjs --p6 && node bench/isolated.mjs && node bench/isolated.mjs --local && node bench/isolated.mjs --fences && node bench/isolated.mjs --phase && npm run bench:phase",
+    "bench:unseen": "npm run build && node bench/baselines/fetch-vecto-hawk.mjs && node bench/baselines/previous.mjs --p6 && node bench/unseen.mjs",
+    "bench:other": "npm run build && node bench/baselines/fetch-vecto-hawk.mjs && node bench/baselines/previous.mjs --p6 && node bench/unseen.mjs --other",
+    "bench:readmes": "npm run build && node bench/baselines/fetch-vecto-hawk.mjs && node bench/baselines/previous.mjs --p6 && node bench/readmes.mjs",
+    "bench:phase": "node bench/isolated.mjs --phase --report",
+    "bench:retained": "npm run build && node bench/baselines/previous.mjs --pre-fix && node bench/retained.mjs",
+    "bench:grammars": "npm run build && npm ci --prefix bench/baselines/grammars --ignore-scripts --no-audit --no-fund && node bench/grammars.mjs",
+    "bench:neutralino": "npm run build && node bench/neutralino.mjs",
+    "bench:mango": "npm run build && node bench/mango.mjs",
+    "bench:iris": "npm run build && node bench/iris.mjs",
+    "bench:webagent": "npm run build && node bench/webagent.mjs",
+    "bench:verify": "node bench/recording.mjs && node bench/target.mjs && node bench/isolated.mjs --phase --report && node bench/readmes.mjs --report && node bench/unseen.mjs --report && node bench/unseen.mjs --other --report",
+    "bench:target": "node bench/target.mjs",
+    "bench:mixed": "node bench/mixed.mjs",
+    "bench:html": "node bench/output.mjs",
+    "test:package": "npm run build && node scripts/check-package.ts"
+  },
+  "dependencies": {
+    "marked-cjk-friendly": "0.1.3"
+  },
+  "peerDependencies": {
+    "marked": "18.1.2"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "marked": "18.1.2",
+    "mnemonist": "0.40.3",
+    "tsdown": "0.23.13",
+    "typescript": "6.0.3",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

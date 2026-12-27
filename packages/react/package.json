@@ -86,7 +86,7 @@
     "@types/node": "22.20.8",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "deltadown": "file:../..",
+    "deltadown": "*",
     "happy-dom": "21.0.4",
     "hast-util-to-jsx-runtime": "2.3.7",
     "katex": "0.19.4",

@@ -6,7 +6,7 @@ Use [Changesets](https://github.com/changesets/changesets) for reviewed versions
 
 1. Run `npm run changeset` for user-visible library changes. Describe the effect and any migration. Use a patch for a compatible fix or optimization, a minor for a compatible feature, a major for a breaking public contract. Document every Marked compatibility change.
 2. On a release branch run `npm run changeset -- status` then `npm run version:packages`. Review `CHANGELOG.md`, the version, the lockfile and the consumed changesets in a PR. Use [prerelease mode](https://github.com/changesets/changesets/blob/main/docs/prereleases.md) for candidates.
-3. Run `npm run check`, `npm run test:extended`, `npm run test:proofs` and `npm run test:package -- ./artifacts`. This last command packs the real archive, checks an exact file allowlist and tests ESM imports and TypeScript declarations outside the checkout. Use an empty output directory for a repeated version.
+3. Run `npm run check` and `npm run test:package -- ./artifacts` in the root, and `npm run test:extended` and `npm run test:proofs` in `packages/deltadown`. This last command packs the real archive, checks an exact file allowlist and tests ESM imports and TypeScript declarations outside the checkout. Use an empty output directory for a repeated version.
 4. Review the archive and the final commit. Only cut a `v<version>` tag after release approval. Push the reviewed tag, then select this exact tag for the manual workflow. Stable releases use `latest` and prereleases use `next`.
 
 ## First public release

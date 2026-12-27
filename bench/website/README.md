@@ -3,9 +3,8 @@
 The numbers on the benchmark page of the website come from here.
 
 ```sh
-npm run build:lib              # in the root of the repository
-npm install && npm run build   # in packages/react
-npm install                    # here, then:
+npm ci && npm run build        # in the root of the repository
+npm ci                         # here, then:
 npx playwright install chromium
 node build.mjs                 # one page per library, and the sizes
 node react.mjs                 # one update of a message, from the text to the DOM
