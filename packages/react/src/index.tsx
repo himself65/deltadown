@@ -1,4 +1,4 @@
-/* eslint-disable @eslint-react/no-array-index-key -- A stream replaces and adds tokens in place. */
+/* oxlint-disable @eslint-react/no-array-index-key -- A stream replaces and adds tokens in place. */
 import {
   createIncrementalLexer,
   type FootnoteToken,
@@ -244,7 +244,7 @@ function NoteLink({ label, number, raw }: { label: string; number: number; raw: 
   return open && /^\d+$/.test(label) ? <sup>{number}</sup> : raw;
 }
 
-/* eslint-disable react-hooks/refs -- The result depends only on the values so far, so a render that React throws away does no harm. */
+/* oxlint-disable react/refs -- The result depends only on the values so far, so a render that React throws away does no harm. */
 /** Keeps the previous object while its entries are the same. */
 function useSame<T extends object | undefined>(next: T): T {
   const lastRef = useRef(next);
@@ -256,7 +256,7 @@ function useSame<T extends object | undefined>(next: T): T {
   if (!same) lastRef.current = next;
   return lastRef.current;
 }
-/* eslint-enable react-hooks/refs */
+/* oxlint-enable react/refs */
 
 // Tokens are only replaced or added in order, so the position is the key. The lexer returns the
 // same object for a part that did not change, and `memo` stops there.

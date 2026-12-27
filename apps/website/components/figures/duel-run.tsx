@@ -36,8 +36,14 @@ export async function duel(
   const messages = await Promise.all(libraries.map((library) => must(load[library])()));
   // Code that has run before is faster. Give both the same time to warm up.
   for (const Message of messages)
-    for (let ms = 0, rounds = 0, once = 0; ms < 120 && rounds < 10; rounds++, ms += once)
-      for await (once of draw(Message, texts.answer, step)) signal.throwIfAborted();
+    for (let ms = 0, rounds = 0; ms < 120 && rounds < 10; rounds++) {
+      let once = 0;
+      for await (const spent of draw(Message, texts.answer, step)) {
+        signal.throwIfAborted();
+        once = spent;
+      }
+      ms += once;
+    }
   signal.throwIfAborted();
 
   const sides = ([0, 1] as const).map((side) => {
@@ -51,7 +57,7 @@ export async function duel(
   const update = (it: Side) => {
     it.end = Math.min(it.end + step, text.length);
     const start = performance.now();
-    // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- The time of each update is measured.
+    // oxlint-disable-next-line @eslint-react/dom-no-flush-sync -- The time of each update is measured.
     flushSync(() => { it.root.render(<it.Message>{text.slice(0, it.end)}</it.Message>); });
     it.spent += performance.now() - start;
   };

@@ -42,7 +42,7 @@ export async function* draw(Message: Message, text: string, step: number) {
       let now = start;
       // Some updates at a time, because the clock of a normal page is coarse.
       for (; end < text.length + step && now - start < 10; end += step) {
-        // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- The time of each update is measured.
+        // oxlint-disable-next-line @eslint-react/dom-no-flush-sync -- The time of each update is measured.
         flushSync(() => { root.render(<Message>{text.slice(0, end)}</Message>); });
         now = performance.now();
       }
@@ -69,12 +69,13 @@ export async function run(
   const messages = await Promise.all(libraries.map((library) => must(load[library])()));
   for (const [i, Message] of messages.entries()) {
     const once = async (name: TextName, seen?: (ms: number) => void) => {
-      let ms = 0;
-      for await (ms of draw(Message, texts[name], step)) {
+      let last = 0;
+      for await (const ms of draw(Message, texts[name], step)) {
         signal.throwIfAborted();
         seen?.(ms);
+        last = ms;
       }
-      return ms;
+      return last;
     };
     // Code that has run before is faster. Give each library the same time to warm up.
     for (let ms = 0, rounds = 0; ms < 200 && rounds < 20; rounds++) ms += await once('answer');

@@ -49,7 +49,7 @@ export function Tree({ list, before }: { list: Row[]; before: Set<object> }) {
       {list.map(({ token, depth, name, text }, i) => {
         const fresh = !before.has(token);
         return (
-          // eslint-disable-next-line @eslint-react/no-array-index-key -- A write adds and replaces rows in place.
+          // oxlint-disable-next-line @eslint-react/no-array-index-key -- A write adds and replaces rows in place.
           <li key={i} className={cn('flex items-baseline gap-2 whitespace-pre', !fresh && 'text-fd-muted-foreground')}>
             <i aria-hidden className={cn('h-2.5 w-1 shrink-0 self-center', fresh && 'bg-pen')} />
             <span style={{ paddingInlineStart: `${String(depth)}rem` }} className={cn('shrink-0', fresh && 'font-medium')}>

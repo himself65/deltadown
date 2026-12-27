@@ -191,14 +191,14 @@ export function StyledMarkdown({
   );
 }
 
-/* eslint-disable react-hooks/refs -- The result depends only on the values so far, so a render that React throws away does no harm. */
+/* oxlint-disable react/refs -- The result depends only on the values so far, so a render that React throws away does no harm. */
 /** Keeps the previous object while the values in it are the same, at any depth. */
 function useStable<T extends object>(next: T): T {
   const lastRef = useRef(next);
   if (!same(lastRef.current, next)) lastRef.current = next;
   return lastRef.current;
 }
-/* eslint-enable react-hooks/refs */
+/* oxlint-enable react/refs */
 
 function same(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
@@ -472,7 +472,7 @@ interface Piece {
   key: number;
 }
 
-/* eslint-disable react-hooks/refs, react-hooks/purity -- What moves depends on the time and on what is on screen. */
+/* oxlint-disable react/refs, react/purity -- What moves depends on the time and on what is on screen. */
 /** Text of which only the new part moves. What has appeared is plain text again. */
 function Words({ children: text }: { children: string }) {
   const { effect = 'fade', duration = 150, stagger = 20 } = useContext(BehaviorContext).animation;

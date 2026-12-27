@@ -1,4 +1,4 @@
-/* eslint-disable @eslint-react/no-array-index-key -- Lines are only added at the end, and a piece has nothing else to go by. */
+/* oxlint-disable @eslint-react/no-array-index-key -- Lines are only added at the end, and a piece has nothing else to go by. */
 import { type CSSProperties, memo } from 'react';
 
 /** A piece of a line in one color. */
