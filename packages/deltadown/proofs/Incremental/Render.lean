@@ -149,12 +149,13 @@ theorem code_append (lf : encode 10 = [10])
   rw [escape_suffix, finish_escape encode lf emits last]
 
 /- A literal '&' expands to "&amp;". The saved offset is the unescaped
-length (one), and a previously hidden LF reappears before the new text. -/
+length (one), and a previously hidden LF reappears before the new text.
+A blank line at the end keeps both of its LFs. -/
 example :
     let amp := fun u : UInt16 => if u = 38 then [38, 97, 109, 112, 59] else [u]
     let old := (Fence.parseOpen [] [38, 10]).text
     let curr := (Fence.parseOpen [] [38, 10, 65, 10, 10]).text
     finishCode (old.flatMap amp ++ (curr.drop old.length).flatMap amp) =
-      [38, 97, 109, 112, 59, 10, 65, 10] := by decide
+      [38, 97, 109, 112, 59, 10, 65, 10, 10] := by decide
 
 end Incremental.Render

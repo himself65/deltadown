@@ -20,8 +20,11 @@ private def span : Span → Json
 
 -- The last visible word follows an ASCII space or soft LF in these fixtures.
 -- Each supplied suffix includes the old word, so the cut is checked separately.
+-- Indentation belongs to the raw of the paragraph only. The model runs on the
+-- text without it, and pad puts it back into the source.
 private def emit (fixed old : String) (flag : Option Bool)
-    (writes : List (List Span)) : IO Unit := do
+    (writes : List (List Span)) (pad := "") : IO Unit := do
+  let source := fun (s : String) => s.replace "\n" ("\n" ++ pad)
   let mut state : State := ⟨[], bmp old, flag⟩
   let mut steps := #[]
   for pieces in writes do
@@ -35,24 +38,23 @@ private def emit (fixed old : String) (flag : Option Bool)
     unless joined.flatMap Span.raw == s.source ++ delta &&
         joined == coalesce (.text ⟨s.head, s.head, s.escaped⟩ :: pieces) do
       throw (IO.userError "invalid suffix replay")
-    steps := steps.push (Json.mkObj [("chunk", toJson (str delta)),
+    steps := steps.push (Json.mkObj [("chunk", toJson (source (str delta))),
       ("units", toJson src.length), ("spans", toJson (joined.map span))])
     state := match joined with
       | [.text _] => { s with pending := src }
       | _ => match joined.getLast? with
         | some (.text last) => ⟨[], last.raw, last.escaped⟩
         | _ => ⟨[], [], none⟩
-  IO.println (Json.mkObj [("first", toJson (fixed ++ old)), ("steps", toJson steps)]).compress
+  IO.println (Json.mkObj [("first", toJson (source (fixed ++ old))), ("steps", toJson steps)]).compress
 
 def main : IO Unit := do
   for pad in ["", " ", "  ", "   "] do
-    let sep := "\n" ++ pad
-    emit "" ("{" ++ sep ++ "\"user_id\": 123," ++ sep ++ "\"age\": 1") (some false)
-      [[literal ("12," ++ sep ++ "\"next_id\": 2")],
-       [literal ("2," ++ sep ++ "\"last_id\": 3")],
-       [literal "34,", literal (sep ++ "\"end_id\": 5\n}")]]
-    emit "**Bold**" (" user_id" ++ sep ++ "first") (some false)
-      [[literal "first_name next"], [literal "next_name ", entity]]
+    emit "" ("{\n\"user_id\": 123,\n\"age\": 1") (some false)
+      [[literal ("12,\n\"next_id\": 2")],
+       [literal ("2,\n\"last_id\": 3")],
+       [literal "34,", literal ("\n\"end_id\": 5\n}")]] pad
+    emit "**Bold**" (" user_id\nfirst") (some false)
+      [[literal "first_name next"], [literal "next_name ", entity]] pad
   for fixed in ["**Bold**", "**First** x_y\n**Bold**"] do
     emit fixed " user_id last" (some false)
       [[literal "last\n", atom "strong" "**Next**", literal " a_b more"],

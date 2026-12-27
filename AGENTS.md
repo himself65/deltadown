@@ -2,7 +2,7 @@
 
 ## Integrating into a consumer
 
-1. Identify the existing Markdown engine, version and stream boundary. This package targets stock Marked 18.1.2. If the application uses another grammar, report the mismatch before changing engines.
+1. Identify the existing Markdown engine, version and stream boundary. This package targets stock Marked 18, and is fast with the versions in `packages/deltadown/src/versions.ts`. If the application uses another grammar, report the mismatch before changing engines.
 2. Install the packages as the [README](README.md#install) says. Do not guess other package names on npm.
 3. Use one stream per message. Choose `write(delta)` for tokens, `update(fullSource)` for snapshots, or `new Marked(stream.extension).parse(fullSource)` for HTML. Keep existing HTML sanitization. Do not mutate shared child tokens.
 4. Replay identical chunks before and after. Check the complete token graph including `links` at every prefix, plus exact HTML for HTML consumers. Compare warm runs of the same output contract. Report slower cases, fallback counts and what the timing excludes.
@@ -12,6 +12,7 @@
 | Path | Responsibility |
 | --- | --- |
 | `packages/deltadown/` | The library. Paths without a folder below are in here |
+| `src/versions.ts`, `complete.ts` | Which versions of Marked get the fast paths, and the stream for all others |
 | `src/index.ts`, `types.ts` | Stream lifetime, normalization, recovery, public contract |
 | `src/boundaries.ts`, `references.ts`, `snapshot.ts` | Stable cuts, link context, value and reference reuse |
 | `src/table.ts`, `inline.ts`, `literals.ts`, `list.ts`, `spans.ts`, `link-run.ts` | Conservative fast paths |
@@ -34,6 +35,7 @@ This is a monorepo with npm workspaces and one lockfile: `packages/*` is publish
 - Preserve previous snapshots, per-stream isolation and the full-prefix contract. A new fast path needs tests that hit the path and tests that invalidate it. Keep the changed prefix small enough to read in a regression test.
 - The scripts for the library alone, such as `test:extended`, `test:proofs` and `bench:*`, run in `packages/deltadown`.
 - For grammar changes run `npm run test:extended`, `npm run test:specs` and the relevant [proofs](packages/deltadown/proofs/README.md). `npm run test:stress` is the long randomized suite. Model changes require updating the executable comparison and documenting assumptions.
+- `npm run test:versions` compares the package with every published Marked 18.
 - Use `npm run test:package` for exports and packaging. Keep React and browser-only code outside the runtime library. Generate declarations from TypeScript.
 - Use synthetic or public data only. See [BENCHMARK.md](packages/deltadown/BENCHMARK.md) before touching recorded results. Do not replace a multi-round dataset with smoke results.
 - One commit does one thing. Write its subject as `lexer: resume text at word boundaries`: a scope, then a verb in lowercase, at most 50 characters. The body says what changes and why, in lines of at most 72 characters. The title of a pull request follows the subject. `scripts/check-commits.mjs` has the scopes, and CI runs it.

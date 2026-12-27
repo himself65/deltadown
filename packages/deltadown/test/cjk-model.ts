@@ -101,7 +101,7 @@ for (const row of rows) {
 // autolink live, including a path that looks like emphasis.
 {
   const { write, check } = session();
-  const before = write('前www.example.org/**重**中');
+  const before = write('前 www.example.org/**重**中');
   assert.equal(before[1]?.type, 'link');
   const next = write('文');
   assert.equal(next[1]?.raw, 'www.example.org/**重**中文');

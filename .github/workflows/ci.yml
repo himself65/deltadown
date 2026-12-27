@@ -56,6 +56,17 @@ jobs:
       - run: npm run test:bound -w deltadown
       - run: npm run test:growth -w deltadown
 
+  versions:
+    name: All versions of Marked 18
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: npm run test:versions -w deltadown
+
   website:
     name: Website
     runs-on: ubuntu-latest

@@ -84,10 +84,10 @@ replay(start, `${'z'.repeat(4096)}\n\n[q]: /u`);
 const table = replay('x\n:-\n', '# heading');
 assert.equal(table.blockAndProbe, 2 * table.size);
 
-// Marked expands tabs in a list continuation. Rebinding one reference
-// can submit an inline job much longer than the normalized document.
+// Marked expands tabs in a list continuation, but drops the indentation of
+// prose. Rebinding one reference submits no more than the document.
 const tabs = replay(`- [q]\n${'\t'.repeat(64)}end\n\n[`, 'q]: /demo');
-assert.ok(tabs.direct > 2 * tabs.size);
+assert.ok(tabs.direct <= tabs.size);
 assert.ok(tabs.blockAndProbe <= tabs.size);
 // An anchor later in the stable prefix can force a replay after that job.
 replay(`- [q]\n${'\t'.repeat(512)}end\n\nSee <a>[q]</a>\n\n[`, 'q]: /demo');

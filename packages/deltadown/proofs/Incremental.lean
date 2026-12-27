@@ -1,6 +1,7 @@
 import Incremental.Boundary
 import Incremental.Checkpoint
 import Incremental.Fence
+import Incremental.HeldLine
 import Incremental.Lines
 import Incremental.LinkRun
 import Incremental.List

@@ -1,4 +1,4 @@
-// Regression tests from a review of deltadown against stock Marked 18.1.2.
+// Regression tests from a review of deltadown against stock Marked 18.4.4.
 // The tests in finding 4 each protect a guard: they fail when that guard is removed.
 import assert from 'node:assert/strict';
 import { setFlagsFromString } from 'node:v8';
@@ -293,4 +293,30 @@ describe('finding 4: guards that no other suite covers', () => {
       assert.equal(stream.stats.writes, 0);
     });
   }
+});
+
+// Loosening any of these guards by hand gave wrong tokens, and no other test noticed.
+describe('guards that the proofs assume', () => {
+  // src/boundaries.ts
+  test('a bullet with only delimiters does not end the item above', () => {
+    everyPrefix(['*\n* **', '猫']);
+  });
+  test('a bare bullet does not end the text above', () => {
+    everyPrefix(['* x\n  *', '`']);
+  });
+  // src/inline.ts
+  test('a link around an empty image waits for more text', () => {
+    everyPrefix(['\n\n[![]()]()e']);
+  });
+  // src/item-body.ts
+  test('a task marker with a capital X can still change', () => {
+    everyPrefix(['* [X]', ' w']);
+  });
+  test('one line break between nested items is not a gap', () => {
+    everyPrefix(['1. b\n   2) \n   _', '\n\n   |']);
+  });
+  // src/literals.ts
+  test('a line of spaces after a raw HTML opener counts as blank', () => {
+    everyPrefix(['<script\n', ' ', '\n']);
+  });
 });

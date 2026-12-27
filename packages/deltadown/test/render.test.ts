@@ -545,7 +545,7 @@ test('a provisional gap may turn into a rule, continuation or nested item', () =
   replay(['- [x] A\n\n- [x] B\n- [x] C', '\n-', ' [x] D', '\n\n  - nested']);
 });
 
-test('nested task reuse stops when a possible Setext heading steals a checkbox job', () => {
+test('a possible Setext heading in a child leaves the checkbox of its task alone', () => {
   const base = '- [x] First\n  - Child\n- [ ] Second\n  - Read **notes**.';
   const { snapshots } = replay([
     base,
@@ -557,7 +557,7 @@ test('nested task reuse stops when a possible Setext heading steals a checkbox j
   ]);
   const lists = snapshots.map((v) => tokenAt(v, 0, 'list'));
   assert.equal(lists[0]?.items[0], lists[1]?.items[0]);
-  assert.notDeepStrictEqual(lists[1]?.items[0], lists[2]?.items[0]);
+  assert.deepStrictEqual(lists[1]?.items[0], lists[2]?.items[0]);
   assert.deepStrictEqual(lists[1]?.items[0], lists[3]?.items[0]);
   assert.equal(lists[3]?.items[0], lists[4]?.items[0]);
   assert.equal(lists[5]?.loose, true);

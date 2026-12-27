@@ -29,7 +29,7 @@
 用 React：
 
 ```sh
-npm install --save-exact marked@18.1.2 deltadown @deltadown/react
+npm install marked@18 deltadown @deltadown/react
 ```
 
 用别的框架，就把 `@deltadown/react` 换掉：
@@ -45,7 +45,7 @@ npm install --save-exact marked@18.1.2 deltadown @deltadown/react
 
 只要 token 或 HTML，装 `deltadown` 就够了。
 
-Marked 的版本必须正好是 18.1.2。
+Marked 18 的所有版本都能用，其中 [18.4.3 和 18.4.4 是快的](https://deltadown.dev/zh/docs/limits#marked)。
 
 ## 使用
 

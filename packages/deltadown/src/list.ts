@@ -74,10 +74,8 @@ interface Cut {
 }
 const nestedCuts = new WeakMap<Tokens.List, Cut>();
 
-// In Marked each task removes a checkbox from the last matching inline
-// job. Only allow one such job per parent and none inside a child.
-// In particular a partial indented '-' can form a Setext heading and
-// change the FIRST task's inline text, even when its raw did not change.
+// Only allow parents with plain text and children without a checkbox.
+// A partial indented '-' can still turn the last child into a Setext heading.
 const nestedParent = /^[-+*] \[[ xX]\] \p{L}[^\n<[]*(?:\n {2}[-+*] \p{L}[^\n<[]*)*\n?$/u;
 
 function nestedCut(list: Tokens.List): Cut | undefined {

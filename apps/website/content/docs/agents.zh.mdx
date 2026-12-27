@@ -42,7 +42,7 @@ https://github.com/himself65/deltadown
   前面的文字也会变时，用 `update()` 传全文。
 - 两个方法返回的都是全文的 token。用它替换上一次的列表，不要往后追加。
 - token 只读。没变的 token 还是原来那个对象，用 `===` 判断。
-- `marked` 固定在 18.1.2。`marked.use()` 对 stream 不起作用，要改语法就用它的选项。
+- `marked` 用 18，最好是 18.4.4。`marked.use()` 对 stream 不起作用，要改语法就用它的选项。
 - 标签在 `options.tags` 或 `tags` 里声明。里面的文字和属性是模型写的，用之前先检查。
 - `Marked` 输出的 HTML 要先清理。`<Markdown>` 把 HTML 显示成文字，不用清理；加了
   `@deltadown/react/html` 的 `html` 也一样。

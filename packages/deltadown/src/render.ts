@@ -41,7 +41,7 @@ export class SnapshotRenderer extends Renderer {
     const start = previous?.end ?? 0;
     if (start > token.text.length) return super.code(token);
     const text = token.text.slice(start);
-    // Marked 18.1.2 uses the same unconditional escaping for code spans
+    // Marked uses the same unconditional escaping for code spans
     // and fences. Let it escape the delta (including incomplete entities)
     // and format the language class and final newline as usual.
     const escaped = super.codespan({ type: 'codespan', raw: text, text });

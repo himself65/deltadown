@@ -34,6 +34,10 @@ const stream = createIncrementalLexer({ singleTilde: false });
 
 给 `Marked` 用的扩展，这个 `Marked` 只能用来解析这一段文字。装上之后，`parse` 返回 HTML：[HTML](../html.mdx)。
 
+## incremental [#incremental]
+
+stream 认识所装 Marked 的规则时是 `true`。是 `false` 时，每次写入都重读全文：[Marked 的版本](../limits.mdx#marked)。
+
 ## stats [#stats]
 
 上次 `reset` 以来的计数，是一份副本。写入之后要重新读这个属性。

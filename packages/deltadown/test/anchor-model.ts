@@ -137,7 +137,8 @@ const closed = 'Text <a href="/x">x</a>';
   assert.strictEqual(after[2], prior[2]);
 }
 {
-  // A reference label from before the cut can consume the whole block.
+  // A label cannot cross the blank lines. The recovery is conservative and
+  // still reads everything again.
   const { stream, write } = replay();
   write(`[unclosed\n\n${closed}\n\nNext`);
   write(']');
@@ -145,18 +146,18 @@ const closed = 'Text <a href="/x">x</a>';
   const after = write(': /late');
   assert.equal(stream.stats.fallback - prior.fallback, 1);
   assert.equal(stream.stats.full - prior.full, 1);
-  assert.equal(tokenAt(after, 0, 'def').href, '/late');
+  assert.deepStrictEqual(Object.keys(after.links), []);
   write(' invalid');
 }
 {
-  // A pending title spanning an apparent blank line also requires recovery.
+  // Nor does a title cross a blank line.
   const { stream, write } = replay();
   write('[x]: /url\n "title\n\nText <a>ok</a>\n\nNext');
   const prior = stream.stats;
   const after = write(' end"');
   assert.equal(stream.stats.fallback - prior.fallback, 1);
   assert.equal(stream.stats.full - prior.full, 1);
-  assert.equal(after.links.x?.title, 'title\n\nText <a>ok</a>\n\nNext end');
+  assert.equal(after.links.x?.title, undefined);
 }
 console.log(
   `Lean / bundled JS / Marked agree on ${String(rows.length)} anchor cases (${String(additional)} new cuts). Including recovery, ${String(prefixes)} prefixes of ${String(streams)} streams checked.`,

@@ -56,12 +56,10 @@ export function classifyItemBody(token: Tokens.List): OpenItemBody | undefined {
   return { kind: 'item-body', token, indent, spaces: '', gap, prose: new WeakMap() };
 }
 
-// Before it looks at the whole list, Marked reads the prose of an item as text, up
-// to the first nested list.
+// Before it looks at the whole list, Marked reads the prose of an item as text.
 function demote(blocks: Token[], prose: OpenItemBody['prose']): Token[] {
-  const list = blocks.findIndex((block) => block.type === 'list');
-  return blocks.map((block, i) => {
-    if ((list >= 0 && i > list) || !isToken(block, 'paragraph')) return block;
+  return blocks.map((block) => {
+    if (!isToken(block, 'paragraph')) return block;
     const text: Prose = { ...block, type: 'text' };
     prose.set(text, block);
     return text;

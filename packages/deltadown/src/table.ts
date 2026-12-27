@@ -17,6 +17,15 @@ export interface OpenTable {
   >;
 }
 
+// Other white space, such as a full-width space, belongs to the cell.
+function trim(row: string, from: number, to: number): string {
+  let start = from;
+  let end = to;
+  while (start < end && (row[start] === ' ' || row[start] === '\t')) start++;
+  while (end > start && (row[end - 1] === ' ' || row[end - 1] === '\t')) end--;
+  return row.slice(start, end);
+}
+
 const blankRow = /^[^\S\n]+$/m;
 
 export function classifyTable(
@@ -95,7 +104,7 @@ function cells(
         escaped = true;
         end = row.indexOf('|', end + 1);
       }
-      text = row.slice(offset, end < 0 ? row.length : end).trim();
+      text = trim(row, offset, end < 0 ? row.length : end);
       if (escaped) text = text.replace(/\\\|/g, '|');
       offset = end < 0 ? row.length : end + 1;
     }

@@ -10,7 +10,7 @@ private def gap (blank : Bool) : String := if blank then "\n\n" else "\n"
 
 -- The previous final item gains text and a separator. Its new sibling
 -- can independently force the suffix to be loose. A solitary final
--- space becomes a synthetic LF only on the outer block.
+-- space belongs only to the outer block.
 private def emitCase (left right first head more : String) (oldBlank newBlank : Bool)
     (padding : String) (spacer extra : Bool := false) : IO Unit := do
   let start := if left == right then none else some 7
@@ -22,7 +22,7 @@ private def emitCase (left right first head more : String) (oldBlank newBlank : 
   let fresh : List Row := [
     ⟨bmp (line ++ more ++ gap newBlank), false⟩,
     ⟨bmp (right ++ " Last"), false⟩]
-  let ending := if padding.isEmpty then [] else bmp "\n"
+  let ending := bmp padding
   let src := raw (kept ++ fresh) ++ bmp padding
   let emit := fun (mode : Bool) (row : Row) => (row.raw, mode)
   let prior := render emit start (kept ++ old) []

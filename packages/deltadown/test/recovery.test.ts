@@ -192,7 +192,8 @@ test('only a closed label before the opening fence rules out crossing references
   for (const prefix of ['[open', '[escaped\\]', '[a]\n\n[open', '[one\\[two\\]']) {
     const s = replay([prefix, '\r\n\r\n~~~ts\n', 'key]', ': /path']);
     assert.ok(s.stats.fallback);
-    assert.equal(s.end()[s.end().length - 1]?.type, 'def');
+    // A label does not cross a blank line, so the marker belongs to the code.
+    assert.equal(s.end()[s.end().length - 1]?.type, 'code');
   }
   replay(['[old]: /url "title\n\n~~~ts\nkey]: /next\n', 'more', '\n"']);
 });

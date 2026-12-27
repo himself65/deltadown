@@ -43,8 +43,9 @@ def main : IO Unit := do
         gap (digits ++ punct ++ after)
   for hashes in ["#", "##", "######"] do
     for indent in ["", "   "] do
-      for body in ["", " Title", "\tTitle", "\u00a0标题", " Header ###"] do
+      for body in ["", " Title", "\tTitle", " Header ###"] do
         single .heading (indent ++ hashes ++ body ++ "\n") "Next"
+      single .other (indent ++ hashes ++ "\u00a0标题\n") "Next"
   for rule in ["---", "***", "___", "- - -", "   * * * ", "_\t_\t_"] do
     single .hr (rule ++ "\n") "Next"
   for tail in ["", " x", "\tword", "\u00a0word", "\u3000x", "\ufeffx", "> q", "1. item"] do

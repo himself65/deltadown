@@ -141,6 +141,7 @@ export function withSyntax(
   clear([]);
   inner = snapshot = stream.end();
   return {
+    incremental: stream.incremental,
     write,
     update,
     reset,
@@ -150,7 +151,7 @@ export function withSyntax(
     },
     extension: extensionFor(
       update,
-      () => undefined,
+      stream.incremental ? () => undefined : undefined,
       () => options,
     ),
   };

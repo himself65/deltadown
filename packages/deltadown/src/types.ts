@@ -28,6 +28,11 @@ export interface LexerStats {
 }
 
 export interface IncrementalLexer {
+  /**
+   * False if the installed version of Marked is none that the fast paths know. Every write then
+   * gives the complete text to Marked. The tokens are the same, but long texts take longer.
+   */
+  readonly incremental: boolean;
   /** Append unmodified source text. Treat returned snapshots and children as immutable. */
   write(chunk: string): TokensList;
   /** Accept a complete source snapshot. An edit can retain blocks before a verified boundary. */

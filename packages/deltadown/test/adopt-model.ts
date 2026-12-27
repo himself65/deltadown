@@ -106,8 +106,8 @@ function check(example: Example, newline: string) {
       }
     }
     if (chunk === '"') {
-      assert.equal(next.length, 1);
-      assert.equal(next[0]?.type, 'def');
+      assert.equal(next.length, before.length);
+      assert.equal(next[0]?.type, 'paragraph');
     }
     before = next;
   }
