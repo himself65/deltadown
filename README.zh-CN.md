@@ -58,6 +58,8 @@ const expected = full.lexer('See <stock>EXM</stock>.');
 
 强调、删除线和链接文字中的完整标签视为一个整体。用 `isPendingTag(token)` 判断单独的半开标签文字，流式界面可以暂时隐藏它。尚未写完的闭标签只保留在 `raw` 中。如果所在块结束时标签仍未闭合，恢复普通行内语法。段落和列表项末尾允许一次换行，标题和表格行遇到换行即结束。Markdown 代码和注释保持原样，行内 HTML 的 `<code>` 允许识别标签。
 
+在普通单行段落里，已闭合的标签可以复用原对象。继续写入标签正文时，可以直接追加文字。遇到新的块、含义未定的开标签或跨越切点的 Markdown 标记时，解析器会重新核对相关内容。表格当前行里的标签发生变化时，可以复用已经完成的行。
+
 每个前缀的 token 和 `links` 都应与同配置的 `full.lexer(source)` 一致。HTML 用独立流的 `new Marked(stream.extension).parse(source)` 对照 `full.parse(source)`。宿主另装第三方扩展时仍走宿主解析器。
 
 ## 可选的行内规则

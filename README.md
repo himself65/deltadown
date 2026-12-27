@@ -99,6 +99,8 @@ Use `isTag(token)` to read `name`, `attributes`, `text`, `raw` and `done`. In pr
 
 A complete tag is one literal span inside emphasis, strikethrough and link labels. Use `isPendingTag(token)` to identify a partial opener. Streaming views can hide this separate text token until the next update. A partial closing delimiter stays in `raw` and out of `text`. If the block ends before the tag closes, normal inline Markdown takes over. One trailing newline keeps a paragraph or list item writable. A heading or table row ends at the first newline. Markdown code and comments keep their original text. Inline HTML `<code>` allows tags.
 
+In an ordinary one-line paragraph, a closed tag can be reused by identity. A literal body can grow without calling the lexer again. A new block, ambiguous opener or competing Markdown delimiter can still require a replay. In tables, complete rows remain reusable while a tag changes in the active row.
+
 Compare each prefix against `full.lexer(source)` with the same options. For HTML, compare `new Marked(stream.extension).parse(source)` with `full.parse(source)`. Use a dedicated stream for each integration. Third-party extensions on the host parser still use its own grammar.
 
 ## Optional inline rules

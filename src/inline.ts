@@ -3,7 +3,7 @@ import { hasLinkCursor } from './link-run.js';
 import { literalTail, type OpenLiteral } from './literals.js';
 import { isToken } from './snapshot.js';
 import { plainSpans, simpleSpans } from './spans.js';
-import { isPendingTag } from './tags.js';
+import { isPendingTag, isTag, type TagToken } from './tags.js';
 
 export interface OpenInline {
   kind: 'inline';
@@ -17,6 +17,8 @@ export interface OpenInline {
   lines?: boolean;
   /** Last three literal units for detecting a split bare URL. */
   proseTail?: string;
+  /** An open literal at the very end, possibly followed by part of its closer. */
+  literal?: { tag: TagToken; held: string };
 }
 
 // Advance only over already-tokenized spans. The caller excludes inherited definitions.
@@ -156,6 +158,30 @@ function advance(
       known = 0;
       continue;
     }
+    if (isTag(span)) {
+      // Once closed, a literal is a complete atom even when another
+      // opener follows immediately. A '<' in the payload can still
+      // grow into a competing same-name opener with quoted attributes.
+      if (span.text.includes('<')) break;
+      if (!span.done) {
+        if (!next && span.raw.indexOf('<', 1) < 0) {
+          return {
+            kind: 'inline',
+            token,
+            index,
+            pending: pending.slice(cut),
+            head,
+            literal: { tag: span, held: '' },
+          };
+        }
+        break;
+      }
+      offset += span.raw.length;
+      index = i + 1;
+      head = undefined;
+      cut = offset;
+      continue;
+    }
     if (!next || !selfContained(span)) break;
     // A later @domain can absorb an entire underscored emphasis
     // span into the local part of an address, even across punctuation.
@@ -217,7 +243,8 @@ function settleLines(state: OpenInline): OpenInline {
 export function classifyInline(token: Token): OpenInline | undefined {
   if (!isToken(token, 'paragraph')) return;
   const lines = token.raw.includes('\n');
-  if (!startsText.test(token.raw)) return;
+  const first = token.tokens[0];
+  if (!startsText.test(token.raw) && !(first && isTag(first))) return;
   // A run of links and images has its own path, which keeps their identity.
   if (hasLinkCursor(token)) return;
   if (lines) {
@@ -249,14 +276,54 @@ export function classifyItemInline(text: string, tokens: Token[]): OpenInline | 
   return advance({ type: 'paragraph', raw: text, text, tokens }, 0, text);
 }
 
+// The scanner has already accepted the opener. While the body
+// is literal, only the withheld delimiter prefix and the new write
+// can close it. Delegate competing openers and mixed suffixes.
+function appendTag(
+  state: OpenInline,
+  literal: NonNullable<OpenInline['literal']>,
+  chunk: string,
+): OpenInline | undefined {
+  const input = literal.held + chunk;
+  const at = input.indexOf('<');
+  const previous = literal.tag;
+  const held = at < 0 ? '' : input.slice(at);
+  let done = false;
+  if (held) {
+    const close = `</${previous.name.toLowerCase()}>`;
+    if (!/^<\/?[a-z0-9_-]*>?$/i.test(held) || !close.startsWith(held.toLowerCase())) return;
+    done = held.length === close.length;
+  }
+  const text = previous.text + (at < 0 ? input : input.slice(0, at));
+  const tag = { ...previous, raw: previous.raw + chunk, text, done };
+  const raw = state.token.raw + chunk;
+  const tokens = state.token.tokens.slice();
+  tokens[tokens.length - 1] = tag;
+  const token = { ...state.token, raw, text: raw, tokens };
+  if (done) return { kind: 'inline', token, index: tokens.length, pending: '' };
+  return { ...state, token, pending: state.pending + chunk, literal: { tag, held } };
+}
+
 export function extendInline(
   state: OpenInline,
   chunk: string,
   lexInline: (source: string) => Token[],
 ): OpenInline | undefined {
   if (/[\r\n]/.test(chunk)) return;
+  if (state.literal) {
+    const next = appendTag(state, state.literal, chunk);
+    if (next) return next;
+  }
   const pending = state.pending + chunk;
-  const tail = simpleSpans(pending) ?? lexInline(pending);
+  // Marked checks the character before an opening delimiter run for
+  // CommonMark rules 9–10, even after an HTML atom reset prevChar. A
+  // neutral closing tag supplies the same masked punctuation without
+  // bringing the settled literal (or its possibly long body) back.
+  const before = state.token.tokens[state.index - 1];
+  const tail =
+    !state.head && before && isTag(before) && /^[*_~]/.test(pending)
+      ? lexInline(`</b>${pending}`).slice(1)
+      : (simpleSpans(pending) ?? lexInline(pending));
   const raw = state.token.raw + chunk;
   const tokens = resume(state, tail);
   if (!tokens) return;

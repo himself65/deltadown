@@ -30,6 +30,7 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 | [Dialect.withdraw_iff、discard_cut、replay_independent、resolve_correct](Incremental/Dialect.lean) | 中日韩语法的下划线或变体选择符可撤销行内切点，完整当前块仍能重读 | 假设分块与游标分类正确，接纳的其它续写符合当前语法。未对第三方插件或正则作完整证明 |
 | [TagPipes.source_exact、inside_pipe、outside_pipe、scan_mask、restore_exact、cells_correct](Incremental/TagPipes.lean) | 证明标签内的竖线保留，外部竖线保持 GFM 分列与转义行为，解码后还原单元格 | 已知标签区间、单字符占位及还原位置。JS 对标签范围的识别、表格成立条件与多字符占位由测试覆盖 |
 | [TagMask.restore_exact、nested](Incremental/TagMask.lean) | 证明在嵌套行内树中恢复字面标签和所有外层的原文、正文与子节点 | 假定替换标记新鲜、互不跨界，并由 Marked 识别为原子。行内语法、链接目标及标题仍由 JS 处理 |
+| [TagCursor.source_exact、push_exact、every_prefix、open_step、stable_prefix、begin_exact](Incremental/TagCursor.lean) | 证明单行中已确认的标签序列保持稳定，正文只需检查闭合前缀和新输入，下一标签接手时原文可重组 | 已识别稳定的标签与所在段落，未决行内语法不会越过切点。JS 验证 token 引用和词法调用次数 |
 | [Anchor.traversal_correct、final_reset、unchanged、rebind_safe、neutral_prefix、resume_correct、preserves_cut](Incremental/Anchor.lean) | 计算可见行内任务的最终链接状态。链接和图片的标签退出时恢复外部状态。存在锚点和引用的块在字典改变时回退 | 任务顺序与标签状态可信。遇到可能隐藏旧任务的引用块保守处理。块输入稳定，不含 `[` 的行内投影不依赖引用字典 |
 | [LabelEnd.ends_complete、range_safe、detect_new](Incremental/LabelEnd.lean) | 检查最近的方括号和起点所在行的前缀，可以排除不会形成定义的 `]:`，含两次写入之间切开的标记 | 原文按 UTF-16 归一化，切点有效，容器只剥离允许的前缀，保留标签的括号和转义 |
 | [BlockCuts.no_extension、fixed_line、resume_correct](Incremental/BlockCuts.lean) | 空行后看最多 12 个单元，若已不可能接续列表，追加也不会使其成为可接续的起点。ATX 标题或分隔线行已结束且后面已有非空白字符时可以切开 | 按 Marked 的项目符号和缩进规则，顶层块原文和行分类稳定，锚点与引用不跨过该边界 |
@@ -156,6 +157,8 @@ The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.le
 [TagPipes vectors](TagPipesVectors.lean) and the [consumer](../test/tag-pipes-model.ts) cover literal row separators, attributes, padding, escape parity and truncation in 27 rows. The caller identifies ranges and selects a fresh marker.
 
 [TagMask vectors](TagMaskVectors.lean) and the [consumer](../test/tag-mask-model.ts) check masked Marked trees and restored results across 1,564 prefixes. Ordinary link labels, fixed destinations, emphasis, deletion, unfinished tags and nested delimiters are covered. Marker selection and interpretation inside link destinations remain outside this model.
+
+[TagCursor vectors](TagCursorVectors.lean) and the [consumer](../test/tag-cursor-model.ts) cover 524 prefixes, 424 writes with no block or inline call, and 668 identity checks. The Table model applies to tagged rows when the header and outer link state are unchanged. The row parser receives the physical line ending, and the last row is always tentative until that ending arrives. Marked can inspect the preceding masked character for emphasis. Reconstructing this punctuation at a tag boundary and distinguishing a retained gap are TypeScript obligations checked by regression tests.
 
 [Anchor vectors](AnchorVectors.lean) and the [consumer](../test/anchor-model.ts) check 478 prefixes of 108 streams, with link and image label scope, tables, lists, quotes and late definitions. A lazy quote can retain inline jobs absent from the token tree. A possible anchor in a block containing a quote keeps that block live. A changed dictionary forces full recovery when a retained block has both an anchor candidate and a bracket.
 

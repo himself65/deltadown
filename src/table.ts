@@ -19,9 +19,13 @@ export interface OpenTable {
 
 const blankRow = /^[^\S\n]+$/m;
 
-export function classifyTable(token: Tokens.Table, hasLinks: boolean): OpenTable | undefined {
+export function classifyTable(
+  token: Tokens.Table,
+  hasLinks: boolean,
+  tags: boolean,
+): OpenTable | undefined {
   const { raw } = token;
-  if (raw.includes('<') || blankRow.test(raw)) return;
+  if ((tags ? /<a/i.test(raw) : raw.includes('<')) || blankRow.test(raw)) return;
   const body = raw.indexOf('\n', raw.indexOf('\n') + 1) + 1;
   if (!body) return;
   const complete = raw.lastIndexOf('\n') + 1;
@@ -146,18 +150,23 @@ export function extendTable(
   inline: Inline,
   links: Links,
   stats: LexerStats,
+  tags: boolean,
 ): { tokens: TokensList; next?: OpenTable } | undefined {
   const tail = state.pending + chunk;
-  if (chunk.includes('<')) return;
+  // With literal tags, let the configured block tokenizer split the
+  // current row. Earlier rows stay independent unless an HTML anchor
+  // can carry its link state across jobs. Check split openers as well.
+  const markup = tags && tail.includes('<');
+  if (markup ? /<a/i.test(tail) : chunk.includes('<')) return;
   // Pipe-led lines cannot interrupt the table. Marked matches row
   // text with dot, so Unicode line separators still require its rule.
-  if (tail[0] === '|' && !/[\u2028\u2029]|\n(?!\||$)/.test(tail)) {
+  if (!markup && tail[0] === '|' && !/[\u2028\u2029]|\n(?!\||$)/.test(tail)) {
     return continueTable(state, chunk, tail, inline, links);
   }
   if (blankRow.test(tail)) return;
   // For other lines check the entire suffix under a fixed valid header.
   // Let Marked assign the terminating LF when the table ends.
-  if (!tail.includes('\n\n')) {
+  if (!markup && !tail.includes('\n\n')) {
     const probe = `x\n:-\n${tail}`;
     stats.tableUnits += probe.length;
     if (Lexer.rules.block.gfm.table.exec(probe)?.[3] === tail)
