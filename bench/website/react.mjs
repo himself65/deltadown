@@ -1,7 +1,7 @@
 // How long one update of a chat message takes: from the text so far to the DOM, in Chromium with
 // the production build of React. Each library has its own browser and draws some answers first, so
-// that its code is warm. Then the libraries take turns, and each update counts with the median of
-// all rounds.
+// that its code is warm. Then the libraries take turns. Each update counts with the median of all
+// rounds, and the total is that of the round in the middle, with every pause that happened in it.
 //
 //   node react.mjs [rounds] [characters per update] [text ...]
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -20,6 +20,7 @@ const quantile = (values, q) => {
   return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))];
 };
 const round = (value) => Number(value.toFixed(3));
+const sum = (values) => values.reduce((all, value) => all + value, 0);
 
 async function open(library) {
   const browser = await chromium.launch();
@@ -90,7 +91,7 @@ for (const name of names) {
       p50: round(quantile(times, 0.5)),
       p95: round(quantile(times, 0.95)),
       max: round(Math.max(...times)),
-      total: round(times.reduce((sum, time) => sum + time, 0)),
+      total: round(quantile(list.map((run) => sum(run.times)), 0.5)),
       whole: round(quantile(list.map((run) => run.whole), 0.5)),
       times: times.map(round),
     };
