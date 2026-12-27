@@ -47,6 +47,8 @@ The benchmark setup downloads fixed upstream snapshots and license files into ig
 
 ## Streaming UI regression checks
 
+The [cross-engine suite](bench/engines/README.md) compares two revisions on Node, WebKit, Firefox, JavaScriptCore and Hermes. It checks complete token graphs and HTML before timing. Use the same installed Marked peer for both revisions. The full-lex compatibility path is excluded from speed comparisons.
+
 `npm run test:bound` checks the **per-write block input** budget. Let N be the number of UTF-16 units in the complete prefix after normalizing CRLF and CR to LF. Each write sends at most **2N units to the block entry point** `Lexer.lex`, measured by the increase in `stats.lexUnits`. A rejected speculative suffix leaves room for one final fallback.
 
 This bounds block input only. Table probes, tab expansion, recursive inline work, snapshot copying, HTML generation and rendering add separate costs. Repeated writes can still do quadratic cumulative work.

@@ -1,0 +1,47 @@
+name: Streaming engines
+on:
+  pull_request:
+    paths:
+      - 'packages/deltadown/src/**'
+      - 'packages/deltadown/bench/engines/**'
+      - 'packages/deltadown/package.json'
+      - 'package-lock.json'
+      - '.github/workflows/engines.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: engines-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  diff:
+    name: Stream on ${{ matrix.engine }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { engine: node, os: ubuntu-latest }
+          - { engine: firefox, os: ubuntu-latest }
+          - { engine: webkit, os: ubuntu-latest }
+          - { engine: jsc, os: macos-latest }
+          - { engine: hermes, os: macos-latest }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: ./.github/actions/setup
+      - if: matrix.engine == 'firefox' || matrix.engine == 'webkit'
+        run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: npm run test:engines -w deltadown -- "${{ matrix.engine }}" "$BASE"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || 'HEAD^' }}
+          ENGINE_OUT: ${{ github.workspace }}/engine.json
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ${{ matrix.engine }}-pairs
+          path: engine.json
+          if-no-files-found: error
