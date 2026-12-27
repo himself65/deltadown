@@ -19,12 +19,10 @@ import '@deltadown/react/styles.css';
 <StyledMarkdown streaming={streaming}>{answer}</StyledMarkdown>
 ```
 
-There is no npm release yet. Build both archives in this repository and install them with Marked 18.1.2.
+Install it with `deltadown` and exactly Marked 18.1.2:
 
 ```sh
-npm ci && npm run test:package -- ./artifacts   # deltadown
-cd packages/react
-npm ci && npm pack                              # @deltadown/react
+npm install --save-exact marked@18.1.2 deltadown @deltadown/react
 ```
 
 ## Props
