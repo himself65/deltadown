@@ -201,6 +201,9 @@ export function createIncrementalLexer(): IncrementalLexer {
     recovering ||= defines(chunk);
     bracket = chunk.endsWith(']');
 
+    // Keep one block pass in reserve for the final fallback. Never
+    // stack a second speculative pass on a rejected table or list.
+    const initialCalls = stats.lexCalls;
     let closed: Tokens.Paragraph | Tokens.Code | undefined;
     let skip = 0;
     if (provisional) {
@@ -265,8 +268,10 @@ export function createIncrementalLexer(): IncrementalLexer {
         if (!links && isToken(first, 'list') && !Object.keys(snapshot.links).length) {
           local = resumeList(first, tail, lex, true);
         }
-        local ??= lex(tail);
-        rebound = rebind(snapshot, count, local, options, stats);
+        // If a sibling probe already failed, go straight to full replay.
+        // A separate tail pass could still fail on an earlier HTML anchor.
+        if (!local && stats.lexCalls === initialCalls) local = lex(tail);
+        if (local) rebound = rebind(snapshot, count, local, options, stats);
       }
       if (rebound) stats.rebindings++;
       else {
@@ -301,7 +306,7 @@ export function createIncrementalLexer(): IncrementalLexer {
       local = result?.tokens;
       tail = closed ? chunk.slice(skip) : tail + chunk;
     }
-    if (!local && !recovering && !links) {
+    if (!local && !recovering && !links && stats.lexCalls === initialCalls) {
       const first = snapshot[count];
       const list = isToken(first, 'list') ? first : undefined;
       if (list && !list.items[0]?.task) {
@@ -310,7 +315,8 @@ export function createIncrementalLexer(): IncrementalLexer {
         local = paragraphs(tail, closed !== undefined);
         if (local) stats.paragraphs++;
         else local = simpleBlocks(tail, lex, lexInline, first);
-        if (!local && list) local = resumeNestedTasks(list, tail, lex);
+        if (!local && list && stats.lexCalls === initialCalls)
+          local = resumeNestedTasks(list, tail, lex);
       }
     }
     local ??= lex(tail);

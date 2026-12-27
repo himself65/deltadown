@@ -78,6 +78,14 @@ If lexing throws, the stream has already received that chunk. Send the next chun
 
 `stats.full` counts block lexer calls on the entire normalized input. `stats.rebindings` counts recoveries that reused a stable prefix and checked earlier references. `stats.plainJobs` and `stats.spanJobs` count literal and formatted inline jobs that skipped general tokenization inside blocks. Local scans, suffix lexing and inline work still take time when `full` is zero.
 
+## Worst-case behavior in streaming UIs
+
+Let N be the number of UTF-16 units in the complete prefix after normalizing CRLF and CR to LF. Each write sends at most **2N units to the block entry point** `Lexer.lex`, measured by the increase in `stats.lexUnits`. A rejected speculative suffix leaves room for one final fallback. Run `npm run test:bound` to check the accounting.
+
+This bounds block input only. Table probes, tab expansion, recursive inline work, snapshot copying, HTML generation and rendering add separate costs. Nested emphasis can process the same text several times. Repeated writes can still do quadratic cumulative work. An independent review reported about 4.1 seconds for one stock Marked parse of roughly 28 KB of repeated `**a *b ` on one machine. Thousands of nested quotes can exhaust the call stack.
+
+Coalesce arriving chunks once per frame. For long or untrusted replies, parse in a worker, consider input and nesting limits, and keep the original text available for recovery.
+
 ## Where it helps
 
 The measurements below describe [P7](https://github.com/himself65/marked-incremental/tree/d854db2ec79c30f193406b3b11f487429763cd85). Subsequent optimizations are under review.
