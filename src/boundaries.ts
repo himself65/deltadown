@@ -1,4 +1,5 @@
-import type { TokensList } from 'marked';
+import type { Token, TokensList } from 'marked';
+import { isToken } from './snapshot.js';
 
 interface Boundary {
   /** End of the stable source, in normalized UTF-16 units. */
@@ -10,10 +11,52 @@ interface Boundary {
 // A boundary between verified top-level tokens. A quote ends at an
 // unquoted blank line. A list can still gain another item across the gap.
 const initial: Boundary = { offset: 0, index: 0 };
-const startsContainer = /^[\s>+*\d-]/;
+// After a blank line only indented text or another item continues a list.
+// A number can still grow into its marker, and the rule "- - -" becomes
+// an item as soon as text follows it.
+const continuesList = /^(?:\s|[*+-](?:\s|$)|\d{1,9}(?:$|[.)](?:\s|$)))/;
+
+// Link and image labels restore the incoming state. Their children do
+// not determine the state of the next job. Lazy blockquotes can enqueue
+// jobs no longer visible in the final tree, so keep those blocks live.
+function opensAnchor(token: Token): boolean {
+  let open = false;
+  function visit(node: Token): boolean {
+    if (isToken(node, 'blockquote')) return true;
+    if (isToken(node, 'link') || isToken(node, 'image')) return false;
+    if (isToken(node, 'html')) {
+      if (!node.block && 'inLink' in node) open = node.inLink;
+    } else if (isToken(node, 'list')) {
+      return node.items.some(visit);
+    } else if (isToken(node, 'table')) {
+      const uncertain = (cell: { tokens: Token[] }) => cell.tokens.some(visit);
+      return node.header.some(uncertain) || node.rows.some((row) => row.some(uncertain));
+    } else if ('tokens' in node && node.tokens) return node.tokens.some(visit);
+    return false;
+  }
+  return visit(token) || open;
+}
+
+// Only spaces and container markers can precede the [ of a definition.
+const beforeLabel = /^[\s>*+\-\d.)]*$/;
+
+/** Whether the ]: at this index can end a definition label. A label holds no unescaped bracket. */
+export function endsLabel(src: string, at: number): boolean {
+  let i = at - 1;
+  while (i >= 0 && src[i] !== '[' && src[i] !== ']') i--;
+  if (i < 0 || src[i - 1] === '\\' || src[at - 1] === '\\') return true;
+  if (src[i] === ']') return false;
+  return beforeLabel.test(src.slice(src.lastIndexOf('\n', i) + 1, i));
+}
+
+function lastLabelEnd(src: string): number {
+  for (let at = src.lastIndexOf(']:'); at >= 0; at = at ? src.lastIndexOf(']:', at - 1) : -1)
+    if (endsLabel(src, at)) return at;
+  return -1;
+}
 
 export function splitAt(tokens: TokensList, src: string): Boundary {
-  if (!src.includes('\n\n')) return initial;
+  if (tokens.length < 2 || !src.includes('\n')) return initial;
   let cursor = 0;
   let index = 0;
   let offset = 0;
@@ -24,15 +67,22 @@ export function splitAt(tokens: TokensList, src: string): Boundary {
     // this token reaches the end, no later cut can qualify either.
     if (!t || cursor + t.raw.length >= src.length || !src.startsWith(t.raw, cursor)) break;
     // Marked resets raw HTML for each inline job. Only inLink can
-    // survive. Its opening tag requires a literal '<a ' (case-insensitive).
-    // Keep any possible opener live, including ones nested in containers.
-    if (t.raw.includes('<') && /<a/i.test(t.raw) && !['html', 'code', 'def'].includes(t.type))
-      break;
+    // survive. Its opening tag requires a literal '<a ' (case-insensitive),
+    // and every inline tag records the state it leaves behind.
+    if (t.raw.includes('<') && /<a/i.test(t.raw) && opensAnchor(t)) break;
     cursor += t.raw.length;
     // Marked trims Unicode whitespace from list.raw and can emit it as a
     // separate paragraph. A later item can still make that list loose.
     if (t.type !== 'space' && (!list || t.raw.trim())) list = t.type === 'list';
-    if (src.endsWith('\n\n', cursor) && !(list ? startsContainer : /\s/).test(src.charAt(cursor))) {
+    // A single LF belongs to the heading or rule only after the first
+    // non-space unit of the next line arrives. Blank gaps use a space token.
+    const solid =
+      (t.type === 'hr' || (t.type === 'heading' && /^ {0,3}#{1,6}(?=\s)/.test(t.raw))) &&
+      t.raw.endsWith('\n');
+    if (
+      (solid || src.endsWith('\n\n', cursor)) &&
+      !(list ? continuesList.test(src.slice(cursor, cursor + 12)) : /\s/.test(src.charAt(cursor)))
+    ) {
       offset = cursor;
       index = i + 1;
     }
@@ -41,9 +91,9 @@ export function splitAt(tokens: TokensList, src: string): Boundary {
 }
 
 // A reference label cannot contain an unescaped opening bracket.
-// Require a fresh local opener for every marker in this code token.
+// Require a fresh local opener for every marker in this region.
 // A backslash or an intervening close invalidates the local witness.
-function localCodeLabels(raw: string): boolean {
+export function localMarkers(raw: string): boolean {
   let local = false;
   for (let i = 0; i < raw.length; i++) {
     const c = raw[i];
@@ -57,12 +107,33 @@ function localCodeLabels(raw: string): boolean {
   return true;
 }
 
+function markers(text: string): number {
+  let count = 0;
+  for (let i = text.indexOf(']:'); i >= 0; i = text.indexOf(']:', i + 2)) count++;
+  return count;
+}
+
+// Lists strip indentation but preserve bracket pairs. Restrict this
+// proof of ownership to list paths and the body of complete opener lines.
+function fencedMarkers(token: Token): number {
+  if (isToken(token, 'code') && !token.codeBlockStyle) {
+    const lf = token.raw.indexOf('\n');
+    return lf >= 0 && token.raw.indexOf(']:') > lf ? markers(token.raw) : 0;
+  }
+  if (!isToken(token, 'list')) return 0;
+  let count = 0;
+  for (const item of token.items) {
+    for (const child of item.tokens) count += fencedMarkers(child);
+  }
+  return count;
+}
+
 // A new ]: can finish a multiline label anywhere in an earlier block.
 // A title can absorb even a blank line. Resume only after every marker
-// belongs to a stable top-level definition. Backslash-escaped titles
+// belongs to a stable definition or proven code body. Backslash-escaped titles
 // can change interpretation when a later closing quote arrives.
 export function canResume(tokens: TokensList, cut: Boundary, src: string): boolean {
-  if (!cut.index || src.lastIndexOf(']:') >= cut.offset) return false;
+  if (!cut.index || lastLabelEnd(src) >= cut.offset) return false;
   let end = 0;
   for (let i = 0; i < cut.index; i++) {
     const token = tokens[i];
@@ -70,8 +141,16 @@ export function canResume(tokens: TokensList, cut: Boundary, src: string): boole
     const { raw, type } = token;
     end += raw.length;
     if (!raw.includes(']:')) continue;
-    if (type === 'code' && localCodeLabels(raw)) continue;
-    if (type !== 'def' || raw.includes('\\')) return false;
+    if (type === 'code' && localMarkers(raw)) continue;
+    if (type === 'list' && localMarkers(raw) && fencedMarkers(token) === markers(raw)) continue;
+    if (type !== 'def') {
+      const start = end - raw.length;
+      let at = src.indexOf(']:', start);
+      while (at >= 0 && at < end && !endsLabel(src, at)) at = src.indexOf(']:', at + 1);
+      if (at < 0 || at >= end) continue;
+      return false;
+    }
+    if (raw.includes('\\')) return false;
     // A later quote can turn a second ">" from the URL into title text.
     if (raw.includes('<') && !/^[^<>]*<[^<>]*>[^<>]*$/.test(raw)) return false;
     if (src.startsWith('\n\n', end)) continue;

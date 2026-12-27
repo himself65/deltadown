@@ -43,6 +43,9 @@ export function rebind(
     function visit(block: Token): Token | undefined {
       if (!block.raw.includes('[')) return block;
       if (isToken(block, 'code') || isToken(block, 'def') || isToken(block, 'html')) return block;
+      // A late definition can move a closing anchor into a link label.
+      // Replaying only selected inline jobs would lose cross-job state.
+      if (/<a/i.test(block.raw)) return;
       if (isToken(block, 'paragraph') || isToken(block, 'heading') || isToken(block, 'text')) {
         // The inline queue uses text, excluding block delimiters and the
         // terminating LF. Open anchors are excluded at the checkpoint.

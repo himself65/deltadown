@@ -14,26 +14,34 @@ const rows = execFileSync(
   .trim()
   .split('\n');
 let accepted = 0;
+let skipped = 0;
+let resumed = 0;
 for (const row of rows) {
-  const { raw, accept }: { raw: number[]; accept: boolean } = JSON.parse(row);
+  const { raw, accept, detect }: { raw: number[]; accept: boolean; detect: boolean } =
+    JSON.parse(row);
   const code = String.fromCharCode(...raw);
   assert.ok(code.includes(']:'));
   if (accept) accepted++;
+  if (!detect) skipped++;
+  else if (accept) resumed++;
   for (const nl of ['\n', '\r\n']) {
     const stream = createIncrementalLexer();
     const input = `${code}\n\nNext`.replaceAll('\n', nl);
     const before = stream.write(input);
     const expected = marked.lexer(input);
     assert.deepStrictEqual(before, expected);
+    assert.equal(stream.stats.fallback, Number(detect), code);
     const calls = stream.stats.full;
     assert.deepStrictEqual(stream.write(' word'), marked.lexer(`${input} word`));
-    assert.equal(stream.stats.full - calls, Number(!accept), code);
-    if (accept) assert.equal(before[0], stream.end()[0]);
+    assert.equal(stream.stats.full - calls, Number(detect && !accept), code);
+    if (accept || !detect) assert.equal(before[0], stream.end()[0]);
     assert.deepStrictEqual(before, expected);
   }
 }
 assert.equal(rows.length, 84);
-assert.ok(accepted > 0 && accepted < rows.length);
+assert.equal(accepted, 30);
+assert.equal(skipped, 22);
+assert.equal(resumed, 16);
 console.log(
-  `Lean / bundled JS / Marked agree on ${rows.length} code-label cases, ${accepted} local witnesses, both LF and CRLF.`,
+  `Lean / bundled JS / Marked agree on ${rows.length} code-label cases, ${accepted} local witnesses, ${skipped} filtered before recovery, ${resumed} additional resumptions, both LF and CRLF.`,
 );

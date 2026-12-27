@@ -140,4 +140,23 @@ for (let i = 0; i < count; i++) {
       : lead + before + indent + marker + gap + task + start;
   replay([head, pick('b', 'w', 'é', ' more', '𝒜'), tail, interrupt, end]);
 }
+// Vary the evidence for a loose list independently of the next reference.
+// In particular, receiving a local marker inside a nested fence must not
+// hide a later definition which changes a completed sibling.
+for (let i = 0; i < count; i++) {
+  const lead = pick('Intro', '[id]', '[opening', '[id]: /early', 'See <a >x</a>', 'See <a >');
+  const gap = pick('\n', '\n\n', '\n \n', '\n\n  detail\n');
+  const kept = pick('one', '[id]', 'a <a >b', '[x] task', 'one\n  - child', 'one\n\n  text');
+  const head = pick('[id]', '**bold**', '`word`', 'peer', 'www.', '[', '**', '[X] later');
+  const next = pick('a', '](/v)', 'example.org', '\n  - nested', '\n\n- item', '\n  ~~~ts\n  ');
+  const marker = pick('[k]: 1', '\\[k]: /x', ']: /x', 'x[1:]:', '\n\n[id]: /x', '');
+  const close = pick('\n  ~~~', '\n\n- [x] task', '\n  - **third**', '\n  ~~~\n\nEnd', '');
+  const rest = pick('\n\n[id]: /late', '\n\nNext', '\n\n[id]: /next "title"', '\n- end');
+  const eol = pick('\n', '\r\n', '\r');
+  replay(
+    [`${lead}\n\n- ${kept}${gap}- ${head}`, next, marker, close, rest].map((text) =>
+      text.replaceAll('\n', eol),
+    ),
+  );
+}
 console.log(JSON.stringify({ seed, count, streams, prefixes }));

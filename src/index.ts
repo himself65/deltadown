@@ -7,7 +7,7 @@ import {
   type Tokens,
   type TokensList,
 } from 'marked';
-import { canResume, splitAt } from './boundaries.js';
+import { canResume, endsLabel, localMarkers, splitAt } from './boundaries.js';
 import { extensionFor } from './hook.js';
 import { classifyInline, closeParagraph, extendInline, type OpenInline } from './inline.js';
 import { classifyList, extendList, type OpenList, resumeList, resumeNestedTasks } from './list.js';
@@ -143,6 +143,16 @@ export function createIncrementalLexer(): IncrementalLexer {
     return { tokens: withLinks([next.token], snapshot.links), next };
   }
 
+  // A definition can end in this chunk only if a label could start at the last bracket before it.
+  function defines(chunk: string): boolean {
+    const split = bracket && chunk[0] === ':';
+    if (!split && !chunk.includes(']:')) return false;
+    const text = tail + chunk;
+    let at = text.indexOf(']:', Math.max(0, tail.length - Number(split)));
+    for (; at >= 0; at = text.indexOf(']:', at + 1)) if (endsLabel(text, at)) return true;
+    return false;
+  }
+
   function write(chunk: string): TokensList {
     if (typeof chunk !== 'string') throw new TypeError('Expected a string chunk');
     // A failed lex may have changed the tail without moving the cut.
@@ -176,7 +186,7 @@ export function createIncrementalLexer(): IncrementalLexer {
       if (index >= 0) firstBracket = normalizedLength + index;
     }
     normalizedLength += chunk.length;
-    recovering ||= chunk.includes(']:') || (bracket && chunk[0] === ':');
+    recovering ||= defines(chunk);
     bracket = chunk.endsWith(']');
 
     let closed: Tokens.Paragraph | Tokens.Code | undefined;
@@ -235,8 +245,14 @@ export function createIncrementalLexer(): IncrementalLexer {
       open = undefined;
       stats.fallback++;
       tail += chunk;
-      if (count && startsLocally(tail)) {
-        local = lex(tail);
+      if (count && (startsLocally(tail) || localMarkers(tail))) {
+        // A sibling cut is still independent when all potential labels
+        // start in the suffix and both link dictionaries remain empty.
+        const first = snapshot[count];
+        if (!links && isToken(first, 'list') && !Object.keys(snapshot.links).length) {
+          local = resumeList(first, tail, lex, true);
+        }
+        local ??= lex(tail);
         rebound = rebind(snapshot, count, local, options, stats);
       }
       if (rebound) stats.rebindings++;

@@ -31,8 +31,10 @@ function replay(example: Example, newline: string) {
   );
   const prior = stream.stats;
   const second = write(example.kind === 'inline' ? ' www.example.com' : example.closing);
-  assert.equal(stream.stats.full - prior.full, Number(!example.safe), source);
-  if (example.safe) assert.strictEqual(first.actual[0], second.actual[0]);
+  // Anchor's queue check also accepts non-anchor tags such as <abbr>.
+  const stable = example.kind === 'inline' ? !example.anchor : example.safe;
+  assert.equal(stream.stats.full - prior.full, Number(!stable), source);
+  if (stable) assert.strictEqual(first.actual[0], second.actual[0]);
   if (example.kind === 'inline') {
     const paragraph = tokenAt(second.actual, 2, 'paragraph');
     const auto = paragraph.tokens.some((token) => token.type === 'link');

@@ -164,6 +164,9 @@ describe('finding 3: one marker must not make every later write start over', () 
     'a generic type in a code span': 'Use `Vec<T>` here.\n\n',
     'an autolink': 'See <https://example.com/a>.\n\n',
     'a comparison': 'This holds while n < 10.\n\n',
+    'a paragraph ending with a closed link': 'See <A href="/">more</a>\n\n',
+    'an index signature inside a nested fenced block':
+      '- outer\n  - inner\n\n    ~~~ts\n    type M = { [key: string]: number };\n    ~~~\n\n',
     'an index signature in a finished code block':
       '```ts\ntype M = { [key: string]: number };\n```\n\n',
     'a slice in a finished code block': '```py\nfor x in xs[1:]:\n    f(x[0])\n```\n\n',
@@ -192,7 +195,15 @@ describe('finding 4: guards that no other suite covers', () => {
   test('emphasis inside an unfinished link target', () => everyPrefix(['a [b](**c** ', ')']));
   // src/list.ts
   test('an open <a > in an earlier sibling', () => everyPrefix(['- <a >b\n- www.', 'c']));
+  test('a definition after a sibling changes a retained link', () =>
+    everyPrefix(['Intro\n\n- [id]\n- peer', '\n\n[id]: /new']));
+  test('an earlier gap promotes only direct text children', () =>
+    everyPrefix(['- first\n\n- **second**\n  - nested', ' with [more](/page)']));
+  test('a new blank changes earlier items as well', () =>
+    everyPrefix(['- first\n- **second**', '\n\n- third']));
   // src/boundaries.ts
+  test('an earlier anchor is still open after a code span', () =>
+    everyPrefix(['See <a href="/">`</a>`\n\nwww.', 'example.org']));
   test('a title crossing a blank line and a quote marker', () =>
     everyPrefix(['[a]:> "\n\n>', '"']));
   // Keep these two in mind when fixing finding 3. A later quote or parenthesis can still turn
