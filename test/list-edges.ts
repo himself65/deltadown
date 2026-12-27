@@ -159,4 +159,35 @@ for (let i = 0; i < count; i++) {
     ),
   );
 }
+// A settled inline run in the final ordinary item can be reused.
+// Include cases that stop being eligible on the next write.
+for (let i = 0; i < count; i++) {
+  const prefix = pick('', 'Title\n\n', '[d]: x\n\n', '<a x> a\n\n');
+  const marker = pick('- ', '* ', '+ ', '1. ', '2) ', '   - ');
+  const first = pick('plain', '[x] task', 'www.example.org', '<a x> open', 'one\n  - nested');
+  const gap = pick('\n', '\n\n', '\n  \n');
+  const job = pick(
+    '**Label**',
+    '**说明：**',
+    '[x](/u)',
+    '`code`',
+    'a *b*',
+    '![image](u)',
+    'Word **a**',
+  );
+  const tail = pick('first', '[d]', 'x', 'www.', 'a \\', 'b [x](u', '*test', '`open');
+  const more = pick(' ', '  ', ' :', ' *a*', 'hello', 'a.b', '](u)', ' https://a.b', ' \t');
+  const end = pick(
+    'more',
+    '\n\n[d]: /url',
+    '\n  - item',
+    '\n\n- next',
+    '\n',
+    '*',
+    '`',
+    ' <a x>open',
+    '\u3000',
+  );
+  replay([`${prefix}${marker}${first}${gap}${marker}${job} ${tail}`, more, ' ', end, ' xyz']);
+}
 console.log(JSON.stringify({ seed, count, streams, prefixes }));

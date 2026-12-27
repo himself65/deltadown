@@ -112,6 +112,22 @@ export function classifyInline(token: Token): OpenInline | undefined {
   return advance(token, 0, token.raw);
 }
 
+// List grammar has already selected a single text job. A completed
+// leading link or code span also establishes a stable item opener.
+export function classifyItemInline(text: string, tokens: Token[]): OpenInline | undefined {
+  if (tokens.length < 2 || /[\r\n\u2028\u2029]/.test(text)) return;
+  const first = tokens[0];
+  if (
+    !/^\p{L}/u.test(text) &&
+    !strongLabel.test(text) &&
+    !isToken(first, 'link') &&
+    !isToken(first, 'image') &&
+    !(isToken(first, 'codespan') && !text.startsWith('```'))
+  )
+    return;
+  return advance({ type: 'paragraph', raw: text, text, tokens }, 0, text);
+}
+
 export function extendInline(
   state: OpenInline,
   chunk: string,

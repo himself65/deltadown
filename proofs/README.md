@@ -12,6 +12,7 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 | [LabelEnd.ends_complete、range_safe、detect_new](Incremental/LabelEnd.lean) | 检查最近的方括号和起点所在行的前缀，可以排除不会形成定义的 `]:`，含两次写入之间切开的标记 | 原文按 UTF-16 归一化，切点有效，容器只剥离允许的前缀，保留标签的括号和转义 |
 | [BlockCuts.no_extension、fixed_line、resume_correct](Incremental/BlockCuts.lean) | 空行后看最多 12 个单元，若已不可能接续列表，追加也不会使其成为可接续的起点。ATX 标题或分隔线行已结束且后面已有非空白字符时可以切开 | 按 Marked 的项目符号和缩进规则，顶层块原文和行分类稳定，锚点与引用不跨过该边界 |
 | [MarkerOwnership.claimed_length、all_owned、after_opener、resume_safe、tail_safe、sibling_safe、sibling_links](Incremental/MarkerOwnership.lean) | 嵌套列表中的围栏正文可以覆盖所有 `]:`。若每处标记都有局部起点，则旧标签无法跨过切点。引用恢复时通过双重边界与空字典检查可保留先前条目 | 去缩进后的位置必须来自原文且不重复，围栏正文不产生定义，已排除跨界标题，引用来源符合模型中的 `origin` 假设 |
+| [ItemTail.write_correct、every_prefix、snapshot_fields](Incremental/ItemTail.lean) | 单行富文本列表项在追加时保留已确认的行内前缀、已完成的兄弟项和松紧模式。暂存的行尾空格和可见原文都与整项重读相同 | 已确认列表项和行内切点，输入不含换行或新 HTML 标签，只允许 ASCII 空格，中性链接环境且没有任务框 |
 | [Siblings.clear_context、rewind_correct、same_mode、retained_loose、promote_correct、resume_correct](Incremental/Siblings.lean) | 逆推兄弟项的起点，拼合时保留原始起始序号、原文和列表松紧状态。旧项之间已确认的空行可使新项的直接文本转为段落 | 兄弟项边界和原文分割稳定，空行的归属不变，已排除任务框与未闭合锚点的影响。中性引用环境，直接子项的转换满足 `PromotionLaw` |
 | [Retry.failed_write、retry_correct、repeated_update、replacement、every_prefix](Incremental/Retry.lean) | 接受原文后解析失败，下一次写入从完整原文恢复。空写入和重复输入也会重试，替换输入丢弃旧缓存 | 异常发生在接收输入后。完整解析是参考函数，普通成功更新以增量拼接正确为前提 |
 | [CodeLabels.step_inv、no_crossing、local_markers、copy_units](Incremental/CodeLabels.lean) | 每个 `]:` 都有块内未转义的左括号时，较早开始的标签不能在这些位置闭合。补一个单元再删除它不改变 UTF-16 序列 | 已确认稳定代码块和未转义起点，调用方排除未闭合的定义标题。字符串复制和堆内存由运行时决定 |
@@ -99,6 +100,8 @@ The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.le
 [Label end vectors](LabelEndVectors.lean) and the [consumer](../test/label-end-model.ts) check 1,960 prefixes of 980 streams across split markers, escaped brackets and container prefixes. Absence of a recent bracket is ambiguous, so an older label is still possible.
 
 [Marker vectors](MarkerVectors.lean) and the [consumer](../test/marker-model.ts) check 660 prefixes of 220 streams with nested fences, repeated bodies, opener-line markers, escaped brackets, multiline labels, late definitions and earlier titles. The proof assumes a faithful mapping of child markers to distinct raw positions. The runtime checks counts and uses only list paths to fenced code.
+
+[Final item vectors](ItemTailVectors.lean) and the [consumer](../test/item-tail-model.ts) check 1,680 prefixes of 120 streams on tight and loose items, plus eight fallback cases. The model composes a stable inline partition with the independent trailing space projection. One trailing space can appear as LF in the visible list raw, while the next update must use the original space.
 
 [Sibling vectors](SiblingVectors.lean) and the [consumer](../test/sibling-model.ts) replay 1,240 prefixes of 620 streams, including 454 successful joins and 152 promotions. A promotion changes text children directly inside fresh items. The nested list in a promoted item can still be tight. The caller establishes an immutable cut and an independent inline context. [Randomized list tests](../test/list-edges.ts) also combine those decisions with recovery, CRLF and late definitions.
 

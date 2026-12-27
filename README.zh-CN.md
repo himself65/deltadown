@@ -39,6 +39,8 @@ const tokens = stream.write('察**记录');
 
 ## 实测效果
 
+以下数字来自 [P7](https://github.com/himself65/marked-incremental/tree/d854db2ec79c30f193406b3b11f487429763cd85)。后续优化仍在复核，尚未重新计时。
+
 [Node 对照实验](results/README.md)使用合成输入。每次追加都生成完整 HTML 并计算 UTF-8 字节数，取 12 轮配对加速比的中位数。倍数越高越快，低于 1 表示变慢。
 
 | 完整 HTML 输出 | 相对[P1](https://github.com/himself65/marked-incremental/tree/bc84fdff0a9c0bed57b880753447e4c622f13448) | 相对原版 Marked |

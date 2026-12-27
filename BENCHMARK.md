@@ -4,6 +4,8 @@
 
 ## What is compared
 
+The last recorded run is [P7 at d854db2](https://github.com/himself65/marked-incremental/tree/d854db2ec79c30f193406b3b11f487429763cd85). Use that checkout for the saved-run verification below. Later parser changes are under review and have no new timed recording.
+
 [The P7 library revision](https://github.com/himself65/marked-incremental/tree/32f954a035b61190471e5424b77833f93375ab31) was frozen before the first run on [14 non-README documents](results/other-docs.md). On each prefix the contract is the complete stock Marked 18.1.2 token graph including links or, in the HTML track, the exact Marked string. Controls must match every prefix to qualify for a comparison. The separate [other outputs](results/grammars.md) diagnostics include Incremark with two engines, streaming-markdown events and MD4C compiled to Wasm. They have different grammars or return different information.
 
 ## Run from a fresh checkout

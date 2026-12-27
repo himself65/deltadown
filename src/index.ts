@@ -10,7 +10,8 @@ import {
 import { canResume, endsLabel, localMarkers, splitAt } from './boundaries.js';
 import { extensionFor } from './hook.js';
 import { classifyInline, closeParagraph, extendInline, type OpenInline } from './inline.js';
-import { classifyList, extendList, type OpenList, resumeList, resumeNestedTasks } from './list.js';
+import { classifyList, extendList, type OpenList } from './item-tail.js';
+import { resumeList, resumeNestedTasks } from './list.js';
 import {
   classifyLiteral,
   closeFence,
@@ -30,7 +31,7 @@ type OpenBlock = OpenLiteral | OpenTable | OpenInline | OpenList;
 
 function classify(token: Token, links: Links | undefined): OpenBlock | undefined {
   if (isToken(token, 'table')) return classifyTable(token, !!links);
-  if (isToken(token, 'list')) return classifyList(token);
+  if (isToken(token, 'list')) return classifyList(token, !!links);
   return classifyLiteral(token) ?? (!links ? classifyInline(token) : undefined);
 }
 
@@ -127,8 +128,8 @@ export function createIncrementalLexer(): IncrementalLexer {
     chunk: string,
   ): { tokens: TokensList; next?: OpenBlock } | undefined {
     if (state.kind === 'list') {
-      const result = extendList(state, chunk, snapshot.links);
-      if (result) stats.literals++;
+      const result = extendList(state, chunk, snapshot.links, lexInline);
+      if (result && !state.inline) stats.literals++;
       return result;
     }
     if (state.kind === 'table') {
