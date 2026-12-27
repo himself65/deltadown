@@ -78,17 +78,17 @@ A long, growing table is a good fit. A late reference can change earlier paragra
 
 [Node measurements](results/README.md) compare the same chunk sequence and consume the full UTF-8 output on every write. These are median paired speedups across 12 rounds on synthetic inputs. They exclude UI layout and painting.
 
-| Full HTML output | vs [previous version](https://github.com/himself65/marked-incremental/tree/73d1f4b445b95cd5093ba48d54511357083e37b4) | vs stock Marked |
+| Full HTML output | vs [previous version](https://github.com/himself65/marked-incremental/tree/0ef7d7a8c3500876894a5e9f3bad26164c1a46ea) | vs stock Marked |
 | --- | ---: | ---: |
-| 500-row table | 3.95× | 21.75× |
-| Dense multilingual markup | 11.33× | 11.13× |
-| Long nested list | 9.97× | 9.89× |
-| Long code fence | 3.00× | 3.43× |
-| Mixed GFM | 1.22× | 7.59× |
-| Long plain text | 1.01× | 17.09× |
-| Short reply with nested lists | 1.32× | 2.50× |
+| 500-row table | 0.99× | 21.77× |
+| Dense multilingual markup | 1.03× | 11.42× |
+| Long nested list | 1.07× | 9.76× |
+| Long code fence | 1.07× | 4.03× |
+| Mixed GFM | 1.08× | 7.73× |
+| Long plain text | 1.00× | 13.79× |
+| Short reply with nested lists | 0.99× | 2.41× |
 
-When returning tokens alone, mixed GFM was slower than the previous version (0.89×). Long plain text was effectively unchanged for HTML. Tiny timings vary with host load. Try your own chunks in the demo.
+On mixed GFM, token-only speedups were 1.22× over the previous version and 1.11× over the pinned VectoJS main snapshot. Repeating the ten-arm rotation in six processes gave 1.09× vs VectoJS. Warm batched runs gave 1.38×. See [how chunk size and timing affect the comparison](BENCHMARK.md#mixed-markdown) and try your own inputs in the demo.
 
 ## Development
 

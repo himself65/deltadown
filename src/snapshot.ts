@@ -1,4 +1,4 @@
-import type { Links, MarkedToken, Token, TokensList } from 'marked';
+import type { Links, MarkedToken, Token, Tokens, TokensList } from 'marked';
 
 // Marked also allows custom token types with arbitrary properties. Only
 // stock tokens reach this module because the hook delegates extensions.
@@ -13,9 +13,15 @@ export function withLinks(tokens: Token[], links: Links): TokensList {
   return Object.assign(tokens, { links });
 }
 
-export function appendPrefix(previous: TokensList, count: number, suffix: TokensList): TokensList {
-  if (!count) return suffix;
+export function appendPrefix(
+  previous: TokensList,
+  count: number,
+  suffix: TokensList,
+  closed?: Tokens.Paragraph,
+): TokensList {
+  if (!count && !closed) return suffix;
   const list = previous.slice(0, count);
+  if (closed) list.push(closed, { type: 'space', raw: '\n\n' });
   for (const token of suffix) list.push(token);
   return withLinks(list, suffix.links);
 }
@@ -50,7 +56,9 @@ export function retain(previous: TokensList, count: number, suffix: TokensList):
       suffix[i] = old;
       continue;
     }
-    if (isToken(token, 'table') && isToken(old, 'table') && equal(token.header, old.header)) {
+    if (isToken(token, 'table') && isToken(old, 'table')) {
+      // extendTable has already reconciled rows when it shares the header.
+      if (token.header === old.header || !equal(token.header, old.header)) return;
       token.header = old.header;
       token.align = old.align;
       for (let row = 0; row < token.rows.length; row++) {

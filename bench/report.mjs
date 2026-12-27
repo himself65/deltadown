@@ -56,9 +56,11 @@ lines.push(
     info.rounds +
     ' measured streams per case and implementation. All input is synthetic. See the [method and limits](../BENCHMARK.md) before comparing different output contracts.',
   '',
+  '[Mixed Markdown and chunk-size analysis](../BENCHMARK.md#mixed-markdown)',
+  '',
   '## Matched full-token comparisons',
   '',
-  'Times are median cumulative milliseconds for all writes in a stream. The multiplier is the median per-round baseline time divided by incremental time. Previous is [the initial TypeScript build](https://github.com/himself65/marked-incremental/commit/73d1f4b445b95cd5093ba48d54511357083e37b4). Above 1× favors incremental. Wins count rounds with a lower incremental wall time.',
+  'Times are median cumulative milliseconds for all writes in a stream. The multiplier is the median per-round baseline time divided by incremental time. Previous is [the pre-optimization build](https://github.com/himself65/marked-incremental/commit/0ef7d7a8c3500876894a5e9f3bad26164c1a46ea). Above 1× favors incremental. Wins count rounds with a lower incremental wall time.',
   '',
 );
 const original = new Set(originalCases().map((c) => c.id));

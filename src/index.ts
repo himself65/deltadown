@@ -4,11 +4,12 @@ import {
   type Links,
   type MarkedOptions,
   type Token,
+  type Tokens,
   type TokensList,
 } from 'marked';
 import { canResume, splitAt } from './boundaries.js';
 import { extensionFor } from './hook.js';
-import { classifyInline, extendInline, type OpenInline } from './inline.js';
+import { classifyInline, closeParagraph, extendInline, type OpenInline } from './inline.js';
 import { classifyList, extendList, type OpenList, resumeList } from './list.js';
 import { classifyLiteral, extendLiteral, type OpenLiteral, paragraphs } from './literals.js';
 import { appendPrefix, isToken, retain, withLinks } from './snapshot.js';
@@ -118,13 +119,19 @@ export function createIncrementalLexer(): IncrementalLexer {
     bracket = chunk.endsWith(']');
 
     let local: TokensList | undefined;
+    let closed: Tokens.Paragraph | undefined;
     if (recovering) {
       open = links = undefined;
       count = 0;
       stats.fallback++;
       tail = source.replace(/\r\n?/g, '\n');
     } else {
-      const result = open && extend(open, chunk);
+      let lf = -1;
+      if (!links && (open?.kind === 'inline' || open?.kind === 'plain')) {
+        lf = chunk.indexOf('\n');
+        if (lf >= 0) closed = closeParagraph(open, chunk, lf, lexInline);
+      }
+      const result = lf < 0 && open ? extend(open, chunk) : undefined;
       if (result?.next) {
         open = result.next;
         tail = open.kind === 'list' ? open.token.raw + open.spaces : open.token.raw;
@@ -132,25 +139,26 @@ export function createIncrementalLexer(): IncrementalLexer {
         return snapshot;
       }
       local = result?.tokens;
-      tail += chunk;
+      tail = closed ? chunk.slice(lf + 2) : tail + chunk;
     }
     if (!local && !recovering && !links) {
       const first = snapshot[count];
       if (isToken(first, 'list')) {
         local = resumeList(first, tail, lex);
       } else {
-        local = paragraphs(tail);
+        local = paragraphs(tail, closed !== undefined);
         if (local) stats.paragraphs++;
       }
     }
     if (!local) {
-      if (!count) stats.full++;
+      if (!count && !closed) stats.full++;
       local = lex(tail);
     }
 
     // Only restore identities in a region whose link context is unchanged.
-    if (!recovering) retain(snapshot, count, local);
-    snapshot = appendPrefix(snapshot, count, local);
+    if (!recovering && !closed) retain(snapshot, count, local);
+    snapshot = appendPrefix(snapshot, count, local, closed);
+    if (closed) count += 2;
     const cut = splitAt(local, tail);
     if (recovering) {
       if (!canResume(local, cut, tail)) return snapshot;

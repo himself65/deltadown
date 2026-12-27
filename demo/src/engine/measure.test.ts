@@ -33,8 +33,8 @@ it.each(['tokens', 'html'] as const)('verifies and times every prefix in %s mode
 
 it('counts direct inline suffixes and literal fast paths separately for each write', () => {
   const lead = 'Here **we** go';
-  const { units } = measure({ mode: 'tokens', chunks: [lead, '!', ' Now'] });
-  expect(units).toEqual([lead.length, ' go!'.length, ' go! Now'.length]);
+  const { units } = measure({ mode: 'tokens', chunks: [lead, '!', ' *Now*'] });
+  expect(units).toEqual([lead.length, 0, ' go! *Now*'.length]);
   expect(measure({ mode: 'tokens', chunks: ['Hello', ' world', '.'] }).units).toEqual([5, 0, 0]);
 });
 

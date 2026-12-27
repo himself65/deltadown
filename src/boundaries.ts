@@ -13,12 +13,16 @@ const initial: Boundary = { offset: 0, index: 0 };
 const startsContainer = /^[\s>+*\d-]/;
 
 export function splitAt(tokens: TokensList, src: string): Boundary {
+  if (!src.includes('\n\n')) return initial;
   let cursor = 0;
-  let cut = initial;
+  let index = 0;
+  let offset = 0;
   let list = false;
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
-    if (!t || !src.startsWith(t.raw, cursor)) break;
+    // A stable cut requires at least one following source unit. Once
+    // this token reaches the end, no later cut can qualify either.
+    if (!t || cursor + t.raw.length >= src.length || !src.startsWith(t.raw, cursor)) break;
     // Inline anchors can suppress URLs in later paragraphs. Keep the
     // containing block in the live suffix until the stream is reset.
     if (t.raw.includes('<') && !['html', 'code', 'def'].includes(t.type)) break;
@@ -26,15 +30,12 @@ export function splitAt(tokens: TokensList, src: string): Boundary {
     // Marked trims Unicode whitespace from list.raw and can emit it as a
     // separate paragraph. A later item can still make that list loose.
     if (t.type !== 'space' && (!list || t.raw.trim())) list = t.type === 'list';
-    if (
-      cursor < src.length &&
-      src.endsWith('\n\n', cursor) &&
-      !(list ? startsContainer : /\s/).test(src.charAt(cursor))
-    ) {
-      cut = { offset: cursor, index: i + 1 };
+    if (src.endsWith('\n\n', cursor) && !(list ? startsContainer : /\s/).test(src.charAt(cursor))) {
+      offset = cursor;
+      index = i + 1;
     }
   }
-  return cut;
+  return index ? { offset, index } : initial;
 }
 
 // A new ]: can finish a multiline label anywhere in an earlier block.

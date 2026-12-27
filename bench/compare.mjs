@@ -5,6 +5,7 @@ import { arms } from './arms.mjs';
 import { cases } from '../fixtures/cases.ts';
 
 if (!global.gc) throw new Error('Run node --expose-gc bench/compare.mjs');
+const mixedOnly = process.argv.includes('--mixed');
 const rounds = Number(process.env.ROUNDS ?? 20);
 if (!(Number.isInteger(rounds) && rounds > 0)) throw new Error('Bad round count');
 const info = {
@@ -42,6 +43,7 @@ function timed(stream, chunks) {
 }
 
 for (const { id, chunks } of cases()) {
+  if (mixedOnly && id !== 'mixed-gfm') continue;
   const runs = Object.fromEntries(names.map((name) => [name, []]));
   const order = [];
   samples[id] = { bytes: Buffer.byteLength(chunks.join('')), updates: chunks.length, runs, order };
@@ -58,7 +60,16 @@ for (const { id, chunks } of cases()) {
       if (n >= 0) runs[name].push(sample);
     }
   }
+  if (mixedOnly) {
+    // The parent collects fresh processes without overwriting the full suite.
+    console.log(JSON.stringify(Object.fromEntries(names.map((name) => [
+      name, runs[name].map((sample) => sample.wall),
+    ]))));
+    continue;
+  }
   console.log(id, ...names.map((n) => n + '=' + median(runs[n].map((x) => x.wall)).toFixed(3)));
 }
-mkdirSync('results', { recursive: true });
-writeFileSync('results/timing.json', JSON.stringify({ info, samples, sink }) + '\n');
+if (!mixedOnly) {
+  mkdirSync('results', { recursive: true });
+  writeFileSync('results/timing.json', JSON.stringify({ info, samples, sink }) + '\n');
+}
