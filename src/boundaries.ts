@@ -40,8 +40,14 @@ function opensAnchor(token: Token): boolean {
 // Only spaces and container markers can precede the [ of a definition.
 const beforeLabel = /^[\s>*+\-\d.)]*$/;
 
+// A bare destination followed on this line by whitespace and a
+// word can never acquire a valid title. Bound the lookahead so a
+// dense sequence of markers cannot rescan the rest of the line.
+const deadDestination = /^ *[^<\s]\S* +[a-zA-Z]/;
+
 /** Whether the ]: at this index can end a definition label. A label holds no unescaped bracket. */
 export function endsLabel(src: string, at: number): boolean {
+  if (deadDestination.test(src.slice(at + 2, at + 2 + 128))) return false;
   let i = at - 1;
   while (i >= 0 && src[i] !== '[' && src[i] !== ']') i--;
   if (i < 0 || src[i - 1] === '\\' || src[at - 1] === '\\') return true;

@@ -1,5 +1,6 @@
 import Incremental.Fence
 import Incremental.LabelEnd
+import Incremental.LogMarker
 import Incremental.Normalize
 
 /-!
@@ -150,25 +151,29 @@ def detect (blocks : List Text) (tail chunk : Text) : Bool :=
   (positions window).any fun i =>
     tail.length ≤ i + 1 && LabelEnd.endsLabel (window.take i) &&
     !absent src.length (firstBracket src) window i &&
-    !(closed blocks && !(window.take i).contains 91)
+    !(closed blocks && !(window.take i).contains 91) &&
+    !LogMarker.boundedReject window i
 
-/-- A genuine label must satisfy both overapproximations: the local
-line and escape grammar, and the global open-label state. -/
+/-- A genuine definition must have a possible label, a global opener
+and a possible destination at the very same marker. -/
 theorem detect_new (blocks : List Text) (tail chunk : Text) (i : Nat)
     (hit : i ∈ positions (tail ++ chunk)) (newColon : tail.length ≤ i + 1)
     (possible : LabelEnd.Possible ((tail ++ chunk).take i))
-    (active : OpenLabel (blocks.flatten ++ (tail ++ chunk).take i) false) :
+    (active : OpenLabel (blocks.flatten ++ (tail ++ chunk).take i) false)
+    (destination : ∃ more, LogMarker.Possible (((tail ++ chunk) ++ more).drop (i + 2))) :
     detect blocks tail chunk = true := by
   have valid := List.mem_range.mp (List.mem_filter.mp hit).1
   apply List.any_eq_true.mpr
   refine ⟨i, hit, ?_⟩
   simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true']
-  refine ⟨⟨⟨newColon, LabelEnd.ends_complete _ possible⟩, ?_⟩, ?_⟩
+  refine ⟨⟨⟨⟨newColon, LabelEnd.ends_complete _ possible⟩, ?_⟩, ?_⟩, ?_⟩
   · exact Bool.eq_false_iff.mpr fun h =>
       absent_safe blocks.flatten _ i (Nat.le_of_lt valid) h false active
   · apply Bool.eq_false_iff.mpr
     intro both
     obtain ⟨ok, clean⟩ := Bool.and_eq_true_iff.mp both
     exact closed_safe blocks _ ok (by simpa using clean) false active
+  · obtain ⟨more, ok⟩ := destination
+    exact Bool.eq_false_iff.mpr fun h => LogMarker.bounded_no_definition _ more i hit h ok
 
 end Incremental.MarkerPrefix
