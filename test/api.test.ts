@@ -241,3 +241,17 @@ test('exiting a table on a blank line bypasses recognition and preserves complet
   assert.equal(stream.stats.tableUnits, previous.tableUnits);
   assert.ok(stream.stats.lexUnits - previous.lexUnits < src.length + delta.length);
 });
+
+test('whole-source calls include interrupted empty tables after newline normalization', () => {
+  for (const initial of ['x\n:-\n', 'x\r\n:-\r']) {
+    const s = createIncrementalLexer();
+    const interruption = initial.endsWith('\r') ? '\n\r\nText' : '\nText';
+    assertSnapshot(s.write(initial), initial);
+    assertSnapshot(s.write(interruption), initial + interruption);
+    assert.equal(s.stats.full, 2);
+    s.reset();
+    s.write('x\n:-\nuntouched\n');
+    s.write('\nText');
+    assert.equal(s.stats.full, 1);
+  }
+});

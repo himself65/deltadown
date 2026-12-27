@@ -2,6 +2,7 @@ import type { Token, Tokens, TokensList } from 'marked';
 import { isToken, withLinks } from './snapshot.js';
 
 export type OpenLiteral =
+  | { kind: 'heading'; token: Tokens.Heading; last: string; spaces: string }
   | { kind: 'plain'; token: Tokens.Paragraph; last: string }
   | {
       kind: 'html';
@@ -46,12 +47,30 @@ export function paragraphs(src: string, afterGap: boolean): TokensList | undefin
   return withLinks(tokens, Object.create(null));
 }
 
+// One unmatched run remains literal while the appended text contains
+// no closer or other GFM syntax. Brackets are excluded because a later
+// parenthesis could finish a destination.
+const unfinished = /^\p{L}[\p{L}\p{N} ]* (?:\*\*?|~~|\x60)[\p{L}\p{N} ]*$/u;
+
 export function classifyLiteral(token: Token): OpenLiteral | undefined {
   if (isToken(token, 'paragraph') && token.tokens.length === 1) {
     const first = token.tokens[0];
-    if (isToken(first, 'text') && first.text === token.raw && literalLine(token.raw)) {
+    if (
+      isToken(first, 'text') &&
+      first.text === token.raw &&
+      (literalLine(token.raw) || unfinished.test(token.raw))
+    ) {
       return { kind: 'plain', token, last: token.raw.slice(-3) };
     }
+  }
+  if (
+    isToken(token, 'heading') &&
+    token.raw.startsWith('#') &&
+    token.raw.endsWith(token.text) &&
+    token.tokens.length === 1 &&
+    literalLine(token.text)
+  ) {
+    return { kind: 'heading', token, last: token.raw.slice(-3), spaces: '' };
   }
   if (isToken(token, 'html') && 'pre' in token) {
     // Type 1 HTML ends at the first matching end tag. Other HTML blocks
@@ -109,6 +128,23 @@ export function extendLiteral(state: OpenLiteral, chunk: string): OpenLiteral | 
     };
   }
   const raw = state.token.raw + chunk;
+  if (state.kind === 'heading') {
+    const last = literalTail(state.last, chunk);
+    if (last === undefined) return;
+    // Outer raw owns every space. The visible title does not gain the
+    // pending spaces until another literal word follows.
+    const body = chunk.trimEnd();
+    if (!body)
+      return { ...state, last, spaces: state.spaces + chunk, token: { ...state.token, raw } };
+    const text = state.token.text + state.spaces + body;
+    const token: Tokens.Heading = {
+      ...state.token,
+      raw,
+      text,
+      tokens: [{ type: 'text', raw: text, text, escaped: false }],
+    };
+    return { kind: 'heading', last, spaces: chunk.slice(body.length), token };
+  }
   if (state.kind === 'html') {
     const joined = state.lookbehind + chunk;
     // Marked can split two trailing blank lines into a separate space

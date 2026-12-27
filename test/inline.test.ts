@@ -266,3 +266,37 @@ test('delegate only the unsupported inline contents and the following list', () 
   assert.equal(stream.stats.inlineUnits, body.length);
   check(['Early\n\n> Text\n\n<a href="x">link', '\n\nwww.site.test', '</a>']);
 });
+
+test('append literal words after an unmatched run until its closing syntax arrives', () => {
+  for (const mark of ['*', '**', '~~', '`']) {
+    const stream = createIncrementalLexer();
+    const first = `Write ${mark}draft`;
+    const old = stream.write(first);
+    let source = first;
+    for (const part of [' text', ' plus', ' 中文', ' words']) {
+      source += part;
+      assert.deepStrictEqual(stream.write(part), marked.lexer(source));
+    }
+    assert.equal(stream.stats.literals, 4);
+    assert.deepStrictEqual(stream.write(mark), marked.lexer(source + mark));
+    assert.deepStrictEqual(old, marked.lexer(first));
+    check([first, ' www', '.example.org', mark, '\n===']);
+  }
+  check(['See [link](/page', ')', ' **open', '*', '*']);
+});
+
+test('ATX heading tails keep spaces outside text until a word confirms them', () => {
+  const stream = createIncrementalLexer();
+  let source = '## Topic';
+  const first = stream.write(source);
+  for (const part of ['  ', ' ', '今天 ', '  ', 'www']) {
+    source += part;
+    assert.deepStrictEqual(stream.write(part), marked.lexer(source));
+  }
+  assert.equal(stream.stats.literals, 5);
+  assert.deepStrictEqual(stream.write('.example.org'), marked.lexer(`${source}.example.org`));
+  assert.deepStrictEqual(first, marked.lexer('## Topic'));
+  for (const start of ['## Topic', '### Name ###', 'Setext\n===', '## Name\n', '#\tText']) {
+    check([start, ' and more', ' ', '#', '#', ' new', '\n\nNext']);
+  }
+});

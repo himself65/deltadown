@@ -31,6 +31,8 @@ interface ListStep {
 
 function checkList(steps: ListStep[]) {
   const list = createIncrementalLexer();
+  const heading = createIncrementalLexer();
+  heading.write('## A');
   let src = '- A';
   list.write(src);
   for (const step of steps) {
@@ -41,6 +43,12 @@ function checkList(steps: ListStep[]) {
     assert.equal(tokenAt(snapshot, 0, 'list').raw, decode(step.raw));
     assert.equal(snapshot[1]?.raw ?? '', decode(step.spacer));
     assert.equal(list.stats.lexCalls, 1);
+    const title = heading.write(chunk);
+    const raw = `## ${src.slice(2)}`;
+    assert.deepStrictEqual(title, marked.lexer(raw));
+    const block = tokenAt(title, 0, 'heading');
+    assert.equal(block.raw, raw);
+    assert.equal(block.text, decode(step.raw).slice(2).trimEnd());
   }
 }
 
@@ -244,7 +252,7 @@ assert.equal(paragraphStreams, 64);
 assert.equal(tableStreams, 256);
 console.log(
   `Lean / bundled JS / Marked agree on ${prefixes} prefixes of ${tableStreams} table/fence streams, ` +
-    `${listPrefixes} prefixes of ${listStreams} list streams, ` +
+    `${listPrefixes} prefixes of ${listStreams} list/heading streams, ` +
     `${paragraphPrefixes} prefixes of ${paragraphStreams} paragraph streams, ` +
     `${richPrefixes} prefixes of ${richStreams} rich streams (${richAccepted} accepted by the model) and ` +
     `${reboundPrefixes} prefixes of ${reboundStreams} reference streams.`,

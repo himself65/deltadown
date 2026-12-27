@@ -12,8 +12,8 @@
 | Path | Responsibility |
 | --- | --- |
 | `src/index.ts`, `types.ts` | Stream lifetime, normalization, recovery, public contract |
-| `src/boundaries.ts`, `snapshot.ts` | Stable cuts, link context, value and reference reuse |
-| `src/table.ts`, `inline.ts`, `literals.ts`, `list.ts` | Conservative fast paths |
+| `src/boundaries.ts`, `references.ts`, `snapshot.ts` | Stable cuts, link context, value and reference reuse |
+| `src/table.ts`, `inline.ts`, `literals.ts`, `list.ts`, `spans.ts` | Conservative fast paths |
 | `src/hook.ts`, `render.ts` | Marked integration, delegation and HTML fragment reuse |
 | `fixtures/` | Shared deterministic inputs for Node and browser |
 | `demo/src/engine/` | Worker, timing and parity checks |

@@ -12,7 +12,7 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 | [Table.every_prefix、completed_prefix](Incremental/Table.lean) | 全量和增量的原文、行内容相同，已完成行保持为新结果的前缀 | 仍在同一张表中，表头、对齐、链接环境固定，每行独立解析 |
 | [Stream.every_prefix](Incremental/Stream.lean) | 将上述两个步骤串起来，跨块换行处理后的表格缓存等于一次性处理的缓存 | 表头已规范化并以 LF 结尾，从表体开始追加 |
 | [Fence.prefix_correct、run_correct](Incremental/Fence.lean) | 开放代码块的原文、显示文本和末尾 LF 状态与整块处理相同，遇到标记字符通知回退 | 已识别无缩进的开放围栏，输入已归一化，显示时只去掉最后一个 LF |
-| [ListTail.write_correct、every_prefix](Incremental/List.lean) | 每次只重扫已保存的尾随空格和新块，所得状态与整段重扫一致。每个前缀都能恢复原文，输出的列表原文和可选空格 token 也一致 | 已进入列表末项的纯文本追加路径，允许的空白只有 U+0020 |
+| [ListTail.write_correct、every_prefix、heading_prefix](Incremental/List.lean) | 每次只重扫已保存的尾随空格和新块，所得状态与整段重扫一致。每个前缀都能恢复原文，输出的列表原文和可选空格 token 也一致 | 已进入列表末项或 ATX 标题的纯文本追加路径，允许的空白只有 U+0020 |
 | [Paragraph.split_exact、close_correct、empty_delta、plain_correct](Incremental/Paragraph.lean) | 结束单行段落时，只重新解析待定的行内后缀和新增正文，保留已确定的片段。段落原文、行内结果、空行和后续块均与整段处理一致 | 输入已归一化，行内切点稳定，链接环境不变，空行之后可独立解析 |
 | [Rebind.raw_order、rebind_correct、update_correct](Incremental/Rebind.lean) | 引用字典变化后，只重算含 `[` 的行内输入，结果与全部重算相同。原文、嵌套结构和顺序保持不变。拼接重新解析的尾部后仍得到全量结果 | 前缀的块结构和行内输入稳定，旧缓存与旧字典一致。每个节点的行内结果只依赖自身输入和字典，且没有 `[` 时与字典无关 |
 | [Rich.exact_raw、Simple.partition、append](Incremental/Rich.lean) | 成功的扫描恰好把输入拆成非空片段。在稳定边界后追加时，后缀成功则拼接结果，失败则整次扫描失败 | 原文覆盖不依赖语法假设。拼接要求追加后前半段每一步的识别决定保持不变 |
@@ -32,6 +32,8 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 
 列表模型按 UTF-16 单元区分空格和其他字符。末尾只有一个空格时，Marked 会在列表的 `raw` 中补一个 LF。两个及以上空格则单独输出为 `space`。缓存保留真实空格，下一次写入正文时把空格放回原处。构建时计算了这三种情况，含一次空写入。定理只覆盖这一段原文处理，不涉及列表识别、嵌套 token 的更新或重新解析兄弟项。
 
+单个纯文本子节点的 ATX 标题复用同一份尾随空格状态。`heading_prefix` 证明每个前缀的外层原文保留标题标记和所有尾随空格，标题文字与子节点原文只去掉正文末尾的 U+0020。
+
 段落模型从新块的第一个 LF 开始检查分隔符。必须有两个连续的 LF，且下一单元存在并且不是空白。段落中出现 `<` 时回退。若没有新增正文，`empty_delta` 允许直接沿用上次的整个段落。纯文本段落没有已确定的行内片段，`plain_correct` 把整段视为待定后缀。
 
 `Stable` 要求在所有允许的后缀追加下，切点两侧分别解析再拼接与一起解析等价。`close_correct` 从上次完整解析的 token 列表截取已确定部分，丢弃旧的临时后缀，再与新后缀的解析结果拼接。如何在 [inline.ts](../src/inline.ts) 中找到稳定切点、何时可以用单个文本 token 代替行内解析，仍由实际语法和差分测试检验。
@@ -39,6 +41,8 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 引用模型将块组织为有序树。字典相同就沿用旧结果。字典改变时，即便父节点本身没有行内文字，也要检查子节点。例如引用块中的段落可能包含 `[A]`。模型比较解析后的值，稳定切点、全局词法状态和 JS 对象身份由实现测试检验。[实现](../src/references.ts) 可跳过原文中不含 `[` 的整棵子树。这还要求后代的行内输入不会凭空引入 `[`。如何提取新字典、判断定义能否跨过旧切点、识别需要全量回退的节点，都在本模型之外。
 
 行内扫描模型每次核对候选片段的原文，只有非空而且匹配剩余输入的开头才允许前进。例如扫描 `Read **one**` 后追加 ` and *two*`，前半段的识别决定仍有效。若后缀变成 ` and *two`，小语法拒绝整次扫描，调用方可把完整的待定部分交给参考解析器。普通文本末尾再追加文字可能合并成一个 token，这种切点不满足 `Rich.Stable`。
+
+[Lookback.unclosed](Incremental/Lookback.lean) 证明，若起始标记之后的正文还没有结束标记，且新块不含结束标记的最后一个字符，拼接处也不会补齐这个标记。这个结论仅涉及原文字串，无法单独判断 Markdown 的分隔规则。
 
 `LocalLaw` 要求参考解析器对空输入不产生 token。对于每个能完成扫描的候选片段，参考解析器须在相同上下文中产生这个片段，然后从片段之后的状态继续。模型据此对片段数归纳。Lean 中的 `Simple` 只识别 ASCII 字母起始的单行文本、带空格边界的简单强调、加粗、删除线、行内代码和相对路径链接。其原文覆盖性质已证明。Marked 的具体语法是否满足局部条件、[spans.ts](../src/spans.ts) 中额外允许的标点和未闭合标记如何处理，仍须通过差分测试验证。
 
@@ -60,7 +64,7 @@ npm run test:proofs
 
 The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.lean) checks transitive axiom dependencies of the listed theorems, permitting only `propext`, `Classical.choice` and `Quot.sound`. There are no external proof dependencies.
 
-[Vectors.lean](Vectors.lean) executes the normalization, table and fence transitions over all 256 chunkings of three small bodies with additional empty writes. [The consumer check](../test/models.ts) inspects 2,432 prefixes in both a literal one-column table and an open fence. It checks model values, full token equality against Marked and fast-path counters at each step. Another 128 chunkings of a tight list exercise 1,280 prefixes with one or more U+0020 spaces. The consumer checks the visible list raw, the optional spacer and the entire token graph while requiring just one block lex.
+[Vectors.lean](Vectors.lean) executes the normalization, table and fence transitions over all 256 chunkings of three small bodies with additional empty writes. [The consumer check](../test/models.ts) inspects 2,432 prefixes in both a literal one-column table and an open fence. It checks model values, full token equality against Marked and fast-path counters at each step. Another 128 chunkings of a tight list exercise 1,280 prefixes with one or more U+0020 spaces. The consumer checks the visible list raw, the optional spacer and the entire token graph while requiring just one block lex. The same trailing-space state yields the exact raw of a literal ATX heading at every prefix, with trailing spaces excluded from its text and the sole child’s raw.
 
 The paragraph comparison covers 224 prefixes of 64 streams. A small fixture lexer recognizes four fixed sequences of formatted spans followed by literal text. The final write closes the paragraph with LF LF or CRLF CRLF and starts a paragraph or a heading. The consumer checks spans and full token graphs, then verifies the previous snapshot, shared span references, separator, remaining source and upper bounds on lexer input. Literal and boundary examples run inside the Lean build. This finite check cannot rule out a mismatch outside these inputs. CI runs it alongside the [broader differential tests](../test/).
 

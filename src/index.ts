@@ -33,6 +33,7 @@ export function createIncrementalLexer(): IncrementalLexer {
   let options: MarkedOptions;
   let stats: LexerStats;
   let source: string;
+  let normalizedLength: number;
   let snapshot: TokensList;
   // snapshot.slice(0, count) is stable. The remaining tokens correspond
   // to tail after newline normalization. Only one block can be open.
@@ -45,6 +46,9 @@ export function createIncrementalLexer(): IncrementalLexer {
   let bracket: boolean;
 
   function lex(text: string): TokensList {
+    // All block calls receive a subset of the normalized input. A
+    // table interruption can include the whole header and every row.
+    if (text.length === normalizedLength) stats.full++;
     stats.lexCalls++;
     stats.lexUnits += text.length;
     const lexer = new Lexer(options);
@@ -66,6 +70,7 @@ export function createIncrementalLexer(): IncrementalLexer {
   function reset(): void {
     options = getDefaults();
     source = tail = '';
+    normalizedLength = 0;
     count = 0;
     open = links = undefined;
     recovering = previousCR = bracket = false;
@@ -118,6 +123,7 @@ export function createIncrementalLexer(): IncrementalLexer {
     previousCR = chunk.endsWith('\r');
     if (!chunk) return snapshot;
     if (chunk.includes('\r')) chunk = chunk.replace(/\r\n?/g, '\n');
+    normalizedLength += chunk.length;
     recovering ||= chunk.includes(']:') || (bracket && chunk[0] === ':');
     bracket = chunk.endsWith(']');
 
@@ -164,10 +170,7 @@ export function createIncrementalLexer(): IncrementalLexer {
         else local = simpleBlocks(tail, lex, lexInline);
       }
     }
-    if (!local) {
-      if (!count && !closed) stats.full++;
-      local = lex(tail);
-    }
+    local ??= lex(tail);
 
     // Only restore identities in a region whose link context is unchanged.
     if (!recovering && !closed) retain(snapshot, count, local);
