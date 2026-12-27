@@ -10,6 +10,7 @@ import {
 import { canResume, definitionRun, endsLabel, localMarkers, splitAt } from './boundaries.js';
 import { extensionFor } from './hook.js';
 import { classifyInline, continueParagraph, extendInline, type OpenInline } from './inline.js';
+import { classifyItemBody, extendItemBody, type OpenItemBody } from './item-body.js';
 import { classifyList, extendList, type OpenList } from './item-tail.js';
 import { resumeList, resumeNestedTasks } from './list.js';
 import {
@@ -28,12 +29,13 @@ import type { IncrementalLexer, LexerStats } from './types.js';
 
 export type { IncrementalLexer, LexerStats } from './types.js';
 
-type OpenBlock = OpenQuote | OpenLiteral | OpenTable | OpenInline | OpenList;
+type OpenBlock = OpenItemBody | OpenQuote | OpenLiteral | OpenTable | OpenInline | OpenList;
 
 function classify(token: Token, links: Links | undefined): OpenBlock | undefined {
   if (!links && isToken(token, 'blockquote')) return classifyQuote(token);
   if (isToken(token, 'table')) return classifyTable(token, !!links);
-  if (isToken(token, 'list')) return classifyList(token, !!links);
+  if (isToken(token, 'list'))
+    return classifyList(token, !!links) ?? (!links ? classifyItemBody(token) : undefined);
   return classifyLiteral(token) ?? (!links ? classifyInline(token) : undefined);
 }
 
@@ -65,13 +67,14 @@ function createStream(parentStats?: LexerStats): IncrementalLexer {
   let previousCR: boolean;
   let bracket: boolean;
 
-  function lex(text: string): TokensList {
+  function lex(text: string, top = true): TokensList {
     // All block calls receive a subset of the normalized input. A
     // table interruption can include the whole header and every row.
     if (!parentStats && text.length === normalizedLength) stats.full++;
     stats.lexCalls++;
     stats.lexUnits += text.length;
     const lexer = new BlockLexer(options);
+    lexer.state.top = top;
     // Definitions resolve from the start of the document. Never give a
     // mutable lexer the dictionary owned by an earlier snapshot.
     if (links) Object.assign(lexer.tokens.links, links);
@@ -140,6 +143,7 @@ function createStream(parentStats?: LexerStats): IncrementalLexer {
       if (next) return { tokens: withLinks([next.token], snapshot.links), next };
       return;
     }
+    if (state.kind === 'item-body') return extendItemBody(state, chunk, snapshot.links, lex);
     if (state.kind === 'list') {
       const result = extendList(state, chunk, snapshot.links, lexInline);
       if (result && !state.inline) stats.literals++;
@@ -312,7 +316,10 @@ function createStream(parentStats?: LexerStats): IncrementalLexer {
       }
       if (result?.next) {
         open = result.next;
-        tail = open.kind === 'list' ? open.token.raw + open.spaces : open.token.raw;
+        tail =
+          open.kind === 'list' || open.kind === 'item-body'
+            ? open.token.raw + open.spaces
+            : open.token.raw;
         snapshot = appendPrefix(snapshot, count, result.tokens);
         return snapshot;
       }
