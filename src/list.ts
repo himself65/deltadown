@@ -1,6 +1,6 @@
 import type { Links, Tokens, TokensList } from 'marked';
 import { literalLine, literalTail } from './literals.js';
-import { isToken, withLinks } from './snapshot.js';
+import { detach, isToken, withLinks } from './snapshot.js';
 
 export interface OpenList {
   kind: 'list';
@@ -97,7 +97,7 @@ export function resumeList(
     offset -= item.raw.length;
     if (!startsItem.test(item.raw)) continue;
     if (offset <= 0 || src[offset - 1] !== '\n' || !src.startsWith(item.raw, offset)) return;
-    const suffix = lex(src.slice(offset));
+    const suffix = lex(detach(src.slice(offset)));
     const fresh = suffix[0];
     // A blank line can convert every earlier item to a paragraph.
     if (!isToken(fresh, 'list') || fresh.loose || fresh.ordered !== list.ordered) return;
@@ -166,7 +166,7 @@ export function resumeNestedTasks(
   if (!cut?.count || src[cut.offset - 1] !== '\n') return;
   const prefix = list.raw.slice(0, cut.offset);
   if (!src.startsWith(prefix)) return;
-  const tail = lex(src.slice(cut.offset));
+  const tail = lex(detach(src.slice(cut.offset)));
   const next = tail[0];
   if (tail.length !== 1 || !isToken(next, 'list')) return;
   const fresh = nestedCut(next);
@@ -191,7 +191,7 @@ function pendingTask(
   const last = items.at(-1);
   if (!last || items.length < 2) return;
   const cursor = pos - last.raw.length;
-  const tail = lex(src.slice(cursor));
+  const tail = lex(detach(src.slice(cursor)));
   const block = tail[0];
   if (
     tail.length !== 1 ||
@@ -250,7 +250,7 @@ export function simpleTasks(
     if (src[pos] !== bullet) return;
     const lf = src.indexOf('\n', pos);
     const end = lf < 0 ? src.length : lf;
-    const line = src.slice(pos, end);
+    const line = detach(src.slice(pos, end));
     const text = line.slice(6);
     if (!taskPrefix.test(line) || !literalLine(text)) {
       if (lf < 0 && incomplete.test(line)) return pendingTask(src, start, pos, items, lex);

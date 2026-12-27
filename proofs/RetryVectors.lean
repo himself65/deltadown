@@ -1,0 +1,48 @@
+import Lean
+import Incremental.Retry
+
+open Lean Incremental.Retry
+
+-- BMP fixtures. Use normalized source as a transparent cache and a
+-- conspicuously unrelated value when the lexer fails partway through.
+private def units (s : String) : Text := s.toList.map (fun c => c.val.toUInt16)
+private def str (xs : Text) := String.ofList (xs.map (fun u => Char.ofNat u.toNat))
+private def stale := some (units "stale")
+
+private def emit (calls : List (Call Text)) : IO Unit := do
+  let mut state : State Text := reset id
+  let mut steps := #[]
+  for call in calls do
+    let (op, arg, retry) := match call with
+      | .append chunk _ => ("write", chunk, state.failed)
+      | .snapshot src _ => ("update", src, state.failed && state.source.isPrefixOf src)
+      | .clear => ("reset", [], false)
+    state := step id (· ++ ·) state call
+    let normalized := if state.failed then Incremental.Normalize.whole state.source else state.cache
+    steps := steps.push (Json.mkObj [
+      ("op", toJson op), ("arg", toJson (str arg)), ("retry", toJson retry),
+      ("source", toJson (str state.source)), ("normalized", toJson (str normalized)),
+      ("failed", toJson state.failed)])
+  IO.println (Json.arr steps).compress
+
+def main : IO Unit := do
+  for (shown, lost) in [
+      ("First.\r\n\r\nSecond.", "\r\n\r\nThird <b>one</b>\r"),
+      ("~~~js\nconst a = 1;", "\n~~~\n\nSee <b>this</b>\r"),
+      ("|x|y|\n|-|-|\n|**a**|", "www.example.org|\r"),
+      ("[x]: /early\n\nSee [x]", " and <b>more</b>\r"),
+      ("See [x]", "\n\n[x]: /late\r"),
+      ("**Plan:** read ", "www.example.org")] do
+    let src := units (shown ++ lost)
+    let next := src ++ units "\nNext"
+    for fail in [Call.append (units lost) stale, .snapshot src stale] do
+      let start := [Call.append (units shown) none, fail]
+      for tail in ([
+          [.append [] none, .append [10] none],
+          [.append [10] none, .append [10] none],
+          [.snapshot src none, .snapshot next none],
+          [.append [] stale, .append [10, 33] stale, .append [63, 13, 10] none],
+          [.snapshot (units "Other\r") none, .append (units "\nChanged") none],
+          [.clear, .append (units "\nFresh") none],
+          [.snapshot next stale, .snapshot next none]] : List (List (Call Text))) do
+        emit (start ++ tail ++ [.append (units " and *more*") none])

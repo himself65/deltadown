@@ -8,6 +8,8 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 
 | 模型和定理 | 保证 | 前提 |
 | --- | --- | --- |
+| [Retry.failed_write、retry_correct、repeated_update、replacement、every_prefix](Incremental/Retry.lean) | 接受原文后解析失败，下一次写入从完整原文恢复。空写入和重复输入也会重试，替换输入丢弃旧缓存 | 异常发生在接收输入后。完整解析是参考函数，普通成功更新以增量拼接正确为前提 |
+| [CodeLabels.step_inv、no_crossing、local_markers、copy_units](Incremental/CodeLabels.lean) | 每个 `]:` 都有块内未转义的左括号时，较早开始的标签不能在这些位置闭合。补一个单元再删除它不改变 UTF-16 序列 | 已确认稳定代码块和未转义起点，调用方排除未闭合的定义标题。字符串复制和堆内存由运行时决定 |
 | [Normalize.every_prefix](Incremental/Normalize.lean) | 逐块处理 CR、LF、CRLF 后的文本等于一次性归一化的结果 | 任意 UTF-16 输入 |
 | [Table.every_prefix、completed_prefix](Incremental/Table.lean) | 全量和增量的原文、行内容相同，已完成行保持为新结果的前缀 | 仍在同一张表中，表头、对齐、链接环境固定，每行独立解析 |
 | [Pipes.no_interruption、run_correct、counted_correct](Incremental/Pipes.lean) | 每条非空行通过行首和分隔符检查时，整段可继续。按反斜杠个数的奇偶性区分字面竖线和列分隔符，与逐对处理整个原始行一致 | 已归一化，表格正在延续。竖线开头且无 HTML 或特殊换行的单行不会中断表格，这条 Marked 语法规则是前提 |
@@ -84,6 +86,10 @@ npm run test:proofs
 ```
 
 The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.lean) checks transitive axiom dependencies of the listed theorems, permitting only `propext`, `Classical.choice` and `Quot.sound`. There are no external proof dependencies.
+
+[Retry vectors](RetryVectors.lean) and the [consumer](../test/retry-model.ts) exercise recovery after an injected failure. Each API replays 84 streams with 120 injected failures, 96 full retries and 312 successful operations. The stream accepts the input before lexing. A retry rebuilds normalization and ignores stale lexer state even if the normalized delta is empty. The proof assumes correct ordinary incremental transitions. It does not assert that a runtime with a bounded stack can parse arbitrarily nested input.
+
+[Code label vectors](CodeLabelVectors.lean) and the [consumer](../test/code-label-model.ts) test 84 code bodies under LF and CRLF. Thirty qualify for resuming after the code. The reference tracks whether a label from before the code is still active and whether the preceding backslash quotes this unit. Open titles and identification of a stable code block remain outside this model. `copy_units` proves value preservation only. The [heap benchmark](../bench/retained.md) separately checks which substrings remain live in V8.
 
 [Pipe vectors](PipeVectors.lean) check 228 updates of 50 streams after the header, including 208 skipped probes and eight interruptions with Unicode line separators. [Cell vectors](CellVectors.lean) cover 387 prefixes of 39 streams. The [pipe](../test/pipe-model.ts) and [cell](../test/cell-model.ts) tests compare the projected cells, full tokens and links. The TypeScript checks also exercise object identity, eviction and late definitions. The proofs do not derive the interruption rule from Marked or model JavaScript object allocation.
 

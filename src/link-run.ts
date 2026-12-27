@@ -1,4 +1,5 @@
 import type { Token, Tokens } from 'marked';
+import { detach } from './snapshot.js';
 
 // No escapes, title, competing punctuation or nested emphasis. The
 // only allowed nesting is a link around an image with a literal label.
@@ -11,13 +12,14 @@ function readLink(text: string, start: number): Tokens.Link | Tokens.Image | und
   simple.lastIndex = start + Number(outer);
   const match = simple.exec(text);
   if (!match?.[2] || !match[3]) return;
-  const label = match[2];
+  // Finished links are reused by later writes, so none of them may hold this one's text.
+  const label = detach(match[2]);
   const link: Tokens.Link | Tokens.Image = {
     type: match[1] ? 'image' : 'link',
-    raw: match[0],
+    raw: detach(match[0]),
     text: label,
     title: null,
-    href: match[3],
+    href: detach(match[3]),
     tokens: [{ type: 'text', text: label, raw: label, escaped: false }],
   };
   if (!outer) return link;
@@ -27,8 +29,8 @@ function readLink(text: string, start: number): Tokens.Link | Tokens.Image | und
   return {
     type: 'link',
     text: link.raw,
-    href: target[1],
-    raw: text.slice(start, destination.lastIndex),
+    href: detach(target[1]),
+    raw: detach(text.slice(start, destination.lastIndex)),
     title: null,
     tokens: [link],
   };
