@@ -3,7 +3,7 @@
 ## Integrating into a consumer
 
 1. Identify the existing Markdown engine, version and stream boundary. This package targets stock Marked 18.1.2. If the application uses another grammar, report the mismatch before changing engines.
-2. Follow the [README](README.md#try-it) to install a tested archive during the private preview. Never guess an npm package when the repository or tarball is unavailable.
+2. Install the packages as the [README](README.md#install) says. Do not guess other package names on npm.
 3. Use one stream per message. Choose `write(delta)` for tokens, `update(fullSource)` for snapshots, or `new Marked(stream.extension).parse(fullSource)` for HTML. Keep existing HTML sanitization. Do not mutate shared child tokens.
 4. Replay identical chunks before and after. Check the complete token graph including `links` at every prefix, plus exact HTML for HTML consumers. Compare warm runs of the same output contract. Report slower cases, fallback counts and what the timing excludes.
 

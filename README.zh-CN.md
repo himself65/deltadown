@@ -1,119 +1,124 @@
+<div align="center">
+
+<img src=".github/logo.svg" alt="deltadown logo" width="112" height="112">
+
 # deltadown
 
-给 LLM 对话、实时预览等逐段追加 Markdown 的界面用。每次只传新文字，取回当前**完整**的 Marked token 列表。已完成的块、表格行、列表项和部分行内格式可以复用，语法还可能变化的部分交回 Marked 解析。
+**为 AI 对话而生的流式 Markdown，快。**
 
-**默认一致性约定**是每次成功追加后，token 和 `links` 与 Marked 18.1.2 对完整前缀的 `marked.lexer` 输出深度一致。默认 HTML 路径与 `marked.parse` 逐字符一致。
+模型一边写，页面一边解析、显示。<br>
+每次更新只处理新到的内容，不用从头再读一遍。
 
-## 复制给你的编程助手
+[![npm](https://img.shields.io/npm/v/deltadown)](https://www.npmjs.com/package/deltadown)
+[![MIT 许可证](https://img.shields.io/npm/l/deltadown)](LICENSE)
 
-```text
-请按 https://github.com/himself65/deltadown 的 README 安装并接入 deltadown，加速项目里的 Marked 流式解析，逐块验证输出一致并报告优化前后耗时。
+[快速上手](docs/content/docs/quick-start.zh.mdx) · [文档](#文档) · [性能](#性能) · [English](README.md)
+
+</div>
+
+## 为什么用 deltadown
+
+- **从头快到尾。** 在[我们的测试](#性能)里比 Streamdown 快 8 到 150 倍，长表格和长列表提升最大。
+- **结果和 Marked 一样。** 每次写入后，拿到的 token 都和 [Marked](https://marked.js.org) 解析目前全文的结果相同。
+- **React 直接能用。** 可以只要普通元素、自己写样式，也可以用现成的外观，自带复制按钮、行号和链接确认。
+- **不用 React 也行。** 可以拿 token 自己渲染，也可以拿 HTML 字符串。
+- **适合模型的输出。** 没写完的 `**加粗` 会直接显示成加粗。提示词里约定的标签，比如 `<stock>`，可以换成你的组件。
+
+## 安装
+
+用 React：
+
+```sh
+npm install --save-exact marked@18.1.2 deltadown @deltadown/react
 ```
 
-## 先看效果
+其他情况：
 
-当前是私有预览版，未在 npm 发布。使用 Node 22.18 或更新版本，在有权限的仓库副本中运行 `npm ci` 和 `npm run dev`。
+```sh
+npm install --save-exact marked@18.1.2 deltadown
+```
 
-1. 在网页上选择一个样本，或点编辑按钮粘贴自己的 Markdown。内容只在浏览器里处理。
-2. 选择分块大小。`Tokens` 测词法分析，`HTML` 还包括每次重新生成完整的 HTML 字符串。
-3. 看累计耗时曲线。倍数等于原版耗时除以增量版耗时，低于 1 表示变慢。任一前缀不一致时，页面隐藏倍数并标出首次不一致的位置。
-4. 拖动回放滑块。高亮部分是这一块新到的文字，右侧横条是本次传给 Marked 的 UTF-16 单元数，包含重送的表头。少扫描多少字和实际快多少是两个指标。
+Marked 的版本必须正好是 18.1.2。
 
-## 接入项目
+## 使用
 
-在本仓库运行 `npm run test:package -- ./artifacts`。在使用方项目中检查兼容性，然后安装 `marked@18.1.2` 和刚生成的 `.tgz` 文件。详见[安装步骤](README.md#try-it)。
+### React
+
+每次更新都传入到目前为止的全文。
+
+```tsx
+import { StyledMarkdown } from '@deltadown/react/ui';
+import '@deltadown/react/styles.css';
+
+export function Answer({ text, streaming }: { text: string; streaming: boolean }) {
+  return <StyledMarkdown streaming={streaming}>{text}</StyledMarkdown>;
+}
+```
+
+想自己写样式，就用 `@deltadown/react` 里的 `Markdown`，它只输出普通元素。[代码高亮、图表和公式](docs/content/docs/extras.zh.mdx)按需引入，不用就不会加载。
+
+### Token
+
+每条消息建一个 stream，只写入新到的文字。
 
 ```ts
 import { createIncrementalLexer } from 'deltadown';
 
 const stream = createIncrementalLexer();
+
 stream.write('今天的**观');
 const tokens = stream.write('察**记录');
+// 和 marked.lexer('今天的**观察**记录') 的结果相同
 ```
 
-一条消息对应一个实例。只拿到完整字符串时用 `stream.update(source)`，末尾替换或截短时可以保留已确定的块。`end()` 读取最新快照，`reset()` 清空状态。把快照当作只读对象，旧快照会共享部分行和子节点。同一行里，文本和对齐方式都相同的格式化单元格可能共享同一个对象。界面里请用行、列位置区分单元格。
+### HTML
 
-如果解析抛出异常，当前块已计入原文。直接发送下一块、调用 `write('')` 或用 `update` 再传一次完整原文即可重试。用 `write` 重发失败的块会造成重复。追加失败后，`end()` 仍可读取上次成功的快照。替换原文失败后快照为空，下次写入从完整的新原文重试。过深的嵌套可能持续报错，直到后续输入改变语法。
-
-用 React 渲染的话，可以直接用 [`@deltadown/react`](packages/react/README.md)：每次把到目前为止的完整文字传给 `<Markdown>`，它只重画变了的部分。
-
-已经在用 `Marked.parse` 的项目可以[直接接入 hook](README.md#pick-one-integration)。它接收完整前缀，`lexer()` 不触发该 hook。默认渲染器会复用稳定的块、表格行、列表项、行内片段和已转义的代码，每次返回完整 HTML。渲染用户输入前仍须清理 HTML。
-
-## 声明式行内标签（预览）
-
-在 `tags` 中声明行内标签，用 `attributes` 列出需要保留的属性名。标签名符合 `[A-Za-z][A-Za-z0-9_-]*`，匹配时忽略大小写，输出保留配置里的写法。不能使用 `section`、`script` 等块级 HTML 标签名。GFM 表格中，完整标签内部的竖线保留在同一个单元格里。增量解析与全量对照使用同一份配置。
+已经在用 Marked？加上 stream 的扩展，照旧传入到目前为止的全文。
 
 ```ts
+import { createIncrementalLexer } from 'deltadown';
 import { Marked } from 'marked';
-import { createIncrementalLexer, createMarkdownExtension } from 'deltadown';
 
-const options = { tags: { stock: {}, reference: { attributes: ['url', 'href'] } } };
-const stream = createIncrementalLexer(options);
-const full = new Marked(createMarkdownExtension(options));
+const stream = createIncrementalLexer();
+const parser = new Marked(stream.extension);
 
-stream.write('See <stock>EX');
-const tokens = stream.write('M</stock>.');
-const expected = full.lexer('See <stock>EXM</stock>.');
+parser.parse('今天的**观');
+const html = parser.parse('今天的**观察**记录');
 ```
 
-用 `isTag(token)` 判断标签，再读取 `name`、`attributes`、`text`、`raw` 和 `done`。正文中的行内标签还没闭合时，`done` 为 `false`。标签内容保留字面文字，代码示例里的标签仍是代码。默认 HTML 输出只转义并显示文字。应用使用链接前需要自行校验地址。
+和直接用 Marked 一样，显示之前要先[清理 HTML](docs/content/docs/html.zh.mdx)。
 
-强调、删除线和链接文字中的完整标签视为一个整体。用 `isPendingTag(token)` 判断单独的半开标签文字，流式界面可以暂时隐藏它。尚未写完的闭标签只保留在 `raw` 中。如果所在块结束时标签仍未闭合，恢复普通行内语法。段落和列表项末尾允许一次换行，标题和表格行遇到换行即结束。Markdown 代码和注释保持原样，行内 HTML 的 `<code>` 允许识别标签。
+## 性能
 
-在普通单行段落里，已闭合的标签可以复用原对象。继续写入标签正文时，可以直接追加文字。遇到新的块、含义未定的开标签或跨越切点的 Markdown 标记时，解析器会重新核对相关内容。引用和列表项会保留内部已完成的块，不限内容。多行段落也会保留已完成的部分，只处理末尾新到的标签或链接。以下情况仍会重读整个容器：引用行有缩进、含制表符或缺少 `>`，列表项的行含制表符或缩进不足，任务项有多行，前面的列表项含有任务或 `<a` 标签，多行段落里出现原始 HTML。表格当前行里的标签发生变化时，可以复用已经完成的行。
+一个回答从头到尾，所有更新的时间加起来，从拿到文字算到写进 DOM。越小越好。
 
-每个前缀的 token 和 `links` 都应与同配置的 `full.lexer(source)` 一致。HTML 用独立流的 `new Marked(stream.extension).parse(source)` 对照 `full.parse(source)`。宿主另装第三方扩展时仍走宿主解析器。
+| 文字 | deltadown | Streamdown | |
+| --- | ---: | ---: | ---: |
+| 一段普通回答 | **7.2 ms** | 63.1 ms | 快 8 倍 |
+| 100 项的列表 | **9.5 ms** | 981.9 ms | 快 100 倍 |
+| 100 行的表格 | **11.7 ms** | 2,240.4 ms | 快 150 倍 |
+| 200 行的代码块 | **14.0 ms** | 241.0 ms | 快 15 倍 |
+| 一个长段落 | **1.6 ms** | 43.2 ms | 快 25 倍 |
 
-## 可选的行内规则
+对比的是 `StyledMarkdown` 和 Streamdown 2.8.4，两边都带按钮和行号。每次 24 个字符，React 19.3.1，Chromium，Apple M5 Max。倍数向下取整，不含布局和绘制。
 
-`createIncrementalLexer` 与 `createMarkdownExtension` 接收相同配置。三个选项可分别使用，也可以与 `tags` 组合。
+[性能页](docs/content/docs/benchmarks.zh.mdx)写了测量方法，也列出了别的库更快的情况。[脚本和结果](bench/website)都在仓库里。
 
-```ts
-const options = {
-  cjkEmphasis: true,
-  singleTilde: false,
-  cjkUrlBoundary: true,
-};
-```
+## 文档
 
-- `cjkEmphasis` 使用 `marked-cjk-friendly` 0.1.3 解析紧贴中日韩文字的强调和删除线。
-- `singleTilde: false` 保留 `5~6，7~8` 的字面文字，双波浪线仍表示删除线。
-- `cjkUrlBoundary` 让裸网址在全角标点前结束。显式链接和尖括号网址保留原始目标。
+| 你想做的事 | 看哪页 |
+| --- | --- |
+| 显示第一个回答 | [快速上手](docs/content/docs/quick-start.zh.mdx) |
+| 把模型 SDK 接到页面 | [接收流式输出](docs/content/docs/streaming.zh.mdx) |
+| 用自己的 React 组件 | [React](docs/content/docs/react.zh.mdx) |
+| 调整现成的外观 | [样式和按钮](docs/content/docs/ui.zh.mdx) |
+| 把提示词里的标签换成组件 | [自定义标签](docs/content/docs/tags.zh.mdx) |
+| 修好中日韩文字里的加粗和网址 | [中日韩文字](docs/content/docs/cjk.zh.mdx) |
+| 替换 Streamdown | [从 Streamdown 迁移](docs/content/docs/streamdown.zh.mdx) |
+| 让编程 agent 来接入 | [给 agent 用](docs/content/docs/agents.zh.mdx) |
+| 查函数和选项 | [Lexer](docs/content/docs/reference/lexer.zh.mdx) · [选项](docs/content/docs/reference/options.zh.mdx) · [Token](docs/content/docs/reference/tokens.zh.mdx) · [React](docs/content/docs/reference/react.zh.mdx) |
+| 了解语法、浏览器、超长或不可信文字的限制 | [限制](docs/content/docs/limits.zh.mdx) |
 
-预处理可能改写已收到的内容时，每次调用 `stream.update(formattedSource)`。例如，空行后的占位符被代码块替换时，只要新内容仍能确定分界，就可以保留前面的块。分界不明确、正在恢复引用、已保留引用字典或旧原文含 CR 时会重读全文并重置计数。计时前先对照同配置的完整结果。
+## 许可证
 
-## 最坏情况与流式界面
-
-每次写入后，令 N 等于当前完整原文把 CRLF 和 CR 归一化为 LF 后的 UTF-16 单元数。一次写入送入 Marked **块级入口** `Lexer.lex` 的总长度（`stats.lexUnits` 的增量）最多为 2N。一个候选后缀失败后，只保留一次最终回退。可运行 `npm run test:bound` 检查。
-
-这条界限只计块级输入。表格规则探测、制表符展开、嵌套行内解析、生成完整 HTML、快照复制和渲染另有开销。即使块级输入只有 N，嵌套强调也能多次处理相同内容。连续追加可能反复读长段落，累计开销仍可能呈平方增长。一次外部复核中，反复拼接 `**a *b ` 形成的约 28 KB 输入让原版 Marked 单次解析耗时约 4.1 秒，这一数值取决于机器和输入。数千层嵌套引用也可能耗尽调用栈。
-
-流式 UI 可以按帧合并新到的文本。对长消息或不可控输入，把解析放在 Worker 中，按需限制输入大小和嵌套深度。只展示最新结果，同时保留原始文本以便出错时回退。
-
-## 实测效果
-
-以下数字来自 [P7](https://github.com/himself65/deltadown/tree/d854db2ec79c30f193406b3b11f487429763cd85)。后续优化仍在复核，尚未重新计时。
-
-[Node 对照实验](results/README.md)使用合成输入。每次追加都生成完整 HTML 并计算 UTF-8 字节数，取 12 轮配对加速比的中位数。倍数越高越快，低于 1 表示变慢。
-
-| 完整 HTML 输出 | 相对[P1](https://github.com/himself65/deltadown/tree/bc84fdff0a9c0bed57b880753447e4c622f13448) | 相对原版 Marked |
-| --- | ---: | ---: |
-| 500 行表格 | 1.05× | 23.22× |
-| 多语言密集富文本 | 1.00× | 12.85× |
-| 长嵌套列表 | 0.82× | 10.36× |
-| 长代码块 | 1.09× | 4.37× |
-| 混合 GFM | 1.26× | 12.67× |
-| 长纯文本 | 0.99× | 16.23× |
-| 含嵌套列表的短回复 | 1.78× | 4.49× |
-
-相同分块下，混合 GFM 生成完整 token 的速度是 VectoJS main 的 **1.99×**。六个独立进程的配对中位数为 1.75–2.15×。两者单次写入 p95 分别为 24.08 和 22.83 微秒。
-
-按三种大小分块，在[19 份 README 回归样本](results/unseen.md)中，本版整条流的用时在 56/57 组可比测试中领先。在实现冻结后首次测试的 [14 份其他文档](results/other-docs.md)中为 39/42。可查看[相对上一版的退步](results/phase.md)、[复现方法](BENCHMARK.md#mixed-markdown)和[其他输出类型](results/grammars.md)。
-
-## 正确性和边界
-
-`stats.full` 记录对规范化全文调用块级解析器的次数。`stats.rebindings` 记录复用稳定前缀并重新检查早期引用的恢复次数。`stats.plainJobs` 和 `stats.spanJobs` 分别记录直接生成纯文字和简单格式 token 的行内任务数。即使 `full` 为零，仍要计入局部扫描、尾部解析和行内解析的成本。
-
-不传配置时，每个前缀的目标都是与全量 `marked.lexer` 深度相等，包含 `links`。晚到的引用定义可能重写旧段落，复杂的 HTML 与分隔符组合也会限制复用。长表格通常受益较大，个别复杂段落可能更慢。浏览器的计时不包含布局和绘制。
-
-[Lean 证明范围与假设](proofs/README.md) · [可复现的对比实验](BENCHMARK.md) · [维护说明](AGENTS.md) · [发版流程](RELEASING.md) · [MIT 许可](LICENSE)
+[MIT](LICENSE) © 2026 Alex Yang

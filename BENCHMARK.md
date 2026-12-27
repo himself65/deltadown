@@ -45,7 +45,9 @@ The benchmark setup downloads fixed upstream snapshots and license files into ig
 
 ## Streaming UI regression checks
 
-`npm run test:bound` checks the **per-write block input** budget described in the [README](README.md#worst-case-behavior-in-streaming-uis).
+`npm run test:bound` checks the **per-write block input** budget. Let N be the number of UTF-16 units in the complete prefix after normalizing CRLF and CR to LF. Each write sends at most **2N units to the block entry point** `Lexer.lex`, measured by the increase in `stats.lexUnits`. A rejected speculative suffix leaves room for one final fallback.
+
+This bounds block input only. Table probes, tab expansion, recursive inline work, snapshot copying, HTML generation and rendering add separate costs. Repeated writes can still do quadratic cumulative work.
 
 `npm run test:growth` measures **cumulative work** on 57 [synthetic AI reply patterns](bench/ai-shapes/patterns.mjs). For each pattern it streams 2,048 and 8,192 UTF-16 units in chunks of 16. It checks the full token graph, link dictionary and HTML against stock Marked after every write, for 36,480 prefixes in all.
 
