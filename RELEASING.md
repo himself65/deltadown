@@ -23,7 +23,7 @@ The [manual workflow](.github/workflows/release.yml) verifies the selected versi
 
 ## The React package
 
-`packages/react` is not an npm workspace. Changesets and the release workflow do not see it: they version and publish `deltadown` only. Decide before its first release whether it becomes a workspace with a version of its own or is packed by hand after the core. Its peer dependency names one exact version of `deltadown`, so it needs a release for each release of the core until 1.0. The `@deltadown` scope on npm has not been reserved.
+Both packages are npm workspaces with versions of their own. `npm run version:packages` also raises `@deltadown/react` when `deltadown` gets a new version, because its peer dependency names one exact version. The release workflow publishes `deltadown` only: pack `packages/react` by hand after the core. The `@deltadown` scope on npm has not been reserved.
 
 ## Native consumers after 1.0
 
