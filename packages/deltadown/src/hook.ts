@@ -11,7 +11,8 @@ import { RenderCache, type RenderTail, SnapshotRenderer } from './render.js';
 
 export function extensionFor(
   update: (source: string) => TokensList,
-  current: () => RenderTail | undefined,
+  /** The block that is still open. Without it, Marked writes the complete HTML by itself. */
+  current: (() => RenderTail | undefined) | undefined,
   configured?: () => MarkedOptions,
 ): MarkedExtension {
   let cache: RenderCache | undefined;
@@ -47,6 +48,7 @@ export function extensionFor(
           // Marked creates fresh options per parse call. Never install this
           // renderer on the shared instance or on a caller's custom options.
           if (
+            current &&
             o.hooks.postprocess === Hooks.prototype.postprocess &&
             o.hooks.preprocess === Hooks.prototype.preprocess
           ) {
