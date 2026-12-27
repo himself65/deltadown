@@ -75,9 +75,14 @@ function selfContained(token: Token): boolean {
   return false;
 }
 
-// Only cut after a non-text token. Keep a space (optionally preceded by
-// punctuation) in the suffix. This preserves delimiter flanking, prevents
-// email/URL growth and avoids merging with an earlier text token.
+// A CJK letter fixes the right flank of a complete span without
+// starting an ASCII email address or URL. Keep that letter live.
+// Exclude the Yijing symbols between the two ideograph ranges.
+const cjkStart = /^[\u3041-\u3096\u30a1-\u30fa\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7a3]/;
+
+// Cut only after a non-text token, keeping the flanking character
+// in the suffix. Most spans require a space (possibly after punctuation).
+// A completed code or emphasis run also admits the letters above.
 function advance(token: Tokens.Paragraph, index: number, pending: string): OpenInline | undefined {
   const { tokens } = token;
   let offset = 0;
@@ -92,7 +97,14 @@ function advance(token: Tokens.Paragraph, index: number, pending: string): OpenI
       continue;
     }
     if (!selfContained(span)) break;
-    if (/^[.,!?;:]? /.test(next.raw)) {
+    if (
+      /^[.,!?;:]? /.test(next.raw) ||
+      ((span.type === 'strong' ||
+        span.type === 'em' ||
+        span.type === 'del' ||
+        span.type === 'codespan') &&
+        cjkStart.test(next.raw))
+    ) {
       index = i + 1;
       cut = offset;
     } else if (span.type !== 'html') {
