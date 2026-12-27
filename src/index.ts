@@ -3,6 +3,7 @@ import {
   Lexer,
   type Links,
   Marked,
+  type MarkedExtension,
   type MarkedOptions,
   type Token,
   type Tokens,
@@ -37,8 +38,17 @@ import { BlockLexer, simpleBlocks } from './spans.js';
 import { classifyTable, extendTable, type OpenTable } from './table.js';
 import { inlineReader } from './tag-inline.js';
 import type { IncrementalLexer, LexerStats } from './types.js';
+import { syntaxExtension, syntaxOf, withSyntax } from './with-syntax.js';
 
-export { createMarkdownExtension, type MarkdownOptions } from './grammar.js';
+export {
+  type FootnoteReferenceToken,
+  type FootnoteToken,
+  isFootnote,
+  isFootnoteReference,
+  isMath,
+  type MathToken,
+} from './atoms.js';
+export type { MarkdownOptions } from './grammar.js';
 export { isPendingTag, isTag, type PendingTag, type TagRules, type TagToken } from './tags.js';
 export type { IncrementalLexer, LexerStats } from './types.js';
 
@@ -64,7 +74,28 @@ function classify(
 
 /** Create an isolated stream for stock GFM or a declarative grammar. Snapshots share immutable subtrees. */
 export function createIncrementalLexer(settings?: MarkdownOptions): IncrementalLexer {
-  return createStream(undefined, settings && compileGrammar(settings));
+  const stream = createStream(undefined, settings && compileGrammar(settings));
+  const syntax = settings && syntaxOf(settings);
+  if (!syntax) return stream;
+  return withSyntax(stream, syntax, new Marked(syntaxExtension(settings)).defaults, () =>
+    createIncrementalLexer({ ...settings, footnotes: false }),
+  );
+}
+
+/** A stateless Marked extension for one-shot parsing with the same grammar. */
+export function createMarkdownExtension(options: MarkdownOptions): MarkedExtension {
+  if (!syntaxOf(options)) return compileGrammar(options).extension;
+  const extension = syntaxExtension(options);
+  const inline = extension.hooks?.provideLexer;
+  return {
+    ...extension,
+    hooks: {
+      provideLexer(block) {
+        if (block) return (source) => createIncrementalLexer(options).write(source);
+        return inline?.call(this, false) ?? Lexer.lexInline;
+      },
+    },
+  };
 }
 
 /** What a child stream continues: the body of a quote or of a list item. */
