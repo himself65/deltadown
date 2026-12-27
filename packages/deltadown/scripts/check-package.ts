@@ -25,6 +25,7 @@ const consumer = String.raw`
 import assert from 'node:assert/strict';
 import { Marked, marked, type TokensList } from 'marked';
 import { createIncrementalLexer, createMarkdownExtension, type IncrementalLexer } from 'deltadown';
+import { createView, type View } from 'deltadown/view';
 
 const stream: IncrementalLexer = createIncrementalLexer();
 const render = createIncrementalLexer();
@@ -50,6 +51,14 @@ for (const chunk of ['见 <stock>A', 'BC</stock> **提示：**中', ' 5~6，7~8�
   source += chunk;
   assert.deepEqual(answer.write(chunk), full.lexer(source));
 }
+
+const view = createView();
+const before: readonly View[] = view.update('# A &amp; B\n\n**b');
+const after = view.update('# A &amp; B\n\n**b** c');
+assert.equal(after[0], before[0]);
+assert.deepEqual(after[0], {
+  kind: 'element', name: 'h1', props: {}, children: [{ kind: 'text', text: 'A & B' }],
+});
 `;
 
 const temp = mkdtempSync(join(tmpdir(), 'deltadown-'));
@@ -66,15 +75,22 @@ try {
     'package/README.md',
     'package/dist/index.d.ts',
     'package/dist/index.js',
+    'package/dist/view.d.ts',
+    'package/dist/view.js',
     'package/package.json',
   ]);
 
-  // Resolve only the packed library, its runtime dependency and its locally installed peer from the consumer.
+  // Resolve only the packed library, its runtime dependencies and its locally installed peer from the consumer.
   const modules = join(temp, 'node_modules');
   const library = join(modules, 'deltadown');
   mkdirSync(library, { recursive: true });
   execFileSync('tar', ['-xzf', archive, '--strip-components', '1', '-C', library]);
-  for (const name of ['marked', 'marked-cjk-friendly']) {
+  for (const name of [
+    'marked',
+    'marked-cjk-friendly',
+    'decode-named-character-reference',
+    'character-entities',
+  ]) {
     symlinkSync(join(installed, name), join(modules, name), 'dir');
   }
   writeFileSync(join(temp, 'package.json'), '{"type":"module","private":true}');

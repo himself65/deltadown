@@ -1,10 +1,10 @@
 import { createIncrementalLexer } from 'deltadown';
+import { closeOpen, ready } from 'deltadown/view';
 import type { Tokens } from 'marked';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
-import { closeOpen, ready } from '../src/close.js';
+import { cjk, cjkOptions, page } from '../../deltadown/test/samples.js';
 import { Markdown } from '../src/index.js';
-import { cjk, cjkOptions, page } from './samples.js';
 
 const html = (text: string, options = {}) =>
   renderToStaticMarkup(<Markdown options={options}>{text}</Markdown>);

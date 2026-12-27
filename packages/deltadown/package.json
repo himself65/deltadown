@@ -22,6 +22,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./view": {
+      "types": "./dist/view.d.ts",
+      "default": "./dist/view.js"
     }
   },
   "types": "./dist/index.d.ts",
@@ -76,6 +80,7 @@
     "test:package": "npm run build && node scripts/check-package.ts"
   },
   "dependencies": {
+    "decode-named-character-reference": "1.3.0",
     "marked-cjk-friendly": "0.1.3"
   },
   "peerDependencies": {

@@ -1,0 +1,58 @@
+{
+  "name": "@deltadown/dom",
+  "version": "0.0.0",
+  "description": "Draws streaming Markdown into an element, without a framework. Only what changed is touched.",
+  "license": "MIT",
+  "author": "Alex Yang (himself65)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/himself65/deltadown.git",
+    "directory": "packages/dom"
+  },
+  "keywords": [
+    "dom",
+    "vanilla",
+    "markdown",
+    "streaming",
+    "ai",
+    "llm"
+  ],
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./styles.css": {
+      "types": "./dist/styles.css.d.ts",
+      "default": "./dist/styles.css"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "*.css"
+  ],
+  "scripts": {
+    "build": "tsdown && cp ../react/src/styles.css ../react/src/styles.css.d.ts dist/",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && vitest run",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "deltadown": "0.0.0",
+    "marked": "18.1.2"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "deltadown": "*",
+    "happy-dom": "21.0.4",
+    "marked": "18.1.2",
+    "tsdown": "0.23.13",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

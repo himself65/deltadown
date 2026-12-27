@@ -1,5 +1,4 @@
 /* eslint-disable @eslint-react/no-array-index-key -- A stream replaces and adds tokens in place. */
-import { decodeNamedCharacterReference } from 'decode-named-character-reference';
 import {
   createIncrementalLexer,
   type FootnoteToken,
@@ -10,6 +9,18 @@ import {
   isTag,
   type MarkdownOptions,
 } from 'deltadown';
+import {
+  closeOpen,
+  decode,
+  type ElementToken,
+  ends,
+  isClosed,
+  type Props,
+  plain,
+  readCode,
+  ready,
+  safe,
+} from 'deltadown/view';
 import type { MarkedToken, Token, Tokens } from 'marked';
 import {
   type ComponentProps,
@@ -25,7 +36,6 @@ import {
   useMemo,
   useRef,
 } from 'react';
-import { closeOpen, ends, ready } from './close.js';
 
 type ElementName =
   | 'a'
@@ -99,14 +109,6 @@ export interface TagProps {
   attributes: Record<string, string>;
   /** False until the closing tag has arrived. */
   done: boolean;
-}
-
-/** An element that a reader such as `@deltadown/react/html` found in HTML. */
-export interface ElementToken extends Tokens.Generic {
-  type: 'element';
-  name: string;
-  props: Record<string, unknown>;
-  tokens: Token[];
 }
 
 export interface Looks {
@@ -300,7 +302,8 @@ const Part = memo(function Part({ token }: { token: Token }): ReactNode {
     const { name, props, tokens }: ElementToken = token as ElementToken;
     if (name === 'img' && !components?.img) return props.alt as string;
     const children = tokens.length ? draw(tokens, looks) : undefined;
-    return createElement((components?.[name as ElementName] ?? name) as 'p', props, children);
+    const Element = (components?.[name as ElementName] ?? name) as 'p';
+    return createElement(Element, forReact(props), children);
   }
 
   const t = token as MarkedToken;
@@ -324,8 +327,7 @@ const Part = memo(function Part({ token }: { token: Token }): ReactNode {
     case 'hr':
       return element(t.type, null);
     case 'code': {
-      const [, language = '', meta = ''] = /^(\S*)\s*(.*)/.exec(decode(t.lang ?? '')) ?? [];
-      const code = t.text.replace(/\n$/, '');
+      const { code, language, meta } = readCode(t);
       const Block =
         (Object.hasOwn(languages ?? {}, language) ? languages?.[language] : undefined) ??
         components?.codeBlock;
@@ -403,41 +405,13 @@ const Cell = memo(function Cell({ cell }: { cell: Tokens.TableCell }) {
   );
 });
 
-const plain = (tokens: Token[]): string =>
-  tokens
-    .map((t) =>
-      'tokens' in t && t.tokens
-        ? plain(t.tokens)
-        : 'text' in t
-          ? decode((t as Tokens.Text).text)
-          : '',
-    )
-    .join('');
-
-/** Indented code ends with the text after it, and a fence with another fence. */
-function isClosed({ raw }: Tokens.Code): boolean {
-  const fence = /^ {0,3}(`{3,}|~{3,})/.exec(raw)?.[1];
-  if (!fence) return true;
-  let end = raw.length;
-  while (raw.charAt(end - 1) === '\n') end--;
-  const start = raw.lastIndexOf('\n', end - 1) + 1;
-  const last = start ? raw.slice(start, end).trim() : '';
-  return last.length >= fence.length && !last.replaceAll(fence.charAt(0), '');
-}
-
-/** http, https, mailto, tel, and addresses without a protocol. */
-export const safe = /^(?:(?:https?|mailto|tel):|[^:/?#]*(?:[/?#]|$))/i;
-
-// Marked leaves entities to the browser. React shows text as it is.
-export function decode(text: string): string {
-  if (!text.includes('&')) return text;
-  return text.replace(
-    /&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z][a-z\d]*));/gi,
-    (all, dec?: string, hex?: string, name?: string) => {
-      if (name) return decodeNamedCharacterReference(name) || all;
-      const code = dec ? Number(dec) : Number.parseInt(hex ?? '', 16);
-      const valid = code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff);
-      return valid ? String.fromCodePoint(code) : '\ufffd';
-    },
-  );
+/** React has names of its own for some attributes. */
+function forReact({ style, colspan, rowspan, datetime, ...props }: Props): object {
+  return {
+    ...props,
+    ...(style && { style: { textAlign: String(style).replace('text-align:', '') } }),
+    ...(colspan && { colSpan: colspan }),
+    ...(rowspan && { rowSpan: rowspan }),
+    ...(datetime && { dateTime: datetime }),
+  };
 }

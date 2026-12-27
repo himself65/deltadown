@@ -1,3 +1,4 @@
+import { safe } from 'deltadown/view';
 import { type Components, toJsxRuntime } from 'hast-util-to-jsx-runtime';
 import type { Token } from 'marked';
 import type { ReactNode } from 'react';
@@ -6,7 +7,6 @@ import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { type PluggableList, unified } from 'unified';
-import { safe } from './index.js';
 
 export interface PluginOptions {
   remarkPlugins?: PluggableList;

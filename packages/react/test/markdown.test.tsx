@@ -4,9 +4,9 @@ import { act, type ReactNode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import { afterEach, expect, test, vi } from 'vitest';
+import { normal } from '../../deltadown/test/html.js';
+import { cjk, cjkOptions, page } from '../../deltadown/test/samples.js';
 import { Markdown, type TagProps } from '../src/index.js';
-import { normal } from './html.js';
-import { cjk, cjkOptions, page } from './samples.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
