@@ -122,6 +122,11 @@ function Reference({ text, attributes }: TagProps) {
   return <cite title={attributes.url}>{text}</cite>;
 }
 
+test('draws another element in place of one', () => {
+  const drawn = html(<Markdown components={{ h1: 'h2', em: 'i' }}>{'# A *b*'}</Markdown>);
+  expect(drawn).toBe('<h2>A <i>b</i></h2>');
+});
+
 test('draws your tags with your components', () => {
   const show = (text: string) =>
     html(

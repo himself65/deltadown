@@ -8,6 +8,7 @@ import {
   createContext,
   createElement,
   Fragment,
+  type JSX,
   memo,
   type ReactNode,
   useContext,
@@ -45,9 +46,9 @@ type ElementName =
   | 'tr'
   | 'ul';
 
-/** Your components in place of the plain elements. They get the props of the element. */
+/** Your components, or other elements, in place of the plain ones. They get the same props. */
 export type Components = {
-  [Name in ElementName]?: ComponentType<ComponentProps<Name>> | Name;
+  [Name in ElementName]?: ComponentType<ComponentProps<Name>> | keyof JSX.IntrinsicElements;
 };
 
 /** What a component for one of your tags gets. */

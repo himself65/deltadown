@@ -60,9 +60,13 @@ const parsers = {
     output: 'nodes',
     async load() {
       const { getMarkdown, parseMarkdownToStructure } = await import('stream-markdown-parser');
-      const parser = getMarkdown();
-      return () => (_, text) => parseMarkdownToStructure(text, parser, { final: false });
+      return () => {
+        // It takes all text and keeps the finished blocks of the last one here.
+        const parser = getMarkdown();
+        return (_, text) => parseMarkdownToStructure(text, parser, { final: false });
+      };
     },
+    same: (nodes) => JSON.stringify(nodes),
   },
   '@incremark/core': {
     output: 'mdast',
