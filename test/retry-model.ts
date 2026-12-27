@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { Lexer, Marked, marked, type TokensList } from 'marked';
+import { createIncrementalLexer } from 'marked-incremental';
+
+interface Step {
+  op: 'write' | 'update' | 'reset';
+  arg: string;
+  retry: boolean;
+  failed: boolean;
+  source: string;
+  normalized: string;
+}
+
+const vectors = execFileSync(
+  'lake',
+  ['env', 'lean', '-DwarningAsError=true', '--run', 'RetryVectors.lean'],
+  { cwd: new URL('../proofs/', import.meta.url), encoding: 'utf8' },
+);
+
+// Isolate the fault to a single synchronous call. Record exactly what the
+// block lexer received, even when a retry is itself interrupted.
+function observe(step: Step, run: () => void) {
+  const { lex, inlineTokens } = Lexer.prototype;
+  const inputs: string[] = [];
+  const error = new RangeError('injected lexer failure');
+  Lexer.prototype.lex = function (src) {
+    inputs.push(src);
+    if (step.failed) throw error;
+    return lex.call(this, src);
+  };
+  if (step.failed) {
+    Lexer.prototype.inlineTokens = () => {
+      throw error;
+    };
+  }
+  try {
+    if (step.failed) assert.throws(run, (thrown) => thrown === error, step.source);
+    else run();
+  } finally {
+    Object.assign(Lexer.prototype, { lex, inlineTokens });
+  }
+  if (step.retry) assert.deepStrictEqual(inputs, [step.normalized], step.source);
+}
+
+let failures = 0;
+let retries = 0;
+let successes = 0;
+
+function replay(steps: Step[]) {
+  const stream = createIncrementalLexer();
+  const html = createIncrementalLexer();
+  const parser = new Marked(html.extension);
+  const history: { actual: TokensList; rendered: TokensList; reference: TokensList }[] = [];
+  for (const step of steps) {
+    const before = stream.end();
+    const prior = html.end();
+    assert.equal(step.normalized, step.source.replace(/\r\n?/g, '\n'));
+    const reference = marked.lexer(step.source);
+    const expected = marked.parse(step.source);
+    observe(step, () => {
+      if (step.op === 'reset') stream.reset();
+      else assert.deepStrictEqual(stream[step.op](step.arg), reference, step.source);
+    });
+    observe(step, () => {
+      if (step.op === 'reset') html.reset();
+      else assert.equal(parser.parse(step.source), expected, step.source);
+    });
+    if (step.retry) retries++;
+    if (step.failed) {
+      assert.strictEqual(stream.end(), before);
+      assert.strictEqual(html.end(), prior);
+      failures++;
+      continue;
+    }
+    assert.deepStrictEqual(stream.end(), reference);
+    assert.deepStrictEqual(html.end(), reference);
+    history.push({ actual: stream.end(), rendered: html.end(), reference });
+    successes++;
+  }
+  stream.reset();
+  html.reset();
+  for (const { actual, rendered, reference } of history) {
+    assert.deepStrictEqual(actual, reference);
+    assert.deepStrictEqual(rendered, reference);
+  }
+}
+
+const rows = vectors.trim().split('\n');
+for (const row of rows) replay(JSON.parse(row));
+assert.equal(rows.length, 84);
+assert.equal(failures, 120);
+assert.equal(retries, 96);
+console.log(
+  `Lean / bundled JS / Marked agree on ${rows.length} recovery streams with ${failures} injected failures, ` +
+    `${retries} full retries and ${successes} successful operations per API.`,
+);

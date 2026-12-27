@@ -21,6 +21,11 @@ function attachLinks(
   tokens.links = links;
 }
 
+/** A substring keeps its whole parent alive in V8. Copy text that outlives this write. */
+export function detach(text: string): string {
+  return ` ${text}`.slice(1);
+}
+
 export function appendPrefix(
   previous: TokensList,
   count: number,

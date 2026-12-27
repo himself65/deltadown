@@ -72,6 +72,8 @@ The [provideLexer hook](https://marked.js.org/using_pro#hooks) runs through `par
 
 Treat returned objects as immutable. Unchanged children may retain their identity across writes. Formatted cells with the same text and alignment can share a cell object even within one row. Use the row and column to identify a cell in the UI. Holding every old snapshot can consume quadratic space. Keep the latest one unless your UI needs history.
 
+If lexing throws, the stream has already received that chunk. Send the next chunk, call `write('')`, or repeat the full input with `update` to retry. Re-sending the failed chunk with `write` would duplicate it. An append failure leaves the previous successful snapshot available through `end()`. Replacing the source resets the stream first, so a failed replacement leaves an empty snapshot. Deeply nested input can keep failing until a later update changes its interpretation.
+
 `stats.full` counts block lexer calls on the entire normalized input. `stats.rebindings` counts recoveries that reused a stable prefix and checked earlier references. `stats.plainJobs` and `stats.spanJobs` count literal and formatted inline jobs that skipped general tokenization inside blocks. Local scans, suffix lexing and inline work still take time when `full` is zero.
 
 ## Where it helps

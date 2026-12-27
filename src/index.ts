@@ -19,7 +19,7 @@ import {
   paragraphs,
 } from './literals.js';
 import { labelsClosed, rebind, startsLocally } from './references.js';
-import { appendPrefix, isToken, retain, withLinks } from './snapshot.js';
+import { appendPrefix, detach, isToken, retain, withLinks } from './snapshot.js';
 import { BlockLexer, simpleBlocks } from './spans.js';
 import { classifyTable, extendTable, type OpenTable } from './table.js';
 import type { IncrementalLexer, LexerStats } from './types.js';
@@ -51,6 +51,7 @@ export function createIncrementalLexer(): IncrementalLexer {
   // the complete source in case the next write reopens the code.
   let provisional: Tokens.Code | undefined;
   let links: Links | undefined;
+  let failed: boolean;
   let recovering: boolean;
   let previousCR: boolean;
   let bracket: boolean;
@@ -80,14 +81,18 @@ export function createIncrementalLexer(): IncrementalLexer {
     return lexer.inlineTokens(text);
   }
 
-  function reset(): void {
+  function clearCursor(): void {
     options = getDefaults();
     source = tail = '';
     normalizedLength = 0;
     firstBracket = Infinity;
     count = 0;
     open = provisional = links = undefined;
-    recovering = previousCR = bracket = false;
+    failed = recovering = previousCR = bracket = false;
+  }
+
+  function reset(): void {
+    clearCursor();
     stats = {
       writes: 0,
       lexCalls: 0,
@@ -140,7 +145,24 @@ export function createIncrementalLexer(): IncrementalLexer {
 
   function write(chunk: string): TokensList {
     if (typeof chunk !== 'string') throw new TypeError('Expected a string chunk');
+    // A failed lex may have changed the tail without moving the cut.
+    // Replay the raw source, including the failed chunk and any split CRLF.
+    // Keep the last good snapshot and cumulative counters until a retry succeeds.
+    const retry = failed;
+    if (retry) {
+      chunk = source + chunk;
+      clearCursor();
+    }
     if (!chunk) return snapshot;
+    try {
+      return apply(chunk, retry);
+    } catch (error) {
+      failed = true;
+      throw error;
+    }
+  }
+
+  function apply(chunk: string, retry: boolean): TokensList {
     stats.writes++;
     // Match Marked's normalization before using offsets. Keep the raw
     // source separately for update() and document-wide recovery.
@@ -204,7 +226,12 @@ export function createIncrementalLexer(): IncrementalLexer {
 
     let local: TokensList | undefined;
     let rebound: TokensList | undefined;
-    if (recovering) {
+    if (retry) {
+      // Force exactly one fresh lex. Only a real reference marker
+      // should keep the stream in reference recovery on later writes.
+      tail = chunk;
+      local = lex(tail);
+    } else if (recovering) {
       open = undefined;
       stats.fallback++;
       tail += chunk;
@@ -248,7 +275,7 @@ export function createIncrementalLexer(): IncrementalLexer {
     local ??= lex(tail);
 
     // Only restore identities in a region whose link context is unchanged.
-    if (!recovering && !closed) retain(snapshot, count, local);
+    if (!recovering && !closed && !retry) retain(snapshot, count, local);
     snapshot = rebound ?? appendPrefix(snapshot, count, local, closed);
     if (closed) count += 2;
     const cut = splitAt(local, tail);
@@ -290,7 +317,7 @@ export function createIncrementalLexer(): IncrementalLexer {
   function update(input: string): TokensList {
     if (typeof input !== 'string') throw new TypeError('Expected a string snapshot');
     if (!input.startsWith(source)) reset();
-    const result = write(input.slice(source.length));
+    const result = write(source.length ? detach(input.slice(source.length)) : input);
     // Keep the caller's complete string. Reconstructing it from substrings
     // can otherwise force a second flatten on the next startsWith().
     source = input;

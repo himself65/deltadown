@@ -13,6 +13,8 @@ import './pipe-model.ts';
 import './label-model.ts';
 import './closing-model.ts';
 import './cell-model.ts';
+import './code-label-model.ts';
+import './retry-model.ts';
 import { tokenAt } from './tokens.ts';
 
 interface Step {

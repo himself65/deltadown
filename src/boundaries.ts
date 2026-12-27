@@ -40,6 +40,23 @@ export function splitAt(tokens: TokensList, src: string): Boundary {
   return index ? { offset, index } : initial;
 }
 
+// A reference label cannot contain an unescaped opening bracket.
+// Require a fresh local opener for every marker in this code token.
+// A backslash or an intervening close invalidates the local witness.
+function localCodeLabels(raw: string): boolean {
+  let local = false;
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i];
+    if (c === '[') local = raw[i - 1] !== '\\';
+    else if (c === '\\') local = false;
+    else if (c === ']') {
+      if (!local && raw[i + 1] === ':') return false;
+      local = false;
+    }
+  }
+  return true;
+}
+
 // A new ]: can finish a multiline label anywhere in an earlier block.
 // A title can absorb even a blank line. Resume only after every marker
 // belongs to a stable top-level definition. Backslash-escaped titles
@@ -53,6 +70,7 @@ export function canResume(tokens: TokensList, cut: Boundary, src: string): boole
     const { raw, type } = token;
     end += raw.length;
     if (!raw.includes(']:')) continue;
+    if (type === 'code' && localCodeLabels(raw)) continue;
     if (type !== 'def' || raw.includes('\\')) return false;
     // A later quote can turn a second ">" from the URL into title text.
     if (raw.includes('<') && !/^[^<>]*<[^<>]*>[^<>]*$/.test(raw)) return false;
