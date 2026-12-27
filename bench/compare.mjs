@@ -1,0 +1,74 @@
+import { performance } from 'node:perf_hooks';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { cpus } from 'node:os';
+import { arms } from './arms.mjs';
+import { cases } from './cases.mjs';
+
+if (!global.gc) throw new Error('Run node --expose-gc bench/compare.mjs');
+const rounds = Number(process.env.ROUNDS ?? 9);
+if (!(Number.isInteger(rounds) && rounds > 0)) throw new Error('Bad round count');
+const info = {
+  version: process.version,
+  cpu: cpus()[0].model,
+  os: process.platform,
+  arch: process.arch,
+  rounds,
+};
+const names = Object.keys(arms);
+const samples = {};
+let sink = 0;
+function quantile(a, q) {
+  return a.toSorted((a, b) => a - b)[Math.ceil(q * a.length) - 1];
+}
+function timed(stream, chunks) {
+  const elapsed = new Float64Array(chunks.length);
+  let output;
+  const cpu = process.cpuUsage();
+  const start = performance.now();
+  for (let i = 0; i < chunks.length; i++) {
+    const t = performance.now();
+    output = stream.write(chunks[i]);
+    elapsed[i] = performance.now() - t;
+    sink += output.length;
+  }
+  const duration = performance.now() - start;
+  const { user, system } = process.cpuUsage(cpu);
+  const beforeEnd = performance.now();
+  if (stream.end) output = stream.end();
+  const end = performance.now() - beforeEnd;
+  sink += output.length;
+  return { wall: duration, cpu: (user + system) / 1000, end, writes: Array.from(elapsed) };
+}
+
+for (const { id, chunks } of cases()) {
+  const runs = Object.fromEntries(names.map((name) => [name, []]));
+  const order = [];
+  samples[id] = { bytes: Buffer.byteLength(chunks.join('')), updates: chunks.length, runs, order };
+  for (let n = -2; n < rounds; n++) {
+    // Rotate first position and reverse on alternating trials.
+    const rotation = (n + names.length) % names.length;
+    const ids = names.slice(rotation).concat(names.slice(0, rotation));
+    if (n % 2) ids.reverse();
+    if (n >= 0) order.push(ids);
+    for (const name of ids) {
+      const stream = await arms[name]();
+      global.gc();
+      const sample = timed(stream, chunks);
+      if (n >= 0) runs[name].push(sample);
+    }
+  }
+  console.log(
+    id,
+    ...names.map(
+      (n) =>
+        n +
+        '=' +
+        quantile(
+          runs[n].map((x) => x.wall),
+          0.5,
+        ).toFixed(3),
+    ),
+  );
+}
+mkdirSync('results', { recursive: true });
+writeFileSync('results/timing.json', JSON.stringify({ info, samples, sink }) + '\n');
