@@ -28,3 +28,4 @@ import Incremental.BlockCuts
 import Incremental.LabelEnd
 import Incremental.ItemTail
 import Incremental.Affected
+import Incremental.Continuation

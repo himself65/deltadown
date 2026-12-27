@@ -1,7 +1,7 @@
 import type { Token, Tokens } from 'marked';
 import type { OpenLiteral } from './literals.js';
 import { isToken } from './snapshot.js';
-import { simpleSpans, strongLabel } from './spans.js';
+import { plainSpans, simpleSpans, strongLabel } from './spans.js';
 
 export interface OpenInline {
   kind: 'inline';
@@ -9,6 +9,8 @@ export interface OpenInline {
   /** First unsettled token, paired with the source still needed for it. */
   index: number;
   pending: string;
+  /** The final LF, if present, belongs to raw only. */
+  lines?: boolean;
 }
 
 // Advance only over already-tokenized spans. A single line starting with
@@ -99,16 +101,21 @@ function advance(token: Tokens.Paragraph, index: number, pending: string): OpenI
   return { kind: 'inline', token, index, pending: pending.slice(cut) };
 }
 
+const unsafeLine = /[\r<\u2028\u2029]|\n(?!\p{L})/u;
+
 export function classifyInline(token: Token): OpenInline | undefined {
-  if (
-    !isToken(token, 'paragraph') ||
-    token.tokens.length < 2 ||
-    !(token.raw[0] === '*'
-      ? strongLabel.test(token.raw)
-      : token.tokens.length >= 3 && /^\p{L}/u.test(token.raw)) ||
-    /[\r\n]/.test(token.raw)
-  )
-    return;
+  if (!isToken(token, 'paragraph')) return;
+  const lines = token.raw.includes('\n');
+  if (token.raw[0] === '*' ? !strongLabel.test(token.raw) : !/^\p{L}/u.test(token.raw)) return;
+  if (lines) {
+    if (
+      unsafeLine.test(token.text) ||
+      (token.raw !== token.text && token.raw !== `${token.text}\n`)
+    )
+      return;
+    return { kind: 'inline', lines: true, token, index: 0, pending: token.text };
+  }
+  if (token.tokens.length < 2 || token.raw.includes('\r')) return;
   return advance(token, 0, token.raw);
 }
 
@@ -141,25 +148,43 @@ export function extendInline(
   return advance({ ...state.token, raw, text: raw, tokens }, state.index, pending);
 }
 
-// An admitted single line stays a paragraph before an exact blank
-// line. Indentation and another LF can change ownership of the gap.
-// Inline HTML can carry anchor state into the following block.
-export function closeParagraph(
+// Keep every line available for a future Setext underline or GFM table.
+// Only a confirmed, exact blank line closes this block. A single trailing
+// LF belongs to raw until we see the first character of the next line.
+export function continueParagraph(
   state: OpenInline | Extract<OpenLiteral, { kind: 'plain' }>,
   chunk: string,
-  lf: number,
   lexInline: (source: string) => Token[],
-): Tokens.Paragraph | undefined {
-  if (chunk[lf + 1] !== '\n' || lf + 2 >= chunk.length || /\s/.test(chunk.charAt(lf + 2))) return;
-  const delta = chunk.slice(0, lf);
-  const raw = state.token.raw + delta;
-  if (raw.includes('<')) return;
-  if (!delta) return state.token;
-  const pending = state.kind === 'inline' ? state.pending + delta : raw;
-  // After a committed span pending begins with a delimiter and a space,
-  // or just a space. Unsupported spans need the full pending inline pass.
-  const suffix = simpleSpans(pending) ?? lexInline(pending);
-  const tokens =
-    state.kind === 'inline' ? state.token.tokens.slice(0, state.index).concat(suffix) : suffix;
-  return { type: 'paragraph', raw, text: raw, tokens };
+): OpenInline | { kind: 'closed'; token: Tokens.Paragraph; skip: number } | undefined {
+  const old = state.token;
+  const held = old.raw.length !== old.text.length;
+  const input = held ? `\n${chunk}` : chunk;
+  const lf = input.indexOf('\n');
+  const close = lf >= 0 && input[lf + 1] === '\n';
+  if (close && (lf + 2 >= input.length || /\s/.test(input.charAt(lf + 2)))) return;
+  const afterLF = !close && input.endsWith('\n');
+  const delta = close ? input.slice(0, lf) : afterLF ? input.slice(0, -1) : input;
+  if (
+    unsafeLine.test(delta) ||
+    (state.kind === 'inline' && !state.lines && unsafeLine.test(old.text))
+  )
+    return;
+
+  const index = state.kind === 'inline' ? state.index : 0;
+  const pending = (state.kind === 'inline' ? state.pending : old.text) + delta;
+  const text = old.text + delta;
+  const raw = afterLF ? `${text}\n` : text;
+  let tokens = old.tokens;
+  if (delta) {
+    // Even a letter-led continuation can complete a code span, emphasis,
+    // a link or a hard break. Never settle across that uncertain suffix.
+    const simple = pending.includes('\n')
+      ? !pending.includes('  \n') && plainSpans(pending)
+      : simpleSpans(pending);
+    const suffix = simple || lexInline(pending);
+    tokens = index ? old.tokens.slice(0, index).concat(suffix) : suffix;
+  }
+  const token = !delta && held === afterLF ? old : { ...old, raw, text, tokens };
+  if (close) return { kind: 'closed', token, skip: lf + 2 - Number(held) };
+  return { kind: 'inline', lines: true, token, index, pending };
 }
