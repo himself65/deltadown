@@ -1,4 +1,4 @@
-name: Compare P2 streaming parser tail latency
+name: Replicate the P2 macOS snapshot comparison
 on:
   push:
     branches: [bench/p0-web-tail]
@@ -12,9 +12,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { label: linux-1, runner: ubuntu-latest }
-          - { label: linux-2, runner: ubuntu-latest }
-          - { label: linux-3, runner: ubuntu-latest }
           - { label: mac, runner: macos-latest }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 12
