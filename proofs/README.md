@@ -21,6 +21,7 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 | [Adjacent.opener_append、different、partition](Incremental/Adjacent.lean) | 证明后继列表的缩进、类别与首个正文字符不因追加改变，两种换行归属给出一致切点 | 前列表始于已确认切点，Marked 已识别两个独立顶层列表，有序与无序不同。引用与 HTML 状态需单独处理 |
 | [Cjk.partition、ascii_barrier、append_correct、advance_correct](Incremental/Cjk.lean) | 证明已闭合行内片段与后续中日韩文字分区及推进，指定字符不能跨接 ASCII 模式 | 只在已确认可独立复用的强调、删除线、代码之后切分。网址路径本身能包含中文，仍由 Marked 判断旧片段稳定性 |
 | [LogMarker.possible_ok、reject_append、no_definition、bounded_no_definition](Incremental/LogMarker.lean) | 在同一行向后最多查看 128 个 UTF-16 单元。普通目标、空格和字母组合可永久排除这一处定义 | 假设冒号后的本行内容不因容器处理而变化。其他标记、旧绑定撤销和多行标题仍交给恢复流程 |
+| [Shortcut.parse_sound、direct_correct、raw_correct、rebind_correct、same_link、compose](Incremental/Shortcut.lean) | 证明简单引用开关、原文复原与连续重绑定。标题由缺失变为空字符串时，投影不变并保留对象 | 仅处理段首 ASCII 标签与无标记的文字后缀。标签归一化、单一行内任务和上下文独立性由输入条件与 Marked 确保 |
 | [Anchor.traversal_correct、final_reset、unchanged、rebind_safe、neutral_prefix、resume_correct、preserves_cut](Incremental/Anchor.lean) | 计算可见行内任务的最终链接状态。链接和图片的标签退出时恢复外部状态。存在锚点和引用的块在字典改变时回退 | 任务顺序与标签状态可信。遇到可能隐藏旧任务的引用块保守处理。块输入稳定，不含 `[` 的行内投影不依赖引用字典 |
 | [LabelEnd.ends_complete、range_safe、detect_new](Incremental/LabelEnd.lean) | 检查最近的方括号和起点所在行的前缀，可以排除不会形成定义的 `]:`，含两次写入之间切开的标记 | 原文按 UTF-16 归一化，切点有效，容器只剥离允许的前缀，保留标签的括号和转义 |
 | [BlockCuts.no_extension、fixed_line、resume_correct](Incremental/BlockCuts.lean) | 空行后看最多 12 个单元，若已不可能接续列表，追加也不会使其成为可接续的起点。ATX 标题或分隔线行已结束且后面已有非空白字符时可以切开 | 按 Marked 的项目符号和缩进规则，顶层块原文和行分类稳定，锚点与引用不跨过该边界 |
@@ -131,6 +132,8 @@ The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.le
 [Cjk vectors](CjkVectors.lean) and the [consumer](../test/cjk-model.ts) check unspaced letters after self-contained emphasis, deletions and code, including two successive cuts, URL paths, email addresses, HTML and snapshot retention.
 
 [LogMarker vectors](LogMarkerVectors.lean) and the [consumer](../test/log-marker-model.ts) cover 542 prefixes including the exact lookahead boundary, surrogate pairs, title openers, retractions of earlier bindings and a separate quote regression where crossing the physical line would lose a link.
+
+[Shortcut vectors](ShortcutVectors.lean) and the [consumer](../test/shortcut-model.ts) check 328 prefixes with 128 rebindings, missing or empty titles, stable references, literal suffixes and delegation for unsupported jobs.
 
 [Anchor vectors](AnchorVectors.lean) and the [consumer](../test/anchor-model.ts) check 478 prefixes of 108 streams, with link and image label scope, tables, lists, quotes and late definitions. A lazy quote can retain inline jobs absent from the token tree. A possible anchor in a block containing a quote keeps that block live. A changed dictionary forces full recovery when a retained block has both an anchor candidate and a bracket.
 

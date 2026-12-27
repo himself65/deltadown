@@ -40,3 +40,4 @@ import Incremental.ItemBody
 import Incremental.Adjacent
 import Incremental.Cjk
 import Incremental.LogMarker
+import Incremental.Shortcut
