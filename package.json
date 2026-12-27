@@ -33,6 +33,8 @@
     "test:extended": "node test/adversarial.mjs 998712 10000",
     "bench:setup": "node bench/baselines/fetch-vecto-hawk.mjs && node bench/baselines/setup-streamdown-qwen.mjs && node bench/baselines/check-vecto-hawk.mjs && node bench/baselines/check-streamdown-qwen.mjs",
     "bench:audit": "node bench/audit.mjs",
-    "bench:memory": "node bench/memory.mjs"
+    "bench:memory": "node bench/memory.mjs",
+    "bench:report": "node bench/report.mjs",
+    "bench:all": "npm run bench:setup && npm run bench:audit && npm run bench && npm run bench:memory && npm run bench:report"
   }
 }

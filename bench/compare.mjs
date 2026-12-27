@@ -5,7 +5,7 @@ import { arms } from './arms.mjs';
 import { cases } from './cases.mjs';
 
 if (!global.gc) throw new Error('Run node --expose-gc bench/compare.mjs');
-const rounds = Number(process.env.ROUNDS ?? 9);
+const rounds = Number(process.env.ROUNDS ?? 18);
 if (!(Number.isInteger(rounds) && rounds > 0)) throw new Error('Bad round count');
 const info = {
   version: process.version,
@@ -17,8 +17,9 @@ const info = {
 const names = Object.keys(arms);
 const samples = {};
 let sink = 0;
-function quantile(a, q) {
-  return a.toSorted((a, b) => a - b)[Math.ceil(q * a.length) - 1];
+function median(a) {
+  const sorted = a.toSorted((x, y) => x - y);
+  return (sorted[Math.floor((a.length - 1) / 2)] + sorted[Math.floor(a.length / 2)]) / 2;
 }
 function timed(stream, chunks) {
   const elapsed = new Float64Array(chunks.length);
@@ -45,10 +46,10 @@ for (const { id, chunks } of cases()) {
   const order = [];
   samples[id] = { bytes: Buffer.byteLength(chunks.join('')), updates: chunks.length, runs, order };
   for (let n = -2; n < rounds; n++) {
-    // Rotate first position and reverse on alternating trials.
+    // Rotate through every position. Reverse the second cycle.
     const rotation = (n + names.length) % names.length;
     const ids = names.slice(rotation).concat(names.slice(0, rotation));
-    if (n % 2) ids.reverse();
+    if (Math.floor(n / names.length) % 2) ids.reverse();
     if (n >= 0) order.push(ids);
     for (const name of ids) {
       const stream = await arms[name]();
@@ -57,18 +58,7 @@ for (const { id, chunks } of cases()) {
       if (n >= 0) runs[name].push(sample);
     }
   }
-  console.log(
-    id,
-    ...names.map(
-      (n) =>
-        n +
-        '=' +
-        quantile(
-          runs[n].map((x) => x.wall),
-          0.5,
-        ).toFixed(3),
-    ),
-  );
+  console.log(id, ...names.map((n) => n + '=' + median(runs[n].map((x) => x.wall)).toFixed(3)));
 }
 mkdirSync('results', { recursive: true });
 writeFileSync('results/timing.json', JSON.stringify({ info, samples, sink }) + '\n');

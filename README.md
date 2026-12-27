@@ -8,6 +8,22 @@ node example.mjs
 npm test
 ```
 
+## Measured prototype results
+
+[Full report](results/README.md) · [Reproduction and limits](BENCHMARK.md)
+
+On one Apple M5 Max using Node 26, all 533 synthetic updates matched stock Marked including link metadata. The strongest result is an open GFM table. In the 500-row case the same 17,723 unchanged row occurrences kept their object identity. The per-write p95 fell from 2.68 ms on the pinned VectoJS main snapshot to 0.108 ms. Sampled peak heap fell from 16.22 MiB to 4.90 MiB. After GC both held about 2 MiB above their empty streams.
+
+| Input                      | Incremental | VectoJS main | Paired speedup |
+| -------------------------- | ----------: | -----------: | -------------: |
+| 500 rows, 72 updates       |     3.71 ms |     93.47 ms |         24.21× |
+| 200 rows, 83 random chunks |     2.93 ms |     48.09 ms |         17.75× |
+| Mixed GFM                  |     0.99 ms |      1.14 ms |          1.12× |
+| Late definitions           |     6.30 ms |      5.16 ms |          0.71× |
+| Short paragraphs           |     0.73 ms |      0.58 ms |          0.91× |
+
+Each time is a median over 18 streams. The multiplier is computed per paired round, then summarized. Open rich paragraphs still require full re-lexing and can be slower than unmodified Marked. This measures token production only. See the report for all cases, CPU, p95, heap, fallback, raw samples and baselines with other output contracts.
+
 ## Streaming tokens
 
 ```js
