@@ -114,10 +114,43 @@ console.log(
   `Nested emphasis over 16-unit chunks consumed ${read} prototype units for ${nested.length} raw units.`,
 );
 
+// One child attempt already spent the speculative pass. If the final
+// parent pass throws, retry the original source including the failed CR.
+{
+  const stream = createIncrementalLexer();
+  const before = '- Intro\n\n  A';
+  const delta = '\n  ---\r';
+  const saved = stream.write(before);
+  const { lex } = Lexer.prototype;
+  const calls: boolean[] = [];
+  const failure = new Error('injected failure on parent replay');
+  Lexer.prototype.lex = function (src) {
+    calls.push(this.state.top);
+    if (calls.length === 2) throw failure;
+    return lex.call(this, src);
+  };
+  try {
+    assert.throws(
+      () => stream.write(delta),
+      (error) => error === failure,
+    );
+  } finally {
+    Lexer.prototype.lex = lex;
+  }
+  assert.deepStrictEqual(calls, [false, true]);
+  assert.strictEqual(stream.end(), saved);
+  assert.deepStrictEqual(stream.write('\n'), marked.lexer(`${before}${delta}\n`));
+  assert.deepStrictEqual(saved, marked.lexer(before));
+}
+
 // Search a fixed cross-product of speculative starts, interruptions and
 // chunk boundaries. Split CRLF and surrogate pairs count as two writes.
 const starts = [
   start,
+  '> - one\n> - two',
+  '> A\n>\n> |a|\n> |-|\n> |x|',
+  '- Intro\n\n  A',
+  '1. Code\n\n   ~~~\n   x',
   '- a\n- b',
   '- [ ] first\n- [x] second\n-',
   'Intro\n\n- [ ] first\n- [x] second\n-',
@@ -138,6 +171,9 @@ for (const first of starts) {
     '\n\n- [x] loose',
     '\n\n# heading',
     '\n> *quote*',
+    '\n  ---',
+    '\n   ~~~',
+    '\n> - next',
     '\n\tcode',
     '\n\n[q]: /u',
     'q]: /u "title"',
