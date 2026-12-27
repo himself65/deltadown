@@ -63,9 +63,9 @@ function replay({ first, steps }: Example) {
 
 const rows = vectors.trim().split('\n');
 for (const row of rows) replay(JSON.parse(row));
-assert.deepStrictEqual([rows.length, prefixes, delegated], [103, 534, 102]);
+assert.deepStrictEqual([rows.length, prefixes, delegated], [127, 654, 126]);
 console.log(
-  'Lean / bundled JS / Marked agree on 534 prefixes of 103 type-6 HTML streams, including 102 blank lines.',
+  'Lean / bundled JS / Marked agree on 654 prefixes of 127 type-6 and type-7 HTML streams, including 126 blank lines.',
 );
 
 // Bare names can grow. With a bare LF Marked consumes that LF in
@@ -77,6 +77,9 @@ const guards: [string, string][] = [
   ['  </P\n', '\nmore'],
   ['<span>', ' text'],
   ['<h7>', ' text'],
+  ['<think>  ', ' text'],
+  ['</a\n>', ' text'],
+  ['<think x="y">', ' continued'],
 ];
 for (const [initial, delta] of guards) {
   const stream = createIncrementalLexer();
