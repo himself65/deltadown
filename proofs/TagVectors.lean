@@ -14,10 +14,12 @@ private def emit (name : String) (allow : List String) (fields : Fields)
   let closing := bmp ("</" ++ name ++ ">")
   let accepted := Json.mkObj ((project allow fields).map fun (k, v) => (k, toJson v))
   let mut src := []
+  let mut cut := Incremental.Tag.split closing []
   let mut steps := #[]
   for chunk in "" :: chunks do
     src := src ++ bmp chunk
-    let cut := Incremental.Tag.split closing src
+    cut := push closing cut (bmp chunk)
+    unless cut == Incremental.Tag.split closing src do throw (IO.userError chunk)
     let raw := cut.raw (bmp opening) closing
     unless raw ++ cut.rest.getD [] == bmp opening ++ src do throw (IO.userError name)
     steps := steps.push (Json.mkObj [
@@ -44,3 +46,6 @@ def main : IO Unit := do
   emit "stock" [] [] ["XYZ", "</stock> and <reference href=\"/next\">", "Y</reference>"]
   emit "reference" ["url", "href"] [("href", "/a"), ("extra", "omit")]
     ["Source", "</reference>", "<stock>XYZ</stock>"]
+  emit "stock" [] [] ["ABC", "</sto", "r", ">", "</st", "ock>"]
+  emit "reference" ["url", "href"] [("href", "/a")]
+    ["X<", "/", "re", "f", " </", "reference", "> tail"]

@@ -3,14 +3,13 @@ import {
   Lexer,
   type Links,
   Marked,
-  type MarkedExtension,
   type MarkedOptions,
   type Token,
   type Tokens,
   type TokensList,
 } from 'marked';
 import { canResume, definitionRun, endsLabel, localMarkers, splitAt } from './boundaries.js';
-import { createMarkdownExtension, type MarkdownOptions } from './grammar.js';
+import { compileGrammar, type Grammar, type MarkdownOptions } from './grammar.js';
 import { extensionFor } from './hook.js';
 import { classifyInline, continueParagraph, extendInline, type OpenInline } from './inline.js';
 import { classifyItemBody, extendItemBody, type OpenItemBody } from './item-body.js';
@@ -28,10 +27,11 @@ import { labelsClosed, rebind, startsLocally } from './references.js';
 import { appendPrefix, detach, isToken, retain, withLinks } from './snapshot.js';
 import { BlockLexer, simpleBlocks } from './spans.js';
 import { classifyTable, extendTable, type OpenTable } from './table.js';
+import { inlineReader } from './tag-inline.js';
 import type { IncrementalLexer, LexerStats } from './types.js';
 
 export { createMarkdownExtension, type MarkdownOptions } from './grammar.js';
-export { isTag, type TagRules, type TagToken } from './tags.js';
+export { isPendingTag, isTag, type PendingTag, type TagRules, type TagToken } from './tags.js';
 export type { IncrementalLexer, LexerStats } from './types.js';
 
 const cjkLookbehind = /_|[\uFE00-\uFE0F]/;
@@ -48,12 +48,12 @@ function classify(token: Token, links: Links | undefined): OpenBlock | undefined
 
 /** Create an isolated stream for stock GFM or a declarative grammar. Snapshots share immutable subtrees. */
 export function createIncrementalLexer(settings?: MarkdownOptions): IncrementalLexer {
-  return createStream(undefined, settings && createMarkdownExtension(settings));
+  return createStream(undefined, settings && compileGrammar(settings));
 }
 
 // A projected child never lexes on the same write as its parent. Include
 // its lexer work in the parent's counters, but count the write only once.
-function createStream(parentStats?: LexerStats, grammar?: MarkedExtension): IncrementalLexer {
+function createStream(parentStats?: LexerStats, grammar?: Grammar): IncrementalLexer {
   let options: MarkedOptions;
   let stats: LexerStats;
   let source: string;
@@ -94,6 +94,8 @@ function createStream(parentStats?: LexerStats, grammar?: MarkedExtension): Incr
   function lexInline(text: string): Token[] {
     stats.inlineCalls++;
     stats.inlineUnits += text.length;
+    if (!links && grammar?.tags && text.includes('<'))
+      return inlineReader(grammar.tags, text, options);
     if (!links) return Lexer.lexInline(text, options);
     const lexer = new Lexer(options);
     Object.assign(lexer.tokens.links, links);
@@ -101,7 +103,7 @@ function createStream(parentStats?: LexerStats, grammar?: MarkedExtension): Incr
   }
 
   function clearCursor(): void {
-    options = grammar ? new Marked(grammar).defaults : getDefaults();
+    options = grammar ? new Marked(grammar.extension).defaults : getDefaults();
     source = tail = '';
     normalizedLength = 0;
     firstBracket = Infinity;
@@ -246,7 +248,7 @@ function createStream(parentStats?: LexerStats, grammar?: MarkedExtension): Incr
     // CJK flanking can look behind an underscore or a variation selector.
     // A word boundary established under the stock rules can be too late.
     if (
-      grammar?.tokenizer?.emStrong &&
+      grammar?.extension.tokenizer?.emStrong &&
       (open?.kind === 'inline' || open?.kind === 'list') &&
       (cjkLookbehind.test(tail) || cjkLookbehind.test(chunk))
     )

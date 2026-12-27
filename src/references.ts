@@ -134,7 +134,7 @@ export function rebind(
       if (isToken(block, 'code') || isToken(block, 'def') || isToken(block, 'html')) return block;
       // A late definition can move a closing anchor into a link label.
       // Replaying only selected inline jobs would lose cross-job state.
-      if (/<a/i.test(block.raw)) return;
+      if (/<a/i.test(block.raw) || (options.extensions && block.raw.includes('<'))) return;
       if (isToken(block, 'paragraph') && block.text.startsWith('[')) {
         const updated = shortcut(block, changed, local.links);
         if (updated) return updated;

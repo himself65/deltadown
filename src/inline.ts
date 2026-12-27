@@ -3,6 +3,7 @@ import { hasLinkCursor } from './link-run.js';
 import { literalTail, type OpenLiteral } from './literals.js';
 import { isToken } from './snapshot.js';
 import { plainSpans, simpleSpans } from './spans.js';
+import { isPendingTag } from './tags.js';
 
 export interface OpenInline {
   kind: 'inline';
@@ -180,7 +181,7 @@ function resume(state: OpenInline, suffix: Token[]): Token[] | undefined {
   const { head } = state;
   if (!head) return tokens.concat(suffix);
   const first = suffix[0];
-  if (!isToken(first, 'text')) return tokens.concat(head, suffix);
+  if (!isToken(first, 'text') || isPendingTag(first)) return tokens.concat(head, suffix);
   if (first.text !== first.raw && head.raw.includes('&')) return;
   tokens.push({ ...head, raw: head.raw + first.raw, text: head.text + first.text });
   return tokens.concat(suffix.slice(1));

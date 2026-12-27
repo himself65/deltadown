@@ -1,5 +1,6 @@
-import type { MarkedExtension, TokenizerObject } from 'marked';
+import { Lexer, type MarkedExtension, type TokenizerObject } from 'marked';
 import markedCjkFriendly from 'marked-cjk-friendly';
+import { inlineReader, tagContext } from './tag-inline.js';
 import { tagTable } from './tag-table.js';
 import { TagGrammar, type TagRules, tagExtension } from './tags.js';
 
@@ -28,7 +29,17 @@ const url: TokenizerObject['url'] = function (src) {
 
 /** A stateless Marked extension for one-shot parsing with the same grammar. */
 export function createMarkdownExtension(options: MarkdownOptions): MarkedExtension {
+  return compileGrammar(options).extension;
+}
+
+export interface Grammar {
+  extension: MarkedExtension;
+  tags?: TagGrammar;
+}
+
+export function compileGrammar(options: MarkdownOptions): Grammar {
   const extension: MarkedExtension = {};
+  const grammar: Grammar = { extension };
   const { cjkEmphasis, singleTilde, cjkUrlBoundary } = options;
   const tokenizer: TokenizerObject = cjkEmphasis ? { ...markedCjkFriendly().tokenizer } : {};
   if (singleTilde === false) {
@@ -42,10 +53,22 @@ export function createMarkdownExtension(options: MarkdownOptions): MarkedExtensi
   if (options.tags) {
     const tags = new TagGrammar(options.tags);
     if (tags.names.size) {
-      extension.extensions = [tagExtension(tags)];
+      grammar.tags = tags;
+      extension.extensions = [tagContext(tags), tagExtension(tags)];
+      extension.hooks = {
+        provideLexer(block) {
+          if (block) return Lexer.lex;
+          return (src, options) => inlineReader(tags, src, options);
+        },
+      };
+      tokenizer.html = (src) => {
+        const name = /^ {0,3}<\/?([a-z][a-z0-9_-]*)(?=[\s/>])/i.exec(src)?.[1];
+        if (!name || !tags.names.has(name.toLowerCase())) return false;
+        return;
+      };
       tokenizer.table = tagTable(tags);
     }
   }
   if (Object.keys(tokenizer).length) extension.tokenizer = tokenizer;
-  return extension;
+  return grammar;
 }
