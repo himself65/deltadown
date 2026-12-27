@@ -45,3 +45,4 @@ import Incremental.Interrupt
 import Incremental.Tilde
 import Incremental.TextHead
 import Incremental.Tag
+import Incremental.Dialect

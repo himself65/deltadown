@@ -99,6 +99,24 @@ Use `isTag(token)` to read `name`, `attributes`, `text`, `raw` and `done`. In pr
 
 Compare each prefix against `full.lexer(source)` with the same options. For HTML, compare `new Marked(stream.extension).parse(source)` with `full.parse(source)`. Use a dedicated stream for each integration. Third-party extensions on the host parser still use its own grammar.
 
+## Optional inline rules
+
+Pass any subset to `createIncrementalLexer` and `createMarkdownExtension`. You can combine these rules with `tags`.
+
+```ts
+const options = {
+  cjkEmphasis: true,
+  singleTilde: false,
+  cjkUrlBoundary: true,
+};
+```
+
+- `cjkEmphasis` uses `marked-cjk-friendly` 0.1.3 for emphasis and strikethrough next to East Asian text.
+- With `singleTilde: false`, `5~6, 7~8` remains literal and `~~old~~` still works.
+- `cjkUrlBoundary` ends a bare URL before full-width punctuation such as `，`. Explicit links and angle autolinks keep their destinations.
+
+When an upstream formatter can revise earlier text, call `stream.update(formattedSource)` after each chunk. It restarts on a non-append edit. Match the complete configured grammar before comparing latency.
+
 ## Worst-case behavior in streaming UIs
 
 Let N be the number of UTF-16 units in the complete prefix after normalizing CRLF and CR to LF. Each write sends at most **2N units to the block entry point** `Lexer.lex`, measured by the increase in `stats.lexUnits`. A rejected speculative suffix leaves room for one final fallback. Run `npm run test:bound` to check the accounting.
