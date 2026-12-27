@@ -77,10 +77,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.elan/toolchains
-          key: lean-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/deltadown/proofs/lean-toolchain') }}
       # Lake compares the content of every file and checks again what changed.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
