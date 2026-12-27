@@ -4,7 +4,7 @@ import {getHeapStatistics} from 'node:v8'
 import {options,decks} from './data.mjs'
 import assert from 'node:assert/strict'
 const arm=process.argv[2]
-const {createIncrementalLexer}=await import('./builds/'+(arm==='same'?'base':arm==='warm'?'p0':arm)+'.js')
+const {createIncrementalLexer}=await import('./builds/'+(arm==='same'?(process.env.SAME_BUILD??'base'):arm==='warm'?'p0':arm)+'.js')
 const examples=Object.entries(decks).flatMap(([kind,items])=>items.map(({name,seq})=>({kind,name,seq})))
 let sink=0
 const now=performance.now.bind(performance)

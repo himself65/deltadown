@@ -1,4 +1,4 @@
-name: Compare V8 tiers on the same workloads
+name: Compare P2 streaming parser tail latency
 on:
   push:
     branches: [bench/p0-web-tail]
@@ -13,15 +13,27 @@ jobs:
       matrix:
         include:
           - { label: linux-1, runner: ubuntu-latest }
+          - { label: linux-2, runner: ubuntu-latest }
+          - { label: linux-3, runner: ubuntu-latest }
           - { label: mac, runner: macos-latest }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 12
     env:
+      P2_SHA: '12340a26cde4e8d17236c410ce4e7ea61560bc53'
       LABEL: ${{ matrix.label }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 16
+          persist-credentials: false
+      - name: Require a pinned P2 revision
+        shell: bash
+        run: '[[ $P2_SHA =~ ^[0-9a-f]{40}$ && ! $P2_SHA =~ ^0+$ ]]'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.P2_SHA }}
+          path: .p2-source
+          fetch-depth: 1
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
@@ -32,12 +44,12 @@ jobs:
       - name: Check build hashes and every prefix
         working-directory: packages/deltadown/bench/p0-tail
         run: node check.mjs
-      - name: Compare normal, capped and early optimization
+      - name: Interleave 50 paired blocks
         working-directory: packages/deltadown/bench/p0-tail
-        run: bash tiers.sh
+        run: node paired.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: tier-${{ matrix.label }}
+          name: tail-${{ matrix.label }}
           path: packages/deltadown/bench/p0-tail/out/
           retention-days: 7

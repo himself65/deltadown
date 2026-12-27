@@ -9,15 +9,21 @@ const source=k=>fs.readFileSync('builds/'+k+'.js','utf8')
 const expected=JSON.parse(fs.readFileSync('digests.json'))
 const hashes=Object.fromEntries(Object.keys(expected).map(k=>[k,createHash('sha256').update(source(k)).digest('hex')]))
 const meta={hashes,node:process.version,v8:process.versions.v8,platform:process.platform,arch:process.arch,release:release(),cpu:cpus()[0].model,job:process.env.LABEL}
+meta.revisions=JSON.parse(fs.readFileSync('out/revisions.json'))
+meta.driver=process.env.GITHUB_SHA
+meta.run=process.env.GITHUB_RUN_ID
+meta.attempt=process.env.GITHUB_RUN_ATTEMPT
+meta.corpusSha256=createHash('sha256').update(fs.readFileSync('streams.json')).digest('hex')
+meta.control={same:'combined'}
+meta.rawSamples={
+  format:'Float64 microseconds, native byte order',files:'{set}-{arm}.bin',
+  sets:5,blocksPerSet:12,discardFirstPerSet:2,repetitions:20,
+  web:Object.fromEntries(decks.web.map(({name,seq})=>[name,seq.length]))
+}
 console.log(meta)
 fs.writeFileSync('out/metadata.json',JSON.stringify(meta))
 assert.deepEqual(hashes,expected)
-// Counterfactuals exist only in this runner's scratch directory.
-const fn='function flatTags(grammar, src, live) {'
-const control=inject(source('p0'),fn,fn+' return undefined;')
-const guard=inject(source('p0'),fn,fn+' if (src.startsWith("*") || src.includes(String.fromCharCode(96))) return undefined;')
-fs.writeFileSync('builds/off.js',control)
-fs.writeFileSync('builds/guard.js',guard)
+assert.equal(meta.corpusSha256,'bd1ea03f08a9374bcfca294d0d369c78dcc56bd8536b90bbb66f8d02fbef22a0')
 const reader=new Marked(createMarkdownExtension(options))
 const checked={}
 for(const [kind,items] of Object.entries(decks)){
@@ -25,7 +31,7 @@ for(const [kind,items] of Object.entries(decks)){
  for(const {name,seq} of items){
    const refs=seq.map(s=>[reader.lexer(s),reader.parse(s)])
    const stats=checked[kind][name]={}
-   for(const key of [...Object.keys(expected),'guard','off']){
+   for(const key of Object.keys(expected)){
     const {createIncrementalLexer}=await import('./builds/'+key+'.js')
     const stream=createIncrementalLexer(options)
     const parser=new Marked(createIncrementalLexer(options).extension)
