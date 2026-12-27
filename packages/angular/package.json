@@ -37,7 +37,7 @@
   ],
   "scripts": {
     "build": "rm -rf dist && ngc -p tsconfig.build.json && cp ../react/src/styles.css ../react/src/styles.css.d.ts dist/",
-    "typecheck": "npm run build && tsc --noEmit",
+    "typecheck": "npm run build && tsrs --noEmit --fast",
     "test": "npm run build && vitest run",
     "prepack": "npm run build"
   },

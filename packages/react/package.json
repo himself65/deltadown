@@ -61,7 +61,7 @@
   ],
   "scripts": {
     "build": "tsdown && cp src/styles.css src/styles.css.d.ts dist/",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit --fast",
     "test": "npm run build && vitest run",
     "test:specs": "SPECS=1 vitest run test/specs.test.tsx",
     "prepack": "npm run build"
