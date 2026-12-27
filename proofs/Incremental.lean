@@ -1,6 +1,8 @@
 import Incremental.Boundary
+import Incremental.Checkpoint
 import Incremental.Fence
 import Incremental.Lines
+import Incremental.LinkRun
 import Incremental.List
 import Incremental.Literal
 import Incremental.Lookback
@@ -10,3 +12,6 @@ import Incremental.Render
 import Incremental.Rich
 import Incremental.Stream
 import Incremental.Tasks
+import Incremental.Loose
+import Incremental.Nested
+import Incremental.Phrases

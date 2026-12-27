@@ -515,5 +515,59 @@ test('a split checkbox keeps the confirmed prefix until the list becomes loose',
   for (const snapshot of snapshots.slice(1, -1))
     assert.equal(tokenAt(snapshot, 0, 'list').items[0], first);
   assert.notEqual(tokenAt(snapshots.at(-1) ?? [], 0, 'list').items[0], first);
-  assert.equal(stats.full, 1);
+  assert.equal(stats.full, 0);
+});
+
+test('blank lines promote previous tasks without changing earlier snapshots', () => {
+  const { snapshots, stats } = replay([
+    '- [x] One\n- [ ] Two',
+    '\r\n\r',
+    '\n- [X] Three',
+    '\n- [ ] Four',
+    '\n\n- [x] Five',
+    '\n\nFinal',
+  ]);
+  const lists = snapshots.map((tokens) => tokenAt(tokens, 0, 'list'));
+  assert.deepStrictEqual(
+    lists.map((item) => item.loose),
+    [false, false, true, true, true, true],
+  );
+  assert.notEqual(lists[0]?.items[0], lists[2]?.items[0]);
+  assert.equal(lists[2]?.items[0], lists[5]?.items[0]);
+  assert.equal(lists[2]?.items[1], lists[5]?.items[1]);
+  assert.equal(stats.lexCalls, 0);
+});
+
+test('a provisional gap may turn into a rule, continuation or nested item', () => {
+  for (const tail of ['-', ' [ ] Item', '-\nmore', ' [x] <a>', '  [ ]  spaced']) {
+    replay(['- [x] A\n- [ ] B\n\n-', tail, '-', '\n\nAfter']);
+  }
+  replay(['- [x] A\n\n- [x] B\n- [x] C', '\n-', ' [x] D', '\n\n  - nested']);
+});
+
+test('nested task reuse stops when a possible Setext heading steals a checkbox job', () => {
+  const base = '- [x] First\n  - Child\n- [ ] Second\n  - Read **notes**.';
+  const { snapshots } = replay([
+    base,
+    '\n- [x] Third',
+    '\n  -',
+    ' Child',
+    '\n- [ ] End',
+    '\n\n- [x] Loose',
+  ]);
+  const lists = snapshots.map((v) => tokenAt(v, 0, 'list'));
+  assert.equal(lists[0]?.items[0], lists[1]?.items[0]);
+  assert.notDeepStrictEqual(lists[1]?.items[0], lists[2]?.items[0]);
+  assert.deepStrictEqual(lists[1]?.items[0], lists[3]?.items[0]);
+  assert.equal(lists[3]?.items[0], lists[4]?.items[0]);
+  assert.equal(lists[5]?.loose, true);
+  for (const tail of [
+    '\n  - [x] Child',
+    '\n  - <a>open',
+    '\n- [ ] [ ] More',
+    '\n\n  child',
+    '\n  ---',
+    '\n  - nested [k]\n\n[k]: /late',
+  ])
+    replay([base, '\n- [x] Third', ...tail.split('')]);
 });

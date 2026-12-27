@@ -10,7 +10,7 @@ import {
 import { canResume, splitAt } from './boundaries.js';
 import { extensionFor } from './hook.js';
 import { classifyInline, closeParagraph, extendInline, type OpenInline } from './inline.js';
-import { classifyList, extendList, type OpenList, resumeList } from './list.js';
+import { classifyList, extendList, type OpenList, resumeList, resumeNestedTasks } from './list.js';
 import {
   classifyLiteral,
   closeFence,
@@ -213,7 +213,8 @@ export function createIncrementalLexer(): IncrementalLexer {
       } else {
         local = paragraphs(tail, closed !== undefined);
         if (local) stats.paragraphs++;
-        else local = simpleBlocks(tail, lex, lexInline, list);
+        else local = simpleBlocks(tail, lex, lexInline, first);
+        if (!local && list) local = resumeNestedTasks(list, tail, lex);
       }
     }
     local ??= lex(tail);

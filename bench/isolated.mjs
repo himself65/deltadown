@@ -9,13 +9,13 @@ import { marked } from 'marked';
 import { cases } from '../fixtures/cases.ts';
 import { docs, targets, seeds, split } from './replies.mjs';
 
-// The local track compares the same versions on all 15 suite inputs
-// with P1 as the third engine. The default track covers mixed replies.
+// Mixed replies and the phase suite compare against P4. The local and
+// fence tracks keep P2, with P1 as the third engine on the local track.
 const flags = process.argv.slice(2).filter((arg) => arg.startsWith('--'));
 const local = flags.includes('--local');
 const fences = flags.includes('--fences');
 const phase = flags.includes('--phase');
-const prior = phase ? 'p3' : 'p2';
+const prior = local || fences ? 'p2' : 'p4';
 function codeSamples(seed = 1978823) {
   const js = '```js\n' + Array.from({ length: 144 }, (_, i) =>
     'const label' + i + ' = `row ${index} of ${count}`;\n').join('') + '```\n\nDone.';
@@ -115,7 +115,7 @@ async function check() {
     const failures = mismatches[id] = [];
     for (const [schedule, chunks] of schedules.entries()) {
       const tasks = phase && ['checklist', 'loose', 'nested'].includes(id);
-      const identity = tasks ? { equal: 0, current: 0, p3: 0, vecto: 0 } : undefined;
+      const identity = tasks ? { equal: 0, current: 0, [prior]: 0, [control]: 0 } : undefined;
       let prefix = '';
       let before;
       let previousOutput;

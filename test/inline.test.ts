@@ -257,13 +257,17 @@ test('a simple open line still admits reclassification at any later write', () =
 });
 
 test('delegate only the unsupported inline contents and the following list', () => {
-  const stream = createIncrementalLexer();
-  const body = '从**相册**开始，见 [插图](/path?x=2)。';
-  const list = '- item\n- second';
-  const source = `## 开始\n\n${body}\n\n${list}`;
-  assert.deepStrictEqual(stream.write(source), marked.lexer(source));
-  assert.equal(stream.stats.lexUnits, list.length);
-  assert.equal(stream.stats.inlineUnits, body.length);
+  for (const body of [
+    '从**相册**开始，见 [插图](/path?x=2)。',
+    '从**相册**开始，见 [插图](/path?x=2 "标题")。',
+  ]) {
+    const stream = createIncrementalLexer();
+    const list = '- item\n- second';
+    const source = `## 开始\n\n${body}\n\n${list}`;
+    assert.deepStrictEqual(stream.write(source), marked.lexer(source));
+    assert.equal(stream.stats.lexUnits, list.length);
+    assert.equal(stream.stats.inlineUnits, body.includes('"') ? body.length : 0);
+  }
   check(['Early\n\n> Text\n\n<a href="x">link', '\n\nwww.site.test', '</a>']);
 });
 
@@ -328,4 +332,78 @@ test('queued text preserves task checkboxes, anchor state, hard breaks and synta
     check([source, '\n\nNext']);
     check(source.split(''));
   }
+});
+
+test('unspaced CJK formatting and simple paths keep their complete stock token shapes', () => {
+  for (const source of [
+    '从**中间那一页**开始记录。',
+    '確認[番号](/guide?lang=ja)後，請繼續。',
+    '表の`p03-A`番は *夏末的花园*。把 ~~1988~~ 改成其他数字。',
+    '먼저**소개**를 읽고[다음](/a)으로。',
+    '比較 `12 × 18 cm` 和 `8 × 6 cm`。',
+  ]) {
+    const stream = createIncrementalLexer();
+    assert.deepStrictEqual(stream.write(source), marked.lexer(source));
+    assert.equal(stream.stats.lexCalls + stream.stats.inlineCalls, 0, source);
+    check([...source.split(''), '\n\nNext']);
+  }
+
+  for (const source of [
+    '看[图](/path?q=a&x=b)再走',
+    '看![图](/path)再走',
+    '比较**空 格 **开始',
+    '来源**含有*嵌套*的部分**引用',
+    '文字` a `文字',
+    '文字~~横线~~~文字',
+    '文字[图例](/path "title")文字',
+    '先<a>**粗体**字',
+    '来自[图例][key]\n\n[key]: /map',
+    '地址 www.example.org/**text**后面',
+  ])
+    check(source.split(''));
+});
+
+test('reuse complete inline links while delegating the pending separator and label together', () => {
+  const a = '[![Status report](https://img.example/b.svg?color=A&v=3)](https://example/a)';
+  const b = '![第二张](https://example/b)';
+  for (const space of [' ', '\n', '\r\n', ' | ']) {
+    const stream = createIncrementalLexer();
+    const first = stream.write(a);
+    const link = tokenAt(first, 0, 'paragraph').tokens[0];
+    const partial = stream.write(space + b.slice(0, 4));
+    assert.equal(tokenAt(partial, 0, 'paragraph').tokens[0], link);
+    const complete = stream.write(b.slice(4));
+    assert.equal(tokenAt(complete, 0, 'paragraph').tokens[0], link);
+    assert.deepStrictEqual(first, marked.lexer(a));
+    assert.deepStrictEqual(partial, marked.lexer(a + space + b.slice(0, 4)));
+    assert.deepStrictEqual(complete, marked.lexer(a + space + b));
+    assert.equal(stream.stats.lexCalls, 0);
+    assert.equal(stream.stats.inlineCalls, 1);
+    const split = createIncrementalLexer();
+    const original = tokenAt(split.write(a), 0, 'paragraph').tokens[0];
+    let src = a;
+    for (const unit of space + b) {
+      src += unit;
+      const snapshot = split.write(unit);
+      assert.deepStrictEqual(snapshot, marked.lexer(src));
+      assert.equal(tokenAt(snapshot, 0, 'paragraph').tokens[0], original);
+    }
+    assert.equal(split.stats.lexCalls, 0);
+    check([a, space, ...b, '\n', '\nNext']);
+  }
+});
+
+test('a link paragraph can acquire block syntax or a late destination', () => {
+  const a = '[one](https://one.test)';
+  for (const parts of [
+    [' | [two](https://two.test)', '\n--', '-|---\nx | y'],
+    ['\n', '===', '\n\nNext'],
+    [' [two]', '\n\n[two]', ': /dest'],
+    ['\n[reference]', ': /url\n\n[reference]'],
+    ['\n[<code>x]', '(https://example.org)', '\n\n[other]'],
+    ['\n[x](http://a(b', '))'],
+    ['\n[**two**](https://a "title")'],
+    ['\n![x](http://a) ', ' ', '\nnext'],
+  ])
+    check([a, ...parts]);
 });

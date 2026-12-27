@@ -23,9 +23,11 @@ export function splitAt(tokens: TokensList, src: string): Boundary {
     // A stable cut requires at least one following source unit. Once
     // this token reaches the end, no later cut can qualify either.
     if (!t || cursor + t.raw.length >= src.length || !src.startsWith(t.raw, cursor)) break;
-    // Inline anchors can suppress URLs in later paragraphs. Keep the
-    // containing block in the live suffix until the stream is reset.
-    if (t.raw.includes('<') && !['html', 'code', 'def'].includes(t.type)) break;
+    // Marked resets raw HTML for each inline job. Only inLink can
+    // survive. Its opening tag requires a literal '<a ' (case-insensitive).
+    // Keep any possible opener live, including ones nested in containers.
+    if (t.raw.includes('<') && /<a/i.test(t.raw) && !['html', 'code', 'def'].includes(t.type))
+      break;
     cursor += t.raw.length;
     // Marked trims Unicode whitespace from list.raw and can emit it as a
     // separate paragraph. A later item can still make that list loose.
@@ -54,7 +56,11 @@ export function canResume(tokens: TokensList, cut: Boundary, src: string): boole
     if (type !== 'def' || raw.includes('\\')) return false;
     // A later quote can turn a second ">" from the URL into title text.
     if (raw.includes('<') && !/^[^<>]*<[^<>]*>[^<>]*$/.test(raw)) return false;
-    if (!src.startsWith('\n\n', end) && !(raw.endsWith('\n') && !/[ \t"'(]/.test(src.charAt(end))))
+    if (src.startsWith('\n\n', end)) continue;
+    if (!raw.endsWith('\n')) return false;
+    // A second indented definition cannot later become the first
+    // definition's title. After indentation, '[' is not a title opener.
+    if (/[ \t"'(]/.test(src.charAt(end)) && !/^ {1,3}\[/.test(src.slice(end, end + 4)))
       return false;
   }
   return true;

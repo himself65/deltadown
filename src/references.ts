@@ -45,10 +45,12 @@ export function rebind(
       if (isToken(block, 'code') || isToken(block, 'def') || isToken(block, 'html')) return block;
       if (isToken(block, 'paragraph') || isToken(block, 'heading') || isToken(block, 'text')) {
         // The inline queue uses text, excluding block delimiters and the
-        // terminating LF. Inline HTML state is excluded at the checkpoint.
+        // terminating LF. Open anchors are excluded at the checkpoint.
         if (!block.text.includes('[')) return block;
         stats.inlineCalls++;
         stats.inlineUnits += block.text.length;
+        // Match Lexer.lex before each job, including after an open <code>.
+        lexer.state.inRawBlock = false;
         const tokens = lexer.inlineTokens(block.text);
         if (block.tokens?.length === tokens.length && equal(block.tokens, tokens)) return block;
         return { ...block, tokens };

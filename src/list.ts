@@ -112,7 +112,7 @@ export function resumeList(
   return;
 }
 
-// A tight run of literal GFM tasks. Keep the last line provisional.
+// A run of literal GFM tasks. Keep the last line provisional.
 // Mixed bullets, nested items and ambiguous whitespace need the list
 // grammar. After a gap we only admit a new letter-led block or EOF.
 const taskPrefix = /^[-*+] \[[xX ]\] /;
@@ -125,6 +125,61 @@ const taskPrefixCache = new WeakMap<Tokens.List, { offset: number; count: number
 // preceding complete task as well, so it decides how to split the lines
 // and handles the synthetic LF for a trailing space.
 const incomplete = /^[-*+](?: (?:\[(?:[xX ](?:\] ?)?)?)?)?$/;
+
+type Cut = { count: number; offset: number };
+const nestedCuts = new WeakMap<Tokens.List, Cut>();
+
+// In Marked each task removes a checkbox from the last matching inline
+// job. Only allow one such job per parent and none inside a child.
+// In particular a partial indented '-' can form a Setext heading and
+// change the FIRST task's inline text, even when its raw did not change.
+const nestedParent = /^[-+*] \[[ xX]\] \p{L}[^\n<[]*(?:\n {2}[-+*] \p{L}[^\n<[]*)*\n?$/u;
+
+function nestedCut(list: Tokens.List): Cut | undefined {
+  if (list.loose || list.ordered) return;
+  let cursor = 0;
+  let cut: Cut | undefined;
+  for (let i = 0; i < list.items.length; i++) {
+    const item = list.items[i];
+    if (!item) return;
+    if (!item.task) {
+      if (i !== list.items.length - 1 || !incomplete.test(item.raw)) return;
+      break;
+    }
+    if (!nestedParent.test(item.raw) || item.tokens[0]?.type !== 'checkbox') return;
+    cut = { count: i, offset: cursor };
+    cursor += item.raw.length;
+  }
+  return cut;
+}
+
+// Both the stored list and the newly parsed suffix must be tight.
+// A single eligible replacement token suffices for the splice. Longer
+// outputs or changes in checkbox ownership require a complete list pass.
+export function resumeNestedTasks(
+  list: Tokens.List,
+  src: string,
+  lex: (text: string) => TokensList,
+): TokensList | undefined {
+  if (list.items.length < 2 || !list.raw.includes('\n  ')) return;
+  const cut = nestedCuts.get(list) ?? nestedCut(list);
+  if (!cut?.count || src[cut.offset - 1] !== '\n') return;
+  const prefix = list.raw.slice(0, cut.offset);
+  if (!src.startsWith(prefix)) return;
+  const tail = lex(src.slice(cut.offset));
+  const next = tail[0];
+  if (tail.length !== 1 || !isToken(next, 'list')) return;
+  const fresh = nestedCut(next);
+  if (!fresh) return;
+  const merged = {
+    ...next,
+    raw: prefix + next.raw,
+    items: list.items.slice(0, cut.count).concat(next.items),
+  };
+  nestedCuts.set(merged, { count: cut.count + fresh.count, offset: cut.offset + fresh.offset });
+  tail[0] = merged;
+  return tail;
+}
 
 function pendingTask(
   src: string,
@@ -141,7 +196,7 @@ function pendingTask(
   if (
     tail.length !== 1 ||
     !isToken(block, 'list') ||
-    block.loose ||
+    block.loose !== last.loose ||
     block.ordered ||
     block.items.length !== 2 ||
     block.raw.length !== src.length - cursor
@@ -153,6 +208,28 @@ function pendingTask(
   const list = { ...block, raw: src.slice(start, cursor) + block.raw, items };
   taskPrefixCache.set(list, saved);
   return list;
+}
+
+// In a loose list the checkbox moves into a paragraph. The second
+// separator LF is also part of the item's text and the paragraph raw.
+function taskItem(line: string, separator: string, loose: boolean): Tokens.ListItem {
+  const text = line.slice(6);
+  const checked = line[3] !== ' ';
+  const box: Tokens.Checkbox = { type: 'checkbox', raw: line.slice(2, 6), checked };
+  const literal: Tokens.Text = { type: 'text', raw: text, text, escaped: false };
+  const raw = line + separator;
+  const body = separator.length === 2 ? `${text}\n` : text;
+  return {
+    type: 'list_item',
+    raw,
+    task: true,
+    loose,
+    text: body,
+    tokens: loose
+      ? [{ type: 'paragraph', raw: box.raw + body, text: box.raw + text, tokens: [box, literal] }]
+      : [box, { type: 'text', raw: text, text, tokens: [literal] }],
+    checked,
+  };
 }
 
 export function simpleTasks(
@@ -168,6 +245,7 @@ export function simpleTasks(
   const reuse = previous && resume && src.startsWith(previous.raw.slice(0, resume.offset), start);
   const items: Tokens.ListItem[] = reuse ? previous.items.slice(0, resume.count) : [];
   let pos = reuse ? start + resume.offset : start;
+  let loose = !!(reuse && previous.loose);
   while (pos < src.length) {
     if (src[pos] !== bullet) return;
     const lf = src.indexOf('\n', pos);
@@ -184,25 +262,19 @@ export function simpleTasks(
     }
     const terminal = lf === src.length - 1;
     const gap = lf >= 0 && src[lf + 1] === '\n';
-    const last = lf < 0 || terminal || gap;
-    const checked = line[3] !== ' ';
-    items.push({
-      type: 'list_item',
-      raw: last ? line : src.slice(pos, lf + 1),
-      task: true,
-      loose: false,
-      text,
-      tokens: [
-        { type: 'checkbox', raw: line.slice(2, 6), checked },
-        {
-          type: 'text',
-          raw: text,
-          text,
-          tokens: [{ type: 'text', raw: text, text, escaped: false }],
-        },
-      ],
-      checked,
-    });
+    const siblingGap = gap && src[lf + 2] === bullet;
+    if (siblingGap && !loose) {
+      // Reclassify once. An invalid or changing sibling must still pass
+      // the remaining scan, otherwise the entire list goes back to Marked.
+      loose = true;
+      for (let i = 0; i < items.length; i++) {
+        const old = items[i];
+        if (!old) return;
+        items[i] = taskItem(old.raw.slice(0, -1), '\n', true);
+      }
+    }
+    const last = lf < 0 || terminal || (gap && !siblingGap);
+    items.push(taskItem(line, last ? '' : siblingGap ? '\n\n' : '\n', loose));
     if (last) {
       if (gap && lf + 2 < src.length && !/^\p{L}/u.test(src.slice(lf + 2))) return;
       const raw = src.slice(start, terminal ? src.length : end);
@@ -211,14 +283,14 @@ export function simpleTasks(
         raw,
         ordered: false,
         start: '',
-        loose: false,
+        loose,
         items,
       };
       if (items.length > 1)
         taskPrefixCache.set(list, { offset: pos - start, count: items.length - 1 });
       return list;
     }
-    pos = lf + 1;
+    pos = lf + (siblingGap ? 2 : 1);
   }
   return;
 }
