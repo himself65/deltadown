@@ -435,3 +435,26 @@ test('a formatted list tail preserves completed siblings and inline spans across
     }
   }
 });
+
+test('a pending LF retains settled spans until a later line changes the block', () => {
+  const stream = createIncrementalLexer();
+  const first = 'A **plan** for us  ';
+  const initial = stream.write(first);
+  const bold = tokenAt(initial, 0, 'paragraph').tokens[1];
+  const prior = stream.stats;
+  let source = first;
+  for (const chunk of ['\r', '\nNext *word', '\ncontinued*', '\n']) {
+    source += chunk;
+    const snapshot = stream.write(chunk);
+    assert.deepStrictEqual(snapshot, marked.lexer(source));
+    assert.equal(tokenAt(snapshot, 0, 'paragraph').tokens[1], bold);
+    assert.equal(stream.stats.lexCalls, prior.lexCalls);
+  }
+  assert.deepStrictEqual(stream.write('---'), marked.lexer(`${source}---`));
+  tokenAt(stream.end(), 0, 'heading');
+  assert.deepStrictEqual(initial, marked.lexer(first));
+
+  for (const delimiter of ['-', ':-', '|-|', '===', '# heading', '  - item']) {
+    check(['One\n', 'Two', '\n', delimiter, '\n\nNext']);
+  }
+});

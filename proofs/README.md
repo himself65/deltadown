@@ -9,6 +9,7 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 | 模型和定理 | 保证 | 前提 |
 | --- | --- | --- |
 | [Affected.changed_iff、skip_correct、forest_correct、table_correct](Incremental/Affected.lean) | 比较两份字典，包括新增、移除、目标与标题变化。与变化无关的行内输入保持原结果，表格按表头、行和单元格复用 | 切点稳定，实际读取的键都在保守估计内，行内结果只依赖其读取的键。锚点跨任务时回退，反斜杠或非 ASCII 内容携带方括号时重算 |
+| [Continuation.scan_append、scan_clear、line_starts、write_correct、plain_stable、inline_correct、close_correct、close_inline_correct](Incremental/Continuation.lean) | 在字母开头的续行保留末尾 LF，证明续写、精确空行和行内后缀拼接 | 假设初始段落与行内切点稳定。字母与空白谓词参数化，分隔线和 HTML 交回块解析器 |
 | [Anchor.traversal_correct、final_reset、unchanged、rebind_safe、neutral_prefix、resume_correct、preserves_cut](Incremental/Anchor.lean) | 计算可见行内任务的最终链接状态。链接和图片的标签退出时恢复外部状态。存在锚点和引用的块在字典改变时回退 | 任务顺序与标签状态可信。遇到可能隐藏旧任务的引用块保守处理。块输入稳定，不含 `[` 的行内投影不依赖引用字典 |
 | [LabelEnd.ends_complete、range_safe、detect_new](Incremental/LabelEnd.lean) | 检查最近的方括号和起点所在行的前缀，可以排除不会形成定义的 `]:`，含两次写入之间切开的标记 | 原文按 UTF-16 归一化，切点有效，容器只剥离允许的前缀，保留标签的括号和转义 |
 | [BlockCuts.no_extension、fixed_line、resume_correct](Incremental/BlockCuts.lean) | 空行后看最多 12 个单元，若已不可能接续列表，追加也不会使其成为可接续的起点。ATX 标题或分隔线行已结束且后面已有非空白字符时可以切开 | 按 Marked 的项目符号和缩进规则，顶层块原文和行分类稳定，锚点与引用不跨过该边界 |
@@ -95,6 +96,8 @@ npm run test:proofs
 The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.lean) checks transitive axiom dependencies of the listed theorems, permitting only `propext`, `Classical.choice` and `Quot.sound`. There are no external proof dependencies.
 
 [Affected vectors](AffectedVectors.lean) and the [consumer](../test/affected-model.ts) track dictionary changes at the actual inline input after block and table transformations. The model assumes a conservative read set and dictionary locality. Runtime tests cover case folding, whitespace, escaping, saved snapshots and affected table cells.
+
+[Continuation vectors](ContinuationVectors.lean) and the [consumer](../test/continuation-model.ts) replay 1,482 prefixes with LF and CRLF. The consumer checks exact tokens and HTML, the pending suffix, retained spans and delegation for possible block changes. Extra cases exercise non-BMP letters and split surrogates.
 
 [Anchor vectors](AnchorVectors.lean) and the [consumer](../test/anchor-model.ts) check 478 prefixes of 108 streams, with link and image label scope, tables, lists, quotes and late definitions. A lazy quote can retain inline jobs absent from the token tree. A possible anchor in a block containing a quote keeps that block live. A changed dictionary forces full recovery when a retained block has both an anchor candidate and a bracket.
 

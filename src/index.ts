@@ -9,7 +9,7 @@ import {
 } from 'marked';
 import { canResume, endsLabel, localMarkers, splitAt } from './boundaries.js';
 import { extensionFor } from './hook.js';
-import { classifyInline, closeParagraph, extendInline, type OpenInline } from './inline.js';
+import { classifyInline, continueParagraph, extendInline, type OpenInline } from './inline.js';
 import { classifyList, extendList, type OpenList } from './item-tail.js';
 import { resumeList, resumeNestedTasks } from './list.js';
 import {
@@ -191,7 +191,7 @@ export function createIncrementalLexer(): IncrementalLexer {
     bracket = chunk.endsWith(']');
 
     let closed: Tokens.Paragraph | Tokens.Code | undefined;
-    let lf = -1;
+    let skip = 0;
     if (provisional) {
       const code = provisional;
       provisional = undefined;
@@ -201,7 +201,7 @@ export function createIncrementalLexer(): IncrementalLexer {
         if (gap.startsWith('\n\n') && !/\s/.test(gap.charAt(2))) {
           closed = code;
           chunk = gap;
-          lf = 0;
+          skip = 2;
         }
       }
     }
@@ -229,9 +229,10 @@ export function createIncrementalLexer(): IncrementalLexer {
       const code = recovering ? undefined : closeFence(open, chunk);
       open = undefined;
       if (code) {
-        lf = code.raw.length - tail.length;
+        const lf = code.raw.length - tail.length;
         if (chunk.length - lf <= 2) return showCloser(code, chunk.slice(lf));
         closed = code;
+        skip = lf + 2;
       }
     }
 
@@ -263,11 +264,23 @@ export function createIncrementalLexer(): IncrementalLexer {
         tail = source.replace(/\r\n?/g, '\n');
       }
     } else {
-      if (!links && (open?.kind === 'inline' || open?.kind === 'plain')) {
-        lf = chunk.indexOf('\n');
-        if (lf >= 0) closed = closeParagraph(open, chunk, lf, lexInline);
+      let result: ReturnType<typeof extend>;
+      if (
+        !links &&
+        open &&
+        (open.kind === 'inline' || open.kind === 'plain') &&
+        ((open.kind === 'inline' && open.lines) || chunk.includes('\n'))
+      ) {
+        const progress = continueParagraph(open, chunk, lexInline);
+        if (progress?.kind === 'closed') {
+          closed = progress.token;
+          skip = progress.skip;
+        } else if (progress) {
+          result = { next: progress, tokens: withLinks([progress.token], snapshot.links) };
+        }
+      } else if (open) {
+        result = extend(open, chunk);
       }
-      const result = lf < 0 && open ? extend(open, chunk) : undefined;
       if (result?.next) {
         open = result.next;
         tail = open.kind === 'list' ? open.token.raw + open.spaces : open.token.raw;
@@ -275,7 +288,7 @@ export function createIncrementalLexer(): IncrementalLexer {
         return snapshot;
       }
       local = result?.tokens;
-      tail = closed ? chunk.slice(lf + 2) : tail + chunk;
+      tail = closed ? chunk.slice(skip) : tail + chunk;
     }
     if (!local && !recovering && !links) {
       const first = snapshot[count];
