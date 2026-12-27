@@ -30,3 +30,4 @@ import Incremental.ItemTail
 import Incremental.Affected
 import Incremental.Continuation
 import Incremental.HtmlGap
+import Incremental.MarkerPrefix

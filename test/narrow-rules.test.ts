@@ -41,6 +41,8 @@ describe('finished blocks are not lexed again', () => {
       'a tag that only starts like an anchor',
       `Run \`go <action-id>\` or <abbr>x</abbr>.\n\n${prose}`,
     ],
+    ['a code span with no possible label opener', `Use \`key]:\` here.\n\n${prose}`],
+    ['a code span after a closed label', `See [guide](/url).\n\nUse \`key]:\` here.\n\n${prose}`],
     ['a link followed by a colon', `- Updated [[\`a1b2c3\`](https://a.b/c)]:\n  - d\n\n${prose}`],
     [
       'a dated heading after a list',
@@ -63,6 +65,11 @@ describe('an open anchor still changes later blocks', () => {
     everySplit('Text <a x> [x</a>](u)\n\nNext www.example.com');
     everySplit('Text <a x> ![x</a>](u)\n\nNext www.example.com');
     everySplit('Text <a x> [x</a>][r]\n\nNext www.example.com\n\n[r]: /url');
+  });
+  test('a late definition can hide the closing anchor in a reference link', () => {
+    everyPrefix(['<a x>[</a>]()\n\nhttp://', 'a']);
+    everyPrefix(['<a x>[</a>][r]\n\nhttp://a\n\n[r]', ': /url']);
+    everySplit('<a x>[</a>][r]\n\nhttp://a\n\n[r]: /url');
   });
   test('a replaced blockquote can leave earlier inline jobs in the queue', () => {
     everySplit('> - `<a x>\nlazy`\n\nNext www.example.com');
@@ -138,6 +145,26 @@ describe('a real definition still rebinds earlier text', () => {
     everySplit('[a\n\nb]: /c\n\n[a b]');
     everyPrefix(['See [a].\n\n[a]', ': /b', '\n\nEnd [a]']);
     everyPrefix(['See [a].\n\n[c](d)]: x\n\n[a', ']', ': /b\n\nEnd [a]']);
+  });
+  test('a previously closed label rules out recovery on a split marker', () => {
+    const stream = createIncrementalLexer();
+    const first = 'See [guide](/url).\n\nUse `key]';
+    const next = ':` here.';
+    stream.write(first);
+    assert.deepStrictEqual(stream.write(next), marked.lexer(first + next));
+    assert.equal(stream.stats.fallback, 0);
+  });
+  test('a marker can cross a gap or follow an unrelated marker in the same write', () => {
+    everyPrefix(['[a\\]\n\nb]', ': /url']);
+    everyPrefix(['[a\n\nb]', ': /url']);
+    everyPrefix(['[open]\n\n[open]', ': /url']);
+    everyPrefix(['See `key]', ':`\n\n[x]: /url\n\n[x]']);
+    everySplit('[old]\r\n\r\n[new\r\n\r\nname]: /url');
+    const stream = createIncrementalLexer();
+    stream.write('See `key]');
+    const input = ':` then [unrelated]';
+    assert.deepStrictEqual(stream.write(input), marked.lexer('See `key]:` then [unrelated]'));
+    assert.equal(stream.stats.fallback, 0);
   });
   test('when a later quote or parenthesis closes its title', () => {
     everySplit('See [a].\n\n[a]: /b "c\n\nd" e\n\nf');

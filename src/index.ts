@@ -146,11 +146,22 @@ export function createIncrementalLexer(): IncrementalLexer {
 
   // A definition can end in this chunk only if a label could start at the last bracket before it.
   function defines(chunk: string): boolean {
+    if (firstBracket === Infinity) return false;
     const split = bracket && chunk[0] === ':';
     if (!split && !chunk.includes(']:')) return false;
     const text = tail + chunk;
+    const start = normalizedLength - text.length;
+    const local = text.indexOf('[');
+    let closed: boolean | undefined;
     let at = text.indexOf(']:', Math.max(0, tail.length - Number(split)));
-    for (; at >= 0; at = text.indexOf(']:', at + 1)) if (endsLabel(text, at)) return true;
+    for (; at >= 0; at = text.indexOf(']:', at + 1)) {
+      // A later '[' in the same write cannot open this label. A label
+      // may cross a blank line, so check the stable prefix as well.
+      if (firstBracket >= start + at || !endsLabel(text, at)) continue;
+      if (local >= 0 && local < at) return true;
+      closed ??= labelsClosed(snapshot, count);
+      if (!closed) return true;
+    }
     return false;
   }
 

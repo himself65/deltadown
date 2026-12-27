@@ -29,6 +29,11 @@ const guards = [
   ['hook', 'o.hooks.emStrongMask !== Hooks.prototype.emStrongMask', 'false', 'custom emStrongMask uses stock Marked'],
 ];
 const narrow = [
+  ['references', 'if (/<a/i.test(block.raw)) return;', '', 'a late definition can hide the closing anchor in a reference link'],
+  ['index', 'firstBracket >= start + at || ', '', 'a marker can cross a gap or follow an unrelated marker in the same write'],
+  ['index', 'if (local >= 0 && local < at) return true;', '', 'a marker can cross a gap or follow an unrelated marker in the same write'],
+  ['index', 'if (!closed) return true;', '', 'a marker can cross a gap or follow an unrelated marker in the same write'],
+  ['index', 'closed ??= labelsClosed(snapshot, count);', 'closed = false;', 'a previously closed label rules out recovery on a split marker'],
   ['boundaries', "if (isToken(node, 'link') || isToken(node, 'image')) return false;", '', 'a closing tag in a link label restores the outer state'],
   ['boundaries', "if (isToken(node, 'blockquote')) return true;", '', 'a replaced blockquote can leave earlier inline jobs in the queue'],
   ['boundaries', 'node.rows.some((row) => row.some(uncertain))', 'false', 'a link or a second tag decides the state a block leaves behind'],
