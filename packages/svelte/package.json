@@ -46,7 +46,7 @@
   },
   "peerDependencies": {
     "deltadown": "0.0.0",
-    "marked": "18.4.4",
+    "marked": "^18.0.0",
     "svelte": ">=5.20"
   },
   "devDependencies": {

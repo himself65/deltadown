@@ -43,6 +43,7 @@
     "test": "npm run build && vitest run && node test/adversarial.ts",
     "test:extended": "npm run build && node test/adversarial.ts 998712 10000 && node test/table-edges.ts 6181705 10000 && node test/list-edges.ts 1234 10000 && node test/paragraph-edges.ts 2065 10000 && node test/span-edges.ts 572983 10000 && node test/definition-edges.ts && node test/task-edges.ts",
     "test:specs": "npm run build && node test/specs.ts",
+    "test:versions": "npm run build && node test/versions.ts",
     "test:growth": "npm run build && node bench/ai-shapes/growth.mjs",
     "test:bound": "npm run build && node test/write-bound.ts",
     "test:guards": "node bench/check-guards.mjs",
@@ -85,7 +86,7 @@
     "marked-cjk-friendly": "0.1.3"
   },
   "peerDependencies": {
-    "marked": "18.4.4"
+    "marked": "^18.0.0"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
