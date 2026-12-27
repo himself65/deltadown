@@ -1,4 +1,4 @@
-import type { Token, Tokens, TokensList } from 'marked';
+import { Lexer, type Token, type Tokens, type TokensList } from 'marked';
 import { withLinks } from './snapshot.js';
 
 function literal(text: string): Tokens.Text {
@@ -19,10 +19,35 @@ const phrase =
 const pending = /(?:(?:\*\*?|~~|\x60)[a-zA-Z0-9 ]*|\[[a-zA-Z0-9 ]*(?:\](?:\([a-zA-Z0-9/-]*)?)?)$/y;
 
 /** Table cells can inherit links. Only plain text skips their inline pass. */
-export function plainSpans(src: string): Token[] | undefined {
+export function plainSpans(src: string, output?: Token[]): Token[] | undefined {
   marker.lastIndex = 0;
   if (marker.test(src)) return;
-  return src ? [literal(src)] : [];
+  const tokens = output ?? [];
+  if (src) tokens.push(literal(src));
+  return tokens;
+}
+
+// Marked fills the arrays it attached to blocks earlier, in queue order.
+// Handle only fresh, single-line jobs. Tasks can prefill a checkbox, and
+// an earlier HTML tag can change how subsequent inline text is parsed.
+export class BlockLexer extends Lexer {
+  plainJobs = 0;
+
+  override inlineTokens(src: string, tokens?: Token[]): Token[] {
+    if (
+      tokens?.length === 0 &&
+      src &&
+      !this.state.inLink &&
+      !this.state.inRawBlock &&
+      !src.includes('\n') &&
+      !src.includes('\r') &&
+      plainSpans(src, tokens)
+    ) {
+      this.plainJobs++;
+      return tokens;
+    }
+    return super.inlineTokens(src, tokens);
+  }
 }
 
 // The caller supplies a single line without inherited definitions or

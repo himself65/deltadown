@@ -31,6 +31,7 @@ run_cmd do
     ``Incremental.Rich.resolve_correct,
     ``Incremental.Rich.pending_correct,
     ``Incremental.Rich.Simple.partition,
+    ``Incremental.Rich.Queue.run_correct,
     ``Incremental.Lines.partition,
     ``Incremental.Lines.terminal,
     ``Incremental.Lines.gap,

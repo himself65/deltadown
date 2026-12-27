@@ -14,7 +14,7 @@ import { classifyList, extendList, type OpenList, resumeList } from './list.js';
 import { classifyLiteral, extendLiteral, type OpenLiteral, paragraphs } from './literals.js';
 import { rebind, startsLocally } from './references.js';
 import { appendPrefix, isToken, retain, withLinks } from './snapshot.js';
-import { simpleBlocks } from './spans.js';
+import { BlockLexer, simpleBlocks } from './spans.js';
 import { classifyTable, extendTable, type OpenTable } from './table.js';
 import type { IncrementalLexer, LexerStats } from './types.js';
 
@@ -51,11 +51,13 @@ export function createIncrementalLexer(): IncrementalLexer {
     if (text.length === normalizedLength) stats.full++;
     stats.lexCalls++;
     stats.lexUnits += text.length;
-    const lexer = new Lexer(options);
+    const lexer = new BlockLexer(options);
     // Definitions resolve from the start of the document. Never give a
     // mutable lexer the dictionary owned by an earlier snapshot.
     if (links) Object.assign(lexer.tokens.links, links);
-    return lexer.lex(text);
+    const tokens = lexer.lex(text);
+    stats.plainJobs += lexer.plainJobs;
+    return tokens;
   }
 
   function lexInline(text: string): Token[] {
@@ -78,6 +80,7 @@ export function createIncrementalLexer(): IncrementalLexer {
       writes: 0,
       lexCalls: 0,
       lexUnits: 0,
+      plainJobs: 0,
       inlineCalls: 0,
       inlineUnits: 0,
       paragraphs: 0,

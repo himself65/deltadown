@@ -6,6 +6,8 @@ export interface LexerStats {
   lexCalls: number;
   /** UTF-16 units sent to Marked, including repeated table headers. */
   lexUnits: number;
+  /** Plain inline jobs completed locally inside Marked’s block queue. */
+  plainJobs: number;
   /** Direct inline calls for suffixes, cells and reference updates. */
   inlineCalls: number;
   inlineUnits: number;

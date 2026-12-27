@@ -199,4 +199,62 @@ theorem partition {src : Text} {ts : List Span} (accepted : parse src = some ts)
   exact_raw Span.raw next accepted
 
 end Simple
+
+/-! Marked drains its inline queue in order. It clears `inRawBlock`
+before each call but a delegated job can leave an anchor open. -/
+namespace Queue
+
+structure Job (τ : Type) where
+  src : Text
+  dest : List τ
+
+abbrev Step (σ τ : Type) := σ → Job τ → List τ × σ
+variable {σ τ : Type} (prepare : σ → σ)
+
+def run (step : Step σ τ) (s : σ) : List (Job τ) → List (List τ) × σ
+  | [] => ([], s)
+  | job :: jobs =>
+    let (out, next) := step (prepare s) job
+    let (rest, last) := run step next jobs
+    (out :: rest, last)
+
+variable (eligible : σ → Text → Bool) (literal : Text → τ) (stock : Step σ τ)
+
+def fast (s : σ) (job : Job τ) : List τ × σ :=
+  if job.dest.isEmpty && !job.src.isEmpty && eligible s job.src then
+    ([literal job.src], s)
+  else stock s job
+
+/-- The caller supplies the syntax and state guard. Only accepted jobs
+with an empty destination must emit one literal and leave state intact. -/
+def OneJob : Prop :=
+  ∀ s src, src ≠ [] → eligible s src = true →
+    stock s ⟨src, []⟩ = ([literal src], s)
+
+theorem run_correct (law : OneJob eligible literal stock) (s : σ) (jobs : List (Job τ)) :
+    run prepare (fast eligible literal stock) s jobs = run prepare stock s jobs := by
+  induction jobs generalizing s with
+  | nil => rfl
+  | cons job jobs ih =>
+    have step (state : σ) : fast eligible literal stock state job = stock state job := by
+      obtain ⟨src, dest⟩ := job
+      unfold fast
+      split
+      · rename_i accepted
+        simp at accepted
+        obtain ⟨⟨rfl, nonempty⟩, ok⟩ := accepted
+        exact (law state src nonempty ok).symm
+      · rfl
+    simp only [run, step, ih]
+
+-- Toy lexer: '<' enters a mode in which 'A' emits 'B'. The second
+-- destination is already populated and must keep its initial token.
+example :
+    let ref : Step Bool UInt16 := fun raw job =>
+      (job.dest ++ (if raw then [66] else job.src), raw || job.src == [60])
+    run id (fast (fun raw src => !raw && src == [65]) (fun _ => 65) ref) false
+      [⟨[65], []⟩, ⟨[65], [99]⟩, ⟨[60], []⟩, ⟨[65], []⟩] =
+      ([[65], [99, 65], [60], [66]], true) := by decide
+
+end Queue
 end Incremental.Rich

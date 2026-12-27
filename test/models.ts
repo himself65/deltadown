@@ -124,6 +124,13 @@ function checkRich(steps: RichStep[]) {
     const snapshot = stream.write(decode(chunk));
     const reference = marked.lexer(source);
     assert.deepStrictEqual(snapshot, reference);
+    // Replay every accepted and rejected example inside Marked's inline
+    // queue. Neighboring cells alternate literal text and nontrivial syntax.
+    const queued = createIncrementalLexer();
+    const table = `a | b | c\n--- | --- | ---\n**start** | ${source} | end`;
+    assert.deepStrictEqual(queued.write(table), marked.lexer(table));
+    // Three headers and the last cell are always literal.
+    assert.ok(queued.stats.plainJobs >= 4);
     if (!spans) continue;
     const expected = spans.map(({ type, raw }) => ({ type, raw: decode(raw) }));
     assert.equal(expected.map(({ raw }) => raw).join(''), source);
