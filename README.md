@@ -78,17 +78,17 @@ A long, growing table is a good fit. A late reference can change earlier paragra
 
 [Node measurements](results/README.md) compare the same chunk sequence and consume the full UTF-8 output on every write. These are median paired speedups across 12 rounds on synthetic inputs. They exclude UI layout and painting.
 
-| Full HTML output | vs [previous version](https://github.com/himself65/marked-incremental/tree/0ef7d7a8c3500876894a5e9f3bad26164c1a46ea) | vs stock Marked |
+| Full HTML output | vs [previous version](https://github.com/himself65/marked-incremental/tree/bc84fdff0a9c0bed57b880753447e4c622f13448) | vs stock Marked |
 | --- | ---: | ---: |
-| 500-row table | 0.99× | 21.77× |
-| Dense multilingual markup | 1.03× | 11.42× |
-| Long nested list | 1.07× | 9.76× |
-| Long code fence | 1.07× | 4.03× |
-| Mixed GFM | 1.08× | 7.73× |
-| Long plain text | 1.00× | 13.79× |
-| Short reply with nested lists | 0.99× | 2.41× |
+| 500-row table | 1.02× | 21.55× |
+| Dense multilingual markup | 1.07× | 11.86× |
+| Long nested list | 0.99× | 12.45× |
+| Long code fence | 0.98× | 3.38× |
+| Mixed GFM | 1.26× | 11.96× |
+| Long plain text | 1.04× | 16.80× |
+| Short reply with nested lists | 1.06× | 2.61× |
 
-On mixed GFM, token-only speedups were 1.22× over the previous version and 1.11× over the pinned VectoJS main snapshot. Repeating the ten-arm rotation in six processes gave 1.09× vs VectoJS. Warm batched runs gave 1.38×. See [how chunk size and timing affect the comparison](BENCHMARK.md#mixed-markdown) and try your own inputs in the demo.
+For full tokens on mixed GFM we measured 1.51× vs the previous version and 1.70× vs the pinned VectoJS main snapshot. The six-process repeat gave 1.85× vs VectoJS, with process medians between 1.76× and 1.94×. Some other inputs were slower. See [results by document, chunk size and output type](BENCHMARK.md#mixed-markdown).
 
 ## Development
 

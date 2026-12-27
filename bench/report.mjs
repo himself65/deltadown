@@ -60,7 +60,7 @@ lines.push(
   '',
   '## Matched full-token comparisons',
   '',
-  'Times are median cumulative milliseconds for all writes in a stream. The multiplier is the median per-round baseline time divided by incremental time. Previous is [the pre-optimization build](https://github.com/himself65/marked-incremental/commit/0ef7d7a8c3500876894a5e9f3bad26164c1a46ea). Above 1× favors incremental. Wins count rounds with a lower incremental wall time.',
+  'Times are median cumulative milliseconds for all writes in a stream. The multiplier is the median per-round baseline time divided by incremental time. Previous is [the pre-optimization build](https://github.com/himself65/marked-incremental/commit/bc84fdff0a9c0bed57b880753447e4c622f13448). Above 1× favors incremental. Wins count rounds with a lower incremental wall time.',
   '',
 );
 const original = new Set(originalCases().map((c) => c.id));
@@ -183,7 +183,7 @@ table(
   }),
 );
 lines.push(
-  'For incremental, the numerator is the number of identical object references on consecutive writes. The denominator counts deeply equal reference blocks or rows at the same position. Inline identity is measured within changing paragraphs at the same array position. Spaces are excluded. Full inputs count writes that sent the entire raw or newline-normalized prefix to Marked. Lexer units include direct inline suffixes and table-cell calls, table recognition probes and block inputs for this library. Conservative fallback is a subset of those writes.',
+  'For incremental, the numerator is the number of identical object references on consecutive writes. The denominator counts deeply equal reference blocks or rows at the same position. Inline identity is measured within changing paragraphs at the same array position. Spaces are excluded. Full inputs count writes that sent the entire raw or newline-normalized prefix to Marked. Lexer units include direct inline suffixes and table-cell calls, table recognition probes and block inputs for this library. Conservative fallback is a subset of those writes. The local scanner can revisit text even when Marked input is zero. Wall and CPU times include those scans.',
   '',
 );
 table(

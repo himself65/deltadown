@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const revision = '0ef7d7a8c3500876894a5e9f3bad26164c1a46ea';
+const revision = 'bc84fdff0a9c0bed57b880753447e4c622f13448';
 const cwd = fileURLToPath(new URL('./.prior/', import.meta.url));
 const tsdown = fileURLToPath(new URL('../../node_modules/.bin/tsdown', import.meta.url));
 mkdirSync(cwd, { recursive: true });

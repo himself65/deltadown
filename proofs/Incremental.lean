@@ -1,8 +1,10 @@
 import Incremental.Boundary
 import Incremental.Fence
+import Incremental.Lines
 import Incremental.List
 import Incremental.Literal
 import Incremental.Lookback
 import Incremental.Paragraph
 import Incremental.Render
+import Incremental.Rich
 import Incremental.Stream

@@ -74,7 +74,8 @@ function summarize(rows) {
     const paired = ratios.flat();
     const perRun = ratios.map(median);
     return [name, { paired: median(paired), perRun, wins: paired.filter((x) => x > 1).length,
-      pairs: paired.length }];
+      pairs: paired.length, above120: paired.filter((x) => x > 1.2).length,
+      runsAbove120: perRun.filter((x) => x > 1.2).length }];
   }));
 }
 

@@ -102,6 +102,40 @@ function checkParagraph(step: ParagraphStep) {
   assert.ok(stream.stats.lexUnits - prior.lexUnits <= rest.length);
 }
 
+interface RichStep {
+  chunk: number[];
+  spans: { type: string; raw: number[] }[] | null;
+}
+
+function checkRich(steps: RichStep[]) {
+  const stream = createIncrementalLexer();
+  let source = '';
+  let accepted = 0;
+  for (const { chunk, spans } of steps) {
+    source += decode(chunk);
+    const snapshot = stream.write(decode(chunk));
+    const reference = marked.lexer(source);
+    assert.deepStrictEqual(snapshot, reference);
+    if (!spans) continue;
+    const expected = spans.map(({ type, raw }) => ({ type, raw: decode(raw) }));
+    assert.equal(expected.map(({ raw }) => raw).join(''), source);
+    assert.deepStrictEqual(
+      tokenAt(snapshot, 0, 'paragraph').tokens.map(({ type, raw }) => ({ type, raw })),
+      expected,
+    );
+    // Check that the candidate actually recognized the modeled subset
+    // without relying on stock Marked to supply the same result.
+    const direct = createIncrementalLexer();
+    assert.deepStrictEqual(direct.write(source), reference);
+    assert.equal(direct.stats.lexCalls + direct.stats.inlineCalls, 0);
+    accepted++;
+  }
+  return accepted;
+}
+
+let richStreams = 0;
+let richPrefixes = 0;
+let richAccepted = 0;
 let prefixes = 0;
 let listStreams = 0;
 let listPrefixes = 0;
@@ -109,9 +143,14 @@ let paragraphStreams = 0;
 let paragraphPrefixes = 0;
 const vectors = stdout.trim().split('\n');
 for (const line of vectors) {
-  const steps: Step[] | { list: ListStep[] } | { paragraph: ParagraphStep } = JSON.parse(line);
+  const steps: Step[] | { list: ListStep[] } | { paragraph: ParagraphStep } | { rich: RichStep[] } =
+    JSON.parse(line);
   if (!Array.isArray(steps)) {
-    if ('paragraph' in steps) {
+    if ('rich' in steps) {
+      richStreams++;
+      richPrefixes += steps.rich.length;
+      richAccepted += checkRich(steps.rich);
+    } else if ('paragraph' in steps) {
       checkParagraph(steps.paragraph);
       paragraphStreams++;
       paragraphPrefixes += steps.paragraph.before.length + 1;
@@ -153,12 +192,16 @@ for (const line of vectors) {
   }
   assert.ok(changes > 0);
 }
-const tableStreams = vectors.length - listStreams - paragraphStreams;
+const tableStreams = vectors.length - listStreams - paragraphStreams - richStreams;
+assert.equal(richStreams, 168);
+assert.equal(richPrefixes, 1308);
+assert.equal(richAccepted, 728);
 assert.equal(listStreams, 128);
 assert.equal(paragraphStreams, 64);
 assert.equal(tableStreams, 256);
 console.log(
   `Lean / bundled JS / Marked agree on ${prefixes} prefixes of ${tableStreams} table/fence streams, ` +
-    `${listPrefixes} prefixes of ${listStreams} list streams and ` +
-    `${paragraphPrefixes} prefixes of ${paragraphStreams} paragraph streams.`,
+    `${listPrefixes} prefixes of ${listStreams} list streams, ` +
+    `${paragraphPrefixes} prefixes of ${paragraphStreams} paragraph streams and ` +
+    `${richPrefixes} prefixes of ${richStreams} rich streams (${richAccepted} accepted by the model).`,
 );
