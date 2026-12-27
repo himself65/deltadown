@@ -1,7 +1,7 @@
 import type { Token, Tokens } from 'marked';
 import type { OpenLiteral } from './literals.js';
 import { isToken } from './snapshot.js';
-import { simpleSpans } from './spans.js';
+import { simpleSpans, strongLabel } from './spans.js';
 
 export interface OpenInline {
   kind: 'inline';
@@ -12,7 +12,7 @@ export interface OpenInline {
 }
 
 // Advance only over already-tokenized spans. A single line starting with
-// a letter stays a paragraph. The caller excludes inherited definitions.
+// a letter or a closed strong label stays a paragraph. The caller excludes inherited definitions.
 const opener = /[\\`[*_~<]/;
 
 function prose(raw: string): boolean {
@@ -102,8 +102,10 @@ function advance(token: Tokens.Paragraph, index: number, pending: string): OpenI
 export function classifyInline(token: Token): OpenInline | undefined {
   if (
     !isToken(token, 'paragraph') ||
-    token.tokens.length < 3 ||
-    !/^\p{L}/u.test(token.raw) ||
+    token.tokens.length < 2 ||
+    !(token.raw[0] === '*'
+      ? strongLabel.test(token.raw)
+      : token.tokens.length >= 3 && /^\p{L}/u.test(token.raw)) ||
     /[\r\n]/.test(token.raw)
   )
     return;
@@ -123,7 +125,7 @@ export function extendInline(
   return advance({ ...state.token, raw, text: raw, tokens }, state.index, pending);
 }
 
-// A letter-led single line stays a paragraph before an exact blank
+// An admitted single line stays a paragraph before an exact blank
 // line. Indentation and another LF can change ownership of the gap.
 // Inline HTML can carry anchor state into the following block.
 export function closeParagraph(

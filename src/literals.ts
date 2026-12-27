@@ -80,8 +80,9 @@ export function openFence(raw: string): Tokens.Code | undefined {
   return { type: 'code', raw, lang: info.trim(), text };
 }
 
-// The first full run must be an exact closing line followed by a stable
-// gap. Split runs, indentation and optional suffixes go back to Marked.
+// A closing line at EOF remains provisional until a complete gap and
+// the start of another block arrive. Split runs and ambiguous suffixes
+// still go back to Marked.
 export function closeFence(
   state: Extract<OpenLiteral, { kind: 'fence' }>,
   chunk: string,
@@ -92,8 +93,10 @@ export function closeFence(
   const lineStart = start ? chunk[start - 1] === '\n' : state.afterLF || !state.token.text.length;
   if (!lineStart) return;
   const end = start + state.delimiter.length;
-  if (!chunk.startsWith('\n\n', end) || end + 2 >= chunk.length || /\s/.test(chunk.charAt(end + 2)))
-    return;
+  if (chunk.length - end <= 2) {
+    const suffix = chunk.slice(end);
+    if (suffix && suffix !== '\n' && suffix !== '\n\n') return;
+  } else if (!chunk.startsWith('\n\n', end) || /\s/.test(chunk.charAt(end + 2))) return;
   // For a closer at offset zero the previous text already excludes
   // the separating LF, which may even be the opening line's LF.
   const text = start

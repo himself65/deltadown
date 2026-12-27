@@ -9,6 +9,10 @@ import './task-model.ts';
 import './loose-model.ts';
 import './nested-model.ts';
 import './phrase-model.ts';
+import './pipe-model.ts';
+import './label-model.ts';
+import './closing-model.ts';
+import './cell-model.ts';
 import { tokenAt } from './tokens.ts';
 
 interface Step {
@@ -224,6 +228,7 @@ function checkClosing(step: ClosingStep) {
 }
 
 interface GuardStep {
+  direct: boolean;
   chunk: number[];
   width: number;
   accepted: boolean;
@@ -243,15 +248,19 @@ function checkGuard(steps: GuardStep[]) {
   indexed.write(start);
   const calls = indexed.stats.lexCalls;
   let body = '';
-  for (const { chunk, accepted, run, code } of steps) {
+  for (const { chunk, accepted, run, code, direct } of steps) {
     const prior = stream.stats;
     body += decode(chunk);
     const actual = stream.write(decode(chunk));
     assert.deepStrictEqual(actual, marked.lexer(header + body));
     assert.deepStrictEqual(indexed.write(decode(chunk)), marked.lexer(start + body));
-    assert.equal(indexed.stats.lexCalls, calls + Number(!accepted));
+    // A full run leaves the open-body scanner. Lean separately checks
+    // whether this write supplies an unambiguous provisional closing line.
+    assert.ok(!direct || !accepted);
+    const delegated = Number(!accepted && !direct);
+    assert.equal(indexed.stats.lexCalls, calls + delegated);
     assert.equal(stream.stats.literals - prior.literals, Number(accepted));
-    assert.equal(stream.stats.lexCalls - prior.lexCalls, Number(!accepted));
+    assert.equal(stream.stats.lexCalls - prior.lexCalls, delegated);
     if (accepted) {
       assert.ok(code);
       assert.equal(tokenAt(actual, 0, 'code').text, decode(code));

@@ -82,8 +82,12 @@ export function simpleSpans(src: string): Token[] | undefined {
   marker.lastIndex = 0;
   const spans: Token[] = [];
   let offset = 0;
-  for (let match = marker.exec(src); match; match = marker.exec(src)) {
-    const start = match.index;
+  while (marker.test(src)) {
+    // All accepted markers are a single code unit. Scheme URLs and
+    // www. end in slash or dot and always require the normal inline pass.
+    const start = marker.lastIndex - 1;
+    const opener = src[start];
+    if (opener !== '*' && opener !== '[' && opener !== '~' && opener !== '`') return;
     if (start && src[start - 1] !== ' ' && !eastAsian.test(src.charAt(start - 1))) return;
     phrase.lastIndex = start;
     let hit = phrase.exec(src);
@@ -122,6 +126,20 @@ export function simpleSpans(src: string): Token[] | undefined {
   return spans;
 }
 
+// With a space after the closing run, this label has no competing
+// delimiter, block opener, link syntax or inline context to carry.
+export const strongLabel = /^\*\*([\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*[:：]?)\*\*(?= )/u;
+
+function labeledSpans(line: string, inline: (source: string) => Token[]): Token[] | undefined {
+  const match = strongLabel.exec(line);
+  if (!match?.[1]) return;
+  const [raw, text] = match;
+  const rest = line.slice(raw.length);
+  const spans = simpleSpans(rest) ?? inline(rest);
+  spans.unshift({ type: 'strong', raw, text, tokens: [literal(text)] });
+  return spans;
+}
+
 // A letter-led single line cannot start a container or definition. Only
 // admit simple paragraphs, ATX titles without closing hashes, quoted
 // single paragraphs, literal tasks and a final open fence. A lone
@@ -148,7 +166,11 @@ export function simpleBlocks(
       start += 2;
       continue;
     }
-    if (src[start] === '-' || src[start] === '+' || src[start] === '*') {
+    if (
+      src[start] === '-' ||
+      src[start] === '+' ||
+      (src[start] === '*' && src[start + 1] !== '*')
+    ) {
       const tasks = simpleTasks(
         src,
         start,
@@ -184,6 +206,10 @@ export function simpleBlocks(
       const text = heading[2].trim();
       const spans = simpleSpans(text) ?? inline(text);
       tokens.push({ type: 'heading', raw, depth: heading[1].length, text, tokens: spans });
+    } else if (src[start] === '*') {
+      const spans = labeledSpans(line, inline);
+      if (!spans) break;
+      tokens.push({ type: 'paragraph', raw, text: line, tokens: spans });
     } else {
       const quote = line.startsWith('> ');
       const text = quote ? line.slice(2) : line;

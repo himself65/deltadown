@@ -15,3 +15,7 @@ import Incremental.Tasks
 import Incremental.Loose
 import Incremental.Nested
 import Incremental.Phrases
+import Incremental.Cells
+import Incremental.Closing
+import Incremental.Pipes
+import Incremental.Label

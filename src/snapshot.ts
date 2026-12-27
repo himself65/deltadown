@@ -10,7 +10,15 @@ export function isToken<T extends MarkedToken['type']>(
 }
 
 export function withLinks(tokens: Token[], links: Links): TokensList {
-  return Object.assign(tokens, { links });
+  attachLinks(tokens, links);
+  return tokens;
+}
+
+function attachLinks(
+  tokens: Token[] & { links?: Links },
+  links: Links,
+): asserts tokens is TokensList {
+  tokens.links = links;
 }
 
 export function appendPrefix(

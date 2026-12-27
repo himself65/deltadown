@@ -43,15 +43,19 @@ private def listVector (chunks : List Text) : Json := Id.run do
 
 private def bmp (s : String) : Text := s.toList.map (fun c => c.val.toUInt16)
 
--- Each body ends at the first full run of tildes. The last step hands
--- control to Marked, so no later step needs a reclassified state.
+-- Each body ends at its first full run. The last write either supplies
+-- an exact provisional closing line or hands control back to Marked.
 private def guardVector (width : Nat) (chunks : List Text) : Json := Id.run do
   let mut state := some (Fence.whole 126 [] [])
   let mut steps := #[]
   for chunk in chunks do
+    let pos := chunk.length - width
+    let direct := state.bind fun s =>
+      Closing.candidate 126 width s (chunk.take pos) (chunk.drop pos)
     state := state.bind fun s => Fence.guardedWrite 126 width s chunk
     steps := steps.push (Json.mkObj [
       ("chunk", units chunk), ("width", toJson width), ("accepted", toJson state.isSome),
+      ("direct", toJson direct.isSome),
       ("run", toJson (state.map (·.count))), ("code", toJson (state.map (units ·.token.text)))])
   return Json.mkObj [("guard", Json.arr steps)]
 

@@ -12,7 +12,9 @@ export interface OpenTable {
   /** Completed data rows, excluding a possible partial row. */
   rows: number;
   // Bounded and per open table. Definitions and HTML invalidate this state.
-  formatted?: Map<string, Token[]>;
+  cells?: Partial<
+    Record<NonNullable<Tokens.TableCell['align']> | 'none', Map<string, Tokens.TableCell>>
+  >;
 }
 
 const blankRow = /^[^\S\n]+$/m;
@@ -35,37 +37,33 @@ export function classifyTable(token: Tokens.Table, hasLinks: boolean): OpenTable
 
 type Inline = (source: string) => Token[];
 
-function cellTokens(text: string, inline: Inline, state: OpenTable): Token[] {
-  const plain = plainSpans(text);
-  if (plain) return plain;
-  if (text.length > 256) return inline(text);
-  state.formatted ??= new Map();
-  const cache = state.formatted;
-  const cached = cache.get(text);
+function cell(
+  state: OpenTable,
+  text: string,
+  align: Tokens.TableCell['align'],
+  inline: Inline,
+): Tokens.TableCell {
+  // Cache by actual cell semantics. All rows of the current table have
+  // the same dictionary and start in neutral inline state. Never share
+  // a cell across alignments, even when the source is identical.
+  const key = align ?? 'none';
+  state.cells ??= {};
+  const byAlign = state.cells;
+  const cached = byAlign[key]?.get(text);
   if (cached) return cached;
-  // Reparse an entire changed cell. Pending reference labels may
-  // already resolve when the stream has inherited definitions.
-  const result = (!state.hasLinks ? simpleSpans(text) : undefined) ?? inline(text);
-  if (cache.size >= 128) cache.clear();
-  cache.set(text, result);
-  return result;
-}
-
-// A pipe following an odd run of backslashes is literal. Consume one
-// backslash, preserving the remainder for the inline pass.
-function splitRow(row: string): string[] {
-  if (!row.includes('\\|')) return row.split('|');
-  const parts: string[] = [];
-  let start = 0;
-  for (let i = row.indexOf('|'); i >= 0; i = row.indexOf('|', i + 1)) {
-    let j = i;
-    while (j > 0 && row.charCodeAt(j - 1) === 92) j--;
-    if ((i - j) % 2) continue;
-    parts.push(row.slice(start, i).replace(/\\\|/g, '|'));
-    start = i + 1;
+  const plain = plainSpans(text);
+  const tokens =
+    plain ??
+    (!state.hasLinks && text.length <= 256 ? simpleSpans(text) : undefined) ??
+    inline(text);
+  const result = { text, tokens, header: false, align };
+  if (text.length <= 256 && !plain) {
+    byAlign[key] ??= new Map();
+    const cache = byAlign[key];
+    if (cache.size >= 64) cache.clear();
+    cache.set(text, result);
   }
-  parts.push(row.slice(start).replace(/\\\|/g, '|'));
-  return parts;
+  return result;
 }
 
 function cells(
@@ -74,24 +72,40 @@ function cells(
   old: Tokens.TableCell[] | undefined,
   inline: Inline,
 ): Tokens.TableCell[] {
-  const parts = splitRow(row);
   const align = state.token.align;
-  const start = parts[0]?.trim() ? 0 : 1;
   const result: Tokens.TableCell[] = [];
   let same = !!old;
-  for (let i = 0; i < align.length; i++) {
-    const text = parts[start + i]?.trim() ?? '';
+  let offset = row.charCodeAt(0) === 124 ? 1 : 0;
+  // Skip one leading blank field. Keep scanning only up to the
+  // header width, padding absent cells with empty strings.
+  let i = offset ? 0 : -1;
+  while (i < align.length) {
+    let text = '';
+    if (offset < row.length) {
+      let end = row.indexOf('|', offset);
+      let escaped = false;
+      while (end > offset && row.charCodeAt(end - 1) === 92) {
+        let j = end - 1;
+        while (j > offset && row.charCodeAt(j - 1) === 92) j--;
+        if ((end - j) % 2 === 0) break;
+        escaped = true;
+        end = row.indexOf('|', end + 1);
+      }
+      text = row.slice(offset, end < 0 ? row.length : end).trim();
+      if (escaped) text = text.replace(/\\\|/g, '|');
+      offset = end < 0 ? row.length : end + 1;
+    }
+    if (i === -1) {
+      i = 0;
+      if (!text) continue;
+    }
     const previous = old?.[i];
     if (previous && text === previous.text) result.push(previous);
     else {
       same = false;
-      result.push({
-        text,
-        tokens: cellTokens(text, inline, state),
-        header: false,
-        align: align[i] ?? null,
-      });
+      result.push(cell(state, text, align[i] ?? null, inline));
     }
+    i++;
   }
   return same && old ? old : result;
 }
@@ -102,13 +116,7 @@ function continueTable(
   tail: string,
   inline: Inline,
   links: Links,
-  stats: LexerStats,
 ) {
-  // Let Marked decide if the whole suffix still belongs to the table.
-  // A fixed valid header avoids re-tokenizing arbitrary column names.
-  const probe = `x\n:-\n${tail}`;
-  stats.tableUnits += probe.length;
-  if (Lexer.rules.block.gfm.table.exec(probe)?.[3] !== tail) return;
   const rows = state.token.rows.slice(0, state.rows);
   let start = 0;
   while (start < tail.length) {
@@ -140,12 +148,20 @@ export function extendTable(
   stats: LexerStats,
 ): { tokens: TokensList; next?: OpenTable } | undefined {
   const tail = state.pending + chunk;
-  if (chunk.includes('<') || blankRow.test(tail)) return;
-  // A blank line already rules out uninterrupted table growth. Skip
-  // the recognition probe and let Marked assign the terminating LF.
+  if (chunk.includes('<')) return;
+  // Pipe-led lines cannot interrupt the table. Marked matches row
+  // text with dot, so Unicode line separators still require its rule.
+  if (tail[0] === '|' && !/[\u2028\u2029]|\n(?!\||$)/.test(tail)) {
+    return continueTable(state, chunk, tail, inline, links);
+  }
+  if (blankRow.test(tail)) return;
+  // For other lines check the entire suffix under a fixed valid header.
+  // Let Marked assign the terminating LF when the table ends.
   if (!tail.includes('\n\n')) {
-    const continued = continueTable(state, chunk, tail, inline, links, stats);
-    if (continued) return continued;
+    const probe = `x\n:-\n${tail}`;
+    stats.tableUnits += probe.length;
+    if (Lexer.rules.block.gfm.table.exec(probe)?.[3] === tail)
+      return continueTable(state, chunk, tail, inline, links);
   }
   const input = state.header + tail;
   const tokens = lex(input);

@@ -17,11 +17,11 @@ export function phaseReport({ counters, scheduleHash, mismatches, median, prefix
   assert.equal(new Set(runs.map((r) => r.order.join())).size, 6);
 
   const lines = [
-    '# P5 compared with P4 and VectoJS', '',
-    'Each fresh child process measures one implementation. Each of the six execution orders includes 16 warmups and 24 measured streams per input and implementation. For each order, divide the control median by the P5 median. The reported speedup is the median of these six ratios. Values above 1× favor P5. A dash excludes the control for that input if any token or link differs from stock Marked.', '',
-    info.node + ' · ' + info.cpu + ' · Marked 18.1.2 · ' + prefixes + ' synthetic prefixes. The controls are [P4](https://github.com/himself65/marked-incremental/tree/e79c5aef8f17817ed46330ab0682bb7a0cafa434) and [VectoJS main](../bench/baselines/vecto-hawk.md). The 15 suite inputs keep their original chunks. The additional cases target 48 UTF-16 units with seed 1978823. The two alternate splits repeat the same source with seed 1978824.', '',
+    '# P6 compared with P5 and VectoJS', '',
+    'Each fresh child process measures one implementation. Each of the six execution orders includes 16 warmups and 24 measured streams per input and implementation. For each order, divide the control median by the P6 median. The reported speedup is the median of these six ratios. Values above 1× favor P6. A dash excludes the control for that input if any token or link differs from stock Marked.', '',
+    info.node + ' · ' + info.cpu + ' · Marked 18.1.2 · ' + prefixes + ' synthetic prefixes. The controls are [P5](https://github.com/himself65/marked-incremental/tree/58f0f299f8e957d53a297ae57c6c82f4e2f422f2) and [VectoJS main](../bench/baselines/vecto-hawk.md). The 15 suite inputs keep their original chunks. The additional cases target 48 UTF-16 units with seed 1978823. The two alternate splits repeat the same source with seed 1978824.', '',
     '[Driver](../bench/isolated.mjs) · [Samples](isolated-phase.json) · [Method and limits](../BENCHMARK.md#isolated-processes)', '',
-    '| Input | Writes | Block calls P4 → P5 | vs P4 | Groups won | vs VectoJS | Groups won |',
+    '| Input | Writes | Block calls P5 → P6 | vs P5 | Groups won | vs VectoJS | Groups won |',
     '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
   ];
   function compare(id, arm) {
@@ -43,16 +43,16 @@ export function phaseReport({ counters, scheduleHash, mismatches, median, prefix
     assert.deepEqual(summary[id][arm], { median: speed, ratios });
     return speed.toFixed(3) + '× | ' + ratios.filter((x) => x > 1).length + '/6';
   }
-  for (const { id, writes, p4, current } of counters) {
-    lines.push('| ' + [id, writes, p4.lexCalls + ' → ' + current.lexCalls,
-      compare(id, 'p4'), compare(id, 'vecto')].join(' | ') + ' |');
+  for (const { id, writes, p5, current } of counters) {
+    lines.push('| ' + [id, writes, p5.lexCalls + ' → ' + current.lexCalls,
+      compare(id, 'p5'), compare(id, 'vecto')].join(' | ') + ' |');
   }
   lines.push('', '## Task item reuse', '',
     'Each sample contains 80 tasks. The tight list uses single newlines, the loose list uses blank lines, and each nested item has a formatted child. Count equal items at the same index in consecutive Marked snapshots, then check whether the implementation reused that object. This counts opportunities across writes. Whole-source calls are a subset of block calls. A local scan or array copy still costs time.', '',
-    '| Input | P5 full calls | Equal items | Reused by P5 | Reused by P4 | Reused by VectoJS |',
+    '| Input | P6 full calls | Equal items | Reused by P6 | Reused by P5 | Reused by VectoJS |',
     '| --- | ---: | ---: | ---: | ---: | ---: |');
   for (const { id, identity, current } of counters) {
-    if (identity) lines.push('| ' + [id, current.full, identity.equal, identity.current, identity.p4,
+    if (identity) lines.push('| ' + [id, current.full, identity.equal, identity.current, identity.p5,
       mismatches[id].length ? '—' : identity.vecto].join(' | ') + ' |');
   }
   lines.push('', '## Mismatches that exclude an input', '');

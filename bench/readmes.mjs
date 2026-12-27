@@ -6,7 +6,7 @@ import { cpus } from 'node:os';
 import { isDeepStrictEqual as same } from 'node:util';
 import { marked } from 'marked';
 import { createIncrementalLexer } from 'marked-incremental';
-import { createIncrementalLexer as p4 } from './baselines/.p4/dist/index.js';
+import { createIncrementalLexer as p5 } from './baselines/.p5/dist/index.js';
 import { create as vecto } from './baselines/vecto-main.mjs';
 import { fingerprint, scheduleHash } from './fingerprint.mjs';
 import { split } from './replies.mjs';
@@ -39,7 +39,7 @@ const manifest = inputs.map(({ chunks, ...doc }) => doc);
 const adapterFiles = ['vecto-main.mjs', 'vecto.mjs', ...['runnable.ts', 'markdown-container.ts', 'markdown-footnote.ts']
   .map((name) => '.vecto-hawk/vecto-main/' + name)];
 const protocol = {
-  library: fingerprint.library, previous: sha256(readFileSync('bench/baselines/.p4/dist/index.js')), manifest, scheduleHash: scheduleHash(inputs.map((d) => d.chunks)),
+  library: fingerprint.library, previous: sha256(readFileSync('bench/baselines/.p5/dist/index.js')), manifest, scheduleHash: scheduleHash(inputs.map((d) => d.chunks)),
   vectoMain: '571430dfd3ec5cad09690ad5d917dabc18251a59',
   adapter: scheduleHash(adapterFiles.map((file) => sha256(readFileSync('bench/baselines/' + file)))),
   marked: manifest[0].version, target, seed, warmups, rounds,
@@ -55,7 +55,7 @@ function audit({ name, file, chunks }) {
   let source = '';
   const ours = createIncrementalLexer();
   const control = vecto();
-  const previous = p4();
+  const previous = p5();
   const mismatches = [];
   const degraded = {};
   const snapshots = [];
@@ -65,7 +65,7 @@ function audit({ name, file, chunks }) {
     source += chunk;
     expected = marked.lexer(source);
     const prior = previous.write(chunk);
-    assert.ok(same(prior, expected), name + '/' + file + ' P4 mismatch at write ' + (i + 1));
+    assert.ok(same(prior, expected), name + '/' + file + ' P5 mismatch at write ' + (i + 1));
     const actual = ours.write(chunk);
     assert.ok(same(actual, expected), name + '/' + file + ' candidate mismatch at write ' + (i + 1));
     consumed += expected.length;
@@ -79,16 +79,16 @@ function audit({ name, file, chunks }) {
     if (reason) degraded[reason] = (degraded[reason] ?? 0) + 1;
   }
   assert.ok(same(ours.end(), expected), name + '/' + file + ' candidate end mismatch');
-  assert.ok(same(previous.end(), expected), name + '/' + file + ' P4 end mismatch');
+  assert.ok(same(previous.end(), expected), name + '/' + file + ' P5 end mismatch');
   const end = same(control.end(), expected);
   // Compare old values with independent references again after the stream closes.
   const changed = [];
   for (const [i, frame] of snapshots.entries()) {
     assert.ok(same(frame.actual, frame.expected), name + '/' + file + ' mutated snapshot ' + (i + 1));
-    assert.ok(same(frame.prior, frame.expected), name + '/' + file + ' mutated P4 snapshot ' + (i + 1));
+    assert.ok(same(frame.prior, frame.expected), name + '/' + file + ' mutated P5 snapshot ' + (i + 1));
     if (!same(frame.other, frame.expected) && !mismatches.some((m) => m.write === i + 1)) changed.push(i + 1);
   }
-  return { writes: chunks.length, consumed, stats: ours.stats, p4: previous.stats, degraded, mismatches, end, changed,
+  return { writes: chunks.length, consumed, stats: ours.stats, p5: previous.stats, degraded, mismatches, end, changed,
     eligible: !mismatches.length && end && !changed.length };
 }
 
@@ -177,13 +177,13 @@ function report(info, rows) {
     lines.push('');
   }
   lines.push('## Work sent to the block lexer', '',
-    'P4 at `e79c5ae` is a diagnostic control in the untimed audit. Both revisions matched all the reference prefixes. UTF-16 units count the total input to block calls, including repeated text. Local scans, inline calls, allocating arrays and rendering are outside these counters.', '',
-    '| Input | P4 units | P5 units | P4 calls | P5 calls |',
+    'P5 at `58f0f29` is a diagnostic control in the untimed audit. Both revisions matched all the reference prefixes. UTF-16 units count the total input to block calls, including repeated text. Local scans, inline calls, allocating arrays and rendering are outside these counters.', '',
+    '| Input | P5 units | P6 units | P5 calls | P6 calls |',
     '| --- | ---: | ---: | ---: | ---: |');
   for (const { index, audit: a } of rows) {
     const d = manifest[index];
     const label = d.name === '@biomejs/biome' ? d.file : d.name;
-    lines.push('| ' + [label, a.p4.lexUnits, a.stats.lexUnits, a.p4.lexCalls, a.stats.lexCalls].join(' | ') + ' |');
+    lines.push('| ' + [label, a.p5.lexUnits, a.stats.lexUnits, a.p5.lexCalls, a.stats.lexCalls].join(' | ') + ' |');
   }
   lines.push('', 'Translations share a template. They are reported separately from the ten package documents. The two recovery counters have different meanings. See the protocol for coverage and exclusions.', '');
   return lines.join('\n');
