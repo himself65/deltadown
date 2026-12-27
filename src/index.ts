@@ -19,6 +19,7 @@ import {
   type OpenLiteral,
   paragraphs,
 } from './literals.js';
+import { classifyQuote, extendQuote, type OpenQuote } from './quote.js';
 import { labelsClosed, rebind, startsLocally } from './references.js';
 import { appendPrefix, detach, isToken, retain, withLinks } from './snapshot.js';
 import { BlockLexer, simpleBlocks } from './spans.js';
@@ -27,9 +28,10 @@ import type { IncrementalLexer, LexerStats } from './types.js';
 
 export type { IncrementalLexer, LexerStats } from './types.js';
 
-type OpenBlock = OpenLiteral | OpenTable | OpenInline | OpenList;
+type OpenBlock = OpenQuote | OpenLiteral | OpenTable | OpenInline | OpenList;
 
 function classify(token: Token, links: Links | undefined): OpenBlock | undefined {
+  if (!links && isToken(token, 'blockquote')) return classifyQuote(token);
   if (isToken(token, 'table')) return classifyTable(token, !!links);
   if (isToken(token, 'list')) return classifyList(token, !!links);
   return classifyLiteral(token) ?? (!links ? classifyInline(token) : undefined);
@@ -37,6 +39,12 @@ function classify(token: Token, links: Links | undefined): OpenBlock | undefined
 
 /** Create an isolated stream for stock GFM. Snapshots share immutable subtrees. */
 export function createIncrementalLexer(): IncrementalLexer {
+  return createStream();
+}
+
+// A projected child never lexes on the same write as its parent. Include
+// its lexer work in the parent's counters, but count the write only once.
+function createStream(parentStats?: LexerStats): IncrementalLexer {
   let options: MarkedOptions;
   let stats: LexerStats;
   let source: string;
@@ -60,7 +68,7 @@ export function createIncrementalLexer(): IncrementalLexer {
   function lex(text: string): TokensList {
     // All block calls receive a subset of the normalized input. A
     // table interruption can include the whole header and every row.
-    if (text.length === normalizedLength) stats.full++;
+    if (!parentStats && text.length === normalizedLength) stats.full++;
     stats.lexCalls++;
     stats.lexUnits += text.length;
     const lexer = new BlockLexer(options);
@@ -94,7 +102,7 @@ export function createIncrementalLexer(): IncrementalLexer {
 
   function reset(): void {
     clearCursor();
-    stats = {
+    stats = parentStats ?? {
       writes: 0,
       lexCalls: 0,
       lexUnits: 0,
@@ -127,6 +135,11 @@ export function createIncrementalLexer(): IncrementalLexer {
     state: OpenBlock,
     chunk: string,
   ): { tokens: TokensList; next?: OpenBlock } | undefined {
+    if (state.kind === 'quote') {
+      const next = extendQuote(state, chunk, () => createStream(stats));
+      if (next) return { tokens: withLinks([next.token], snapshot.links), next };
+      return;
+    }
     if (state.kind === 'list') {
       const result = extendList(state, chunk, snapshot.links, lexInline);
       if (result && !state.inline) stats.literals++;
@@ -185,7 +198,7 @@ export function createIncrementalLexer(): IncrementalLexer {
   }
 
   function apply(chunk: string, retry: boolean): TokensList {
-    stats.writes++;
+    if (!parentStats) stats.writes++;
     // Match Marked's normalization before using offsets. Keep the raw
     // source separately for update() and document-wide recovery.
     source += chunk;

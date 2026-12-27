@@ -16,6 +16,7 @@ import './cell-model.ts';
 import './code-label-model.ts';
 import './retry-model.ts';
 import './anchor-model.ts';
+import './quote-lines-model.ts';
 import './read-budget-model.ts';
 import './definition-run-model.ts';
 import './prose-break-model.ts';
