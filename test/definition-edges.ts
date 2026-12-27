@@ -87,4 +87,25 @@ replay(['[x]\n\n[x]: /first "open\n\n[y]', ': /second', '"', '\n\n[x] [y]']);
 replay(['[x]\n\n[x]', ': <u> "v>\n\nmore', '"', '\n\n[x]']);
 replay(['[a b]\n\n[a', '\n  b]', ': /late', '\n\n[a b]']);
 replay(['[constructor] [__proto__]\n\n[constructor]', ': /c', '\n[__proto__]: /p']);
+
+// A completed definition can survive a rewrite of the next one. Split
+// every code unit, including the LF, the next opener, and the title.
+for (const prior of ['', 'Read [a] and [b].\n\n', `${table}\n\n`, '[a]: /first\n\n']) {
+  for (const sep of ['\n', '\r\n', '\r']) {
+    for (const indent of ['', ' ', '  ', '   ', '\t']) {
+      for (const line of [
+        '[A]: /a\n[b]: /b | c\n-|-',
+        '[a]: /a "title"\n[A]: /next\n[b]: /other',
+        '[a]: <x> "b>\n[b]: /a"',
+        '[a]: /u "q\\"\n[b]: /a"',
+        '[constructor]: /x\n[__proto__]: /y\n[a]: /z',
+        '[Straße]: /x\n[STRASSE]: /y\n[ſ]: /z',
+        '[a]: /x\n[b]: /y\n"unfinished\n\n[c]: /z"',
+      ]) {
+        const input = line.replaceAll('\n[', `\n${indent}[`).replaceAll('\n', sep);
+        replay([prior, ...input, '\n\nRead [a] [b] [strasse] [S] [constructor] [__proto__]']);
+      }
+    }
+  }
+}
 console.log(JSON.stringify({ streams, prefixes }));

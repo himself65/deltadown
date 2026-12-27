@@ -7,7 +7,7 @@ import {
   type Tokens,
   type TokensList,
 } from 'marked';
-import { canResume, endsLabel, localMarkers, splitAt } from './boundaries.js';
+import { canResume, definitionRun, endsLabel, localMarkers, splitAt } from './boundaries.js';
 import { extensionFor } from './hook.js';
 import { classifyInline, continueParagraph, extendInline, type OpenInline } from './inline.js';
 import { classifyList, extendList, type OpenList } from './item-tail.js';
@@ -322,6 +322,15 @@ export function createIncrementalLexer(): IncrementalLexer {
     const cut = splitAt(local, tail);
     if (recovering) {
       if (!canResume(local, cut, tail)) {
+        if (local[0]?.type === 'def' && local.length > 1) {
+          const run = definitionRun(local, tail, links);
+          if (run) {
+            count += run.index;
+            tail = tail.slice(run.offset);
+            links = run.links;
+            return snapshot;
+          }
+        }
         // A single write can finish a table and start the first definition.
         // Keep recovery active, but save the newly established structural
         // cut. Its prefix has no definition, and the fresh [ prevents a

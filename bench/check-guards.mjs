@@ -29,6 +29,10 @@ const guards = [
   ['hook', 'o.hooks.emStrongMask !== Hooks.prototype.emStrongMask', 'false', 'custom emStrongMask uses stock Marked'],
 ];
 const narrow = [
+  ['boundaries', 'if (!Object.hasOwn(links, tag)) links[tag]', 'links[tag]', 'the first normalized tag wins across successive cuts'],
+  ['boundaries', '!fixedDefinition(raw)\n    )', 'false\n    )', 'a later quote can absorb the proposed next definition'],
+  ['index', 'links = run.links;', 'links = snapshot.links;', 'an open destination can still become a table'],
+  ['index', "if (local[0]?.type === 'def' && local.length > 1)", 'if (false)', 'only the final definition remains live'],
   ['references', 'if (/<a/i.test(block.raw)) return;', '', 'a late definition can hide the closing anchor in a reference link'],
   ['index', 'firstBracket >= start + at || ', '', 'a marker can cross a gap or follow an unrelated marker in the same write'],
   ['index', 'if (local >= 0 && local < at) return true;', '', 'a marker can cross a gap or follow an unrelated marker in the same write'],

@@ -14,6 +14,7 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 | [MarkerPrefix.absent_safe、closed_safe、normalized_offset、split_offset、detect_new](Incremental/MarkerPrefix.lean) | 在归一化 UTF-16 坐标上排除没有起点或已被前缀中右括号关闭的标签，证明拆开的标记仍可检测 | 稳定 token 的 raw 与活跃尾部拼成全文，之前未解决的定义标题仍需恢复，容器保留方括号与转义 |
 | [Adopt.partition、no_pending、fresh_label](Incremental/Adopt.lean) | 首次定义与前一块在同一次写入到达时，保留前缀分区和恢复状态。新起点阻止旧标签跨越边界 | 切点已由块解析器确认，较早的未决定义必须包含标记。下次写入仍需重新绑定或全量回退 |
 | [ProseBreak.raw_correct、replace_last、write_correct](Incremental/ProseBreak.lean) | 证明纯文字后缀复原、仅重算最后的文字 token 和末尾 LF 投影，已完成的硬换行可复用 | 续行以字母开头，只允许普通文字和 ASCII 空格，URL、转义和新标记仍用保留的后缀重新解析 |
+| [DefinitionRun.partition、no_title、first_wins、suffix_links](Incremental/DefinitionRun.lean) | 下一行出现新标签时，保留连续定义的原文与第一条绑定，证明重新组合的字典与完整后缀一致 | 假设 Marked 给出的定义、归一化标签和目标有效，受保护的定义只能因新的标题改变，切分保持后缀解析不变 |
 | [Anchor.traversal_correct、final_reset、unchanged、rebind_safe、neutral_prefix、resume_correct、preserves_cut](Incremental/Anchor.lean) | 计算可见行内任务的最终链接状态。链接和图片的标签退出时恢复外部状态。存在锚点和引用的块在字典改变时回退 | 任务顺序与标签状态可信。遇到可能隐藏旧任务的引用块保守处理。块输入稳定，不含 `[` 的行内投影不依赖引用字典 |
 | [LabelEnd.ends_complete、range_safe、detect_new](Incremental/LabelEnd.lean) | 检查最近的方括号和起点所在行的前缀，可以排除不会形成定义的 `]:`，含两次写入之间切开的标记 | 原文按 UTF-16 归一化，切点有效，容器只剥离允许的前缀，保留标签的括号和转义 |
 | [BlockCuts.no_extension、fixed_line、resume_correct](Incremental/BlockCuts.lean) | 空行后看最多 12 个单元，若已不可能接续列表，追加也不会使其成为可接续的起点。ATX 标题或分隔线行已结束且后面已有非空白字符时可以切开 | 按 Marked 的项目符号和缩进规则，顶层块原文和行分类稳定，锚点与引用不跨过该边界 |
@@ -110,6 +111,8 @@ The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.le
 [Adopt vectors](AdoptVectors.lean) and the [consumer](../test/adopt-model.ts) check that a newly finished table or paragraph can be retained when the first definition starts in the same write. A pending title, a crossing label or inherited links can prevent this optimization.
 
 [ProseBreak vectors](ProseBreakVectors.lean) and the [consumer](../test/prose-break-model.ts) exercise 816 prefixes of 72 streams. The 960 retained hard-break checks use reference equality. Another 29 prefixes check invalidation and late syntax. The model assumes the runtime literal alphabet and the continuation guard.
+
+[DefinitionRun vectors](DefinitionRunVectors.lean) and the [consumer](../test/definition-run-model.ts) exercise 466 prefixes with LF and CRLF. The tests compare saved definitions, normalized input sizes, duplicate and inherited keys, disappearing titles, fallback for ambiguous destinations and earlier snapshot identities.
 
 [Anchor vectors](AnchorVectors.lean) and the [consumer](../test/anchor-model.ts) check 478 prefixes of 108 streams, with link and image label scope, tables, lists, quotes and late definitions. A lazy quote can retain inline jobs absent from the token tree. A possible anchor in a block containing a quote keeps that block live. A changed dictionary forces full recovery when a retained block has both an anchor candidate and a bracket.
 

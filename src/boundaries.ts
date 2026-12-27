@@ -1,4 +1,4 @@
-import type { Token, TokensList } from 'marked';
+import type { Links, Token, TokensList } from 'marked';
 import { isToken } from './snapshot.js';
 
 interface Boundary {
@@ -128,6 +128,40 @@ function fencedMarkers(token: Token): number {
   return count;
 }
 
+// Escaped quotes and a second '>' in an angle destination can change
+// which text belongs to a definition when a later title closes.
+function fixedDefinition(raw: string): boolean {
+  return !raw.includes('\\') && (!raw.includes('<') || /^[^<>]*<[^<>]*>[^<>]*$/.test(raw));
+}
+
+// An unescaped '[' at the beginning of the next line cannot start a
+// title. Save only leading definitions whose final LF now belongs to
+// them. A live definition might still disappear or change its title.
+export function definitionRun(tokens: TokensList, src: string, inherited?: Links) {
+  let index = 0;
+  let offset = 0;
+  const links: Links = Object.create(null);
+  for (const token of tokens) {
+    if (!isToken(token, 'def')) break;
+    const { raw, tag, href, title } = token;
+    const end = offset + raw.length;
+    if (
+      !raw.endsWith('\n') ||
+      !/^ {0,3}\[/.test(src.slice(end, end + 4)) ||
+      !src.startsWith(raw, offset) ||
+      !fixedDefinition(raw)
+    )
+      break;
+    // Use Marked's normalized tag. Only the first definition wins.
+    if (!index && inherited) Object.assign(links, inherited);
+    if (!Object.hasOwn(links, tag)) links[tag] = { href, title };
+    offset = end;
+    index++;
+  }
+  if (index) return { index, offset, links };
+  return;
+}
+
 // A new ]: can finish a multiline label anywhere in an earlier block.
 // A title can absorb even a blank line. Resume only after every marker
 // belongs to a stable definition or proven code body. Backslash-escaped titles
@@ -150,9 +184,7 @@ export function canResume(tokens: TokensList, cut: Boundary, src: string): boole
       if (at < 0 || at >= end) continue;
       return false;
     }
-    if (raw.includes('\\')) return false;
-    // A later quote can turn a second ">" from the URL into title text.
-    if (raw.includes('<') && !/^[^<>]*<[^<>]*>[^<>]*$/.test(raw)) return false;
+    if (!fixedDefinition(raw)) return false;
     if (src.startsWith('\n\n', end)) continue;
     if (!raw.endsWith('\n')) return false;
     // A second indented definition cannot later become the first
