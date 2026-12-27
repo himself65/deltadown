@@ -407,3 +407,31 @@ test('a link paragraph can acquire block syntax or a late destination', () => {
   ])
     check([a, ...parts]);
 });
+
+test('a formatted list tail preserves completed siblings and inline spans across trimmed spaces', () => {
+  for (const gap of ['\n', '\n\n']) {
+    for (const label of ['**Important**', '`code`', '[x](/u)', 'See *notes*']) {
+      let source = `- first${gap}- ${label} more`;
+      const stream = createIncrementalLexer();
+      const initial = stream.write(source);
+      const original = marked.lexer(source);
+      const list = tokenAt(initial, 0, 'list');
+      const settled = list.items[1]?.tokens[0];
+      assert.ok(settled && 'tokens' in settled && settled.tokens);
+      const calls = stream.stats.lexCalls;
+      for (const chunk of [' ', ' ', 'notes with `code`', ' **pending', '** now']) {
+        source += chunk;
+        const snapshot = stream.write(chunk);
+        assert.deepStrictEqual(snapshot, marked.lexer(source));
+        assert.deepStrictEqual(initial, original);
+        const fresh = tokenAt(snapshot, 0, 'list');
+        assert.strictEqual(fresh.items[0], list.items[0]);
+        const block = fresh.items[1]?.tokens[0];
+        assert.ok(block && 'tokens' in block && block.tokens);
+        assert.strictEqual(block.tokens[0], settled.tokens[0]);
+        assert.equal(stream.stats.lexCalls, calls);
+      }
+      check([source, '\n  - nested', '\n\n[x]: /late']);
+    }
+  }
+});

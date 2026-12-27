@@ -20,6 +20,7 @@ import './block-cut-model.ts';
 import './label-end-model.ts';
 import './marker-model.ts';
 import './sibling-model.ts';
+import './item-tail-model.ts';
 import { tokenAt } from './tokens.ts';
 
 interface Step {

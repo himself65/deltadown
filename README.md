@@ -80,6 +80,8 @@ If lexing throws, the stream has already received that chunk. Send the next chun
 
 ## Where it helps
 
+The measurements below describe [P7](https://github.com/himself65/marked-incremental/tree/d854db2ec79c30f193406b3b11f487429763cd85). Subsequent optimizations are under review.
+
 A long, growing table is a good fit. A late reference can change earlier paragraphs, and ambiguous syntax may force a full pass. Custom tokenizers, renderers and token-consuming hooks use stock Marked. Measure the path your application uses.
 
 [Node measurements](results/README.md) compare the same chunk sequence and consume the full UTF-8 output on every write. These are median paired speedups across 12 rounds on synthetic inputs. They exclude UI layout and painting.
