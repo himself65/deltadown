@@ -72,7 +72,7 @@ for (const group of Object.values(samples))for(const row of Object.values(group)
 return {arm,order,n,sink,samples}
 }
 if(process.env.TRACING){
- for(let i=0;i<12;i++){
+ for(let i=0;i<14;i++){
   console.log('PHASE block',i)
   run(i,20)
  }

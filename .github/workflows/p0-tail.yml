@@ -1,4 +1,4 @@
-name: Diagnose slow fallback jobs
+name: Compare V8 tiers on the same workloads
 on:
   push:
     branches: [bench/p0-web-tail]
@@ -13,7 +13,6 @@ jobs:
       matrix:
         include:
           - { label: linux-1, runner: ubuntu-latest }
-          - { label: linux-2, runner: ubuntu-latest }
           - { label: mac, runner: macos-latest }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 12
@@ -33,19 +32,12 @@ jobs:
       - name: Check build hashes and every prefix
         working-directory: packages/deltadown/bench/p0-tail
         run: node check.mjs
-      - name: Interleave 50 paired blocks
+      - name: Compare normal, capped and early optimization
         working-directory: packages/deltadown/bench/p0-tail
-        run: node paired.mjs
-      - name: Compare optimization events outside timing
-        working-directory: packages/deltadown/bench/p0-tail
-        run: |
-          for arm in base p0 guard warm off; do
-            TRACING=1 node --trace-opt --trace-deopt node-arm.mjs "$arm" > "trace-$arm.log"
-            grep -E 'PHASE|projectTags|flatTags|tagContext|inlineTokens|JSFunction restore ' "trace-$arm.log" > "out/trace-$arm.txt"
-          done
+        run: bash tiers.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: cause-${{ matrix.label }}
+          name: tier-${{ matrix.label }}
           path: packages/deltadown/bench/p0-tail/out/
           retention-days: 7
