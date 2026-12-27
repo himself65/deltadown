@@ -23,7 +23,7 @@ assert.match(filename, /^marked-incremental-\d+\.\d+\.\d+[\w.+-]*\.tgz$/);
 const consumer = String.raw`
 import assert from 'node:assert/strict';
 import { Marked, marked, type TokensList } from 'marked';
-import { createIncrementalLexer, type IncrementalLexer } from 'marked-incremental';
+import { createIncrementalLexer, createMarkdownExtension, type IncrementalLexer } from 'marked-incremental';
 
 const stream: IncrementalLexer = createIncrementalLexer();
 const render = createIncrementalLexer();
@@ -40,6 +40,15 @@ assert.ok(stream.stats.tables > 0);
 assert.equal(stream.end().links.ref?.href, '/two');
 stream.reset();
 assert.deepEqual(stream.end(), marked.lexer(''));
+
+const options = {tags: {stock: []}, cjkEmphasis: true, singleTilde: false, cjkUrlBoundary: true};
+const answer = createIncrementalLexer(options);
+const full = new Marked(createMarkdownExtension(options));
+let source = '';
+for (const chunk of ['见 <stock>A', 'BC</stock> **提示：**中', ' 5~6，7~8，https://x.test/，文']) {
+  source += chunk;
+  assert.deepEqual(answer.write(chunk), full.lexer(source));
+}
 `;
 
 const temp = mkdtempSync(join(tmpdir(), 'marked-incremental-'));
@@ -60,12 +69,14 @@ try {
     'package/package.json',
   ]);
 
-  // Resolve only the packed library and its locally installed peer from the consumer.
+  // Resolve only the packed library, its runtime dependency and its locally installed peer from the consumer.
   const modules = join(temp, 'node_modules');
   const library = join(modules, 'marked-incremental');
   mkdirSync(library, { recursive: true });
   execFileSync('tar', ['-xzf', archive, '--strip-components', '1', '-C', library]);
-  symlinkSync(join(root, 'node_modules/marked'), join(modules, 'marked'), 'dir');
+  for (const name of ['marked', 'marked-cjk-friendly']) {
+    symlinkSync(join(root, 'node_modules', name), join(modules, name), 'dir');
+  }
   writeFileSync(join(temp, 'package.json'), '{"type":"module","private":true}');
   writeFileSync(join(temp, 'consumer.ts'), consumer);
   const run = (args: string[]) =>

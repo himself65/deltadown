@@ -107,5 +107,8 @@
     "changeset": "changeset",
     "version:packages": "changeset version && npm install --package-lock-only --ignore-scripts"
   },
-  "sideEffects": false
+  "sideEffects": false,
+  "dependencies": {
+    "marked-cjk-friendly": "0.1.3"
+  }
 }

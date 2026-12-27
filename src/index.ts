@@ -34,6 +34,8 @@ export { createMarkdownExtension, type MarkdownOptions } from './grammar.js';
 export { isTag, type TagRules, type TagToken } from './tags.js';
 export type { IncrementalLexer, LexerStats } from './types.js';
 
+const cjkLookbehind = /_|[\uFE00-\uFE0F]/;
+
 type OpenBlock = OpenItemBody | OpenQuote | OpenLiteral | OpenTable | OpenInline | OpenList;
 
 function classify(token: Token, links: Links | undefined): OpenBlock | undefined {
@@ -241,6 +243,14 @@ function createStream(parentStats?: LexerStats, grammar?: MarkedExtension): Incr
         }
       }
     }
+    // CJK flanking can look behind an underscore or a variation selector.
+    // A word boundary established under the stock rules can be too late.
+    if (
+      grammar?.tokenizer?.emStrong &&
+      (open?.kind === 'inline' || open?.kind === 'list') &&
+      (cjkLookbehind.test(tail) || cjkLookbehind.test(chunk))
+    )
+      open = undefined;
     // A reference label can cross a blank line and swallow a fence.
     // Skip recovery for e.g. TypeScript index signatures only if no
     // earlier label can cross the fence and no closer is possible.

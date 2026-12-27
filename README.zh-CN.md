@@ -58,6 +58,24 @@ const expected = full.lexer('See <stock>EXM</stock>.');
 
 每个前缀的 token 和 `links` 都应与同配置的 `full.lexer(source)` 一致。HTML 用独立流的 `new Marked(stream.extension).parse(source)` 对照 `full.parse(source)`。宿主另装第三方扩展时仍走宿主解析器。
 
+## 可选的行内规则
+
+`createIncrementalLexer` 与 `createMarkdownExtension` 接收相同配置。三个选项可分别使用，也可以与 `tags` 组合。
+
+```ts
+const options = {
+  cjkEmphasis: true,
+  singleTilde: false,
+  cjkUrlBoundary: true,
+};
+```
+
+- `cjkEmphasis` 使用 `marked-cjk-friendly` 0.1.3 解析紧贴中日韩文字的强调和删除线。
+- `singleTilde: false` 保留 `5~6，7~8` 的字面文字，双波浪线仍表示删除线。
+- `cjkUrlBoundary` 让裸网址在全角标点前结束。显式链接和尖括号网址保留原始目标。
+
+预处理可能改写已收到的内容时，每次调用 `stream.update(formattedSource)`。遇到非追加编辑会从新文本重新开始。计时前先对照同配置的完整结果。
+
 ## 最坏情况与流式界面
 
 每次写入后，令 N 等于当前完整原文把 CRLF 和 CR 归一化为 LF 后的 UTF-16 单元数。一次写入送入 Marked **块级入口** `Lexer.lex` 的总长度（`stats.lexUnits` 的增量）最多为 2N。一个候选后缀失败后，只保留一次最终回退。可运行 `npm run test:bound` 检查。
