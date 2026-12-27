@@ -1,4 +1,11 @@
-import { Lexer, type MarkedOptions, type Token, type Tokens, type TokensList } from 'marked';
+import {
+  Lexer,
+  type Links,
+  type MarkedOptions,
+  type Token,
+  type Tokens,
+  type TokensList,
+} from 'marked';
 import { equal, isToken, withLinks } from './snapshot.js';
 import type { LexerStats } from './types.js';
 
@@ -26,6 +33,29 @@ export function labelsClosed(tokens: TokensList, count: number): boolean {
   return false;
 }
 
+// Include disappearing definitions and title-only edits, not just new labels.
+function changedLabels(old: Links, fresh: Links): string[] {
+  const changed: string[] = [];
+  for (const key of Object.keys(old)) {
+    const a = old[key];
+    const b = fresh[key];
+    if (!b || a?.href !== b.href || a.title !== b.title) changed.push(key);
+  }
+  for (const key of Object.keys(fresh)) if (!Object.hasOwn(old, key)) changed.push(key);
+  return changed;
+}
+
+// Filter each actual inline job, after container stripping and splitting
+// table cells. Escape processing can expose a different nested label.
+// For ASCII, Marked's lower/upper/lower fold reduces to lowercasing.
+function affected(text: string, changed: string[]): boolean {
+  if (!text.includes('[')) return false;
+  if (text.includes('\\') || /[^\p{ASCII}]/u.test(text)) return true;
+  const normalized = text.toLowerCase().replace(/\s+/g, ' ');
+  for (const key of changed) if (normalized.includes(key)) return true;
+  return false;
+}
+
 // Revisit the inline inputs of a stable prefix when definitions change.
 // Copy only paths to changed blocks. Never mutate the old array or links.
 export function rebind(
@@ -36,9 +66,35 @@ export function rebind(
   stats: LexerStats,
 ): TokensList | undefined {
   const tokens = prior.slice(0, count);
-  if (!equal(prior.links, local.links)) {
-    const lexer = new Lexer(options);
-    Object.assign(lexer.tokens.links, local.links);
+  const changed = changedLabels(prior.links, local.links);
+  if (changed.length) {
+    let lexer: Lexer | undefined;
+
+    function updateJob(text: string, old?: Token[]): Token[] | undefined {
+      if (!affected(text, changed)) return;
+      if (!lexer) {
+        lexer = new Lexer(options);
+        Object.assign(lexer.tokens.links, local.links);
+      }
+      stats.inlineCalls++;
+      stats.inlineUnits += text.length;
+      // Match Lexer.lex before each job, including after an open <code>.
+      lexer.state.inRawBlock = false;
+      const next = lexer.inlineTokens(text);
+      if (old?.length === next.length && equal(old, next)) return;
+      return next;
+    }
+
+    function updateCells(cells: Tokens.TableCell[]): Tokens.TableCell[] {
+      let next: Tokens.TableCell[] | undefined;
+      for (const [i, cell] of cells.entries()) {
+        const tokens = updateJob(cell.text, cell.tokens);
+        if (!tokens) continue;
+        next ??= cells.slice();
+        next[i] = { ...cell, tokens };
+      }
+      return next ?? cells;
+    }
 
     function visit(block: Token): Token | undefined {
       if (!block.raw.includes('[')) return block;
@@ -47,16 +103,20 @@ export function rebind(
       // Replaying only selected inline jobs would lose cross-job state.
       if (/<a/i.test(block.raw)) return;
       if (isToken(block, 'paragraph') || isToken(block, 'heading') || isToken(block, 'text')) {
-        // The inline queue uses text, excluding block delimiters and the
-        // terminating LF. Open anchors are excluded at the checkpoint.
-        if (!block.text.includes('[')) return block;
-        stats.inlineCalls++;
-        stats.inlineUnits += block.text.length;
-        // Match Lexer.lex before each job, including after an open <code>.
-        lexer.state.inRawBlock = false;
-        const tokens = lexer.inlineTokens(block.text);
-        if (block.tokens?.length === tokens.length && equal(block.tokens, tokens)) return block;
-        return { ...block, tokens };
+        const tokens = updateJob(block.text, block.tokens);
+        return tokens ? { ...block, tokens } : block;
+      }
+      if (isToken(block, 'table')) {
+        const header = updateCells(block.header);
+        let rows: Tokens.TableCell[][] | undefined;
+        for (const [i, row] of block.rows.entries()) {
+          const next = updateCells(row);
+          if (next === row) continue;
+          rows ??= block.rows.slice();
+          rows[i] = next;
+        }
+        if (header === block.header && !rows) return block;
+        return { ...block, header, rows: rows ?? block.rows };
       }
       if (isToken(block, 'list')) {
         let items: Tokens.ListItem[] | undefined;
@@ -76,7 +136,7 @@ export function rebind(
         const children = walk(block.tokens);
         if (children) return children === block.tokens ? block : { ...block, tokens: children };
       }
-      // Use full recovery for tables and unfamiliar token shapes.
+      // Use full recovery for unfamiliar token shapes.
       return;
     }
 

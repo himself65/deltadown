@@ -132,7 +132,6 @@ test('a multiline label or task queue returns to full recovery', () => {
   for (const chunks of [
     ['Look [a b]\n\n[a\n\nb]', ': /guide'],
     ['- [x] [note]\n\n[note]', ': /note'],
-    ['Name | Label\n--- | ---\none | [x]\n\n[x]', ': /x'],
   ]) {
     const stream = replay(chunks);
     assert.equal(stream.stats.rebindings, 0);
@@ -195,5 +194,38 @@ test('indented following definitions seal a title but an unfinished title must s
     ] as const) {
       replay([`[x]: /one\n${indent}${open}title\n\nmore`, close, '\n\nSee [x]']);
     }
+  }
+});
+
+test('only changed reference jobs in headers and rows are rebound', () => {
+  const stream = createIncrementalLexer();
+  const text = 'Name | [ID]\n--- | ---\none | [id]\ntwo | [other]\n\n[id]';
+  const old = stream.write(text);
+  const table = tokenAt(old, 0, 'table');
+  const prior = stream.stats;
+  const fresh = stream.write(': /url');
+  assert.deepStrictEqual(fresh, marked.lexer(`${text}: /url`));
+  assert.deepStrictEqual(old, marked.lexer(text));
+  const next = tokenAt(fresh, 0, 'table');
+  assert.notStrictEqual(next.header, table.header);
+  assert.strictEqual(next.header[0], table.header[0]);
+  assert.notStrictEqual(next.rows[0], table.rows[0]);
+  assert.strictEqual(next.rows[0]?.[0], table.rows[0]?.[0]);
+  assert.strictEqual(next.rows[1], table.rows[1]);
+  assert.equal(stream.stats.inlineCalls - prior.inlineCalls, 2);
+  assert.equal(stream.stats.full, prior.full);
+  assert.equal(stream.stats.rebindings, 1);
+});
+
+test('definition lookups use the actual inline job and its normalization context', () => {
+  for (const [start, def] of [
+    ['[Straße]', '[STRASSE]: /u'],
+    ['> See [a\n> b]', '[a b]: /u'],
+    ['|[a\\|b]|X|\n|-|-|', '[a|b]: /u'],
+    ['![[a\\]b]](/img)', '[a\\]b]: /u'],
+    ['*a \\[b*]', '[b*]: /u'],
+    ['|<a href="x">|[</a>][ref]|\n|-|-|\n|www.example.org|</a>|', '[ref]: /u'],
+  ] as const) {
+    replay([`${start}\n\nNext`, `\n\n${def}`, ' "title"', ' more']);
   }
 });
