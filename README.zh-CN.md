@@ -12,7 +12,7 @@
 [![npm](https://img.shields.io/npm/v/deltadown)](https://www.npmjs.com/package/deltadown)
 [![MIT 许可证](https://img.shields.io/npm/l/deltadown)](LICENSE)
 
-[快速上手](apps/website/content/docs/quick-start.zh.mdx) · [文档](#文档) · [性能](#性能) · [English](README.md)
+[快速上手](https://deltadown.dev/zh/docs/quick-start/) · [文档](#文档) · [性能](#性能) · [English](README.md)
 
 </div>
 
@@ -62,7 +62,7 @@ export function Answer({ text, streaming }: { text: string; streaming: boolean }
 }
 ```
 
-想自己写样式，就用 `@deltadown/react` 里的 `Markdown`，它只输出普通元素。[代码高亮、图表和公式](apps/website/content/docs/extras.zh.mdx)按需引入，不用就不会加载。
+想自己写样式，就用 `@deltadown/react` 里的 `Markdown`，它只输出普通元素。[代码高亮、图表和公式](https://deltadown.dev/zh/docs/extras/)按需引入，不用就不会加载。
 
 ### Vanilla JavaScript
 
@@ -75,7 +75,7 @@ for await (const chunk of stream) answer.write(chunk);
 answer.end();
 ```
 
-[Vue、Svelte、Solid、Angular 和 Preact](apps/website/content/docs/frameworks.zh.mdx) 也一样短。
+[Vue、Svelte、Solid、Angular 和 Preact](https://deltadown.dev/zh/docs/frameworks/) 也一样短。
 
 ### Token
 
@@ -106,7 +106,7 @@ parser.parse('今天的**观');
 const html = parser.parse('今天的**观察**记录');
 ```
 
-和直接用 Marked 一样，显示之前要先[清理 HTML](apps/website/content/docs/html.zh.mdx)。
+和直接用 Marked 一样，显示之前要先[清理 HTML](https://deltadown.dev/zh/docs/html/)。
 
 ## 性能
 
@@ -122,23 +122,23 @@ const html = parser.parse('今天的**观察**记录');
 
 对比的是 `StyledMarkdown` 和 Streamdown 2.8.4，两边都带按钮和行号。每次 24 个字符，React 19.3.1，Chromium，Apple M5 Max。倍数向下取整，不含布局和绘制。
 
-[性能页](apps/website/content/docs/benchmarks.zh.mdx)写了测量方法，也列出了别的库更快的情况。[脚本和结果](bench/website)都在仓库里。
+[性能页](https://deltadown.dev/zh/docs/benchmarks/)写了测量方法，也列出了别的库更快的情况。[脚本和结果](bench/website)都在仓库里。
 
 ## 文档
 
 | 你想做的事 | 看哪页 |
 | --- | --- |
-| 显示第一个回答 | [快速上手](apps/website/content/docs/quick-start.zh.mdx) |
-| 把模型 SDK 接到页面 | [接收流式输出](apps/website/content/docs/streaming.zh.mdx) |
-| 用自己的 React 组件 | [React](apps/website/content/docs/react.zh.mdx) |
-| 用 Vanilla JavaScript、Vue、Svelte、Solid、Angular 或 Preact | [其他框架](apps/website/content/docs/frameworks.zh.mdx) |
-| 调整现成的外观 | [样式和按钮](apps/website/content/docs/ui.zh.mdx) |
-| 把提示词里的标签换成组件 | [自定义标签](apps/website/content/docs/tags.zh.mdx) |
-| 修好中日韩文字里的加粗和网址 | [中日韩文字](apps/website/content/docs/cjk.zh.mdx) |
-| 替换 Streamdown | [从 Streamdown 迁移](apps/website/content/docs/streamdown.zh.mdx) |
-| 让编程 agent 来接入 | [给 agent 用](apps/website/content/docs/agents.zh.mdx) |
-| 查函数和选项 | [Lexer](apps/website/content/docs/reference/lexer.zh.mdx) · [选项](apps/website/content/docs/reference/options.zh.mdx) · [Token](apps/website/content/docs/reference/tokens.zh.mdx) · [React](apps/website/content/docs/reference/react.zh.mdx) |
-| 了解语法、浏览器、超长或不可信文字的限制 | [限制](apps/website/content/docs/limits.zh.mdx) |
+| 显示第一个回答 | [快速上手](https://deltadown.dev/zh/docs/quick-start/) |
+| 把模型 SDK 接到页面 | [接收流式输出](https://deltadown.dev/zh/docs/streaming/) |
+| 用自己的 React 组件 | [React](https://deltadown.dev/zh/docs/react/) |
+| 用 Vanilla JavaScript、Vue、Svelte、Solid、Angular 或 Preact | [其他框架](https://deltadown.dev/zh/docs/frameworks/) |
+| 调整现成的外观 | [样式和按钮](https://deltadown.dev/zh/docs/ui/) |
+| 把提示词里的标签换成组件 | [自定义标签](https://deltadown.dev/zh/docs/tags/) |
+| 修好中日韩文字里的加粗和网址 | [中日韩文字](https://deltadown.dev/zh/docs/cjk/) |
+| 替换 Streamdown | [从 Streamdown 迁移](https://deltadown.dev/zh/docs/streamdown/) |
+| 让编程 agent 来接入 | [给 agent 用](https://deltadown.dev/zh/docs/agents/) |
+| 查函数和选项 | [Lexer](https://deltadown.dev/zh/docs/reference/lexer/) · [选项](https://deltadown.dev/zh/docs/reference/options/) · [Token](https://deltadown.dev/zh/docs/reference/tokens/) · [React](https://deltadown.dev/zh/docs/reference/react/) |
+| 了解语法、浏览器、超长或不可信文字的限制 | [限制](https://deltadown.dev/zh/docs/limits/) |
 
 ## 许可证
 

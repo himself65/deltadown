@@ -8,7 +8,7 @@ import { Markdown } from '@deltadown/react';
 <Markdown>{answer}</Markdown>
 ```
 
-Give it the complete text so far with every update. It finds the new part itself, reads it with [deltadown](https://github.com/himself65/deltadown#readme) and keeps every element whose text did not change. The output is plain elements: no wrapper, no classes of its own, no styles.
+Give it the complete text so far with every update. It finds the new part itself, reads it with [deltadown](https://deltadown.dev) and keeps every element whose text did not change. The output is plain elements: no wrapper, no classes of its own, no styles.
 
 With styles, buttons, line numbers and a check before a link opens:
 

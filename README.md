@@ -12,7 +12,7 @@ Each update handles what is new, not the whole text again.
 [![npm](https://img.shields.io/npm/v/deltadown)](https://www.npmjs.com/package/deltadown)
 [![MIT license](https://img.shields.io/npm/l/deltadown)](LICENSE)
 
-[Quick start](apps/website/content/docs/quick-start.mdx) · [Documentation](#documentation) · [Benchmarks](#benchmarks) · [简体中文](README.zh-CN.md)
+[Quick start](https://deltadown.dev/en/docs/quick-start/) · [Documentation](#documentation) · [Benchmarks](#benchmarks) · [简体中文](README.zh-CN.md)
 
 </div>
 
@@ -62,7 +62,7 @@ export function Answer({ text, streaming }: { text: string; streaming: boolean }
 }
 ```
 
-To use your own styles, take `Markdown` from `@deltadown/react`. It draws plain elements. [Code colors, diagrams and formulas](apps/website/content/docs/extras.mdx) load only if you add them.
+To use your own styles, take `Markdown` from `@deltadown/react`. It draws plain elements. [Code colors, diagrams and formulas](https://deltadown.dev/en/docs/extras/) load only if you add them.
 
 ### Vanilla JavaScript
 
@@ -75,7 +75,7 @@ for await (const chunk of stream) answer.write(chunk);
 answer.end();
 ```
 
-[Vue, Svelte, Solid, Angular and Preact](apps/website/content/docs/frameworks.mdx) are just as short.
+[Vue, Svelte, Solid, Angular and Preact](https://deltadown.dev/en/docs/frameworks/) are just as short.
 
 ### Tokens
 
@@ -106,7 +106,7 @@ parser.parse('Read **care');
 const html = parser.parse('Read **carefully**.');
 ```
 
-As with Marked itself, [sanitize the HTML](apps/website/content/docs/html.mdx) before you show it.
+As with Marked itself, [sanitize the HTML](https://deltadown.dev/en/docs/html/) before you show it.
 
 ## Benchmarks
 
@@ -122,23 +122,23 @@ The time for all updates of one answer, added up, from the text to the DOM. Lowe
 
 `StyledMarkdown` and Streamdown 2.8.4, both with buttons and line numbers. Steps of 24 characters, React 19.3.1, Chromium, Apple M5 Max. Factors are rounded down. Layout and paint are not included.
 
-The [benchmark page](apps/website/content/docs/benchmarks.mdx) explains the method and names the cases where other libraries are faster. The [scripts and results](bench/website) are in this repository.
+The [benchmark page](https://deltadown.dev/en/docs/benchmarks/) explains the method and names the cases where other libraries are faster. The [scripts and results](bench/website) are in this repository.
 
 ## Documentation
 
 | You want to | Read |
 | --- | --- |
-| Show a first answer | [Quick start](apps/website/content/docs/quick-start.mdx) |
-| Connect a model SDK to the page | [Streaming an answer](apps/website/content/docs/streaming.mdx) |
-| Use your own React components | [React](apps/website/content/docs/react.mdx) |
-| Use vanilla JavaScript, Vue, Svelte, Solid, Angular or Preact | [Other frameworks](apps/website/content/docs/frameworks.mdx) |
-| Change the finished look | [Styles and buttons](apps/website/content/docs/ui.mdx) |
-| Turn tags from your prompt into components | [Your own tags](apps/website/content/docs/tags.mdx) |
-| Fix bold text and links in Chinese, Japanese or Korean | [Chinese, Japanese and Korean](apps/website/content/docs/cjk.mdx) |
-| Replace Streamdown | [Coming from Streamdown](apps/website/content/docs/streamdown.mdx) |
-| Let a coding agent do the work | [For coding agents](apps/website/content/docs/agents.mdx) |
-| Look up a function or an option | [Lexer](apps/website/content/docs/reference/lexer.mdx) · [Options](apps/website/content/docs/reference/options.mdx) · [Tokens](apps/website/content/docs/reference/tokens.mdx) · [React](apps/website/content/docs/reference/react.mdx) |
-| Check the syntax, browsers and long or untrusted text | [Limits](apps/website/content/docs/limits.mdx) |
+| Show a first answer | [Quick start](https://deltadown.dev/en/docs/quick-start/) |
+| Connect a model SDK to the page | [Streaming an answer](https://deltadown.dev/en/docs/streaming/) |
+| Use your own React components | [React](https://deltadown.dev/en/docs/react/) |
+| Use vanilla JavaScript, Vue, Svelte, Solid, Angular or Preact | [Other frameworks](https://deltadown.dev/en/docs/frameworks/) |
+| Change the finished look | [Styles and buttons](https://deltadown.dev/en/docs/ui/) |
+| Turn tags from your prompt into components | [Your own tags](https://deltadown.dev/en/docs/tags/) |
+| Fix bold text and links in Chinese, Japanese or Korean | [Chinese, Japanese and Korean](https://deltadown.dev/en/docs/cjk/) |
+| Replace Streamdown | [Coming from Streamdown](https://deltadown.dev/en/docs/streamdown/) |
+| Let a coding agent do the work | [For coding agents](https://deltadown.dev/en/docs/agents/) |
+| Look up a function or an option | [Lexer](https://deltadown.dev/en/docs/reference/lexer/) · [Options](https://deltadown.dev/en/docs/reference/options/) · [Tokens](https://deltadown.dev/en/docs/reference/tokens/) · [React](https://deltadown.dev/en/docs/reference/react/) |
+| Check the syntax, browsers and long or untrusted text | [Limits](https://deltadown.dev/en/docs/limits/) |
 
 ## License
 
