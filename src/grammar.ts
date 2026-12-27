@@ -13,6 +13,13 @@ export interface MarkdownOptions {
   singleTilde?: boolean;
   /** End bare URLs at full-width punctuation. */
   cjkUrlBoundary?: boolean;
+  /**
+   * Formulas: `$$…$$`, `\\(…\\)` and `\\[…\\]`. `$…$` is a formula with `singleDollar` only, because
+   * a dollar sign is often a price.
+   */
+  math?: boolean | { singleDollar?: boolean };
+  /** Footnotes: `[^1]` in the text and `[^1]: The note.` */
+  footnotes?: boolean;
 }
 
 const punctuation = /[。．，、？！：；（）【】「」『』〈〉《》“”‘’［］～…—]/;
@@ -26,11 +33,6 @@ const url: TokenizerObject['url'] = function (src) {
   if (end < 1 || /[\s<]/.test(text.slice(0, end))) return false;
   return this.url(text.slice(0, end));
 };
-
-/** A stateless Marked extension for one-shot parsing with the same grammar. */
-export function createMarkdownExtension(options: MarkdownOptions): MarkedExtension {
-  return compileGrammar(options).extension;
-}
 
 export interface Grammar {
   extension: MarkedExtension;
