@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { isDeepStrictEqual as same } from 'node:util';
 import { Marked, marked, type TokensList } from 'marked';
 import { createIncrementalLexer } from 'marked-incremental';
 import { tokenAt } from './tokens.ts';
@@ -20,6 +21,8 @@ let adopted = 0;
 let suffixOnly = 0;
 let sharedRows = 0;
 let replayed = 0;
+let inheritedCuts = 0;
+let retainedTables = 0;
 
 function check(example: Example, newline: string) {
   const stream = createIncrementalLexer();
@@ -40,7 +43,9 @@ function check(example: Example, newline: string) {
 
   const { stable, extra, rest, adopt, saved, independent } = example;
   const local = extra.join('') + rest;
-  if (stable.length) write(stable.join('') + local.slice(0, 1));
+  // Seed with only the established prefix. The suffix can already
+  // resolve a provisional link that must disappear on a later write.
+  const seed = stable.length ? write(stable.join('') + local.slice(0, 1)) : stream.end();
   let before = write(stable.length ? local.slice(1) : local);
   const raws = [...stable, ...extra];
   assert.deepStrictEqual(
@@ -54,7 +59,12 @@ function check(example: Example, newline: string) {
       .join('').length,
     example.live,
   );
-  if (adopt) adopted++;
+  if (adopt) {
+    adopted++;
+    const prefix = marked.lexer(raws.join('').replaceAll('\n', newline));
+    assert.deepStrictEqual(prefix.links, seed.links);
+    if (Object.keys(seed.links).length) inheritedCuts++;
+  }
 
   let live = example.live;
   for (const chunk of example.more) {
@@ -62,8 +72,8 @@ function check(example: Example, newline: string) {
     const next = write(chunk);
     const stats = stream.stats;
     live += chunk.length;
-    // An inherited dictionary can keep a previous cut without adopting
-    // the new one. The size of the block pass distinguishes these cases.
+    // The measured block input distinguishes a moved cut from merely
+    // retaining the old one. Existing definitions must still win.
     const rebound = saved > 0 && independent;
     assert.equal(stats.fallback - prior.fallback, 1, source);
     assert.equal(stats.rebindings - prior.rebindings, Number(rebound), source);
@@ -73,6 +83,10 @@ function check(example: Example, newline: string) {
     if (!rebound) replayed++;
     if (adopt && rebound) {
       suffixOnly++;
+      for (const key of Object.keys(seed.links)) {
+        assert.strictEqual(before.links[key], seed.links[key]);
+        assert.strictEqual(next.links[key], seed.links[key]);
+      }
       assert.strictEqual(before[saved - 1], next[saved - 1]);
       if (before[stable.length]?.type === 'table') {
         const old = tokenAt(before, stable.length, 'table');
@@ -80,7 +94,14 @@ function check(example: Example, newline: string) {
         assert.ok(old.rows[1]);
         assert.strictEqual(old.rows[1], fresh.rows[1]);
         assert.strictEqual(old.rows[0]?.[1], fresh.rows[0]?.[1]);
-        assert.notStrictEqual(old.header[1], fresh.header[1]);
+        assert.strictEqual(old.header[0], fresh.header[0]);
+        if (same(before.links.ref, next.links.ref)) {
+          assert.strictEqual(old, fresh);
+          retainedTables++;
+        } else {
+          assert.notStrictEqual(old.header[1], fresh.header[1]);
+          assert.notStrictEqual(old.rows[0]?.[0], fresh.rows[0]?.[0]);
+        }
         sharedRows++;
       }
     }
@@ -106,12 +127,16 @@ for (const line of lines) {
   check(example, '\n');
   check(example, '\r\n');
 }
-assert.equal(lines.length, 18);
-assert.equal(prefixes, 150);
-assert.equal(adopted, 24);
-assert.equal(suffixOnly, 78);
-assert.equal(sharedRows, 22);
+assert.equal(lines.length, 21);
+assert.equal(prefixes, 186);
+assert.equal(adopted, 32);
+assert.equal(suffixOnly, 110);
+assert.equal(sharedRows, 54);
 assert.equal(replayed, 24);
+assert.equal(inheritedCuts, 8);
+assert.equal(retainedTables, 14);
 console.log(
-  `Lean / bundled JS / Marked agree on ${prefixes} prefixes. Adopted ${adopted} cuts with ${suffixOnly} subsequent suffix passes, ${sharedRows} retained rows and ${replayed} full replays.`,
+  `Lean / bundled JS / Marked agree on ${prefixes} prefixes. Adopted ${adopted} cuts, ` +
+    `${inheritedCuts} with inherited links. Checked ${suffixOnly} suffix passes, ` +
+    `${sharedRows} retained rows, ${retainedTables} retained tables and ${replayed} full replays.`,
 );

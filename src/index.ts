@@ -331,11 +331,11 @@ export function createIncrementalLexer(): IncrementalLexer {
             return snapshot;
           }
         }
-        // A single write can finish a table and start the first definition.
-        // Keep recovery active, but save the newly established structural
-        // cut. Its prefix has no definition, and the fresh [ prevents a
-        // label from crossing it. The next write must still rebind or replay.
-        if (cut.index && !links && tail[cut.offset] === '[' && tail.indexOf(']:') >= cut.offset) {
+        // A single write can finish a table and start more definitions.
+        // The new prefix contributes no bindings, so retain the existing
+        // dictionary. The fresh [ prevents a label from crossing this cut.
+        // Recovery stays active until the suffix can be sealed.
+        if (cut.index && tail[cut.offset] === '[' && tail.indexOf(']:') >= cut.offset) {
           count += cut.index;
           tail = tail.slice(cut.offset);
           return snapshot;
