@@ -2,12 +2,25 @@ import * as before from 'engine-base';
 import * as after from 'engine-head';
 import { Marked } from 'marked';
 
-const options = {
-  tags: { stock: {}, reference: { attributes: ['title', 'url'] } },
-  cjkEmphasis: true,
-  singleTilde: false,
-  cjkUrlBoundary: true,
-};
+import { options, raw, web } from './streams.json';
+
+// Synthetic replies from the paired snapshot replay. Preserve empty
+// snapshots, speculative closers and the original fragment boundaries.
+function replayInputs(streams, method) {
+  return streams.map(({ name, edits }) => {
+    let source = '';
+    const inputs = edits.map(([back, append]) => {
+      if (method === 'write') {
+        if (back !== 0) throw Error('unexpected edit in append stream');
+        return append;
+      }
+      source = source.slice(0, source.length - back) + append;
+      return source;
+    });
+    return [method + '-' + name, method, inputs];
+  });
+}
+
 const rows = Array.from({ length: 22 }, (_, i) => '| 地区 ' + i + ' | ' + (100 + i) + '% |');
 const list = Array.from({ length: 14 }, (_, i) => '- **指标 ' + (i + 1) + '** 含 tax 与成本');
 const table = ['| Area | 比例 |', '| --- | ---: |', ...rows].join('\n');
@@ -22,6 +35,8 @@ const edits = [
   ...Array.from(quote, (_, i) => lead + quote.slice(0, i + 1) + closed),
 ];
 const deck = [
+  ...replayInputs(raw, 'write'),
+  ...replayInputs(web, 'update'),
   [
     'mixed',
     'write',
@@ -169,6 +184,21 @@ for (const [name, method, inputs] of deck) {
       }
     }
   }
-  result[name] = { base, head, batch, runs, tail };
+  const allocated = [];
+  if (globalThis.__allocated) {
+    const bytes = (lib) => {
+      const start = globalThis.__allocated();
+      timed(lib, method, inputs, 10);
+      return (globalThis.__allocated() - start) / 10;
+    };
+    for (let i = 0; i < 12; i++) {
+      if (i % 4 === 0 || i % 4 === 3) allocated.push([bytes(before), bytes(after)]);
+      else {
+        const b = bytes(after);
+        allocated.push([bytes(before), b]);
+      }
+    }
+  }
+  result[name] = { base, head, batch, runs, tail, allocated };
 }
 globalThis.__report = JSON.stringify({ result, sink });

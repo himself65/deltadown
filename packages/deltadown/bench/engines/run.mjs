@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
+import { getHeapStatistics } from 'node:v8';
 import { runInThisContext } from 'node:vm';
 import { build } from 'vite';
 
@@ -43,6 +44,8 @@ async function bundle() {
 
 async function run(source) {
   if (engine === 'node') {
+    if (Number.isFinite(getHeapStatistics().total_allocated_bytes))
+      globalThis.__allocated = () => getHeapStatistics().total_allocated_bytes;
     runInThisContext(source);
     return [process.version, globalThis.__report];
   }
@@ -150,6 +153,20 @@ try {
     for (const [name, { tail }] of comparable) {
       const cell = (arm, i) => median(tail.map((pair) => pair[arm][i])).toFixed(2);
       lines.push('| ' + [name, cell(0, 0), cell(1, 0), cell(0, 1), cell(1, 1)].join(' | ') + ' |');
+    }
+  }
+  if (comparable.some(([, item]) => item.allocated.length)) {
+    lines.push(
+      '',
+      'V8 allocated bytes per replay, including stream creation.',
+      '',
+      '| Case | Base | Head | Paired change |',
+      '| --- | ---: | ---: | ---: |',
+    );
+    for (const [name, { allocated }] of comparable) {
+      const cell = (i) => Math.round(median(allocated.map((pair) => pair[i])));
+      const delta = 100 * (median(allocated.map(([a, b]) => b / a)) - 1);
+      lines.push('| ' + [name, cell(0), cell(1), delta.toFixed(1) + '%'].join(' | ') + ' |');
     }
   }
   lines.push('', '¹ Counters since the last reset. An edit can reset the stream.', '');
