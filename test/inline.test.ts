@@ -300,3 +300,32 @@ test('ATX heading tails keep spaces outside text until a word confirms them', ()
     check([start, ' and more', ' ', '#', '#', ' new', '\n\nNext']);
   }
 });
+
+test('queued cells keep their destination arrays and delegate markup and links', () => {
+  const stream = createIncrementalLexer();
+  const src = '名称 | Note | Price\n--- | --- | ---\n纸 | **fold** | 2\n笔 | [ink] | 3';
+  const before = stream.write(src);
+  assert.deepStrictEqual(before, marked.lexer(src));
+  assert.equal(stream.stats.plainJobs, 7);
+  const def = '\n\n[ink]: /blue';
+  assert.deepStrictEqual(stream.write(def), marked.lexer(src + def));
+  assert.deepStrictEqual(before, marked.lexer(src));
+  stream.reset();
+  assert.equal(stream.stats.plainJobs, 0);
+});
+
+test('queued text preserves task checkboxes, anchor state, hard breaks and syntax', () => {
+  for (const source of [
+    '- [ ] See **[name](/x)**\n- *[a **link**](/path)*\n- [x] Done',
+    '- [x] First\n- [ ] Second\n- 第三条',
+    '- First line  \n  next\n  - Plain\n  - *Also* here',
+    '> Line one  \n> Line two\n>\n> Last',
+    'a | b\n--- | ---\n<a href="/"> | word\nwww.example.org | </a>\nnext | www.example.org',
+    'a | b\n--- | ---\n<code> | one\n中文 | </code>\n&#65; | A\\|B',
+    '- [x](link)\n- nice@example.org\n- https://example.org\n- mailto:name@example.org',
+    '- 👩🏿‍💻\n- a\u2028b\u2029c\n- &amp;\n- 尾',
+  ]) {
+    check([source, '\n\nNext']);
+    check(source.split(''));
+  }
+});

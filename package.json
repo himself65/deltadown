@@ -80,6 +80,7 @@
     "bench:all": "npm run bench:setup && npm run bench:audit && npm run bench && npm run bench:memory && npm run bench:html && npm run bench:report",
     "bench:independent": "node bench/independent.mjs",
     "bench:field": "node bench/field.mjs",
+    "bench:isolated": "npm run build:lib && node bench/baselines/previous.mjs && node bench/baselines/previous.mjs --before-queue && node bench/isolated.mjs && node bench/isolated.mjs --local",
     "bench:target": "node bench/target.mjs",
     "bench:mixed": "node bench/mixed.mjs",
     "bench:html": "node bench/output.mjs",

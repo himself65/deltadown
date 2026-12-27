@@ -183,7 +183,7 @@ table(
   }),
 );
 lines.push(
-  'For incremental, the numerator is the number of identical object references on consecutive writes. The denominator counts deeply equal reference blocks or rows at the same position. Inline identity is measured within changing paragraphs at the same array position. Spaces are excluded. Full inputs count writes that sent the entire raw or newline-normalized prefix to Marked. Lexer units include direct inline suffixes and table-cell calls, table recognition probes and block inputs for this library. Recoveries revisit document-wide references. Rebindings preserve the stable block structure during a recovery. The local scanner can revisit text even when Marked input is zero. Wall and CPU times include those scans.',
+  'For incremental, the numerator is the number of identical object references on consecutive writes. The denominator counts deeply equal reference blocks or rows at the same position. Inline identity is measured within changing paragraphs at the same array position. Spaces are excluded. Full inputs count writes that sent the entire raw or newline-normalized prefix to Marked. Lexer units include direct inline suffixes and table-cell calls, table recognition probes and block inputs for this library. Recoveries revisit document-wide references. Rebindings preserve the stable block structure during a recovery. Plain jobs count literal single-line inputs completed locally while Marked drains its inline queue. The local scanner can revisit text even when Marked input is zero. Wall and CPU times include those scans.',
   '',
 );
 table(
@@ -198,6 +198,7 @@ table(
     'Table updates',
     'Literal updates',
     'Plain groups',
+    'Plain jobs',
     'Inline calls',
     'Inline units',
     'Table probe units',
@@ -217,11 +218,36 @@ table(
       a.stats.tables,
       a.stats.literals,
       a.stats.paragraphs,
+      a.stats.plainJobs,
       a.stats.inlineCalls,
       a.stats.inlineUnits,
       a.stats.tableUnits,
       a.lexUnits,
       audit[id].full.lexUnits,
+    ];
+  }),
+);
+lines.push(
+  '## Eligible comparisons by document',
+  '',
+  'Include a document only if all its complete tokens and links agree with stock Marked at every update and close. Each document contributes one paired wall-time median. A win means this library took less time. The local Qwen stock and Streamdown with Marked adapters are experiments with a shared engine. The raw splitter has no token output.',
+  '',
+);
+table(
+  ['Control', 'Eligible documents', 'Wins', 'Smallest speedup', 'Largest speedup'],
+  names.filter((name) => !['incremental', 'split'].includes(name)).map((name) => {
+    const eligible = ids.filter((id) => [name, 'incremental'].every((arm) => {
+      const row = audit[id][arm];
+      return row.exact === samples[id].updates && row.finalExact;
+    }));
+    const speeds = eligible.map((id) => summary[id][name].pairedSpeedup);
+    return [
+      name,
+      ratio(speeds.length, ids.length),
+      ratio(speeds.filter((v) => v > 1).length, speeds.length),
+      ...(speeds.length
+        ? [Math.min(...speeds), Math.max(...speeds)].map((v) => v.toFixed(2) + '×')
+        : ['—', '—']),
     ];
   }),
 );
