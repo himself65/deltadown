@@ -63,3 +63,41 @@ test('mixed Markdown or inherited HTML state still goes through the surrounding 
   }
   replay(['看<st', 'ock>A</stock><reference url="', 'x">a', '</ref', 'erence>', ' **b**']);
 });
+
+test('a provisional bold label can settle without re-reading the list or losing real spaces', () => {
+  for (const spaces of ['', ' ', '  ']) {
+    for (const sep of ['\n', '\n\n']) {
+      const parts = [`7. first${sep}8. **Item${spaces}`, ' 2*', '*', ' ', '说明', ' text'];
+      const result = replay(parts);
+      assert.equal(result.stats.lexCalls, 1);
+      assert.equal(
+        tokenAt(result.end(), 0, 'list').items[1]?.text,
+        `**Item${spaces} 2** 说明 text`,
+      );
+    }
+  }
+});
+
+test('provisional emphasis retreats on list interruptions, tasks and inherited context', () => {
+  for (const [initial, delta] of [
+    ['- **La', 'bel**\n  - nested'],
+    ['- **La', 'bel**\n\n- loose'],
+    ['- **La', '\ttext'],
+    ['- **La', '<code>more'],
+    ['- **La', '\r\n# Heading'],
+    ['- [x] **La', 'bel** text'],
+    ['[id]: /url\n\n- **La', 'bel** [id]'],
+    ['- **La', 'bel** [id]\n\n[id]: /url'],
+    ['- **', '*'],
+    ['- **La\n', 'new line'],
+  ] as const) {
+    assert.ok(replay([initial, delta]).stats.lexCalls > 1);
+  }
+});
+
+test('a reopened bold label keeps the CJK underscore rule across the first cut', () => {
+  for (const gap of ['', ' ', '  ']) {
+    const result = replay([`- **Item${gap}`, '2** 中_“x y', '”_']);
+    assert.equal(result.stats.lexCalls, 1);
+  }
+});

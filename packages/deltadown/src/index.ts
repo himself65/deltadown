@@ -22,7 +22,7 @@ import { compileGrammar, type Grammar, type MarkdownOptions } from './grammar.js
 import { extensionFor } from './hook.js';
 import { classifyInline, continueParagraph, extendInline, type OpenInline } from './inline.js';
 import { classifyItemBody, extendItemBody, type OpenItemBody } from './item-body.js';
-import { classifyList, extendList, type OpenList } from './item-tail.js';
+import { classifyList, extendList, type OpenList, spacedList } from './item-tail.js';
 import { resumeList, resumeNestedTasks } from './list.js';
 import {
   classifyLiteral,
@@ -505,7 +505,9 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
     open =
       snapshot.length === count + 1 && last?.raw === tail
         ? classify(last, links, grammar)
-        : undefined;
+        : !links
+          ? spacedList(snapshot, count, tail, grammar?.cjk)
+          : undefined;
   }
 
   function replace(input: string): TokensList {

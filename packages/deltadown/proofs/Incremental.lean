@@ -27,6 +27,7 @@ import Incremental.Siblings
 import Incremental.BlockCuts
 import Incremental.LabelEnd
 import Incremental.ItemTail
+import Incremental.ItemReopen
 import Incremental.Affected
 import Incremental.Continuation
 import Incremental.HtmlGap
