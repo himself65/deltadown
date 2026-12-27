@@ -25,10 +25,10 @@ For the styles, give the element the class `deltadown` and add this to the globa
 @import '@deltadown/angular/styles.css';
 ```
 
-It needs Angular 22 or later. Install it with `deltadown` and exactly Marked 18.4.4:
+It needs Angular 22 or later. Install it with `deltadown` and Marked 18:
 
 ```sh
-npm install --save-exact marked@18.4.4 deltadown @deltadown/angular
+npm install marked@18 deltadown @deltadown/angular
 ```
 
 ## Inputs

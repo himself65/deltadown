@@ -34,6 +34,10 @@ Empties the stream and its counters, and keeps the options.
 
 An extension for one `Marked` that is used for this text only. With it, `parse` returns HTML: [HTML](../html.mdx).
 
+## incremental [#incremental]
+
+`true` if the stream knows the rules of the installed Marked. With `false`, every write reads the whole text again: [Versions of Marked](../limits.mdx#marked).
+
 ## stats [#stats]
 
 A copy of the counters since the last `reset`. Read the property again after a write.
