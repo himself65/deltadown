@@ -65,8 +65,8 @@ function summary(samples) {
   };
 }
 
-export function pair(inputs, name, make, html, exact) {
-  const arms = { incremental: html ? incrementalHtml : createIncrementalLexer, [name]: make };
+export function pair(inputs, name, make, html, exact, candidate = html ? incrementalHtml : createIncrementalLexer) {
+  const arms = { incremental: candidate, [name]: make };
   const equivalent = exact === inputs.length;
   const samples = { incremental: [], [name]: [] };
   for (let r = -warmups; r < rounds; r++) {

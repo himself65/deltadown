@@ -61,7 +61,7 @@ lines.push(
     info.rounds +
     ' measured streams per case and implementation. All input is synthetic. See the [method and limits](../BENCHMARK.md) before comparing different output contracts.',
   '',
-  '[Mixed Markdown and chunk-size analysis](../BENCHMARK.md#mixed-markdown) · [P6 vs P5](phase.md) · [Full-source controls](cross-project.md) · [Public READMEs](readmes.md) · [19 additional packages](unseen.md) · [WebAgent adapter](webagent.md)',
+  '[Mixed Markdown and chunk-size analysis](../BENCHMARK.md#mixed-markdown) · [P6 vs P5](phase.md) · [Full-source controls](cross-project.md) · [Public READMEs](readmes.md) · [19 additional packages](unseen.md) · [WebAgent adapter](webagent.md) · [MangoStudio](mango.md) · [Iris](iris.md) · [Retained heap](retained.md)',
   '',
   '## Matched full-token comparisons',
   '',

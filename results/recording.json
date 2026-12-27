@@ -1,6 +1,6 @@
 {
   "fingerprint": {
-    "library": "12140f62abd24171bdc6f4af74acaf56849159682b5ed1e221fbfe2f8cbed3e0",
+    "library": "9a5c664b91f0452b1aec3ebf45aa908c1d33c5c20ded27b567557a86f0e69767",
     "inputs": "7e3ded503bd4376d68475c96ecf20a9f217eece27ce13e5ec8cbdb7c0f8461a0"
   },
   "controls": {
@@ -13,11 +13,12 @@
     "bench/replies.mjs": "0d01b9a874693e9429d95504fad27cc8284089dd92c42ab1b19e69953f242f52",
     "bench/mixed.mjs": "f31b2aa77071242fc1d34cb0eddbae1d674c86cd0a382cf523031d3e6ad2bb93",
     "bench/independent.mjs": "2e04668aa23e03ac79f869388814c3e74d9a5fc150f9064347cb0e57aeb20567",
-    "bench/isolated.mjs": "4ad4ffb8595ae658ff15076218923c5054ae9677c2b9a84cbd3ee1838a341944",
-    "bench/phase-report.mjs": "8faab3b4df7d8250dc0a806ce1f8d9799b993dedf10b84b4e94bb349561e48a2",
+    "bench/isolated.mjs": "da19947fdb556546ed394db352293c98381cbc5df8c18ed8d5dbe9473e51f01f",
+    "bench/phase-report.mjs": "dcacde9fee9bc793ccae45b963b3d828e6325ed58cb5d147b84b9ea27bcf0b3a",
     "bench/target.mjs": "7f0ad36ac53a2225033b193ca5384fea0d0c3648a240ce226f7db23b81ae0096",
-    "bench/readmes.mjs": "f8c1612d388941b59ce4b9355f803be0a4dba9029aafedad9fffe9d33999cfbb",
-    "bench/baselines/previous.mjs": "976673a75da9950d03e577b45d369b4ffcfb62ded17b7c8fbf058e934cd22bf0",
+    "bench/readmes.mjs": "283acffd583c49d4810fc134f7d6ece82ba60c16093cc2aeed41536c8531883c",
+    "bench/unseen.mjs": "82017ab3e16c325259b72b99b3818ba59c320041abe4a2c8dd6d47e76c2aaa5d",
+    "bench/baselines/previous.mjs": "905c7a8244d2949fcbc2aac0585d29219b72389fb0a75e65859ecb9a18dba12a",
     "bench/baselines/fetch-vecto-hawk.mjs": "71d81830c0a60429423a62a9b3541e4f8feb80a355af3a3e3630f7cebfda83f0",
     "bench/baselines/setup-streamdown-qwen.mjs": "d8364942fb7ecd0ecfdb9af51eabe5bb50b689cb8b2c12f53a3fbc84725ec9b3",
     "bench/baselines/vecto-main.mjs": "aa4d8d64d2db7f2985380f296ec3b79577733ea1d2e1d3bd3212c0191310eac5",
@@ -27,7 +28,7 @@
     "bench/baselines/qwen.mjs": "d9ec401f8e42de74891d9e3a903f471954d90fed9c7a68dc5cfa6377612377d8",
     "bench/baselines/.prior/dist/index.js": "075068ad8a31cd12c6792a4ab4e33df175be233d93534802db37e600b2cf9b48",
     "bench/baselines/.p2/dist/index.js": "124301ec02e2098dc4fd6469a2d22eeb6ca3baa08faae6a2bc3227af85c19328",
-    "bench/baselines/.p4/dist/index.js": "ab13ac5eda767a311838f1b940784b99bfbc563c641c059bcf95bfe5aa8b3555",
+    "bench/baselines/.p5/dist/index.js": "12140f62abd24171bdc6f4af74acaf56849159682b5ed1e221fbfe2f8cbed3e0",
     "bench/baselines/.vecto-hawk/hawk/markdown.ts": "e2ce70770821f19c3ba10606da5e112b6c9ac06b246a237043be47909eeba151",
     "bench/baselines/.vecto-hawk/vecto/incrementalLex.ts": "bd956c813649b1dd104667957cc4c54d5dce71b53fe8c7b431d50e2d6b19d1f4",
     "bench/baselines/.vecto-hawk/vecto-main/runnable.ts": "73a6a6b7646a9c1e5746d0d322502cfb7cb41b6fefdcbd633981f3c4e8e6c66e",
@@ -40,16 +41,17 @@
     "bench/baselines/.streamdown-qwen/streamdown.mjs": "6e8db88b50c0e6e39b29912d33e722087c8e0e8fafbc64e866416b2095127a10"
   },
   "data": {
-    "results/timing.json": "a823c1cc45ded4bfb932c7fd8e3c8acee6f0dace25531ada894374523be6c9d5",
-    "results/mixed.json": "53f4d9b2e64d149949057819571c5ea2e9ef391069de3a69b1b7d2319e030a42",
-    "results/tails.json": "8faccb38bfbbbdb2386ee683b65478d98c39030b1ee661487618b4396790b906",
-    "results/independent.json": "085c430860451eb1ca12e65e9e72a6e0525f21c194f68d671f2cbc5cbe0eb387",
-    "results/isolated.json": "c2d66a54b4c0c3d0ec3106b63d56af665a543d9e55c9d81a59006632c866c897",
-    "results/isolated-phase.json": "0dad6684582ec71edcac9546992a68fa78ab74203b4fffda9a8b0394eeeb3277",
-    "results/isolated-local.json": "2e328a24c31f5e31108aa189be8860db9f33dd55c4adac8d129da9b395d1f69f",
-    "results/isolated-fences.json": "40277401354cf99e2aeb25013cca8434255037bbf55df3163724ea38c3c5c0b9",
-    "results/audit.json": "2042a40d7bbf494fdebc051f04cf46173ec9ecc557a5581255ea19262671bd9d",
-    "results/readmes.json": "de8bbb9c4af9b2c91dd93d7aab1dee191c448442f914edf4e08dfeec379cfc97"
+    "results/timing.json": "2147ee19e872845d239c2991018de7ab8fd9b1b1d3191299023acf9a1a223abc",
+    "results/mixed.json": "3d5ab1a31d9495be3b61c10701e43c18f379b8899f649c4f31f92c8ae8d5d25c",
+    "results/tails.json": "a608579473d79575a46bbcd8c71473056eed7f0792516d67cb5b7243b3010037",
+    "results/independent.json": "8f634dc5706b589a09a128e7fbd82d2f5d8a0354b98eaa6c52eaaa813300d17c",
+    "results/isolated.json": "30e00d4b4375df9fe655481fe740e06e4fea7012d43dde5206c2902829ac04b2",
+    "results/isolated-phase.json": "d696c9c4e02dfcbaa745c9b551ce38930a334daf748ae512d1da01c3c997fdd6",
+    "results/isolated-local.json": "1f69a55475f385e081efdb33c49ca02790b45b4f26efba0f8beaa0d98b0e3dbf",
+    "results/isolated-fences.json": "e7b5ee1b1960595e19aed8c16a95af9a6375456f70573b744a5c942c72f5297d",
+    "results/audit.json": "27bacbdd2d22280bc8cba94381b78ea349cce82ce846bfbe5f121ad5c9c085a9",
+    "results/readmes.json": "bde23814cce551aa7eca25a2cf1fa4d22b15e17c267028a3483e372409f2069f",
+    "results/unseen.json": "99ed36dd79f6c606e7a5d1e0e83884c3791fea6c81eb3e224da23a0d836632b7"
   },
   "marked": "18.1.2"
 }
