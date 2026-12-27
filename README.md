@@ -1,174 +1,145 @@
+<div align="center">
+
+<img src=".github/logo.svg" alt="deltadown logo" width="112" height="112">
+
 # deltadown
 
-Stream Markdown into [Marked](https://marked.js.org) without starting from the first character on every update. Each write returns the **complete token list so far**. Reuse stable blocks, completed table rows, list items and simple inline spans while the last part is still changing.
+**Fast streaming Markdown for AI chat.**
 
-**Default prefix contract.** After each successful write, tokens and `links` must deep-equal stock Marked 18.1.2 on the complete input so far. With the stock HTML integration the string must match `marked.parse` exactly.
+Parse and draw an answer while the model is still writing it.<br>
+Each update handles what is new, not the whole text again.
 
-[中文](README.zh-CN.md) · [Demo](#try-it) · [Measurements](BENCHMARK.md) · [Proofs](proofs/README.md) · [Agent guide](AGENTS.md)
+[![npm](https://img.shields.io/npm/v/deltadown)](https://www.npmjs.com/package/deltadown)
+[![MIT license](https://img.shields.io/npm/l/deltadown)](LICENSE)
 
-## Give your coding agent one sentence
+[Quick start](https://deltadown.dev/en/docs/quick-start/) · [Documentation](#documentation) · [Benchmarks](#benchmarks) · [简体中文](README.zh-CN.md)
 
-```text
-Speed up streaming Markdown in this project by following https://github.com/himself65/deltadown to install and integrate the library, verify every prefix against Marked, and report before-and-after timings.
-```
+</div>
 
-## Try it
+## Why deltadown
 
-**Experimental.** This private preview uses stock GFM in Marked 18.1.2. There is no npm release yet. With repository access and Node 22.18+, clone and run the demo.
+- **Fast to the last word.** 8 to 150 times faster than Streamdown in [our benchmarks](#benchmarks). Long tables and lists gain the most.
+- **The same result as Marked.** After every write, the tokens equal those of [Marked](https://marked.js.org) for the whole text so far.
+- **Ready for React.** Use plain elements with your own styles, or a finished look with copy buttons, line numbers and link checks.
+- **Works without React too.** There are packages for vanilla JavaScript, Vue, Svelte, Solid and Angular. Or get tokens or an HTML string.
+- **Made for model output.** Unfinished `**bold` already shows as bold. Tags from your prompt, such as `<stock>`, become your components.
 
-```sh
-git clone https://github.com/himself65/deltadown.git
-cd deltadown
-npm ci
-npm run dev
-```
+## Install
 
-Choose a sample or paste your own Markdown. Switch between token output and HTML. Drag the replay slider to inspect a single write. Input stays in your browser. The demo reports your machine's timings and checks output at every prefix.
-
-To try the package in another project, build a tested archive in this checkout.
+For React:
 
 ```sh
-npm run test:package -- ./artifacts
+npm install --save-exact marked@18.1.2 deltadown @deltadown/react
 ```
 
-Install the archive from your consumer project using its actual path. Check compatibility before changing an existing Marked version.
+For another framework, replace `@deltadown/react`:
 
-```sh
-npm install marked@18.1.2 /path/to/deltadown/artifacts/deltadown-0.0.0.tgz
+| Framework | Package |
+| --- | --- |
+| Vanilla JavaScript | `@deltadown/dom` |
+| Vue 3.5 | `@deltadown/vue` |
+| Svelte 5 | `@deltadown/svelte` |
+| Solid 2 | `@deltadown/solid` |
+| Angular 22 | `@deltadown/angular` |
+| Preact | `@deltadown/react`, with `preact/compat` |
+
+For tokens or HTML, `deltadown` alone is enough.
+
+Marked has to be exactly 18.1.2.
+
+## Use it
+
+### React
+
+Pass the complete text so far with every update.
+
+```tsx
+import { StyledMarkdown } from '@deltadown/react/ui';
+import '@deltadown/react/styles.css';
+
+export function Answer({ text, streaming }: { text: string; streaming: boolean }) {
+  return <StyledMarkdown streaming={streaming}>{text}</StyledMarkdown>;
+}
 ```
 
-## Pick one integration
+To use your own styles, take `Markdown` from `@deltadown/react`. It draws plain elements. [Code colors, diagrams and formulas](https://deltadown.dev/en/docs/extras/) load only if you add them.
 
-**Receiving chunks?** Write only the new text. Use one instance per message.
+### Vanilla JavaScript
+
+```js
+import { createMarkdown } from '@deltadown/dom';
+
+const answer = createMarkdown(document.querySelector('#answer'));
+
+for await (const chunk of stream) answer.write(chunk);
+answer.end();
+```
+
+[Vue, Svelte, Solid, Angular and Preact](https://deltadown.dev/en/docs/frameworks/) are just as short.
+
+### Tokens
+
+Create one stream for each message and write only the new text.
 
 ```ts
 import { createIncrementalLexer } from 'deltadown';
 
 const stream = createIncrementalLexer();
+
 stream.write('Read **care');
 const tokens = stream.write('fully**.');
-// Equivalent to marked.lexer('Read **carefully**.'), including tokens.links
+// The same as marked.lexer('Read **carefully**.')
 ```
 
-**Drawing with React?** [`@deltadown/react`](packages/react/README.md) takes the complete text so far and draws only what changed. It also has a component with styles and buttons, and optional code colors, diagrams, formulas and HTML.
+### HTML
 
-```tsx
-import { Markdown } from '@deltadown/react';
-
-<Markdown>{answer}</Markdown>
-```
-
-**Already rendering HTML with Marked?** Supply full prefixes to a dedicated parser.
+Already using Marked? Add the extension of a stream and keep passing the complete text so far.
 
 ```ts
-import { Marked } from 'marked';
 import { createIncrementalLexer } from 'deltadown';
+import { Marked } from 'marked';
 
 const stream = createIncrementalLexer();
 const parser = new Marked(stream.extension);
+
 parser.parse('Read **care');
 const html = parser.parse('Read **carefully**.');
 ```
 
-The [provideLexer hook](https://marked.js.org/using_pro#hooks) runs through `parse()`. Direct `parser.lexer()` bypasses it and can disable subsequent reuse. The stock HTML path can reuse rendered blocks, table rows, list items, inline spans and escaped code. Each call returns a full string. Sanitize untrusted HTML before displaying it.
+As with Marked itself, [sanitize the HTML](https://deltadown.dev/en/docs/html/) before you show it.
 
-| Call | What to pass | What you get |
-| --- | --- | --- |
-| `write(chunk)` | Newly arrived text | Complete token snapshot, including unfinished syntax |
-| `update(source)` | Entire source so far | Same snapshot contract. A tail edit can keep settled blocks |
-| `end()` | Nothing | Latest snapshot, with no extra pass |
-| `reset()` | Nothing | Clears text, cached tokens and counters |
-| `stats` | Read the property | Work counters, including full passes, rows and direct inline scans |
+## Benchmarks
 
-Treat returned objects as immutable. Unchanged children may retain their identity across writes. Formatted cells with the same text and alignment can share a cell object even within one row. Use the row and column to identify a cell in the UI. Holding every old snapshot can consume quadratic space. Keep the latest one unless your UI needs history.
+The time for all updates of one answer, added up, from the text to the DOM. Lower is better.
 
-If lexing throws, the stream has already received that chunk. Send the next chunk, call `write('')`, or repeat the full input with `update` to retry. Re-sending the failed chunk with `write` would duplicate it. An append failure leaves the previous successful snapshot available through `end()`. A failed replacement leaves an empty snapshot. The next write retries the complete replacement. Deeply nested input can keep failing until a later update changes its interpretation.
+| Text | deltadown | Streamdown | |
+| --- | ---: | ---: | ---: |
+| An answer | **7.2 ms** | 63.1 ms | 8× faster |
+| A list of 100 items | **9.5 ms** | 981.9 ms | 100× faster |
+| A table of 100 rows | **11.7 ms** | 2,240.4 ms | 150× faster |
+| A code block of 200 lines | **14.0 ms** | 241.0 ms | 15× faster |
+| One long paragraph | **1.6 ms** | 43.2 ms | 25× faster |
 
-`stats.full` counts block lexer calls on the entire normalized input. `stats.rebindings` counts recoveries that reused a stable prefix and checked earlier references. `stats.plainJobs` and `stats.spanJobs` count literal and formatted inline jobs that skipped general tokenization inside blocks. Local scans, suffix lexing and inline work still take time when `full` is zero.
+`StyledMarkdown` and Streamdown 2.8.4, both with buttons and line numbers. Steps of 24 characters, React 19.3.1, Chromium, Apple M5 Max. Factors are rounded down. Layout and paint are not included.
 
-## Literal inline tags (preview)
+The [benchmark page](https://deltadown.dev/en/docs/benchmarks/) explains the method and names the cases where other libraries are faster. The [scripts and results](bench/website) are in this repository.
 
-Declare literal inline tags by name. Names match `[A-Za-z][A-Za-z0-9_-]*` and are case-insensitive. Tokens retain the configured spelling. Block HTML names such as `section` and `script` are reserved. List any attributes to keep in `attributes`. Pipes inside a complete tag stay in the same GFM table cell. Use the same options for the one-shot reader.
+## Documentation
 
-```ts
-import { Marked } from 'marked';
-import { createIncrementalLexer, createMarkdownExtension } from 'deltadown';
-
-const options = { tags: { stock: {}, reference: { attributes: ['url', 'href'] } } };
-const stream = createIncrementalLexer(options);
-const full = new Marked(createMarkdownExtension(options));
-
-stream.write('See <stock>EX');
-const tokens = stream.write('M</stock>.');
-const expected = full.lexer('See <stock>EXM</stock>.');
-```
-
-Use `isTag(token)` to read `name`, `attributes`, `text`, `raw` and `done`. In prose, an open tag has `done: false`. The payload stays literal, including Markdown delimiters. Code examples keep the original markup. The default HTML renderer escapes the payload and emits no attributes. Validate URLs before using them.
-
-A complete tag is one literal span inside emphasis, strikethrough and link labels. Use `isPendingTag(token)` to identify a partial opener. Streaming views can hide this separate text token until the next update. A partial closing delimiter stays in `raw` and out of `text`. If the block ends before the tag closes, normal inline Markdown takes over. One trailing newline keeps a paragraph or list item writable. A heading or table row ends at the first newline. Markdown code and comments keep their original text. Inline HTML `<code>` allows tags.
-
-In an ordinary one-line paragraph, a closed tag can be reused by identity. A literal body can grow without calling the lexer again. A new block, ambiguous opener or competing Markdown delimiter can still require a replay. Quotes and list items keep the finished blocks inside them, whatever those are. A paragraph of several lines keeps its finished parts while a tag or link arrives at the end. Marked reads the whole container again after a quoted line that is indented, contains a tab or lacks its `>`, after an item line that contains a tab or is indented too little, in a task of several lines, in an item that follows a task or an `<a` tag, and after raw HTML in a paragraph of several lines. In tables, complete rows remain reusable while a tag changes in the active row.
-
-Compare each prefix against `full.lexer(source)` with the same options. For HTML, compare `new Marked(stream.extension).parse(source)` with `full.parse(source)`. Use a dedicated stream for each integration. Third-party extensions on the host parser still use its own grammar.
-
-## Optional inline rules
-
-Pass any subset to `createIncrementalLexer` and `createMarkdownExtension`. You can combine these rules with `tags`.
-
-```ts
-const options = {
-  cjkEmphasis: true,
-  singleTilde: false,
-  cjkUrlBoundary: true,
-};
-```
-
-- `cjkEmphasis` uses `marked-cjk-friendly` 0.1.3 for emphasis and strikethrough next to East Asian text.
-- With `singleTilde: false`, `5~6, 7~8` remains literal and `~~old~~` still works.
-- `cjkUrlBoundary` ends a bare URL before full-width punctuation such as `，`. Explicit links and angle autolinks keep their destinations.
-
-When an upstream formatter can revise earlier text, call `stream.update(formattedSource)` after each chunk. A tail replacement can reuse earlier blocks when the new text still proves the boundary. For example, a code fence can replace a placeholder after a blank line. An uncertain boundary, active reference recovery, a saved link dictionary or CR in the previous source triggers a fresh parse and resets the counters. Match the complete configured grammar before comparing latency.
-
-## Worst-case behavior in streaming UIs
-
-Let N be the number of UTF-16 units in the complete prefix after normalizing CRLF and CR to LF. Each write sends at most **2N units to the block entry point** `Lexer.lex`, measured by the increase in `stats.lexUnits`. A rejected speculative suffix leaves room for one final fallback. Run `npm run test:bound` to check the accounting.
-
-This bounds block input only. Table probes, tab expansion, recursive inline work, snapshot copying, HTML generation and rendering add separate costs. Nested emphasis can process the same text several times. Repeated writes can still do quadratic cumulative work. An independent review reported about 4.1 seconds for one stock Marked parse of roughly 28 KB of repeated `**a *b ` on one machine. Thousands of nested quotes can exhaust the call stack.
-
-Coalesce arriving chunks once per frame. For long or untrusted replies, parse in a worker, consider input and nesting limits, and keep the original text available for recovery.
-
-## Where it helps
-
-The measurements below describe [P7](https://github.com/himself65/deltadown/tree/d854db2ec79c30f193406b3b11f487429763cd85). Subsequent optimizations are under review.
-
-A long, growing table is a good fit. A late reference can change earlier paragraphs, and ambiguous syntax may force a full pass. Custom tokenizers, renderers and token-consuming hooks use stock Marked. Measure the path your application uses.
-
-[Node measurements](results/README.md) compare the same chunk sequence and consume the full UTF-8 output on every write. These are median paired speedups across 12 rounds on synthetic inputs. They exclude UI layout and painting.
-
-| Full HTML output | vs [P1](https://github.com/himself65/deltadown/tree/bc84fdff0a9c0bed57b880753447e4c622f13448) | vs stock Marked |
-| --- | ---: | ---: |
-| 500-row table | 1.05× | 23.22× |
-| Dense multilingual markup | 1.00× | 12.85× |
-| Long nested list | 0.82× | 10.36× |
-| Long code fence | 1.09× | 4.37× |
-| Mixed GFM | 1.26× | 12.67× |
-| Long plain text | 0.99× | 16.23× |
-| Short reply with nested lists | 1.78× | 4.49× |
-
-Returning complete tokens for mixed GFM measured **1.99×** vs VectoJS main. Paired medians across six processes ranged from 1.75–2.15×. Write p95 was 24.08 µs for this build and 22.83 µs for VectoJS.
-
-Across three chunk sizes this build had lower paired wall medians on 56/57 eligible schedules for [19 regression READMEs](results/unseen.md) and 39/42 for [14 other documents](results/other-docs.md) first tested after freezing the implementation. See [regressions against P6](results/phase.md), [reproduction steps](BENCHMARK.md#mixed-markdown) and [other output contracts](results/grammars.md).
-
-## Development
-
-| Command | Purpose |
+| You want to | Read |
 | --- | --- |
-| `npm run build` | Bundle the ESM library and declarations into `dist/` and the React demo into `demo/dist/` |
-| `npm test` | Build the library, run Vitest and compare adversarial streams with Marked |
-| `npm run check` | Lint, typecheck, test and exercise the production demo in Chromium |
-| `npm run test:proofs` | Build Lean proofs, audit theorem dependencies and compare executable models with the package |
-| `npm run test:package` | Pack and test the actual archive in a fresh TypeScript consumer |
+| Show a first answer | [Quick start](https://deltadown.dev/en/docs/quick-start/) |
+| Connect a model SDK to the page | [Streaming an answer](https://deltadown.dev/en/docs/streaming/) |
+| Use your own React components | [React](https://deltadown.dev/en/docs/react/) |
+| Use vanilla JavaScript, Vue, Svelte, Solid, Angular or Preact | [Other frameworks](https://deltadown.dev/en/docs/frameworks/) |
+| Change the finished look | [Styles and buttons](https://deltadown.dev/en/docs/ui/) |
+| Turn tags from your prompt into components | [Your own tags](https://deltadown.dev/en/docs/tags/) |
+| Fix bold text and links in Chinese, Japanese or Korean | [Chinese, Japanese and Korean](https://deltadown.dev/en/docs/cjk/) |
+| Replace Streamdown | [Coming from Streamdown](https://deltadown.dev/en/docs/streamdown/) |
+| Let a coding agent do the work | [For coding agents](https://deltadown.dev/en/docs/agents/) |
+| Look up a function or an option | [Lexer](https://deltadown.dev/en/docs/reference/lexer/) · [Options](https://deltadown.dev/en/docs/reference/options/) · [Tokens](https://deltadown.dev/en/docs/reference/tokens/) · [React](https://deltadown.dev/en/docs/reference/react/) |
+| Check the syntax, browsers and long or untrusted text | [Limits](https://deltadown.dev/en/docs/limits/) |
 
-Install Chromium once with `npx playwright install chromium`. Lean checks need [elan](https://github.com/leanprover/elan) and use the pinned toolchain. See [the project map](AGENTS.md), [static hosting instructions](demo/README.md) and [release policy](RELEASING.md).
+## License
 
-[MIT](LICENSE) © 2026 Alex Yang (himself65).
+[MIT](LICENSE) © 2026 Alex Yang

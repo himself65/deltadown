@@ -1,9 +1,10 @@
 import { createIncrementalLexer } from 'deltadown';
+import { closeOpen, ready } from 'deltadown/view';
+import type { Tokens } from 'marked';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
-import { closeOpen, ready } from '../src/close.js';
+import { cjk, cjkOptions, page } from '../../deltadown/test/samples.js';
 import { Markdown } from '../src/index.js';
-import { cjk, cjkOptions, page } from './samples.js';
 
 const html = (text: string, options = {}) =>
   renderToStaticMarkup(<Markdown options={options}>{text}</Markdown>);
@@ -90,7 +91,7 @@ function shown(html: string): string[] {
       // A link is plain text until its address is there, and an item gets paragraphs late.
       const label = /^(?:a|p|tbody)$/.test(name) ? '' : name;
       const nth = /^(?:li|tr|td|th)$/.test(name) ? parent?.children : '';
-      path.push({ label: `${label}${nth}`, children: 0 });
+      path.push({ label: `${label}${String(nth)}`, children: 0 });
     }
   }
   return out;
@@ -125,9 +126,12 @@ test('changes only the last block, and only on the way to the open mark', () => 
   const closed = closeOpen(tokens);
   expect(closed.slice(0, -1)).toEqual(tokens.slice(0, -1));
   expect(closed[0]).toBe(tokens[0]);
-  const [before, after] = [tokens, closed].map((list) => list.at(-1) as (typeof tokens)[0]);
+  const [before, after] = [tokens, closed].map((list) => list.at(-1) as Tokens.List | undefined);
+  const bold = (list: Tokens.List) =>
+    (list.items[1]?.tokens[0] as Tokens.Text | undefined)?.tokens?.[1];
   if (before?.type !== 'list' || after?.type !== 'list') throw new Error('Expected lists');
   expect(after.items[0]).toBe(before.items[0]);
-  expect(after.items[1].tokens[0].tokens[1]).toBe(before.items[1].tokens[0].tokens[1]);
+  expect(bold(after)).toBeDefined();
+  expect(bold(after)).toBe(bold(before));
   expect(stream.end()).toBe(tokens);
 });

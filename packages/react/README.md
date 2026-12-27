@@ -8,7 +8,7 @@ import { Markdown } from '@deltadown/react';
 <Markdown>{answer}</Markdown>
 ```
 
-Give it the complete text so far with every update. It finds the new part itself, reads it with [deltadown](../../README.md) and keeps every element whose text did not change. The output is plain elements: no wrapper, no classes of its own, no styles.
+Give it the complete text so far with every update. It finds the new part itself, reads it with [deltadown](https://deltadown.dev) and keeps every element whose text did not change. The output is plain elements: no wrapper, no classes of its own, no styles.
 
 With styles, buttons, line numbers and a check before a link opens:
 
@@ -19,12 +19,10 @@ import '@deltadown/react/styles.css';
 <StyledMarkdown streaming={streaming}>{answer}</StyledMarkdown>
 ```
 
-There is no npm release yet. Build both archives in this repository and install them with Marked 18.1.2.
+Install it with `deltadown` and exactly Marked 18.1.2:
 
 ```sh
-npm ci && npm run test:package -- ./artifacts   # deltadown
-cd packages/react
-npm ci && npm pack                              # @deltadown/react
+npm install --save-exact marked@18.1.2 deltadown @deltadown/react
 ```
 
 ## Props
@@ -84,7 +82,7 @@ While `parseIncompleteMarkdown` is on, marks that can still become something els
 
 ## Development
 
-It has a `package.json` and a lockfile of its own. Run `npm run build:lib` in the root of the repository first, then `npm install` here.
+Run `npm ci` and `npm run build` in the root of the repository first.
 
 | Command | Purpose |
 | --- | --- |
@@ -92,4 +90,4 @@ It has a `package.json` and a lockfile of its own. Run `npm run build:lib` in th
 | `npm run test:specs` | Compare the HTML for the CommonMark and GFM examples with Marked |
 | `npm run typecheck` | TypeScript |
 
-[MIT](../../LICENSE)
+[MIT](LICENSE)

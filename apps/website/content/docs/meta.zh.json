@@ -1,0 +1,25 @@
+{
+  "title": "deltadown",
+  "description": "模型一边写，页面一边解析、显示 Markdown。deltadown 写入文字、返回 Marked token；@deltadown/react 是 <Markdown>；@deltadown/dom 给 Vanilla JavaScript 用；Vue、Svelte、Solid、Angular 各有一个包。",
+  "pages": [
+    "index",
+    "quick-start",
+    "agents",
+    "streamdown",
+    "benchmarks",
+    "---指南---",
+    "streaming",
+    "react",
+    "ui",
+    "extras",
+    "frameworks",
+    "renderer",
+    "tags",
+    "cjk",
+    "html",
+    "edits",
+    "limits",
+    "---参考---",
+    "...reference"
+  ]
+}

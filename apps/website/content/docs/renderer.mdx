@@ -1,0 +1,90 @@
+---
+title: Your own renderer
+description: Draw the tokens with any framework, or without one, and touch only what changed.
+---
+
+`stream.write(newText)` returns the Marked tokens of the whole text so far. An unchanged block is the same object as before, so one comparison tells you what to draw. For vanilla JavaScript, Vue, Svelte, Solid and Angular there is [a package](./frameworks.mdx) that does this.
+
+## Without a framework [#dom]
+
+```ts twoslash norun
+declare function sanitize(html: string): string;
+// ---cut---
+import { createIncrementalLexer } from 'deltadown';
+import { Marked, type Token } from 'marked';
+
+const html = new Marked();
+const stream = createIncrementalLexer();
+let shown: Token[] = [];
+
+export function write(newText: string, root: HTMLElement) {
+  const tokens = stream.write(newText);
+  for (const [i, token] of tokens.entries()) {
+    if (token === shown[i]) continue;
+    const block = document.createElement('div');
+    block.innerHTML = sanitize(html.parser([token]));
+    if (root.children[i]) root.children[i].replaceWith(block);
+    else root.append(block);
+  }
+  while (root.children.length > tokens.length) root.lastElementChild!.remove();
+  shown = tokens;
+}
+```
+
+## With components [#components]
+
+One component per block, `memo`, and the position as the key. For React there is [`@deltadown/react`](./react.mdx), which also does this inside of tables, lists and paragraphs.
+
+```tsx twoslash
+import type { Token } from 'marked';
+import { memo } from 'react';
+
+const Block = memo(function Block({ token }: { token: Token }) {
+  switch (token.type) {
+    case 'heading':
+      return <h2>{token.text}</h2>;
+    case 'code':
+      return <pre>{token.text}</pre>;
+    case 'space':
+      return null;
+    default:
+      return <p>{token.raw}</p>;
+  }
+});
+
+export const Answer = ({ tokens }: { tokens: Token[] }) => tokens.map((token, i) => <Block key={i} token={token} />);
+```
+
+[Tokens](./reference/tokens.mdx) lists the fields of every kind.
+
+## Rules [#rules]
+
+- **Replace the list.** Every result is complete. Do not append it to the one before.
+- **Expect fewer blocks.** Two lists can become one when the next line arrives.
+- **Do not change a token.** Later results share it. Copy it first.
+- **Do not use a token as a key.** Two equal cells of a table can be the same object. Use the position.
+- **Keep only the last result.** For a history, keep the text.
+- **Hide pending tags.** With [`tags`](./tags.mdx), leave out tokens for which `isPendingTag(token)` is true.
+
+## See what changed [#changed]
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+const stream = createIncrementalLexer();
+
+const before = stream.write('# Ports\n\nThe common ones:\n\n- 22 is SSH\n- 53 is DNS');
+const after = stream.write('\n- 443 is HTTPS');
+
+for (const [i, token] of after.entries()) console.log(token.type, token === before[i]);
+```
+
+```txt title="Output"
+heading true
+space true
+paragraph true
+space true
+list false
+```
+
+The list has a new item, so it is a new object. Its first item is still the one from before.

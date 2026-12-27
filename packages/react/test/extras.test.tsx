@@ -26,7 +26,14 @@ const drawHtml = (text: string) => draw(<Markdown html={html}>{text}</Markdown>)
 function mount() {
   const element = document.createElement('div');
   const root = createRoot(element);
-  return { element, draw: (node: ReactNode) => act(() => root.render(node)) };
+  return {
+    element,
+    draw: (node: ReactNode) => {
+      act(() => {
+        root.render(node);
+      });
+    },
+  };
 }
 
 describe('html', () => {
@@ -49,7 +56,9 @@ describe('html', () => {
     ['<tr><td>a', 'a'],
     ['<!-- a -->b', 'b'],
     ['a <a href="/x" onclick="y()" target=t>b</a>', '<p>a <a href="/x">b</a></p>'],
-  ])('draws %j', (source, expected) => expect(drawHtml(source)).toBe(expected));
+  ])('draws %j', (source, expected) => {
+    expect(drawHtml(source)).toBe(expected);
+  });
 
   test.each([
     '<script>alert(1)</script>',
@@ -60,9 +69,9 @@ describe('html', () => {
     '<template><b>a</b></template>',
     '<!--><script>alert(1)</script-->',
     '<object data="x"><param></object>',
-  ])('shows nothing of %j', (source) =>
-    expect(drawHtml(`${source}`).replace(/<\/?p>/g, '')).toBe(''),
-  );
+  ])('shows nothing of %j', (source) => {
+    expect(drawHtml(source).replace(/<\/?p>/g, '')).toBe('');
+  });
 
   test.each([
     '<a href="javascript:alert(1)">a</a>',
@@ -88,13 +97,15 @@ describe('html', () => {
       }
   });
 
-  test('what is no tag for Markdown is text', () =>
+  test('what is no tag for Markdown is text', () => {
     expect(drawHtml('<SCRIPT/src=//evil.example>a')).toBe(
       '<p>&lt;SCRIPT/src=//evil.example&gt;a</p>',
-    ));
+    );
+  });
 
-  test('is text without the reader', () =>
-    expect(draw(<Markdown>{'<b>a</b>'}</Markdown>)).toBe('<p>&lt;b&gt;a&lt;/b&gt;</p>'));
+  test('is text without the reader', () => {
+    expect(draw(<Markdown>{'<b>a</b>'}</Markdown>)).toBe('<p>&lt;b&gt;a&lt;/b&gt;</p>');
+  });
 
   test('half a tag is not shown while text arrives', () => {
     const { element, draw } = mount();
@@ -118,8 +129,8 @@ describe('footnotes', () => {
     const notes = page.querySelectorAll('[data-footnotes] li');
     expect([one, two].map((a) => a?.textContent)).toEqual(['1', '2']);
     expect([...notes].map((note) => note.textContent)).toEqual(['First', 'Second']);
-    expect(one?.getAttribute('href')).toBe(`#${notes[0]?.id}`);
-    expect(two?.getAttribute('href')).toBe(`#${notes[1]?.id}`);
+    expect(one?.getAttribute('href')).toBe(`#${String(notes[0]?.id)}`);
+    expect(two?.getAttribute('href')).toBe(`#${String(notes[1]?.id)}`);
   });
 
   test('wait for their note, and are text if it never comes', () => {
@@ -195,8 +206,9 @@ describe('formulas', () => {
 
   test('KaTeX keeps the last good picture of an open formula', () => {
     const { element, draw } = mount();
-    const show = (text: string, done = false) =>
+    const show = (text: string, done = false) => {
       draw(<Formula text={text} display={false} done={done} />);
+    };
     show('x');
     const before = element.innerHTML;
     show('x + \\frac{');
@@ -275,7 +287,7 @@ describe('code', () => {
     const { element, draw } = mount();
     draw(<Highlight code="<b>a</b>" language="page" meta="" done />);
     await vi.waitFor(async () => {
-      await act(async () => {});
+      await act(() => Promise.resolve());
       expect(element.querySelectorAll('[style]').length).toBeGreaterThan(2);
     });
   });
@@ -283,7 +295,6 @@ describe('code', () => {
   test.each([
     [
       'ts',
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: It is code.
       'const a = `x\n${b /* c\n d */}`;\n\n// e\nfunction f<T>(g: T) {\n  return /h/.test(g);\n}\n',
     ],
     ['md', '# a *b* c\n\n**d *e***  [f](g) ~~h~~\n\n- `i`\n> j'],
@@ -297,11 +308,12 @@ describe('code', () => {
     });
     const complaints = vi.spyOn(console, 'error');
     const { element, draw } = mount();
-    const show = (text: string) =>
+    const show = (text: string) => {
       draw(<Highlight code={text} language={lang} meta="" done={false} />);
+    };
     show(code);
     await vi.waitFor(async () => {
-      await act(async () => {});
+      await act(() => Promise.resolve());
       expect(element.querySelector('[style]')).toBeTruthy();
     });
     const shiki = await createHighlighter({
@@ -312,7 +324,7 @@ describe('code', () => {
     const themes = { light: 'github-light', dark: 'github-dark' };
     const colors = (root: Element) =>
       [...root.querySelectorAll('.line > span')]
-        .filter((span) => span.textContent?.trim())
+        .filter((span) => span.textContent.trim())
         .map((span) => [
           span.textContent,
           (span.getAttribute('style') ?? '')
@@ -330,7 +342,7 @@ describe('code', () => {
       expect(colors(element)).toEqual(colors(page));
       expect(element.textContent).toBe(`${code.slice(0, end)}\n`);
     }
-    expect(complaints.mock.calls.filter(([text]) => !/act\(/.test(String(text)))).toEqual([]);
+    expect(complaints.mock.calls.filter(([text]) => !String(text).includes('act('))).toEqual([]);
   });
 });
 
@@ -424,12 +436,13 @@ describe('the styled component', () => {
     let time = 1000;
     vi.spyOn(performance, 'now').mockImplementation(() => time);
     const { element, draw } = mount();
-    const show = (text: string, streaming = true) =>
+    const show = (text: string, streaming = true) => {
       draw(
         <StyledMarkdown animated streaming={streaming}>
           {text}
         </StyledMarkdown>,
       );
+    };
     const moving = () => [...element.querySelectorAll('[data-md=fade]')].map((e) => e.textContent);
     show('One two');
     expect(moving()).toEqual(['One ', 'two']);
@@ -467,12 +480,15 @@ describe('the styled component', () => {
       element.innerHTML = renderToString(node(streaming));
       const before = element.innerHTML;
       const recovered = vi.fn();
-      const root = await act(async () =>
-        hydrateRoot(element, node(streaming), { onRecoverableError: recovered }),
+      const root = await act(() =>
+        Promise.resolve(hydrateRoot(element, node(streaming), { onRecoverableError: recovered })),
       );
       expect(recovered).not.toHaveBeenCalled();
       expect(element.innerHTML).toBe(before);
-      await act(async () => root.unmount());
+      await act(() => {
+        root.unmount();
+        return Promise.resolve();
+      });
     }
     // React 18 says this on a server, and here a server has a `window`.
     const real = problems.mock.calls.filter(([text]) => !String(text).includes('useLayoutEffect'));

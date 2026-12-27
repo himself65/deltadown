@@ -1,114 +1,43 @@
 {
-  "name": "deltadown",
-  "version": "0.0.0",
-  "description": "Append-only GFM token snapshots and a per-stream Marked lexer hook",
+  "name": "deltadown-monorepo",
+  "private": true,
+  "type": "module",
   "license": "MIT",
-  "author": "Alex Yang (himself65)",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/himself65/deltadown.git"
   },
-  "keywords": [
-    "marked",
-    "markdown",
-    "streaming",
-    "incremental",
-    "lexer"
-  ],
-  "private": true,
-  "type": "module",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    }
-  },
-  "types": "./dist/index.d.ts",
-  "files": [
-    "dist",
-    "README.zh-CN.md"
-  ],
   "engines": {
-    "node": ">=22.18"
+    "node": ">=26"
   },
-  "peerDependencies": {
-    "marked": "18.1.2"
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w deltadown -w @deltadown/react -w @deltadown/dom -w @deltadown/vue -w @deltadown/svelte -w @deltadown/solid -w @deltadown/angular",
+    "build:demo": "npm run build -w @deltadown/demo",
+    "build:website": "npm run build && npm run build -w @deltadown/website",
+    "dev": "npm run dev -w @deltadown/demo",
+    "dev:website": "npm run build && npm run dev -w @deltadown/website",
+    "typecheck": "npm run build && npm run typecheck -w deltadown -w @deltadown/react -w @deltadown/dom -w @deltadown/vue -w @deltadown/svelte -w @deltadown/solid -w @deltadown/angular -w @deltadown/demo",
+    "lint": "biome check --error-on-warnings . && oxlint",
+    "format": "biome check --write . && oxlint --fix",
+    "test": "npm test -w deltadown -w @deltadown/react -w @deltadown/dom -w @deltadown/vue -w @deltadown/svelte -w @deltadown/solid -w @deltadown/angular -w @deltadown/demo",
+    "test:e2e": "npm run test:e2e -w @deltadown/demo",
+    "test:website": "npm run types -w @deltadown/website && npm run examples -w @deltadown/website && npm run links -w @deltadown/website",
+    "test:package": "npm run build && node packages/deltadown/scripts/check-package.ts && node scripts/pack.mjs",
+    "check": "npm run lint && npm run typecheck && npm test && npm run test:e2e",
+    "changeset": "changeset",
+    "version:packages": "changeset version && npm install --package-lock-only --ignore-scripts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
     "@changesets/cli": "3.2.0",
-    "@fontsource-variable/geist": "6.0.0",
-    "@fontsource-variable/geist-mono": "6.0.0",
-    "@playwright/test": "1.66.1",
-    "@types/node": "22.20.8",
-    "@types/react": "19.3.4",
-    "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.4.0",
-    "lucide-react": "1.67.0",
-    "marked": "18.1.2",
-    "mnemonist": "0.40.3",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "tsdown": "0.23.13",
-    "typescript": "6.0.3",
-    "vite": "8.4.6",
-    "vitest": "5.1.2"
-  },
-  "scripts": {
-    "dev": "vite",
-    "build:lib": "tsdown",
-    "build:demo": "vite build",
-    "build": "npm run build:lib && npm run build:demo",
-    "preview": "vite preview",
-    "typecheck": "npm run build:lib && tsc --noEmit",
-    "lint": "biome check .",
-    "format": "biome check --write .",
-    "test": "npm run build:lib && vitest run && node test/adversarial.ts",
-    "test:extended": "npm run build:lib && node test/adversarial.ts 998712 10000 && node test/table-edges.ts 6181705 10000 && node test/list-edges.ts 1234 10000 && node test/paragraph-edges.ts 2065 10000 && node test/span-edges.ts 572983 10000 && node test/definition-edges.ts && node test/task-edges.ts",
-    "test:specs": "npm run build:lib && node test/specs.ts",
-    "test:growth": "npm run build:lib && node bench/ai-shapes/growth.mjs",
-    "test:bound": "npm run build:lib && node test/write-bound.ts",
-    "test:guards": "node bench/check-guards.mjs",
-    "test:stress": "npm run build:lib && node test/stress.ts",
-    "test:e2e": "npm run build:demo && playwright test",
-    "prove": "cd proofs && lake build && lake env lean -DwarningAsError=true Audit.lean",
-    "test:proofs": "npm run prove && npm run build:lib && node test/models.ts",
-    "check": "npm run lint && npm run typecheck && npm test && npm run test:e2e",
-    "prepack": "npm run build:lib",
-    "bench": "node --expose-gc bench/compare.mjs",
-    "bench:setup": "npm run build:lib && node bench/baselines/previous.mjs && node bench/baselines/fetch-vecto-hawk.mjs && node bench/baselines/setup-streamdown-qwen.mjs && node bench/baselines/check-vecto-hawk.mjs && node bench/baselines/check-streamdown-qwen.mjs",
-    "bench:audit": "node bench/audit.mjs",
-    "bench:memory": "node bench/memory.mjs",
-    "bench:report": "node bench/report.mjs",
-    "bench:all": "npm run bench:setup && npm run bench:audit && npm run bench && npm run bench:memory && npm run bench:html && npm run bench:report",
-    "bench:independent": "node bench/independent.mjs",
-    "bench:snapshots": "npm run build:lib && node bench/field.mjs && node bench/extra.mjs && node bench/flowdown.mjs && node bench/projection.mjs && npm run bench:cross",
-    "bench:projection": "npm run build:lib && node bench/projection.mjs",
-    "bench:cross": "node bench/cross-report.mjs",
-    "bench:flowdown": "npm run build:lib && node bench/flowdown.mjs",
-    "bench:extra": "npm run build:lib && node bench/extra.mjs",
-    "bench:field": "node bench/field.mjs",
-    "bench:isolated": "npm run build:lib && node bench/baselines/fetch-vecto-hawk.mjs && node bench/baselines/previous.mjs && node bench/baselines/previous.mjs --p2 && node bench/baselines/previous.mjs --p6 && node bench/isolated.mjs && node bench/isolated.mjs --local && node bench/isolated.mjs --fences && node bench/isolated.mjs --phase && npm run bench:phase",
-    "bench:unseen": "npm run build:lib && node bench/baselines/fetch-vecto-hawk.mjs && node bench/baselines/previous.mjs --p6 && node bench/unseen.mjs",
-    "bench:other": "npm run build:lib && node bench/baselines/fetch-vecto-hawk.mjs && node bench/baselines/previous.mjs --p6 && node bench/unseen.mjs --other",
-    "bench:readmes": "npm run build:lib && node bench/baselines/fetch-vecto-hawk.mjs && node bench/baselines/previous.mjs --p6 && node bench/readmes.mjs",
-    "bench:phase": "node bench/isolated.mjs --phase --report",
-    "bench:retained": "npm run build:lib && node bench/baselines/previous.mjs --pre-fix && node bench/retained.mjs",
-    "bench:grammars": "npm run build:lib && npm ci --prefix bench/baselines/grammars --ignore-scripts --no-audit --no-fund && node bench/grammars.mjs",
-    "bench:neutralino": "npm run build:lib && node bench/neutralino.mjs",
-    "bench:mango": "npm run build:lib && node bench/mango.mjs",
-    "bench:iris": "npm run build:lib && node bench/iris.mjs",
-    "bench:webagent": "npm run build:lib && node bench/webagent.mjs",
-    "bench:verify": "node bench/recording.mjs && node bench/target.mjs && node bench/isolated.mjs --phase --report && node bench/readmes.mjs --report && node bench/unseen.mjs --report && node bench/unseen.mjs --other --report",
-    "bench:target": "node bench/target.mjs",
-    "bench:mixed": "node bench/mixed.mjs",
-    "bench:html": "node bench/output.mjs",
-    "test:package": "npm run build:lib && node scripts/check-package.ts",
-    "changeset": "changeset",
-    "version:packages": "changeset version && npm install --package-lock-only --ignore-scripts"
-  },
-  "sideEffects": false,
-  "dependencies": {
-    "marked-cjk-friendly": "0.1.3"
+    "@eslint-react/eslint-plugin": "5.30.10",
+    "@types/node": "26.6.12",
+    "oxlint": "1.99.0",
+    "tsrs": "7.1.0",
+    "typescript": "6.0.3"
   }
 }

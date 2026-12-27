@@ -1,0 +1,110 @@
+---
+title: 快速上手
+description: 装好包，显示第一个流式回答，再拿自己的文本检查一遍。
+---
+
+## 安装 [#install]
+
+<Released>
+
+```npm
+npm install --save-exact marked@18.1.2 deltadown @deltadown/react
+```
+
+不用 React？[Vanilla JavaScript、Vue、Svelte、Solid、Angular](./frameworks.mdx) 也都有包。
+
+</Released>
+<Unreleased>
+
+这些包还没有发到 npm，仓库目前也是私有的。有仓库权限，并且装了 Node.js 26 或更新的版本，就可以自己打包：
+
+```sh
+git clone https://github.com/himself65/deltadown.git
+cd deltadown
+npm ci
+npm run build
+mkdir artifacts
+npm pack --pack-destination artifacts --workspace deltadown --workspace @deltadown/react
+```
+
+然后在自己的项目里安装，路径换成仓库所在的位置：
+
+```sh
+npm install --save-exact marked@18.1.2 \
+  ../deltadown/artifacts/deltadown-0.0.0.tgz \
+  ../deltadown/artifacts/deltadown-react-0.0.0.tgz
+```
+
+不用 React？把 `@deltadown/react` 换成[你的框架对应的包](./frameworks.mdx)。
+
+</Unreleased>
+
+Marked 必须正好是 18.1.2。项目里已经在用别的版本的话，切换之前先看看两个版本之间改了什么。
+
+## 用 React 显示回答 [#react]
+
+每次更新，都把到目前为止的全文传给 `Markdown`。
+
+```tsx twoslash
+import { Markdown } from '@deltadown/react';
+
+export function Answer({ text, streaming }: { text: string; streaming: boolean }) {
+  return <Markdown parseIncompleteMarkdown={streaming}>{text}</Markdown>;
+}
+```
+
+- `text` 是到目前为止的整个回答，不是新到的那一段。
+- 文字还在到的时候，`streaming` 为 true，写到一半的 `**粗体` 就已经是粗体。最后一次更新时传 false。
+- 输出的是不带样式的普通元素，放进给正文定样式的元素里。
+
+## 或者自己处理 token [#tokens]
+
+一条消息用一个 stream，每次只写入新到的文字。`write` 返回到目前为止全文的 token，用它替换上一次的。
+
+```ts twoslash
+import type { TokensList } from 'marked';
+declare function draw(tokens: TokensList): void;
+// ---cut---
+import { createIncrementalLexer } from 'deltadown';
+
+export async function show(answer: AsyncIterable<string>) {
+  const stream = createIncrementalLexer();
+  for await (const chunk of answer) draw(stream.write(chunk));
+}
+```
+
+怎么画出来，见[自己写渲染器](./renderer.mdx)。
+
+## 拿自己的文本对一遍 [#check]
+
+切换之前，先用几段真实的回答跑一下。它会把每一步的结果都和 Marked 比对。
+
+```ts twoslash
+import { deepStrictEqual } from 'node:assert';
+import { createIncrementalLexer } from 'deltadown';
+import { marked } from 'marked';
+
+function check(text: string, size = 5) {
+  const stream = createIncrementalLexer();
+  for (let end = size; end < text.length + size; end += size) {
+    const tokens = stream.write(text.slice(end - size, end));
+    deepStrictEqual(tokens, marked.lexer(text.slice(0, end)));
+  }
+}
+
+check('| 步骤 | 耗时 |\n| --- | ---: |\n| **DNS** | 2 ms |\n\n就[这些][1]。\n\n[1]: https://example.com');
+console.log('每一步都一样');
+```
+
+```txt title="输出"
+每一步都一样
+```
+
+如果用了[选项](./reference/options.mdx)，要和[带同样选项](./reference/extension.mdx)的 `Marked` 比对。
+
+## 接下来 [#next]
+
+- [React](./react.mdx)：换成自己的组件、代码上色、安全
+- [接收流式输出](./streaming.mdx)：从 SDK 到页面
+- [自定义标签](./tags.mdx)：`<stock>` 这类标签，用自己的组件画
+- [给 agent 用](./agents.mdx)：提示词和规则，让 agent 来接入

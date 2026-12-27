@@ -1,5 +1,4 @@
-// biome-ignore-all lint/suspicious/noArrayIndexKey: A stream replaces and adds tokens in place.
-import { decodeNamedCharacterReference } from 'decode-named-character-reference';
+/* oxlint-disable @eslint-react/no-array-index-key -- A stream replaces and adds tokens in place. */
 import {
   createIncrementalLexer,
   type FootnoteToken,
@@ -10,6 +9,18 @@ import {
   isTag,
   type MarkdownOptions,
 } from 'deltadown';
+import {
+  closeOpen,
+  decode,
+  type ElementToken,
+  ends,
+  isClosed,
+  type Props,
+  plain,
+  readCode,
+  ready,
+  safe,
+} from 'deltadown/view';
 import type { MarkedToken, Token, Tokens } from 'marked';
 import {
   type ComponentProps,
@@ -25,7 +36,6 @@ import {
   useMemo,
   useRef,
 } from 'react';
-import { closeOpen, ends, ready } from './close.js';
 
 type ElementName =
   | 'a'
@@ -101,14 +111,6 @@ export interface TagProps {
   done: boolean;
 }
 
-/** An element that a reader such as `@deltadown/react/html` found in HTML. */
-export interface ElementToken extends Tokens.Generic {
-  type: 'element';
-  name: string;
-  props: Record<string, unknown>;
-  tokens: Token[];
-}
-
 export interface Looks {
   components?: Components | undefined;
   /** Components for your own tags, by name. */
@@ -171,7 +173,7 @@ function Stream({ children, options, tags, parseIncompleteMarkdown = true }: Mar
   // Options are small and often written in place, so they are compared by value.
   const key = JSON.stringify([options ?? {}, Object.keys(tags ?? {})]);
   const [stream, settings] = useMemo(() => {
-    const [options, names]: [MarkdownOptions, string[]] = JSON.parse(key);
+    const [options, names] = JSON.parse(key) as [MarkdownOptions, string[]];
     const rules = Object.fromEntries(names.map((name) => [name, {}]));
     const stream = createIncrementalLexer({ ...options, tags: { ...rules, ...options.tags } });
     return [stream, options];
@@ -193,7 +195,7 @@ const Blocks = memo(function Blocks({ tokens, open = false }: { tokens: Token[];
   const id = useId();
   const key = JSON.stringify(notes.map((note) => note.label));
   const context = useMemo<Notes>(
-    () => ({ id, labels: new Set(JSON.parse(key)), open }),
+    () => ({ id, labels: new Set(JSON.parse(key) as string[]), open }),
     [id, key, open],
   );
   const { block } = looks;
@@ -216,7 +218,7 @@ function NoteList({ notes }: { notes: FootnoteToken[] }) {
     <section data-footnotes="">
       <Ol>
         {sorted.map((note) => (
-          <Li key={note.number} id={`${id}note-${note.number}`} value={note.number}>
+          <Li key={note.number} id={`${id}note-${String(note.number)}`} value={note.number}>
             <Note tokens={note.tokens} />
           </Li>
         ))}
@@ -235,22 +237,26 @@ function NoteLink({ label, number, raw }: { label: string; number: number; raw: 
   if (labels.has(label))
     return (
       <sup>
-        <A href={`#${id}note-${number}`}>{number}</A>
+        <A href={`#${id}note-${String(number)}`}>{number}</A>
       </sup>
     );
   // The note of a number is still to come. Other brackets may be no note at all.
   return open && /^\d+$/.test(label) ? <sup>{number}</sup> : raw;
 }
 
+/* oxlint-disable react/refs -- The result depends only on the values so far, so a render that React throws away does no harm. */
 /** Keeps the previous object while its entries are the same. */
 function useSame<T extends object | undefined>(next: T): T {
-  const last = useRef(next);
-  const [before, now] = [last.current, next].map((object) => new Map(Object.entries(object ?? {})));
+  const lastRef = useRef(next);
+  const [before, now] = [lastRef.current, next].map(
+    (object) => new Map(Object.entries(object ?? {})),
+  );
   const same =
     before?.size === now?.size && [...(now ?? [])].every(([k, v]) => before?.get(k) === v);
-  if (!same) last.current = next;
-  return last.current;
+  if (!same) lastRef.current = next;
+  return lastRef.current;
 }
+/* oxlint-enable react/refs */
 
 // Tokens are only replaced or added in order, so the position is the key. The lexer returns the
 // same object for a part that did not change, and `memo` stops there.
@@ -262,7 +268,7 @@ function draw(
   const Text = components?.text;
   return (html?.(tokens) ?? tokens).map((token, i) => {
     if (token.type === 'text' && !token.tokens) {
-      const text = isPendingTag(token) ? '' : decode(token.text);
+      const text = isPendingTag(token) ? '' : decode((token as Tokens.Text).text);
       return Text ? <Text key={i}>{text}</Text> : text;
     }
     const own = block?.(token);
@@ -281,7 +287,7 @@ const Part = memo(function Part({ token }: { token: Token }): ReactNode {
     const Tag = tags?.[name];
     const text = decode(token.text);
     if (!Tag) return text;
-    const values = Object.entries(attributes).map(([key, value]) => [key, decode(value)]);
+    const values = Object.entries(attributes).map(([key, value]) => [key, decode(value)] as const);
     return <Tag name={name} text={text} attributes={Object.fromEntries(values)} done={done} />;
   }
 
@@ -296,7 +302,8 @@ const Part = memo(function Part({ token }: { token: Token }): ReactNode {
     const { name, props, tokens }: ElementToken = token as ElementToken;
     if (name === 'img' && !components?.img) return props.alt as string;
     const children = tokens.length ? draw(tokens, looks) : undefined;
-    return createElement((components?.[name as ElementName] ?? name) as 'p', props, children);
+    const Element = (components?.[name as ElementName] ?? name) as 'p';
+    return createElement(Element, forReact(props), children);
   }
 
   const t = token as MarkedToken;
@@ -308,7 +315,7 @@ const Part = memo(function Part({ token }: { token: Token }): ReactNode {
     case 'paragraph':
       return element('p', null, draw(t.tokens, looks));
     case 'heading':
-      return element(`h${t.depth}` as 'h1', null, draw(t.tokens, looks));
+      return element(`h${String(t.depth)}` as 'h1', null, draw(t.tokens, looks));
     case 'strong':
     case 'em':
     case 'del':
@@ -320,10 +327,9 @@ const Part = memo(function Part({ token }: { token: Token }): ReactNode {
     case 'hr':
       return element(t.type, null);
     case 'code': {
-      const [, language = '', meta = ''] = /^(\S*)\s*(.*)/.exec(decode(t.lang ?? '')) ?? [];
-      const code = t.text.replace(/\n$/, '');
+      const { code, language, meta } = readCode(t);
       const Block =
-        (Object.hasOwn(languages ?? {}, language) && languages?.[language]) ||
+        (Object.hasOwn(languages ?? {}, language) ? languages?.[language] : undefined) ??
         components?.codeBlock;
       const props = { code, language, meta };
       if (Block) return <Block {...props} done={isClosed(t)} />;
@@ -399,35 +405,13 @@ const Cell = memo(function Cell({ cell }: { cell: Tokens.TableCell }) {
   );
 });
 
-const plain = (tokens: Token[]): string =>
-  tokens
-    .map((t) => ('tokens' in t && t.tokens ? plain(t.tokens) : 'text' in t ? decode(t.text) : ''))
-    .join('');
-
-/** Indented code ends with the text after it, and a fence with another fence. */
-function isClosed({ raw }: Tokens.Code): boolean {
-  const fence = /^ {0,3}(`{3,}|~{3,})/.exec(raw)?.[1];
-  if (!fence) return true;
-  let end = raw.length;
-  while (raw.charAt(end - 1) === '\n') end--;
-  const start = raw.lastIndexOf('\n', end - 1) + 1;
-  const last = start ? raw.slice(start, end).trim() : '';
-  return last.length >= fence.length && !last.replaceAll(fence.charAt(0), '');
-}
-
-/** http, https, mailto, tel, and addresses without a protocol. */
-export const safe = /^(?:(?:https?|mailto|tel):|[^:/?#]*(?:[/?#]|$))/i;
-
-// Marked leaves entities to the browser. React shows text as it is.
-export function decode(text: string): string {
-  if (!text.includes('&')) return text;
-  return text.replace(
-    /&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z][a-z\d]*));/gi,
-    (all, dec, hex, name) => {
-      if (name) return decodeNamedCharacterReference(name) || all;
-      const code = dec ? Number(dec) : Number.parseInt(hex, 16);
-      const valid = code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff);
-      return valid ? String.fromCodePoint(code) : '\ufffd';
-    },
-  );
+/** React has names of its own for some attributes. */
+function forReact({ style, colspan, rowspan, datetime, ...props }: Props): object {
+  return {
+    ...props,
+    ...(style && { style: { textAlign: String(style).replace('text-align:', '') } }),
+    ...(colspan && { colSpan: colspan }),
+    ...(rowspan && { rowSpan: rowspan }),
+    ...(datetime && { dateTime: datetime }),
+  };
 }

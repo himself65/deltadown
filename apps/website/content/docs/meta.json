@@ -1,0 +1,25 @@
+{
+  "title": "deltadown",
+  "description": "Parses and draws Markdown while a model is still writing it. Packages: deltadown (text in, Marked tokens out), @deltadown/react (<Markdown>), @deltadown/dom (vanilla JavaScript), and one each for Vue, Svelte, Solid and Angular.",
+  "pages": [
+    "index",
+    "quick-start",
+    "agents",
+    "streamdown",
+    "benchmarks",
+    "---Guides---",
+    "streaming",
+    "react",
+    "ui",
+    "extras",
+    "frameworks",
+    "renderer",
+    "tags",
+    "cjk",
+    "html",
+    "edits",
+    "limits",
+    "---Reference---",
+    "...reference"
+  ]
+}

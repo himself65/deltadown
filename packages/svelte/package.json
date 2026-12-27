@@ -1,0 +1,65 @@
+{
+  "name": "@deltadown/svelte",
+  "version": "0.0.0",
+  "description": "Draws streaming Markdown with Svelte. Only what changed is drawn again.",
+  "license": "MIT",
+  "author": "Alex Yang (himself65)",
+  "homepage": "https://deltadown.dev",
+  "bugs": "https://github.com/himself65/deltadown/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/himself65/deltadown.git",
+    "directory": "packages/svelte"
+  },
+  "keywords": [
+    "svelte",
+    "markdown",
+    "streaming",
+    "ai",
+    "llm"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "svelte": "./dist/src/index.js",
+      "default": "./dist/src/index.js"
+    },
+    "./styles.css": {
+      "types": "./dist/styles.css.d.ts",
+      "default": "./dist/styles.css"
+    }
+  },
+  "svelte": "./dist/src/index.js",
+  "types": "./dist/types/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "*.css"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && mkdir dist && cp ../react/src/styles.css ../react/src/styles.css.d.ts dist/ && svelte-package --input src --preserve-output",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "test": "npm run build && vitest run",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "deltadown": "0.0.0",
+    "marked": "18.1.2",
+    "svelte": ">=5.20"
+  },
+  "devDependencies": {
+    "@sveltejs/package": "4.0.1",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "@types/node": "26.6.12",
+    "deltadown": "*",
+    "happy-dom": "21.0.4",
+    "marked": "18.1.2",
+    "svelte": "5.63.0",
+    "svelte-check": "^4",
+    "typescript": "6.0.3",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

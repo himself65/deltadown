@@ -84,7 +84,7 @@ interface Behavior {
   images: boolean | ((url: string) => boolean);
   animation: AnimationOptions;
   /** Asks about an address, or opens it. */
-  ask: ((url: string) => void) | undefined;
+  ask: ((url: string) => Promise<void>) | undefined;
 }
 
 const BehaviorContext = createContext<Behavior>({
@@ -177,19 +177,28 @@ export function StyledMarkdown({
           <Markdown {...props} components={all} parseIncompleteMarkdown={streaming}>
             {children}
           </Markdown>
-          {link !== undefined && <LinkDialog url={link} onClose={() => setLink(undefined)} />}
+          {link !== undefined && (
+            <LinkDialog
+              url={link}
+              onClose={() => {
+                setLink(undefined);
+              }}
+            />
+          )}
         </div>
       </BehaviorContext.Provider>
     </KitContext.Provider>
   );
 }
 
+/* oxlint-disable react/refs -- The result depends only on the values so far, so a render that React throws away does no harm. */
 /** Keeps the previous object while the values in it are the same, at any depth. */
 function useStable<T extends object>(next: T): T {
-  const last = useRef(next);
-  if (!same(last.current, next)) last.current = next;
-  return last.current;
+  const lastRef = useRef(next);
+  if (!same(lastRef.current, next)) lastRef.current = next;
+  return lastRef.current;
 }
+/* oxlint-enable react/refs */
 
 function same(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
@@ -223,7 +232,7 @@ function Link({ href = '', children, ...props }: ComponentProps<'a'>) {
   const onClick = (event: MouseEvent) => {
     if (!ask || new URL(href).origin === window.location.origin) return;
     event.preventDefault();
-    ask(href);
+    void ask(href);
   };
   return (
     <a {...props} href={href} target="_blank" rel="noopener noreferrer" onClick={onClick}>
@@ -264,7 +273,7 @@ function Picture({ src, alt = '', ...props }: ComponentProps<'img'>) {
   const { labels, filename } = useContext(KitContext);
   const button = useControl('image', 'download');
   const [failed, setFailed] = useState(false);
-  const url = String(src ?? '');
+  const url = src ?? '';
   if (!url || failed || !(typeof images === 'function' ? images(url) : images)) return alt;
   const save = async () => {
     try {
@@ -279,8 +288,24 @@ function Picture({ src, alt = '', ...props }: ComponentProps<'img'>) {
   };
   return (
     <span data-md="picture">
-      <img {...props} src={url} alt={alt} loading="lazy" onError={() => setFailed(true)} />
-      {button && <IconButton icon="download" label={labels.download} onClick={save} />}
+      <img
+        {...props}
+        src={url}
+        alt={alt}
+        loading="lazy"
+        onError={() => {
+          setFailed(true);
+        }}
+      />
+      {button && (
+        <IconButton
+          icon="download"
+          label={labels.download}
+          onClick={() => {
+            void save();
+          }}
+        />
+      )}
     </span>
   );
 }
@@ -320,7 +345,9 @@ function CodeBlock(props: CodeBlockProps) {
               icon="download"
               label={labels.download}
               disabled={!done}
-              onClick={() => download(`${filename}.${ending}`, `${latest.current}\n`)}
+              onClick={() => {
+                download(`${filename}.${ending}`, `${latest.current}\n`);
+              }}
             />
           )}
           {copy && <CopyButton copy={() => navigator.clipboard.writeText(latest.current)} />}
@@ -332,7 +359,7 @@ function CodeBlock(props: CodeBlockProps) {
         <code
           className={language ? `language-${language}` : undefined}
           data-numbers={lineNumbers ? '' : undefined}
-          style={first === 1 ? undefined : { counterReset: `line ${first - 1}` }}
+          style={first === 1 ? undefined : { counterReset: `line ${String(first - 1)}` }}
         >
           {Highlight ? <Highlight {...props} /> : <Lines lines={code.split('\n')} />}
         </code>
@@ -363,7 +390,9 @@ function Table({ children, ...props }: ComponentProps<'table'>) {
           icon="download"
           label={labels.download}
           // Excel reads a file as UTF-8 only with this mark at its start.
-          onClick={() => download(`${filename}.csv`, `\ufeff${toCsv(rows())}`, 'text/csv')}
+          onClick={() => {
+            download(`${filename}.csv`, `\ufeff${toCsv(rows())}`, 'text/csv');
+          }}
         />
       )}
       {copy && <CopyButton copy={() => copyTable(rows())} />}
@@ -380,7 +409,9 @@ function Table({ children, ...props }: ComponentProps<'table'>) {
               <IconButton
                 icon="fullscreen"
                 label={labels.fullscreen}
-                onClick={() => setOpen(true)}
+                onClick={() => {
+                  setOpen(true);
+                }}
               />
             )}
           </>
@@ -396,7 +427,9 @@ function Table({ children, ...props }: ComponentProps<'table'>) {
           kind="screen"
           label={labels.fullscreen}
           buttons={buttons}
-          onClose={() => setOpen(false)}
+          onClose={() => {
+            setOpen(false);
+          }}
         >
           <div data-md="scroll">
             <table {...props}>{children}</table>
@@ -408,7 +441,7 @@ function Table({ children, ...props }: ComponentProps<'table'>) {
 }
 
 const escapeHtml = (text: string) =>
-  text.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`).replaceAll('\n', '<br>');
+  text.replace(/[&<>"]/g, (char) => `&#${String(char.charCodeAt(0))};`).replaceAll('\n', '<br>');
 
 /** Pasted into a spreadsheet or a document it is a table, and into plain text it is Markdown. */
 async function copyTable(rows: string[][]): Promise<void> {
@@ -439,12 +472,13 @@ interface Piece {
   key: number;
 }
 
+/* oxlint-disable react/refs, react/purity -- What moves depends on the time and on what is on screen. */
 /** Text of which only the new part moves. What has appeared is plain text again. */
 function Words({ children: text }: { children: string }) {
   const { effect = 'fade', duration = 150, stagger = 20 } = useContext(BehaviorContext).animation;
-  const last = useRef<{ text: string; pieces: Piece[]; key: number }>(undefined);
+  const lastRef = useRef<{ text: string; pieces: Piece[]; key: number }>(undefined);
   const now = useMemo(() => {
-    const before = last.current;
+    const before = lastRef.current;
     if (before?.text === text) return before;
     const time = performance.now();
     if (before && !text.startsWith(before.text))
@@ -466,7 +500,7 @@ function Words({ children: text }: { children: string }) {
     return { text, pieces, key };
   }, [text, duration, stagger]);
   useLayoutEffect(() => {
-    last.current = now;
+    lastRef.current = now;
   }, [now]);
   return now.pieces.map(({ text, delay, key }) =>
     delay === undefined ? (
@@ -475,7 +509,7 @@ function Words({ children: text }: { children: string }) {
       <span
         key={key}
         data-md={effect}
-        style={{ animationDuration: `${duration}ms`, animationDelay: `${delay}ms` }}
+        style={{ animationDuration: `${String(duration)}ms`, animationDelay: `${String(delay)}ms` }}
       >
         {text}
       </span>

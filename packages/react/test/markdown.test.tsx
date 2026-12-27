@@ -4,9 +4,9 @@ import { act, type ReactNode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import { afterEach, expect, test, vi } from 'vitest';
+import { normal } from '../../deltadown/test/html.js';
+import { cjk, cjkOptions, page } from '../../deltadown/test/samples.js';
 import { Markdown, type TagProps } from '../src/index.js';
-import { normal } from './html.js';
-import { cjk, cjkOptions, page } from './samples.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -15,7 +15,14 @@ const html = (node: ReactNode) => renderToStaticMarkup(node);
 function mount() {
   const element = document.createElement('div');
   const root = createRoot(element);
-  return { element, draw: (node: ReactNode) => act(() => root.render(node)) };
+  return {
+    element,
+    draw: (node: ReactNode) => {
+      act(() => {
+        root.render(node);
+      });
+    },
+  };
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -66,8 +73,9 @@ test('does not draw a finished part again', () => {
   const start = 'One.\n\nTwo.\n\n- a\n- b\n\n| a |\n| - |\n| 1 |\n| 2 |\n';
   const stream = mount();
   // Objects written in place are new in each render. Their entries are not.
-  const show = (text: string) =>
+  const show = (text: string) => {
     stream.draw(<Markdown components={{ p: P, tr: Tr, li: Li }}>{text}</Markdown>);
+  };
   show(start);
   const nodes = [...stream.element.querySelectorAll('p, tr, li')];
   counts.clear();

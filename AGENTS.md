@@ -3,7 +3,7 @@
 ## Integrating into a consumer
 
 1. Identify the existing Markdown engine, version and stream boundary. This package targets stock Marked 18.1.2. If the application uses another grammar, report the mismatch before changing engines.
-2. Follow the [README](README.md#try-it) to install a tested archive during the private preview. Never guess an npm package when the repository or tarball is unavailable.
+2. Install the packages as the [README](README.md#install) says. Do not guess other package names on npm.
 3. Use one stream per message. Choose `write(delta)` for tokens, `update(fullSource)` for snapshots, or `new Marked(stream.extension).parse(fullSource)` for HTML. Keep existing HTML sanitization. Do not mutate shared child tokens.
 4. Replay identical chunks before and after. Check the complete token graph including `links` at every prefix, plus exact HTML for HTML consumers. Compare warm runs of the same output contract. Report slower cases, fallback counts and what the timing excludes.
 
@@ -11,23 +11,29 @@
 
 | Path | Responsibility |
 | --- | --- |
+| `packages/deltadown/` | The library. Paths without a folder below are in here |
 | `src/index.ts`, `types.ts` | Stream lifetime, normalization, recovery, public contract |
 | `src/boundaries.ts`, `references.ts`, `snapshot.ts` | Stable cuts, link context, value and reference reuse |
 | `src/table.ts`, `inline.ts`, `literals.ts`, `list.ts`, `spans.ts`, `link-run.ts` | Conservative fast paths |
 | `src/hook.ts`, `render.ts` | Marked integration, delegation and HTML fragment reuse |
-| `packages/react/` | `@deltadown/react`, with its own manifest, lockfile and tests |
+| `src/view/` | `deltadown/view`: what to draw, shared by all framework packages. Keep it free of frameworks and of the DOM |
+| `packages/react/` | `@deltadown/react` |
+| `packages/dom/` | `@deltadown/dom`, for vanilla JavaScript |
+| `packages/{vue,svelte,solid,angular}/` | Thin packages on top of `deltadown/view`. All run `test/conformance.ts` |
 | `fixtures/` | Shared deterministic inputs for Node and browser |
-| `demo/src/engine/` | Worker, timing and parity checks |
-| `test/`, `e2e/` | Package-level differential tests and browser workflows |
+| `apps/demo/` | Browser demo and its Playwright tests in `e2e/` |
+| `apps/demo/src/engine/` | Worker, timing and parity checks |
+| `test/` | Package-level differential tests |
 | `proofs/` | Lean models, checked theorems and executable vectors |
 | `bench/`, `results/` | Reproduction scripts and recorded historical results |
-| `bench/website/` | Comparison with other libraries, for the website |
-| `docs/` | The website: first page, documentation, playground |
+| `/bench/website/` | Comparison with other libraries, for the website |
+| `apps/website/` | The website: first page, documentation, playground |
 
-Use npm with the committed lockfile. Run `npm ci`, then `npm test` for a focused edit. `npm run check` adds Biome, TypeScript and Playwright. Install Chromium once via `npx playwright install chromium`.
+This is a monorepo with npm workspaces and one lockfile: `packages/*` is published, `apps/*` is not. Use Node.js 26 (`.nvmrc`). Run `npm ci`, then `npm test` for a focused edit. `npm run check` adds Biome (format, imports, accessibility), Oxlint with the strictest type-aware rules, TypeScript (`tsrs`) and Playwright. A rule is only disabled on a line, with the reason. Install Chromium once via `npx playwright install chromium`.
 
 - Preserve previous snapshots, per-stream isolation and the full-prefix contract. A new fast path needs tests that hit the path and tests that invalidate it. Keep the changed prefix small enough to read in a regression test.
-- For grammar changes run `npm run test:extended`, `npm run test:specs` and the relevant [proofs](proofs/README.md). `npm run test:stress` is the long randomized suite. Model changes require updating the executable comparison and documenting assumptions.
+- The scripts for the library alone, such as `test:extended`, `test:proofs` and `bench:*`, run in `packages/deltadown`.
+- For grammar changes run `npm run test:extended`, `npm run test:specs` and the relevant [proofs](packages/deltadown/proofs/README.md). `npm run test:stress` is the long randomized suite. Model changes require updating the executable comparison and documenting assumptions.
 - Use `npm run test:package` for exports and packaging. Keep React and browser-only code outside the runtime library. Generate declarations from TypeScript.
-- Use synthetic or public data only. See [BENCHMARK.md](BENCHMARK.md) before touching recorded results. Do not replace a multi-round dataset with smoke results.
+- Use synthetic or public data only. See [BENCHMARK.md](packages/deltadown/BENCHMARK.md) before touching recorded results. Do not replace a multi-round dataset with smoke results.
 - For library changes add a [changeset](RELEASING.md). A local check or merge does not authorize staging on npm, publishing, deploying the demo or changing repository visibility.

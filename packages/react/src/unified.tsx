@@ -1,3 +1,4 @@
+import { safe } from 'deltadown/view';
 import { type Components, toJsxRuntime } from 'hast-util-to-jsx-runtime';
 import type { Token } from 'marked';
 import type { ReactNode } from 'react';
@@ -6,7 +7,6 @@ import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { type PluggableList, unified } from 'unified';
-import { safe } from './index.js';
 
 export interface PluginOptions {
   remarkPlugins?: PluggableList;
@@ -39,13 +39,13 @@ export function createPlugins(options: PluginOptions): (token: Token) => ReactNo
     if (node === undefined) {
       const tree = processor.runSync(processor.parse(token.raw));
       clean(tree, !!options.components?.img);
-      node = toJsxRuntime(tree as Parameters<typeof toJsxRuntime>[0], {
+      node = toJsxRuntime(tree, {
         Fragment,
         jsx,
         jsxs,
         ignoreInvalidStyle: true,
         ...(options.components && { components: options.components }),
-      });
+      }) as ReactNode;
       drawn.set(token, node);
     }
     return node;
@@ -65,11 +65,11 @@ function clean(node: Node, pictures: boolean): void {
   const { properties } = node;
   if (node.tagName === 'img' && !pictures) {
     node.type = 'text';
-    node.value = String(properties?.alt ?? '');
+    node.value = typeof properties?.alt === 'string' ? properties.alt : '';
     return;
   }
   for (const key of ['href', 'src'])
     if (properties && key in properties && !safe.test(String(properties[key])))
-      delete properties[key];
+      Reflect.deleteProperty(properties, key);
   for (const child of node.children ?? []) clean(child, pictures);
 }
