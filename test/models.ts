@@ -133,6 +133,39 @@ function checkRich(steps: RichStep[]) {
   return accepted;
 }
 
+interface RebindStep {
+  chunk: number[];
+  href: string | null;
+  quote: boolean;
+  plain: number[];
+}
+
+function checkRebind(steps: RebindStep[]) {
+  const stream = createIncrementalLexer();
+  let source = '';
+  const history = steps.map(({ chunk, href, quote, plain }) => {
+    source += decode(chunk);
+    const snapshot = stream.write(decode(chunk));
+    const reference = marked.lexer(source);
+    assert.deepStrictEqual(snapshot, reference);
+    assert.equal(snapshot[0]?.raw, decode(plain));
+    assert.equal(snapshot.links.x?.href ?? null, href);
+    const paragraph = quote
+      ? tokenAt(tokenAt(snapshot, 2, 'blockquote').tokens, 0, 'paragraph')
+      : tokenAt(snapshot, 2, 'paragraph');
+    if (href) assert.equal(tokenAt(paragraph.tokens, 1, 'link').href, href);
+    else assert.equal(tokenAt(paragraph.tokens, 0, 'text').text, 'See [x]');
+    return { snapshot, reference };
+  });
+  assert.ok(stream.stats.rebindings > 0);
+  for (const { snapshot, reference } of history) {
+    assert.deepStrictEqual(snapshot, reference);
+    assert.equal(snapshot[0], history[0]?.snapshot[0]);
+  }
+}
+
+let reboundStreams = 0;
+let reboundPrefixes = 0;
 let richStreams = 0;
 let richPrefixes = 0;
 let richAccepted = 0;
@@ -143,10 +176,18 @@ let paragraphStreams = 0;
 let paragraphPrefixes = 0;
 const vectors = stdout.trim().split('\n');
 for (const line of vectors) {
-  const steps: Step[] | { list: ListStep[] } | { paragraph: ParagraphStep } | { rich: RichStep[] } =
-    JSON.parse(line);
+  const steps:
+    | Step[]
+    | { rebind: RebindStep[] }
+    | { list: ListStep[] }
+    | { paragraph: ParagraphStep }
+    | { rich: RichStep[] } = JSON.parse(line);
   if (!Array.isArray(steps)) {
-    if ('rich' in steps) {
+    if ('rebind' in steps) {
+      checkRebind(steps.rebind);
+      reboundStreams++;
+      reboundPrefixes += steps.rebind.length;
+    } else if ('rich' in steps) {
       richStreams++;
       richPrefixes += steps.rich.length;
       richAccepted += checkRich(steps.rich);
@@ -192,7 +233,9 @@ for (const line of vectors) {
   }
   assert.ok(changes > 0);
 }
-const tableStreams = vectors.length - listStreams - paragraphStreams - richStreams;
+const tableStreams = vectors.length - listStreams - paragraphStreams - richStreams - reboundStreams;
+assert.equal(reboundStreams, 4);
+assert.equal(reboundPrefixes, 24);
 assert.equal(richStreams, 168);
 assert.equal(richPrefixes, 1308);
 assert.equal(richAccepted, 728);
@@ -202,6 +245,7 @@ assert.equal(tableStreams, 256);
 console.log(
   `Lean / bundled JS / Marked agree on ${prefixes} prefixes of ${tableStreams} table/fence streams, ` +
     `${listPrefixes} prefixes of ${listStreams} list streams, ` +
-    `${paragraphPrefixes} prefixes of ${paragraphStreams} paragraph streams and ` +
-    `${richPrefixes} prefixes of ${richStreams} rich streams (${richAccepted} accepted by the model).`,
+    `${paragraphPrefixes} prefixes of ${paragraphStreams} paragraph streams, ` +
+    `${richPrefixes} prefixes of ${richStreams} rich streams (${richAccepted} accepted by the model) and ` +
+    `${reboundPrefixes} prefixes of ${reboundStreams} reference streams.`,
 );

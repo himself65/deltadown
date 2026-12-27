@@ -12,6 +12,7 @@ import { extensionFor } from './hook.js';
 import { classifyInline, closeParagraph, extendInline, type OpenInline } from './inline.js';
 import { classifyList, extendList, type OpenList, resumeList } from './list.js';
 import { classifyLiteral, extendLiteral, type OpenLiteral, paragraphs } from './literals.js';
+import { rebind, startsLocally } from './references.js';
 import { appendPrefix, isToken, retain, withLinks } from './snapshot.js';
 import { simpleBlocks } from './spans.js';
 import { classifyTable, extendTable, type OpenTable } from './table.js';
@@ -77,6 +78,7 @@ export function createIncrementalLexer(): IncrementalLexer {
       paragraphs: 0,
       full: 0,
       fallback: 0,
+      rebindings: 0,
       tables: 0,
       tableUnits: 0,
       literals: 0,
@@ -121,11 +123,21 @@ export function createIncrementalLexer(): IncrementalLexer {
 
     let local: TokensList | undefined;
     let closed: Tokens.Paragraph | undefined;
+    let rebound: TokensList | undefined;
     if (recovering) {
-      open = links = undefined;
-      count = 0;
+      open = undefined;
       stats.fallback++;
-      tail = source.replace(/\r\n?/g, '\n');
+      tail += chunk;
+      if (count && startsLocally(tail)) {
+        local = lex(tail);
+        rebound = rebind(snapshot, count, local, options, stats);
+      }
+      if (rebound) stats.rebindings++;
+      else {
+        local = links = undefined;
+        count = 0;
+        tail = source.replace(/\r\n?/g, '\n');
+      }
     } else {
       let lf = -1;
       if (!links && (open?.kind === 'inline' || open?.kind === 'plain')) {
@@ -149,7 +161,7 @@ export function createIncrementalLexer(): IncrementalLexer {
       } else {
         local = paragraphs(tail, closed !== undefined);
         if (local) stats.paragraphs++;
-        else local = simpleBlocks(tail);
+        else local = simpleBlocks(tail, lex, lexInline);
       }
     }
     if (!local) {
@@ -159,7 +171,7 @@ export function createIncrementalLexer(): IncrementalLexer {
 
     // Only restore identities in a region whose link context is unchanged.
     if (!recovering && !closed) retain(snapshot, count, local);
-    snapshot = appendPrefix(snapshot, count, local, closed);
+    snapshot = rebound ?? appendPrefix(snapshot, count, local, closed);
     if (closed) count += 2;
     const cut = splitAt(local, tail);
     if (recovering) {

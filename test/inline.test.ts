@@ -244,7 +244,7 @@ test('unresolved references and unsupported syntax fall back without leaking par
   ]) {
     const stream = createIncrementalLexer();
     assert.deepStrictEqual(stream.write(input), marked.lexer(input), input);
-    assert.equal(stream.stats.lexCalls, 1, input);
+    assert.equal(stream.stats.lexCalls + stream.stats.inlineCalls, 1, input);
   }
 });
 
@@ -254,4 +254,15 @@ test('a simple open line still admits reclassification at any later write', () =
   check(['Name | **value**', '\n--', '- | ---\n', 'a | b']);
   check(['## **Heading**\n\n> Quote', '\n', '\n> Another', '\n\n## New', ' ###']);
   check(['Read **one** with [some', ' label](/a/', '1) now', ' and [open](/a']);
+});
+
+test('delegate only the unsupported inline contents and the following list', () => {
+  const stream = createIncrementalLexer();
+  const body = '从**相册**开始，见 [插图](/path?x=2)。';
+  const list = '- item\n- second';
+  const source = `## 开始\n\n${body}\n\n${list}`;
+  assert.deepStrictEqual(stream.write(source), marked.lexer(source));
+  assert.equal(stream.stats.lexUnits, list.length);
+  assert.equal(stream.stats.inlineUnits, body.length);
+  check(['Early\n\n> Text\n\n<a href="x">link', '\n\nwww.site.test', '</a>']);
 });

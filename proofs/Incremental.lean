@@ -5,6 +5,7 @@ import Incremental.List
 import Incremental.Literal
 import Incremental.Lookback
 import Incremental.Paragraph
+import Incremental.Rebind
 import Incremental.Render
 import Incremental.Rich
 import Incremental.Stream
