@@ -9,59 +9,92 @@ export interface OpenInline {
   pending: string;
 }
 
-// A single line starting with a letter stays a paragraph until a newline.
-// The caller excludes HTML and definitions, so there's no inherited link
-// context. Only Marked recognizes syntax. These guards reject tokens which
-// could still change, or whose masking might reach into a later write.
-const opener = /[\\`[*_~]/;
+// Advance only over already-tokenized spans. A single line starting with
+// a letter stays a paragraph. The caller excludes inherited definitions.
+const opener = /[\\`[*_~<]/;
+
+function prose(raw: string): boolean {
+  if (!opener.test(raw)) return true;
+  // Without definitions a simple bracketed word followed by a space is
+  // literal. An unmatched bracket or a possible destination stays live.
+  return raw.includes('[') && !opener.test(raw.replace(/\[[\p{L}\p{N} -]+\] /gu, ' '));
+}
 
 function selfContained(token: Token): boolean {
   if (isToken(token, 'em') || isToken(token, 'strong') || isToken(token, 'del')) {
-    // No inner delimiter runs, unmatched brackets, escapes or code masks.
-    return !opener.test(token.text);
+    // A single paired run, possibly nested emphasis using the same marker.
+    return (
+      !opener.test(token.text) ||
+      (token.type === 'em' &&
+        token.tokens.length === 1 &&
+        isToken(token.tokens[0], 'strong') &&
+        token.raw[0] === token.text[0] &&
+        token.tokens[0].raw === token.text &&
+        !opener.test(token.tokens[0].text))
+    );
   }
-  if (isToken(token, 'codespan')) {
-    return !token.text.includes('`');
+  if (isToken(token, 'codespan') || isToken(token, 'escape')) {
+    // Marked masks a complete code span (including nested shorter ticks)
+    // and escaped punctuation before matching emphasis.
+    return true;
+  }
+  if (isToken(token, 'html')) {
+    // Never commit an anchor or raw-text opener. The following inline
+    // run must start with the same state as a new stock lexer.
+    return (
+      'inLink' in token &&
+      !token.inLink &&
+      !token.inRawBlock &&
+      /^<\/?[a-zA-Z][a-zA-Z0-9-]*>$/.test(token.raw)
+    );
   }
   if (isToken(token, 'link') || isToken(token, 'image')) {
-    // A simple label and destination, with no title, nested brackets or
-    // escapes. In particular, don't commit a GFM email or bare URL.
+    if (token.type === 'link' && token.autolink) {
+      // With whitespace already present the URL/email cannot grow. Do
+      // not allow openers of code, link or HTML masks in the URL.
+      return !opener.test(token.raw);
+    }
+    // Require a simple label and literal destination, optionally one
+    // level of balanced parentheses and an unescaped quoted title.
     const prefix = token.type === 'image' ? '!' : '';
+    const title = token.title ? ` "${token.title}"` : '';
     return (
-      !(token.type === 'link' && token.autolink) &&
-      !/[[\]\\`]/.test(token.text) &&
-      !/[\s()[\]\\`]/.test(token.href) &&
-      token.raw === `${prefix}[${token.text}](${token.href})`
+      !/[[\]\\`<]/.test(token.text) &&
+      !/[\s()[\]\\`<>]/.test(token.href.replace(/\([^()]*\)/g, '')) &&
+      !/[[\]\\`<>]/.test(token.href) &&
+      !/[()[\]\\`<>"]/.test(token.title || '') &&
+      token.raw === `${prefix}[${token.text}](${token.href}${title})`
     );
   }
   return false;
 }
 
-// Advance only over pairs of literal prose and a closed non-text token.
-// Keep the following space in the suffix. This preserves delimiter flanking,
-// prevents an email/URL crossing the cut and avoids a merge with old text.
-// A dangling opener anywhere stops advancement, even if Marked currently
-// labels it text. A future closer might swallow every token after it.
+// Only cut after a non-text token. Keep a space (optionally preceded by
+// punctuation) in the suffix. This preserves delimiter flanking, prevents
+// email/URL growth and avoids merging with an earlier text token.
 function advance(token: Tokens.Paragraph, index: number, pending: string): OpenInline | undefined {
   const { tokens } = token;
   let offset = 0;
-  while (index + 2 < tokens.length) {
-    const text = tokens[index];
-    const span = tokens[index + 1];
-    if (
-      !isToken(text, 'text') ||
-      !text.raw.endsWith(' ') ||
-      opener.test(text.raw) ||
-      !tokens[index + 2]?.raw.startsWith(' ') ||
-      !span ||
-      !selfContained(span)
-    )
+  let cut = 0;
+  for (let i = index; i + 1 < tokens.length; i++) {
+    const span = tokens[i];
+    const next = tokens[i + 1];
+    if (!span || !next) break;
+    offset += span.raw.length;
+    if (span.type === 'text') {
+      if (!prose(span.raw)) break;
+      continue;
+    }
+    if (!selfContained(span)) break;
+    if (/^[.,!?;:]? /.test(next.raw)) {
+      index = i + 1;
+      cut = offset;
+    } else if (span.type !== 'html') {
       break;
-    offset += text.raw.length + span.raw.length;
-    index += 2;
+    }
   }
   if (!index) return;
-  return { kind: 'inline', token, index, pending: pending.slice(offset) };
+  return { kind: 'inline', token, index, pending: pending.slice(cut) };
 }
 
 export function classifyInline(token: Token): OpenInline | undefined {
@@ -69,7 +102,7 @@ export function classifyInline(token: Token): OpenInline | undefined {
     !isToken(token, 'paragraph') ||
     token.tokens.length < 3 ||
     !/^\p{L}/u.test(token.raw) ||
-    /[\r\n<]/.test(token.raw)
+    /[\r\n]/.test(token.raw)
   )
     return;
   return advance(token, 0, token.raw);
@@ -80,7 +113,7 @@ export function extendInline(
   chunk: string,
   lexInline: (source: string) => Token[],
 ): OpenInline | undefined {
-  if (/[\r\n<]/.test(chunk)) return;
+  if (/[\r\n]/.test(chunk)) return;
   const pending = state.pending + chunk;
   const tail = lexInline(pending);
   const raw = state.token.raw + chunk;

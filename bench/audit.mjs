@@ -109,10 +109,10 @@ for (const { id, chunks } of cases()) {
       const final = stream.end?.() ?? last;
       row.finalPayload = same(Array.from(final), Array.from(refs.at(-1)));
       row.finalExact = same(final, refs.at(-1));
-      if (name === 'incremental') {
+      if (name === 'incremental' || name === 'previous') {
         row.stats = stream.stats;
         assert.equal(row.lexUnits, stream.stats.lexUnits);
-        row.lexUnits += stream.stats.inlineUnits;
+        row.lexUnits += stream.stats.inlineUnits + (stream.stats.tableUnits ?? 0);
         assert.ok(row.finalExact);
       }
     }

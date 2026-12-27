@@ -18,7 +18,7 @@ it.each(['tokens', 'html'] as const)('verifies and times every prefix in %s mode
   expect(result.stats.fallback).toBeGreaterThan(0);
   expect(result.units).toHaveLength(chunks.length);
   expect(result.units.reduce((sum, value) => sum + value, 0)).toBe(
-    result.stats.lexUnits + result.stats.inlineUnits,
+    result.stats.lexUnits + result.stats.inlineUnits + result.stats.tableUnits,
   );
   expect(progress[0]).toBe(0);
   expect(progress.at(-1)).toBe(1);

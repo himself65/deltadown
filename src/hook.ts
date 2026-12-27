@@ -1,6 +1,12 @@
 import { getDefaults, Hooks, Lexer, type MarkedExtension, type TokensList } from 'marked';
 
-export function extensionFor(update: (source: string) => TokensList): MarkedExtension {
+import { RenderCache, type RenderTail, SnapshotRenderer } from './render.js';
+
+export function extensionFor(
+  update: (source: string) => TokensList,
+  current: () => RenderTail | undefined,
+): MarkedExtension {
+  let cache: RenderCache | undefined;
   return {
     hooks: {
       provideLexer(block) {
@@ -24,7 +30,17 @@ export function extensionFor(update: (source: string) => TokensList): MarkedExte
           ) {
             return Lexer.lex(input, o);
           }
-          return update(input);
+          const tokens = update(input);
+          // Marked creates fresh options per parse call. Never install this
+          // renderer on the shared instance or on a caller's custom options.
+          if (
+            o.hooks.postprocess === Hooks.prototype.postprocess &&
+            o.hooks.preprocess === Hooks.prototype.preprocess
+          ) {
+            cache ??= new RenderCache();
+            Object.assign(o, { renderer: new SnapshotRenderer(cache, current) });
+          }
+          return tokens;
         };
       },
     },

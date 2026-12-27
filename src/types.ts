@@ -16,6 +16,8 @@ export interface LexerStats {
   /** Successful writes containing simple blank-separated literal paragraphs. */
   paragraphs: number;
   tables: number;
+  /** UTF-16 units sent directly to Marked's table recognition rule. */
+  tableUnits: number;
   literals: number;
 }
 

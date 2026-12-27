@@ -48,8 +48,8 @@ function verify({ chunks, mode }: Request) {
   let previous = 0;
   for (const [i, chunk] of chunks.entries()) {
     const equal = sameOutput(stock(chunk), incremental(chunk));
-    const { lexUnits, inlineUnits } = stream.stats;
-    const scanned = lexUnits + inlineUnits;
+    const { lexUnits, inlineUnits, tableUnits } = stream.stats;
+    const scanned = lexUnits + inlineUnits + tableUnits;
     units.push(scanned - previous);
     previous = scanned;
     if (mode === 'html') source += chunk;

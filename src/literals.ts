@@ -3,7 +3,15 @@ import { isToken, withLinks } from './snapshot.js';
 
 export type OpenLiteral =
   | { kind: 'plain'; token: Tokens.Paragraph; last: string }
-  | { kind: 'fence'; token: Tokens.Code; marker: string; afterLF: boolean };
+  | {
+      kind: 'html';
+      token: Tokens.HTML;
+      close: RegExp;
+      lookbehind: string;
+      width: number;
+      blank: boolean;
+    }
+  | { kind: 'fence'; token: Tokens.Code; identity: object; marker: string; afterLF: boolean };
 
 const specials = /[^\p{L}\p{M}\p{N} .,，。！?？、：；’'“”()%–—-]/u;
 
@@ -41,12 +49,31 @@ export function classifyLiteral(token: Token): OpenLiteral | undefined {
       return { kind: 'plain', token, last: token.raw.slice(-3) };
     }
   }
+  if (isToken(token, 'html') && 'pre' in token) {
+    // Type 1 HTML ends at the first matching end tag. Other HTML blocks
+    // can be interrupted by a blank line, or by different terminators.
+    const tag = /^ {0,3}<(script|pre|style|textarea)[\s>]/i.exec(token.raw)?.[1];
+    if (tag) {
+      const close = new RegExp(`</${tag}>`, 'i');
+      if (close.test(token.raw)) return;
+      const width = tag.length + 2;
+      return {
+        kind: 'html',
+        token,
+        close,
+        width,
+        lookbehind: token.raw.slice(-width),
+        blank: /\n[ \t]*$/.test(token.raw),
+      };
+    }
+  }
   if (isToken(token, 'code') && /^(?:~{3,}|\x60{3,})/.test(token.raw)) {
     const body = token.raw.indexOf('\n') + 1;
     const marker = token.raw.charAt(0);
     if (body && !token.raw.includes(marker, body)) {
       return {
         kind: 'fence',
+        identity: {},
         token,
         marker,
         afterLF: token.raw.length > body && token.raw.endsWith('\n'),
@@ -60,18 +87,34 @@ export function extendLiteral(state: OpenLiteral, chunk: string): OpenLiteral | 
   const raw = state.token.raw + chunk;
   if (state.kind === 'plain') {
     // A bare GFM URL can begin up to three characters before this write.
-    const joined = state.last + chunk;
-    if (specials.test(chunk) || /www\./i.test(joined)) return;
+    if (specials.test(chunk) || (chunk.includes('.') && /www\./i.test(state.last + chunk))) return;
     const first = state.token.tokens[0];
     if (!first) return;
     const text = { ...first, raw, text: raw };
     const token = { ...state.token, raw, text: raw, tokens: [text] };
-    return { kind: 'plain', token, last: joined.slice(-3) };
+    return {
+      kind: 'plain',
+      token,
+      last: chunk.length >= 3 ? chunk.slice(-3) : (state.last + chunk).slice(-3),
+    };
+  }
+  if (state.kind === 'html') {
+    const joined = state.lookbehind + chunk;
+    // Marked can split two trailing blank lines into a separate space
+    // token. A single blank line can straddle an arbitrary number of writes.
+    const lines = state.blank ? `\n${chunk}` : chunk;
+    if (state.close.test(joined) || /\n[ \t]*\n[ \t]*$/.test(lines)) return;
+    return {
+      ...state,
+      token: { ...state.token, raw, text: raw },
+      lookbehind: joined.slice(-state.width),
+      blank: /\n[ \t]*$/.test(lines),
+    };
   }
   if (chunk.includes(state.marker)) return;
   // Marked removes exactly one trailing newline from an open code block.
   const afterLF = chunk.endsWith('\n');
   const text =
     state.token.text + (state.afterLF ? '\n' : '') + (afterLF ? chunk.slice(0, -1) : chunk);
-  return { kind: 'fence', token: { ...state.token, raw, text }, marker: state.marker, afterLF };
+  return { ...state, token: { ...state.token, raw, text }, afterLF };
 }

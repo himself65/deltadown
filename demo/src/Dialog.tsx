@@ -127,8 +127,8 @@ parser.parse('A **streaming** reply.');`}</code>
         Both exclude network requests, layout and painting.
       </p>
       <p>
-        Chunk sizes and lexer input use UTF-16 code units. The replay counts direct block and inline
-        passes, including repeated table headers. Zero means the fast path avoided a Marked call.
+        Chunk sizes and lexer input use UTF-16 code units. The replay counts block and inline scans,
+        table rule probes and cell parsing. Zero means the fast path avoided a Marked call.
       </p>
     </Dialog>
   );

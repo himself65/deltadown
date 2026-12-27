@@ -14,7 +14,7 @@
 | `src/index.ts`, `types.ts` | Stream lifetime, normalization, recovery, public contract |
 | `src/boundaries.ts`, `snapshot.ts` | Stable cuts, link context, value and reference reuse |
 | `src/table.ts`, `inline.ts`, `literals.ts` | Conservative fast paths |
-| `src/hook.ts` | Marked integration and delegation |
+| `src/hook.ts`, `render.ts` | Marked integration, delegation and HTML fragment reuse |
 | `fixtures/` | Shared deterministic inputs for Node and browser |
 | `demo/src/engine/` | Worker, timing and parity checks |
 | `test/`, `e2e/` | Package-level differential tests and browser workflows |

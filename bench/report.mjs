@@ -58,7 +58,7 @@ lines.push(
   '',
   '## Matched full-token comparisons',
   '',
-  'Times are median cumulative milliseconds for all writes in a stream. The multiplier is the median per-round baseline time divided by incremental time. Above 1× favors incremental. Wins count rounds with a lower incremental wall time.',
+  'Times are median cumulative milliseconds for all writes in a stream. The multiplier is the median per-round baseline time divided by incremental time. Previous is [the initial TypeScript build](https://github.com/himself65/marked-incremental/commit/73d1f4b445b95cd5093ba48d54511357083e37b4). Above 1× favors incremental. Wins count rounds with a lower incremental wall time.',
   '',
 );
 const original = new Set(originalCases().map((c) => c.id));
@@ -181,7 +181,7 @@ table(
   }),
 );
 lines.push(
-  'For incremental, the numerator is the number of identical object references on consecutive writes. The denominator counts deeply equal reference blocks or rows at the same position. Inline identity is measured within changing paragraphs at the same array position. Spaces are excluded. Full inputs count writes that sent the entire raw or newline-normalized prefix to Marked. Lexer units include direct inline suffix calls as well as block inputs. Conservative fallback is a subset of those writes.',
+  'For incremental, the numerator is the number of identical object references on consecutive writes. The denominator counts deeply equal reference blocks or rows at the same position. Inline identity is measured within changing paragraphs at the same array position. Spaces are excluded. Full inputs count writes that sent the entire raw or newline-normalized prefix to Marked. Lexer units include direct inline suffixes and table-cell calls, table recognition probes and block inputs for this library. Conservative fallback is a subset of those writes.',
   '',
 );
 table(
@@ -195,8 +195,9 @@ table(
     'Table updates',
     'Literal updates',
     'Plain groups',
-    'Inline updates',
+    'Inline calls',
     'Inline units',
+    'Table probe units',
     'Lexer units',
     'Full units',
   ],
@@ -214,6 +215,7 @@ table(
       a.stats.paragraphs,
       a.stats.inlineCalls,
       a.stats.inlineUnits,
+      a.stats.tableUnits,
       a.lexUnits,
       audit[id].full.lexUnits,
     ];

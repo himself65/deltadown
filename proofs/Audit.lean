@@ -13,6 +13,10 @@ run_cmd do
     ``Incremental.Table.every_prefix,
     ``Incremental.Table.completed_prefix,
     ``Incremental.Stream.every_prefix,
+    ``Incremental.Render.write_correct,
+    ``Incremental.Render.every_prefix,
+    ``Incremental.Render.escape_suffix,
+    ``Incremental.Render.code_append,
     ``Incremental.Lookback.update,
     ``Incremental.Lookback.www,
     ``Incremental.Lookback.reference]

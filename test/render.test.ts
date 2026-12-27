@@ -1,0 +1,255 @@
+import assert from 'node:assert/strict';
+import { Marked, type MarkedExtension, marked, Renderer, type Tokens } from 'marked';
+import { createIncrementalLexer } from 'marked-incremental';
+import { test, vi } from 'vitest';
+import { tokenAt } from './tokens.js';
+
+const header = '| Name | **Value** |\n| :--- | ---: |\n';
+
+function replay(chunks: readonly string[]) {
+  const stream = createIncrementalLexer();
+  const parser = new Marked(stream.extension);
+  let source = '';
+  const history = chunks.map((chunk) => {
+    source += chunk;
+    const html = marked.parse(source);
+    assert.equal(parser.parse(source), html, JSON.stringify(source));
+    const actual = stream.end();
+    const expected = marked.lexer(source);
+    assert.deepStrictEqual(actual, expected, JSON.stringify(source));
+    return { actual, expected, html };
+  });
+  const stats = stream.stats;
+  stream.reset();
+  for (const { actual, expected, html } of history) {
+    assert.deepStrictEqual(actual, expected);
+    assert.equal(new Marked().parser(actual), html);
+  }
+  return { stats, snapshots: history.map(({ actual }) => actual) };
+}
+
+test('only newly completed strong spans need rendering after an append', () => {
+  const table = `# **Heading**\n\n${header}a | **one**\nb | **two**\nc | **thr`;
+  for (const [before, after] of [
+    [table, `${table}ee**`],
+    ['Read **one** and **two** ', 'Read **one** and **two** **three** '],
+  ] as const) {
+    const parser = new Marked(createIncrementalLexer().extension);
+    const expected = marked.parse(after);
+    assert.equal(parser.parse(before), marked.parse(before));
+    // Observe the stock renderer without installing a custom renderer,
+    // which would opt this parse out of the cache.
+    const strong = vi.spyOn(Renderer.prototype, 'strong');
+    try {
+      assert.equal(parser.parse(after), expected);
+      assert.deepStrictEqual(
+        strong.mock.calls.map(([token]) => token.text),
+        ['three'],
+      );
+    } finally {
+      strong.mockRestore();
+    }
+  }
+});
+
+test('renders an empty table, settled rows and a changing last row through interruption', () => {
+  const { snapshots, stats } = replay([
+    header,
+    '| a | one |\n| b | two |\n',
+    '| c | **thr',
+    'ee** |',
+    '\r',
+    '\n| d \\',
+    '| e | `four` |\n',
+    '#',
+    ' After\n\nDone',
+  ]);
+  assert.ok(stats.tables > 0);
+  const tables = snapshots.map((snapshot) => tokenAt(snapshot, 0, 'table'));
+  const partial = tables[2];
+  const changed = tables[3];
+  const final = tables.at(-1);
+  assert.ok(partial && changed && final);
+  assert.equal(partial.header, final.header);
+  assert.equal(partial.rows[0], final.rows[0]);
+  assert.notEqual(partial.rows[2], changed.rows[2]);
+  assert.equal(changed.rows[2], final.rows[2]);
+});
+
+test('renders growing inline spans up to a change of block type', () => {
+  const { snapshots, stats } = replay([
+    'Read **this** ',
+    ...'and *that*, ~~gone~~ `<&>` [link](/a_(b) "T") ![猫](pic) &amp; 🐈'.split(''),
+    '\n',
+    '===',
+    '\n\n> quote **more**\n\n- [x] first',
+    '\n\n- [ ] second\n\nNext',
+    ' paragraph.',
+  ]);
+  const first = snapshots[0];
+  const next = snapshots[1];
+  assert.ok(first && next && stats.inlineCalls > 0);
+  assert.equal(tokenAt(first, 0, 'paragraph').tokens[1], tokenAt(next, 0, 'paragraph').tokens[1]);
+});
+
+test('late definitions invalidate cached headings, lists, quotes, paragraphs and cells', () => {
+  const { stats } = replay([
+    '# [x]\n\n> [x]\n\n- [x][x]\n\nSee **here** [x]\n\n',
+    header.replace('Name', '[x]'),
+    'a | [x]\nb | [x]\n',
+    'c | [x]\n\n[x]',
+    ': /one',
+    '-more',
+    ' "Title"',
+    '\n\nAgain [x]',
+  ]);
+  assert.ok(stats.tables > 0 && stats.fallback > 0);
+});
+
+test('partial HTML tags can change literal text, escaping and automatic links', () => {
+  for (const tag of ['script', 'pre', 'style', 'textarea']) {
+    const source = `<${tag}>\n**x** & <y>\n\n</${tag.toUpperCase()}>\n\n# **Next**`;
+    const { stats } = replay(source.split(''));
+    assert.ok(stats.literals > 0);
+  }
+  replay([
+    'Start **here** ',
+    ...'<b> yes </b> <a href="/x">www.example.org</a> <code>&</code> www.example.org'.split(''),
+  ]);
+});
+
+test('repeating, truncating, replacing and resetting a source never replays stale HTML', () => {
+  const stream = createIncrementalLexer();
+  const parser = new Marked(stream.extension);
+  const original = `${header}a | [x]\nb | old\n\n[x]: /old`;
+  assert.equal(parser.parse(original), marked.parse(original));
+  const first = stream.end();
+  const stats = stream.stats;
+  assert.equal(parser.parse(original), marked.parse(original));
+  assert.equal(stream.end(), first);
+  assert.deepStrictEqual(stream.stats, stats);
+  for (const input of [header, `${header}a | [x]\nb | new`, 'Plain **x** ', '', original]) {
+    assert.equal(parser.parse(input), marked.parse(input));
+    assert.deepStrictEqual(stream.end(), marked.lexer(input));
+  }
+  stream.reset();
+  assert.deepStrictEqual(stream.end(), marked.lexer(''));
+  assert.equal(parser.parse('[x]'), marked.parse('[x]'));
+  assert.deepStrictEqual(stream.end(), marked.lexer('[x]'));
+  assert.deepStrictEqual(first, marked.lexer(original));
+});
+
+test('a per-call renderer can override a warm cache without affecting the next call', () => {
+  class Custom extends Renderer {
+    override strong(token: Tokens.Strong) {
+      return `<custom>${token.text}</custom>`;
+    }
+  }
+  const stream = createIncrementalLexer();
+  const parser = new Marked(stream.extension);
+  const source = `# **Heading**\n\n${header}x | **one**\ny | **two**\n`;
+  assert.equal(parser.parse(source), marked.parse(source));
+  const previous = stream.end();
+  const next = `${source}z | **three**`;
+  assert.equal(
+    parser.parse(next, { renderer: new Custom() }),
+    marked.parse(next, { renderer: new Custom() }),
+  );
+  assert.equal(stream.end(), previous);
+  assert.equal(parser.parse(next), marked.parse(next));
+  assert.deepStrictEqual(stream.end(), marked.lexer(next));
+  assert.deepStrictEqual(previous, marked.lexer(source));
+});
+
+for (const order of ['before', 'after']) {
+  test(`custom renderers and token hooks installed ${order} the stream keep stock behavior`, () => {
+    const extras: MarkedExtension[] = [
+      { renderer: { strong: ({ text }) => `<custom>${text}</custom>` } },
+      {
+        hooks: {
+          processAllTokens(tokens) {
+            tokens.shift();
+            return tokens;
+          },
+        },
+      },
+    ];
+    for (const extra of extras) {
+      const stream = createIncrementalLexer();
+      const parser =
+        order === 'before'
+          ? new Marked(extra, stream.extension)
+          : new Marked(stream.extension, extra);
+      const stock = new Marked(extra);
+      for (const source of ['# **a**', '# **a**\n\n**b**', `${header}a | **b**`]) {
+        assert.equal(parser.parse(source), stock.parse(source));
+      }
+      assert.equal(stream.stats.writes, 0);
+    }
+  });
+
+  test(`a postprocessor installed ${order} the stream cannot change later renderers`, () => {
+    const extra: MarkedExtension = {
+      hooks: {
+        postprocess(html) {
+          // Stock Marked gives this hook the current call's renderer.
+          assert.ok(this.options.renderer);
+          this.options.renderer.strong = () => '<custom/>';
+          return `<article>${html}</article>`;
+        },
+      },
+    };
+    const stream = createIncrementalLexer();
+    const parser =
+      order === 'before'
+        ? new Marked(extra, stream.extension)
+        : new Marked(stream.extension, extra);
+    const stock = new Marked(extra);
+    for (const source of ['A **one** ', 'A **one** **two** ', header]) {
+      assert.equal(parser.parse(source), stock.parse(source));
+    }
+  });
+}
+
+test('async rendering keeps concurrent streams and their link dictionaries separate', async () => {
+  async function render(destination: string) {
+    const stream = createIncrementalLexer();
+    const parser = new Marked(stream.extension);
+    let source = '';
+    for (const chunk of ['A **word** ', '[x]\n\n', header, 'a | [x]\n', `\n[x]: ${destination}`]) {
+      source += chunk;
+      assert.equal(await parser.parse(source, { async: true }), marked.parse(source));
+      assert.deepStrictEqual(stream.end(), marked.lexer(source));
+    }
+    assert.equal(stream.end().links.x?.href, destination);
+  }
+  await Promise.all([render('/left'), render('/right')]);
+});
+
+test('escapes exactly the open code delta and keeps language and trailing LFs', () => {
+  for (const fence of ['~~~', '```']) {
+    const { stats } = replay([
+      `${fence}js" <test>\n`,
+      'a&',
+      'amp;',
+      '<tag>\r',
+      '\n',
+      '\n',
+      '"',
+      "'",
+      '\n\n',
+      '🌘',
+      '\n',
+      fence,
+      '\n\nEnd',
+    ]);
+    assert.ok(stats.literals >= 6);
+  }
+});
+
+test('an interrupted table with fewer rows does not duplicate the new last row', () => {
+  const parser = new Marked(createIncrementalLexer().extension);
+  const input = `${header}a | one\nb | two\n#`;
+  assert.equal(parser.parse(input), marked.parse(input));
+  assert.equal(parser.parse(`${input} Heading`), marked.parse(`${input} Heading`));
+});
