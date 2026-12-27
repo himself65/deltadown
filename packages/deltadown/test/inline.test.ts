@@ -392,7 +392,7 @@ test('reuse complete inline links while delegating the pending separator and lab
       assert.equal(tokenAt(snapshot, 0, 'paragraph').tokens[0], original);
     }
     assert.equal(split.stats.lexCalls, 0);
-    check([a, space, ...b, '\n', '\nNext']);
+    check([a, space, ...Array.from(b), '\n', '\nNext']);
   }
 });
 

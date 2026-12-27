@@ -8,8 +8,12 @@ export function Prompt() {
   const [state, setState] = useState<'idle' | 'copied' | 'manual'>('idle');
   useEffect(() => {
     if (state !== 'copied') return;
-    const id = setTimeout(() => setState('idle'), 2500);
-    return () => clearTimeout(id);
+    const id = setTimeout(() => {
+      setState('idle');
+    }, 2500);
+    return () => {
+      clearTimeout(id);
+    };
   }, [state]);
   async function copy() {
     try {
@@ -21,7 +25,14 @@ export function Prompt() {
   }
   return (
     <div className="install">
-      <button className="copy" type="button" onClick={copy} title={prompt}>
+      <button
+        className="copy"
+        type="button"
+        onClick={() => {
+          void copy();
+        }}
+        title={prompt}
+      >
         {state === 'copied' ? <Check size={16} /> : <Copy size={16} />}
         <span aria-live="polite">
           {state === 'copied' ? 'Prompt copied' : 'Copy install prompt'}
@@ -32,7 +43,9 @@ export function Prompt() {
           readOnly
           aria-label="Install prompt"
           value={prompt}
-          onFocus={(e) => e.currentTarget.select()}
+          onFocus={(e) => {
+            e.currentTarget.select();
+          }}
         />
       )}
     </div>

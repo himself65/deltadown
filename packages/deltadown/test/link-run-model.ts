@@ -61,10 +61,10 @@ function replay(steps: LinkStep[]) {
 }
 
 const rows = vectors.trim().split('\n');
-for (const row of rows) replay(JSON.parse(row));
+for (const row of rows) replay(JSON.parse(row) as Parameters<typeof replay>[0]);
 assert.equal(rows.length, 27);
 assert.equal(prefixes, 828);
 assert.equal(delegated, 711);
 console.log(
-  `Lean / bundled JS / Marked agree on ${prefixes} prefixes of ${rows.length} link runs including ${delegated} partial tails.`,
+  `Lean / bundled JS / Marked agree on ${String(prefixes)} prefixes of ${String(rows.length)} link runs including ${String(delegated)} partial tails.`,
 );

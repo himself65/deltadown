@@ -67,14 +67,14 @@ function replay(steps: TaskStep[]) {
 const streams = vectors.trim().split('\n');
 let prefixes = 0;
 for (const line of streams) {
-  const steps: TaskStep[] = JSON.parse(line);
+  const steps = JSON.parse(line) as TaskStep[];
   replay(steps);
   prefixes += steps.length;
 }
 assert.equal(streams.length, 324);
 assert.equal(prefixes, 1215);
 console.log(
-  `Lean / bundled JS / Marked agree on ${prefixes} prefixes of ${streams.length} task lists.`,
+  `Lean / bundled JS / Marked agree on ${String(prefixes)} prefixes of ${String(streams.length)} task lists.`,
 );
 
 // The partial sibling may still be a plain list item. Compare its exact

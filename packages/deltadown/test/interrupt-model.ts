@@ -36,7 +36,7 @@ function replay(row: Example, newline: string) {
   const count = gap ? 2 : 1;
   const initial = marked.lexer(fixed + tail);
   assert.equal(initial[0]?.type, above, fixed + tail);
-  assert.equal(initial[0]?.raw, raw, fixed + tail);
+  assert.equal(initial[0].raw, raw, fixed + tail);
   if (gap) assert.deepStrictEqual(initial[1], { type: 'space', raw: gap });
   assert.ok(initial[count], fixed + tail);
   assert.equal(initial[count].type === 'table', table, fixed + tail);
@@ -100,7 +100,7 @@ function replay(row: Example, newline: string) {
 }
 
 for (const line of rows) {
-  const row: Example = JSON.parse(line);
+  const row = JSON.parse(line) as Example;
   replay(row, '\n');
   replay(row, '\r\n');
 }
@@ -111,6 +111,6 @@ assert.equal(projected, 1116);
 assert.equal(kept, 186);
 assert.equal(changed, 10);
 console.log(
-  `Lean / bundled JS / Marked agree on ${prefixes} interruption prefixes. Checked ${projected} ` +
-    `suffix projections, ${kept} retained cuts and ${changed} counterexamples to broader cuts.`,
+  `Lean / bundled JS / Marked agree on ${String(prefixes)} interruption prefixes. Checked ${String(projected)} ` +
+    `suffix projections, ${String(kept)} retained cuts and ${String(changed)} counterexamples to broader cuts.`,
 );

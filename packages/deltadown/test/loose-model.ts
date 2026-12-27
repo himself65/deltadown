@@ -89,7 +89,7 @@ function replay(steps: Step[], newline: string) {
 const streams = vectors.trim().split('\n');
 let prefixes = 0;
 for (const line of streams) {
-  const steps: Step[] = JSON.parse(line);
+  const steps = JSON.parse(line) as Step[];
   replay(steps, '\n');
   replay(steps, '\r\n');
   prefixes += 2 * steps.length;
@@ -97,5 +97,5 @@ for (const line of streams) {
 assert.equal(streams.length, 72);
 assert.equal(prefixes, 1008);
 console.log(
-  `Lean / bundled JS / Marked agree on ${prefixes} prefixes of ${2 * streams.length} task lists with varying separators.`,
+  `Lean / bundled JS / Marked agree on ${String(prefixes)} prefixes of ${String(2 * streams.length)} task lists with varying separators.`,
 );

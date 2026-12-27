@@ -45,7 +45,7 @@ test('loose list paragraphs re-read the final paragraph only', () => {
   const first = tokenAt(stream.write(source), 0, 'list').items[0]?.tokens[0];
   assert.ok(first);
   for (let i = 0; i < 100; i++) {
-    for (const chunk of ['\n', '\n ', ' ', `More **${i}**`, ' text']) {
+    for (const chunk of ['\n', '\n ', ' ', `More **${String(i)}**`, ' text']) {
       const before = stream.stats;
       source += chunk;
       const tokens = stream.write(chunk);

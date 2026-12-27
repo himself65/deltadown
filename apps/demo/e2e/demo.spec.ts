@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import type { Result } from '../src/engine/types.ts';
 
 test('loads the production worker from a nested URL and replays the measured stream', async ({
   page,
@@ -28,7 +29,9 @@ test('loads the production worker from a nested URL and replays the measured str
   await expect(html).toBeFocused();
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export JSON' }).click();
-  const data = JSON.parse(await readFile(await (await pending).path(), 'utf-8'));
+  const data = JSON.parse(await readFile(await (await pending).path(), 'utf-8')) as Result & {
+    mode: string;
+  };
   expect(data.mode).toBe('html');
   expect(data.stats.writes).toBe(64);
   expect(data.stats.lexCalls).toBe(0);

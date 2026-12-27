@@ -193,8 +193,7 @@ export function html(tokens: Token[]): Token[] {
         const drawn = known && (name !== 'a' || props.href) && (name !== 'img' || props.src);
         if (closed) {
           if (drawn) add({ type: 'element', raw: '', name, props, tokens: [] });
-          else if (name === 'img' && props.alt)
-            add({ type: 'text', raw: '', text: props.alt } as Tokens.Text);
+          else if (name === 'img' && props.alt) add({ type: 'text', raw: '', text: props.alt });
         } else push(name, drawn ? props : undefined);
       }
     }

@@ -51,7 +51,7 @@ interface Definition {
 /** Copy only data. A running stream's grammar never depends on mutable user options. */
 function declarations(rules: TagRules) {
   const names = new Map<string, Definition>();
-  for (const [name, rule] of Object.entries(rules)) {
+  for (const [name, rule] of Object.entries<unknown>(rules)) {
     const key = name.toLowerCase();
     // Type 1 and 6 HTML blocks can interrupt a paragraph. Type 7 only
     // matches standalone tags, so adding prose distinguishes them.
@@ -66,7 +66,7 @@ function declarations(rules: TagRules) {
     )
       throw new TypeError('Expected a literal tag declaration');
     const fields = new Set<string>();
-    const attrs = rule.attributes ?? [];
+    const attrs = (rule as TagRules[string]).attributes ?? [];
     if (!Array.isArray(attrs)) throw new TypeError('Expected an array of attribute names');
     for (const field of attrs) {
       if (typeof field !== 'string' || !/^[a-zA-Z][\w.:-]*$/.test(field))
@@ -139,7 +139,7 @@ export class TagGrammar {
   }
 
   read(src: string, live = true): TagToken | PendingTag | undefined {
-    if (src[0] !== '<') return;
+    if (!src.startsWith('<')) return;
     return this.literal(src, live) ?? (live ? this.pending(src) : undefined);
   }
 

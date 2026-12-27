@@ -1,9 +1,9 @@
 /** The text of the cells of a table on the page. */
 export function readTable(table: HTMLTableElement): string[][] {
-  return Array.from(table.rows, (row) =>
-    // biome-ignore lint/performance/useDomNodeTextContent: It has the line breaks of the page.
-    Array.from(row.cells, (cell) => (cell.innerText ?? cell.textContent ?? '').trim()),
-  );
+  // `innerText` has the line breaks of the page. Not every DOM outside of browsers has it.
+  const text = ({ innerText, textContent }: Partial<HTMLElement>) =>
+    (innerText ?? textContent ?? '').trim();
+  return Array.from(table.rows, (row) => Array.from(row.cells, text));
 }
 
 export function toCsv(rows: string[][]): string {

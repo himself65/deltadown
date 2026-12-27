@@ -3,8 +3,14 @@ import { execFileSync } from 'node:child_process';
 import { createIncrementalLexer } from 'deltadown';
 import { Marked, marked, type TokensList } from 'marked';
 
-type Step = { chunk: string; accepted: boolean | null };
-type Example = { start: string; steps: Step[] };
+interface Step {
+  chunk: string;
+  accepted: boolean | null;
+}
+interface Example {
+  start: string;
+  steps: Step[];
+}
 
 const lines = execFileSync(
   'lake',
@@ -58,7 +64,7 @@ function check({ start, steps }: Example) {
   for (const [actual, expected] of history) assert.deepStrictEqual(actual, expected);
 }
 
-for (const line of lines) check(JSON.parse(line));
+for (const line of lines) check(JSON.parse(line) as Parameters<typeof check>[0]);
 
 // Existing prose can enter the new state on a fresh pass once the
 // first marker arrives. A late closer must still see that marker.
@@ -75,5 +81,5 @@ assert.equal(prefixes, 209);
 assert.equal(accepted, 33);
 assert.equal(rejected, 70);
 console.log(
-  `Lean / bundled JS / Marked agree on ${prefixes} prefixes with ${accepted} ASCII extensions and ${rejected} rejections.`,
+  `Lean / bundled JS / Marked agree on ${String(prefixes)} prefixes with ${String(accepted)} ASCII extensions and ${String(rejected)} rejections.`,
 );

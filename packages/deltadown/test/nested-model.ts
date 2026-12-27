@@ -54,7 +54,7 @@ function replay(steps: Step[], newline: string) {
 const streams = vectors.trim().split('\n');
 let prefixes = 0;
 for (const line of streams) {
-  const steps: Step[] = JSON.parse(line);
+  const steps = JSON.parse(line) as Step[];
   replay(steps, '\n');
   replay(steps, '\r\n');
   prefixes += 2 * steps.length;
@@ -62,7 +62,7 @@ for (const line of streams) {
 assert.equal(streams.length, 9);
 assert.equal(prefixes, 72);
 console.log(
-  `Lean / bundled JS / Marked agree on ${prefixes} prefixes of ${2 * streams.length} nested task lists.`,
+  `Lean / bundled JS / Marked agree on ${String(prefixes)} prefixes of ${String(2 * streams.length)} nested task lists.`,
 );
 
 // A partial child marker can retokenize the last task as a Setext

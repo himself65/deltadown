@@ -26,7 +26,7 @@ let prefixes = 0;
 let fields = 0;
 let spans = 0;
 for (const line of rows) {
-  const { row, width, ranges, masked, cells }: Example = JSON.parse(line);
+  const { row, width, ranges, masked, cells } = JSON.parse(line) as Example;
   const tags = ranges.map(([start, end]) => row.slice(start, end));
   // Use positions even when the same mask character occurs literally.
   const expected = row
@@ -84,5 +84,5 @@ for (const line of rows) {
 }
 assert.deepStrictEqual([rows.length, fields, spans, prefixes], [27, 76, 28, 1107]);
 console.log(
-  `Lean / JS / configured Marked agree on ${rows.length} rows with ${fields} cells and ${spans} tags. Checked ${prefixes} prefixes.`,
+  `Lean / JS / configured Marked agree on ${String(rows.length)} rows with ${String(fields)} cells and ${String(spans)} tags. Checked ${String(prefixes)} prefixes.`,
 );

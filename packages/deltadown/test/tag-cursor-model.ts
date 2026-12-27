@@ -28,7 +28,7 @@ let prefixes = 0;
 let direct = 0;
 let retained = 0;
 for (const line of rows) {
-  const { steps }: { steps: Step[] } = JSON.parse(line);
+  const { steps } = JSON.parse(line) as { steps: Step[] };
   const stream = createIncrementalLexer(settings);
   const renderer = new Marked(createIncrementalLexer(settings).extension);
   const history: [TokensList, TokensList][] = [];
@@ -72,5 +72,5 @@ for (const line of rows) {
 }
 assert.deepStrictEqual([rows.length, prefixes, direct, retained], [48, 524, 424, 668]);
 console.log(
-  `Lean / JS / configured Marked agree on ${prefixes} tag cursor prefixes with ${direct} direct appends and ${retained} retained tags.`,
+  `Lean / JS / configured Marked agree on ${String(prefixes)} tag cursor prefixes with ${String(direct)} direct appends and ${String(retained)} retained tags.`,
 );

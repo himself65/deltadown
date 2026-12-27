@@ -26,7 +26,7 @@
 | `/bench/website/` | Comparison with other libraries, for the website |
 | `apps/website/` | The website: first page, documentation, playground |
 
-This is a monorepo with npm workspaces and one lockfile: `packages/*` is published, `apps/*` is not. Run `npm ci`, then `npm test` for a focused edit. `npm run check` adds Biome, TypeScript and Playwright. Install Chromium once via `npx playwright install chromium`.
+This is a monorepo with npm workspaces and one lockfile: `packages/*` is published, `apps/*` is not. Use Node.js 26 (`.nvmrc`). Run `npm ci`, then `npm test` for a focused edit. `npm run check` adds Biome (format, imports, accessibility), ESLint with the strictest type-aware rules, TypeScript and Playwright. A rule is only disabled on a line, with the reason. Install Chromium once via `npx playwright install chromium`.
 
 - Preserve previous snapshots, per-stream isolation and the full-prefix contract. A new fast path needs tests that hit the path and tests that invalidate it. Keep the changed prefix small enough to read in a regression test.
 - The scripts for the library alone, such as `test:extended`, `test:proofs` and `bench:*`, run in `packages/deltadown`.

@@ -32,7 +32,7 @@ export const Ms = ({ text, library, value = 'p95' }: { text: TextName; library: 
   `${time(result(text, library)[value])} ms`;
 
 /** What a library adds to a page, compressed. */
-export const Size = ({ library }: { library: Library }) => `${Math.round(react.about.sizes[library].gzip / 1000)} kB`;
+export const Size = ({ library }: { library: Library }) => `${String(Math.round(react.about.sizes[library].gzip / 1000))} kB`;
 
 /** The time for the whole block of code, with colors. */
-export const ColorTime = ({ library }: { library: keyof typeof colors.results }) => `${Math.round(colors.results[library])} ms`;
+export const ColorTime = ({ library }: { library: keyof typeof colors.results }) => `${String(Math.round(colors.results[library]))} ms`;

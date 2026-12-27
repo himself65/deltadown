@@ -8,7 +8,7 @@
     "url": "git+https://github.com/himself65/deltadown.git"
   },
   "engines": {
-    "node": ">=22.18"
+    "node": ">=26"
   },
   "workspaces": [
     "packages/*",
@@ -21,8 +21,8 @@
     "dev": "npm run dev -w @deltadown/demo",
     "dev:website": "npm run build && npm run dev -w @deltadown/website",
     "typecheck": "npm run build && npm run typecheck -w deltadown -w @deltadown/react -w @deltadown/demo",
-    "lint": "biome check .",
-    "format": "biome check --write .",
+    "lint": "biome check --error-on-warnings . && eslint . --max-warnings 0",
+    "format": "biome check --write . && eslint . --fix",
     "test": "npm test -w deltadown -w @deltadown/react -w @deltadown/demo",
     "test:e2e": "npm run test:e2e -w @deltadown/demo",
     "test:website": "npm run types -w @deltadown/website && npm run examples -w @deltadown/website && npm run links -w @deltadown/website",
@@ -34,6 +34,13 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
     "@changesets/cli": "3.2.0",
-    "typescript": "6.0.3"
+    "@eslint-react/eslint-plugin": "5.30.10",
+    "@eslint/js": "10.0.1",
+    "@types/node": "26.6.12",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0"
   }
 }

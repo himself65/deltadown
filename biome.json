@@ -13,6 +13,7 @@
       "apps/demo/e2e/**",
       "apps/demo/*.ts",
       "apps/demo/*.json",
+      "*.js",
       "*.ts",
       "*.json",
       "!package-lock.json",
@@ -23,5 +24,7 @@
     ]
   },
   "formatter": { "indentStyle": "space", "lineWidth": 100 },
-  "javascript": { "formatter": { "quoteStyle": "single", "semicolons": "always" } }
+  "javascript": { "formatter": { "quoteStyle": "single", "semicolons": "always" } },
+  "linter": { "rules": { "preset": "none", "a11y": { "preset": "recommended" } } },
+  "overrides": [{ "includes": ["**/*.css"], "linter": { "rules": { "preset": "recommended" } } }]
 }

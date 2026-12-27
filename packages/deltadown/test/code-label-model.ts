@@ -17,8 +17,11 @@ let accepted = 0;
 let skipped = 0;
 let resumed = 0;
 for (const row of rows) {
-  const { raw, accept, detect }: { raw: number[]; accept: boolean; detect: boolean } =
-    JSON.parse(row);
+  const { raw, accept, detect } = JSON.parse(row) as {
+    raw: number[];
+    accept: boolean;
+    detect: boolean;
+  };
   const code = String.fromCharCode(...raw);
   assert.ok(code.includes(']:'));
   if (accept) accepted++;
@@ -43,5 +46,5 @@ assert.equal(accepted, 30);
 assert.equal(skipped, 39);
 assert.equal(resumed, 14);
 console.log(
-  `Lean / bundled JS / Marked agree on ${rows.length} code-label cases, ${accepted} local witnesses, ${skipped} filtered before recovery, ${resumed} additional resumptions, both LF and CRLF.`,
+  `Lean / bundled JS / Marked agree on ${String(rows.length)} code-label cases, ${String(accepted)} local witnesses, ${String(skipped)} filtered before recovery, ${String(resumed)} additional resumptions, both LF and CRLF.`,
 );

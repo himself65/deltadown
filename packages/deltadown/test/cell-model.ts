@@ -118,7 +118,7 @@ function replay({ width, steps }: Example) {
 }
 
 const examples = vectors.trim().split('\n');
-for (const line of examples) replay(JSON.parse(line));
+for (const line of examples) replay(JSON.parse(line) as Parameters<typeof replay>[0]);
 assert.equal(examples.length, 39);
 assert.equal(prefixes, 387);
 assert.ok(skippedProbes && pendingHits && formattedHits);
@@ -156,7 +156,7 @@ for (const stop of [
   const { stream, write, finish } = start(1);
   const prior = stream.stats;
   const first = write('|**a0**|\n');
-  write(Array.from({ length: 70 }, (_, i) => `|**a${i + 1}**|\n`).join(''));
+  write(Array.from({ length: 70 }, (_, i) => `|**a${String(i + 1)}**|\n`).join(''));
   const after = write('|**a0**|');
   assert.strictEqual(after.rows[0], first.rows[0]);
   assert.deepStrictEqual(after.rows.at(-1), first.rows[0]);
@@ -166,7 +166,7 @@ for (const stop of [
 }
 
 console.log(
-  `Lean / bundled JS / Marked agree on ${modeled} prefixes of ${examples.length} cell streams, ` +
-    `${skippedProbes} skipped probes, ${pendingHits} retained pending cells and ${formattedHits} formatted cache hits. ` +
-    `JS / Marked also agree on ${prefixes - modeled} interruption, reference and eviction prefixes.`,
+  `Lean / bundled JS / Marked agree on ${String(modeled)} prefixes of ${String(examples.length)} cell streams, ` +
+    `${String(skippedProbes)} skipped probes, ${String(pendingHits)} retained pending cells and ${String(formattedHits)} formatted cache hits. ` +
+    `JS / Marked also agree on ${String(prefixes - modeled)} interruption, reference and eviction prefixes.`,
 );

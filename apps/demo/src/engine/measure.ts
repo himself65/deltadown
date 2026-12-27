@@ -8,7 +8,7 @@ type Write = (chunk: string) => TokensList | string;
 function writer(mode: Request['mode'], stream?: IncrementalLexer): Write {
   let source = '';
   if (mode === 'tokens') {
-    if (stream) return stream.write;
+    if (stream) return (chunk) => stream.write(chunk);
     return (chunk) => {
       source += chunk;
       return marked.lexer(source);

@@ -7,7 +7,7 @@ import {
   isMath,
   type MarkdownOptions,
 } from 'deltadown';
-import { Marked, type Token } from 'marked';
+import { Marked, type Token, type Tokens } from 'marked';
 import { test } from 'vitest';
 import { checkSyntax } from './syntax-model.ts';
 
@@ -20,12 +20,12 @@ const show = (tokens: Token[]): string =>
     .map((token): string => {
       if (isMath(token))
         return `${token.display ? 'M' : 'm'}${token.done ? '' : '…'}<${token.text}>`;
-      if (isFootnoteReference(token)) return `^${token.number}`;
-      if (isFootnote(token)) return `note ${token.number}(${show(token.tokens)})`;
+      if (isFootnoteReference(token)) return `^${String(token.number)}`;
+      if (isFootnote(token)) return `note ${String(token.number)}(${show(token.tokens)})`;
       if (token.type === 'list')
-        return `list(${token.items.map((item: Token & { tokens: Token[] }) => show(item.tokens)).join(' | ')})`;
+        return `list(${(token as Tokens.List).items.map((item) => show(item.tokens)).join(' | ')})`;
       if (token.type === 'table')
-        return `table(${[token.header, ...token.rows].map((row) => row.map((cell: { tokens: Token[] }) => show(cell.tokens)).join(' | ')).join(' / ')})`;
+        return `table(${[(token as Tokens.Table).header, ...(token as Tokens.Table).rows].map((row) => row.map((cell) => show(cell.tokens)).join(' | ')).join(' / ')})`;
       return 'tokens' in token && token.tokens
         ? `${token.type}(${show(token.tokens)})`
         : JSON.stringify('text' in token ? token.text : token.raw);
@@ -53,7 +53,9 @@ test.each([
   ['**\\(a|b\\)** [\\(l\\)](u)', 'paragraph(strong(m<a|b>) " " link(m<l>))'],
   ['| a |\n|---|\n| $a|b$ |', 'table("a" / m<a|b>)'],
   ['# $$x$$', 'heading(m<x>)'],
-])('reads the formula in %j', (source, expected) => assert.equal(read(source), expected));
+])('reads the formula in %j', (source, expected) => {
+  assert.equal(read(source), expected);
+});
 
 test.each([
   ['$$ stocks are great\n\nNext', 'paragraph("$$ stocks are great") paragraph("Next")'],
@@ -66,7 +68,9 @@ test.each([
   ['$$$ x', 'paragraph("$$$ x")'],
   ['\\begin{a}', 'paragraph("\\\\begin{a}")'],
   ['a \ue0000\ue001 b', 'paragraph("a \ue0000\ue001 b")'],
-])('leaves the text in %j alone', (source, expected) => assert.equal(read(source), expected));
+])('leaves the text in %j alone', (source, expected) => {
+  assert.equal(read(source), expected);
+});
 
 test('a single dollar sign is a price unless it is turned on', () => {
   assert.equal(read('$x$ $$y$$', { math: true }), 'paragraph("$x$ " m<y>)');

@@ -23,7 +23,7 @@ const settings = { tags: { stock: {}, reference: { attributes: ['url'] } } };
 const reader = new Marked(createMarkdownExtension(settings));
 let prefixes = 0;
 for (const line of rows) {
-  const { source, masked, maskedTokens, tokens }: Example = JSON.parse(line);
+  const { source, masked, maskedTokens, tokens } = JSON.parse(line) as Example;
   // Check the model's atomicity premise on the actual stock inline parser.
   assert.deepStrictEqual(Lexer.lexInline(masked), maskedTokens, masked);
   const expected = reader.lexer(source);
@@ -49,5 +49,5 @@ for (const line of rows) {
 }
 assert.deepStrictEqual([rows.length, prefixes], [32, 1564]);
 console.log(
-  `Lean / JS / configured Marked agree on ${rows.length} nested tag cases and ${prefixes} prefixes.`,
+  `Lean / JS / configured Marked agree on ${String(rows.length)} nested tag cases and ${String(prefixes)} prefixes.`,
 );

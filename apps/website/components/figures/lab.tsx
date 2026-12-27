@@ -1,4 +1,5 @@
 'use client';
+import { must } from '@/lib/must';
 import { Markdown } from '@deltadown/react';
 import { createIncrementalLexer, createMarkdownExtension, type MarkdownOptions } from 'deltadown';
 import { Marked } from 'marked';
@@ -41,7 +42,7 @@ export function Lab({
   className?: string;
 }) {
   const [picked, setPicked] = useState(0);
-  const sample = samples[picked]!;
+  const sample = must(samples[picked]);
   const [size, setSize] = useState(sample.size);
   const [own, setOwn] = useState<string>();
   const [options, setOptions] = useState(sample.grammar ? grammar : plain);
@@ -64,27 +65,31 @@ export function Lab({
   const same = useMemo(() => equal([...tokens], [...fresh.lexer(source)]), [tokens, fresh, source]);
 
   // Play once when the figure comes into view.
-  const root = useRef<HTMLElement>(null);
-  const [playing, setPlaying] = useState(false);
+  const rootRef = useRef<HTMLElement>(null);
+  const [started, setStarted] = useState(false);
+  const playing = started && at < writes.length - 1;
   useEffect(() => {
     if (editable || still()) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Only the browser knows whether to play.
     setStep(0);
     const seen = new IntersectionObserver(
       ([entry]) => {
         if (!entry?.isIntersecting) return;
-        setPlaying(true);
+        setStarted(true);
         seen.disconnect();
       },
       { threshold: 0.4 },
     );
-    seen.observe(root.current!);
-    return () => seen.disconnect();
+    seen.observe(must(rootRef.current));
+    return () => { seen.disconnect(); };
   }, [editable]);
   useEffect(() => {
     if (!playing) return;
-    if (at >= writes.length - 1) return setPlaying(false);
-    const timer = setTimeout(() => setStep(at + 1), Math.max(16, Math.min(60, 6000 / writes.length)));
-    return () => clearTimeout(timer);
+    const timer = setTimeout(() => {
+      setStep(at + 1);
+      if (at + 1 >= writes.length - 1) setStarted(false);
+    }, Math.max(16, Math.min(60, 6000 / writes.length)));
+    return () => { clearTimeout(timer); };
   }, [playing, at, writes.length]);
 
   // Follow the end of the text, as a chat does.
@@ -98,21 +103,22 @@ export function Lab({
   const id = useId();
   const t = (en: string, zh: string) => pick(locale, { en, zh });
   const choose = (next: number) => {
+    const sample = must(samples[next]);
     setPicked(next);
     setOwn(undefined);
-    setSize(samples[next]!.size);
-    setOptions(samples[next]!.grammar ? grammar : plain);
+    setSize(sample.size);
+    setOptions(sample.grammar ? grammar : plain);
     setStep(still() ? Infinity : 0);
-    setPlaying(!still());
+    setStarted(!still());
   };
   const toggle = () => {
-    if (playing) return setPlaying(false);
+    if (playing) { setStarted(false); return; }
     if (at >= writes.length - 1) setStep(0);
-    setPlaying(true);
+    setStarted(true);
   };
 
   return (
-    <figure ref={root} className="lab not-prose">
+    <figure ref={rootRef} className="lab not-prose">
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-b pb-3">
         {samples.length > 1 ? (
           <Choice name={`${id}-sample`} label={t('Text', '文本')} value={own === undefined ? picked : -1} onChange={choose}
@@ -121,7 +127,7 @@ export function Lab({
           <span className="text-xs font-medium">{sample.label}</span>
         )}
         <Choice name={`${id}-size`} label={t('Characters per write', '每次写入的字符数')} value={size}
-          onChange={(next) => { setSize(next); setStep(Infinity); setPlaying(false); }}
+          onChange={(next) => { setSize(next); setStep(Infinity); setStarted(false); }}
           options={sizes.map((n) => [n, n])} show />
         {editable && <Switches label={t('Options', '选项')} options={options} onChange={setOptions} />}
       </div>
@@ -130,7 +136,7 @@ export function Lab({
         <div ref={left} className="lab-pane border-b md:border-e md:border-b-0 md:pe-6">
           {editable && step === Infinity ? (
             <textarea aria-label={t('Markdown', 'Markdown')} value={text} spellCheck={false}
-              onChange={(event) => setOwn(event.target.value)}
+              onChange={(event) => { setOwn(event.target.value); }}
               className="block size-full resize-none bg-transparent font-mono text-[0.8125rem] leading-6 outline-none" />
           ) : (
             <pre className="font-mono text-[0.8125rem] leading-6 whitespace-pre-wrap text-fd-muted-foreground wrap-anywhere">
@@ -156,9 +162,9 @@ export function Lab({
         </button>
         <input type="range" min={0} max={Math.max(0, writes.length - 1)} value={at} className="lab-scrub"
           aria-label={t('Write', '第几次写入')}
-          onChange={(event) => { setPlaying(false); setStep(Number(event.target.value)); }} />
+          onChange={(event) => { setStarted(false); setStep(Number(event.target.value)); }} />
         <span className="shrink-0 text-xs text-fd-muted-foreground tabular-nums">
-          {t(`write ${at + 1} of ${writes.length}`, `第 ${at + 1} 次，共 ${writes.length} 次`)}
+          {t(`write ${String(at + 1)} of ${String(writes.length)}`, `第 ${String(at + 1)} 次，共 ${String(writes.length)} 次`)}
         </span>
         <Choice name={`${id}-view`} label={t('Show', '显示')} value={view} onChange={setView}
           options={[['answer', t('Answer', '渲染结果')], ['tokens', 'Tokens']]} />
@@ -203,10 +209,10 @@ function Switches({ label, options, onChange }: {
         <label key={name} className="lab-switch">
           <input type="checkbox" checked={name in options}
             onChange={({ target }) => {
-              const { [name]: _, ...rest } = options;
+              const rest = Object.fromEntries(Object.entries(options).filter(([key]) => key !== name));
               onChange(target.checked ? { ...rest, [name]: grammar[name] } : rest);
             }} />
-          {name === 'tags' ? 'tags: stock, reference' : `${name}: ${grammar[name]}`}
+          {name === 'tags' ? 'tags: stock, reference' : `${name}: ${String(grammar[name])}`}
         </label>
       ))}
     </fieldset>
@@ -229,7 +235,7 @@ function Choice<T extends string | number>({
       {show && <span aria-hidden className="text-fd-muted-foreground">{label}</span>}
       {options.map(([option, text]) => (
         <label key={option} className="lab-choice">
-          <input type="radio" name={name} checked={option === value} onChange={() => onChange(option)} className="sr-only" />
+          <input type="radio" name={name} checked={option === value} onChange={() => { onChange(option); }} className="sr-only" />
           {text}
         </label>
       ))}

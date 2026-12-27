@@ -11,18 +11,17 @@ export type { MathProps } from './index.js';
 export function createFormula(options: KatexOptions = {}): ComponentType<MathProps> {
   // `trust` lets a formula load pictures and set links. The formula comes from the model.
   const settings: KatexOptions = { strict: 'ignore', trust: false, maxSize: 50, ...options };
-  // biome-ignore lint/correctness/noComponentHookFactories: Called once, outside of components.
   return memo(function Formula({ text, display, done }: MathProps) {
     // Half a formula is often no formula. Until it is one again, the last one stays.
-    const last = useRef<string>(undefined);
+    const lastRef = useRef<string>(undefined);
     let html: string | undefined;
     let problem: string | undefined;
     try {
       html = katex.renderToString(text, { ...settings, displayMode: display, throwOnError: true });
-      last.current = html;
+      lastRef.current = html;
     } catch (error) {
       problem = error instanceof Error ? error.message : String(error);
-      if (!done) html = last.current ?? '';
+      if (!done) html = lastRef.current ?? '';
     }
     if (html === undefined) {
       const source = <code title={problem}>{text}</code>;

@@ -18,6 +18,7 @@ export function extensionFor(
   return {
     hooks: {
       provideLexer(block) {
+        // eslint-disable-next-line @typescript-eslint/unbound-method -- A static method that does not use `this`.
         if (!block && !configured) return Lexer.lexInline;
         return (input, options) => {
           const o = options ?? getDefaults();
@@ -31,8 +32,7 @@ export function extensionFor(
             o.extensions ||
             o.walkTokens ||
             o.renderer ||
-            !o.hooks ||
-            o.hooks.provideParser !== Hooks.prototype.provideParser ||
+            o.hooks?.provideParser !== Hooks.prototype.provideParser ||
             o.hooks.processAllTokens !== Hooks.prototype.processAllTokens ||
             o.hooks.emStrongMask !== Hooks.prototype.emStrongMask
           ) {

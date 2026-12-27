@@ -1,3 +1,4 @@
+import { must } from '@/lib/must';
 import { llms, loader } from 'fumadocs-core/source';
 import { metaSchema, pageSchema } from 'fumadocs-core/source/schema';
 import { defineDocs } from 'fumadocs-mdx/macro';
@@ -19,18 +20,18 @@ export const source = loader(docs.toFumadocsSource(), { baseUrl: '/docs', i18n }
 
 /** The heading of a page. Numbers in it come from the measurements. */
 export function headline({ title, headline = title }: { title: string; headline?: string }): string {
-  return headline.replace(/\{(\w+)\}/g, (all, key) => range()[key as 'least' | 'most'] ?? all);
+  return headline.replace(/\{(\w+)\}/g, (all, key: string) => (range() as Record<string, string>)[key] ?? all);
 }
 
 /** Figures that hold numbers are written out as tables, other figures are left out. */
 function figures(markdown: string): string {
   const tables: Record<string, (props: Record<string, string>) => string> = {
-    Race: ({ locale }) => toMarkdown(reactTable(locale!, 'total')),
-    ReactTable: ({ locale, value }) => toMarkdown(reactTable(locale!, value as Value)),
-    SizeTable: ({ locale }) => toMarkdown(sizeTable(locale!)),
-    StaysTable: ({ locale }) => toMarkdown(staysTable(locale!)),
-    ParserTable: ({ locale }) => toMarkdown(parserTable(locale!)),
-    Engines: ({ locale }) => toMarkdown(engineTable(locale!)),
+    Race: ({ locale }) => toMarkdown(reactTable(must(locale), 'total')),
+    ReactTable: ({ locale, value }) => toMarkdown(reactTable(must(locale), value as Value)),
+    SizeTable: ({ locale }) => toMarkdown(sizeTable(must(locale))),
+    StaysTable: ({ locale }) => toMarkdown(staysTable(must(locale))),
+    ParserTable: ({ locale }) => toMarkdown(parserTable(must(locale))),
+    Engines: ({ locale }) => toMarkdown(engineTable(must(locale))),
     Ms: (props) => Ms(props as unknown as Parameters<typeof Ms>[0]),
     Size: (props) => Size(props as unknown as Parameters<typeof Size>[0]),
     Growth: () => '',
@@ -38,9 +39,9 @@ function figures(markdown: string): string {
   };
   return markdown
     .replace(/<(\w+)((?:\s+\w+=(?:"[^"]*"|\{[^\n]*?\}))*)\s*\/>/g, (all, name: string, props: string) =>
-      tables[name]?.(Object.fromEntries([...props.matchAll(/(\w+)="([^"]*)"/g)].map(([, key, value]) => [key, value]))) ?? all,
+      tables[name]?.(Object.fromEntries([...props.matchAll(/(\w+)="([^"]*)"/g)].map(([, key = '', value = '']) => [key, value] as const))) ?? all,
     )
-    .replace(/^<(Un)?[Rr]eleased>\n([\s\S]*?)^<\/\1[Rr]eleased>\n/gm, (_, un, text) => (released === !un ? text : ''));
+    .replace(/^<(Un)?[Rr]eleased>\n([\s\S]*?)^<\/\1[Rr]eleased>\n/gm, (_, un: string | undefined, text: string) => (released === !un ? text : ''));
 }
 
 /** The samples carry checks that the page hides. Leave them out of the Markdown version too. */

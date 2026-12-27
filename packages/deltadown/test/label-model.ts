@@ -78,7 +78,7 @@ function check({ raw, body, steps }: Label) {
 }
 
 for (const line of vectors.trim().split('\n')) {
-  const vector: Label | { rejected: string } = JSON.parse(line);
+  const vector = JSON.parse(line) as Label | { rejected: string };
   if ('rejected' in vector) {
     const [first] = replay([vector.rejected]);
     assert.equal(first?.stats.lexCalls, 1, vector.rejected);
@@ -117,6 +117,6 @@ assert.equal(tokenAt(inherited, 2, 'paragraph').tokens[1]?.type, 'text');
 const letters = last('**𝒜 𝟙：** See [a](/x)'.split(''));
 assert.equal(tokenAt(tokenAt(letters, 0, 'paragraph').tokens, 0, 'strong').text, '𝒜 𝟙：');
 console.log(
-  `Lean / bundled JS / Marked agree on ${modeled} prefixes of ${accepted} accepted and ${rejected} rejected label streams, ` +
-    `${retained} retained strong tokens. JS / Marked agree on ${prefixes - modeled} extra prefixes.`,
+  `Lean / bundled JS / Marked agree on ${String(modeled)} prefixes of ${String(accepted)} accepted and ${String(rejected)} rejected label streams, ` +
+    `${String(retained)} retained strong tokens. JS / Marked agree on ${String(prefixes - modeled)} extra prefixes.`,
 );

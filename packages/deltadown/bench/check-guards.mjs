@@ -44,7 +44,7 @@ const narrow = [
   ['boundaries', "if (isToken(node, 'blockquote')) return true;", '', 'a replaced blockquote can leave earlier inline jobs in the queue'],
   ['boundaries', 'node.rows.some((row) => row.some(uncertain))', 'false', 'a link or a second tag decides the state a block leaves behind'],
   ['references', 'if (/<a/i.test(block.raw)) return;', '', 'it can open in one list item and close in another before a late definition'],
-  ['index', 'bracket && chunk[0] ===', 'false && chunk[0] ===', 'with escapes, a blank line in the label or a split marker'],
+  ['index', 'bracket && chunk.startsWith(', 'false && chunk.startsWith(', 'with escapes, a blank line in the label or a split marker'],
   ['boundaries', 'i < 0 || src[i - 1]', 'src[i - 1]', 'with escapes, a blank line in the label or a split marker'],
   ['boundaries', String.raw`src[i - 1] === '\\' || `, '', 'with escapes, a blank line in the label or a split marker'],
   ['boundaries', String.raw`[\s>*+\-\d.)]`, String.raw`[\s*+\-\d.)]`, 'in every container that can hold one'],
@@ -117,6 +117,7 @@ function run(guard) {
       cpSync(join(root, path), join(cwd, path), { recursive: true });
     }
     symlinkSync(join(repository, 'node_modules'), join(cwd, 'node_modules'), 'dir');
+    cpSync(join(root, 'test/tokens.ts'), join(cwd, 'tokens.ts'));
     writeFileSync(join(cwd, 'probe.ts'), probe);
     if (guard) replaceOnce(join(cwd, 'src', guard[0] + '.ts'), guard[1], guard[2]);
     node(cwd, ['node_modules/.bin/tsdown', '--config', 'tsdown.config.ts']);

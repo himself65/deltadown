@@ -124,15 +124,23 @@ export function CopyButton({ copy, label }: { copy: () => Promise<void>; label?:
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
+    const timer = setTimeout(() => {
+      setCopied(false);
+    }, 2000);
+    return () => {
+      clearTimeout(timer);
+    };
   }, [copied]);
   const text = copied ? labels.copied : (label ?? labels.copy);
   const onClick = () => {
     // The browser can refuse, for example on a page without HTTPS.
     copy().then(
-      () => setCopied(true),
-      () => {},
+      () => {
+        setCopied(true);
+      },
+      () => {
+        // The button stays as it is.
+      },
     );
   };
   return <IconButton icon={copied ? 'check' : 'copy'} label={text} onClick={onClick} />;
@@ -145,7 +153,9 @@ export function download(name: string, content: string | Blob, type = 'text/plai
   link.href = url;
   link.download = name;
   link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 1000);
 }
 
 /** The line above a table, a block of code or a diagram. */
@@ -199,7 +209,9 @@ export function Overlay({
       data-md={kind}
       aria-label={label}
       onClose={onClose}
-      onClick={(event) => event.target === event.currentTarget && onClose()}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
     >
       <div data-md="bar">
         <span data-md="title">{label}</span>

@@ -194,7 +194,7 @@ function check(chunks: readonly string[], count: boolean): Failure | undefined {
     try {
       const actual = final ? stream.end() : stream.write(chunk);
       if (!isDeepStrictEqual(actual, expected)) {
-        const links = !isDeepStrictEqual(actual?.links, expected.links);
+        const links = !isDeepStrictEqual(actual.links, expected.links);
         return {
           stage: final ? 'end' : 'write',
           reason: links ? 'links' : 'tokens',
@@ -245,7 +245,7 @@ function run(name: string, chunks: readonly string[]) {
 const [arg, size] = process.argv.slice(2);
 if (arg === '--chunks') {
   assert.ok(size, 'Pass a JSON array of strings after --chunks');
-  const chunks: unknown = JSON.parse(size);
+  const chunks = JSON.parse(size) as unknown;
   assert.ok(Array.isArray(chunks) && chunks.every((c) => typeof c === 'string'));
   run('replay', chunks);
   console.log(JSON.stringify({ streams, checks }));
@@ -273,7 +273,7 @@ if (arg === '--chunks') {
       assert.ok(part !== undefined);
       return part;
     }).join('');
-    run(`random/${index}`, [start, ...split(input, boundary)]);
+    run(`random/${String(index)}`, [start, ...split(input, boundary)]);
   }
   console.log(JSON.stringify({ seed, count, streams, checks }));
 }

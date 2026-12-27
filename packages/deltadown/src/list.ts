@@ -68,7 +68,10 @@ const taskPrefixCache = new WeakMap<Tokens.List, { offset: number; count: number
 // and handles the synthetic LF for a trailing space.
 const incomplete = /^[-*+](?: (?:\[(?:[xX ](?:\] ?)?)?)?)?$/;
 
-type Cut = { count: number; offset: number };
+interface Cut {
+  count: number;
+  offset: number;
+}
 const nestedCuts = new WeakMap<Tokens.List, Cut>();
 
 // In Marked each task removes a checkbox from the last matching inline

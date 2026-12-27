@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { marked, type Token } from 'marked';
+import { marked, type Token, type Tokens } from 'marked';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { Markdown } from '../src/index.js';
@@ -12,8 +12,12 @@ const url = `https://raw.githubusercontent.com/markedjs/marked/${revision}/test/
 
 function hasHtml(token: Token): boolean {
   if (token.type === 'html') return true;
-  const cells = token.type === 'table' ? [...token.header, ...token.rows.flat()] : [];
-  const parts = [token, ...(token.type === 'list' ? token.items : cells)];
+  const { header, rows } = token as Tokens.Table;
+  const cells = token.type === 'table' ? [...header, ...rows.flat()] : [];
+  const parts: { tokens?: Token[] | undefined }[] = [
+    token as Tokens.Generic,
+    ...(token.type === 'list' ? (token as Tokens.List).items : cells),
+  ];
   return parts.some(({ tokens }) => tokens?.some(hasHtml));
 }
 

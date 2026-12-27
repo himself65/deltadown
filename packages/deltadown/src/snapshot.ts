@@ -16,6 +16,9 @@ export function isProse(token: Token | undefined): token is Prose {
   return isToken(token, 'paragraph') || (isToken(token, 'text') && !!token.tokens);
 }
 
+/** Marked keeps links in an object without a prototype. */
+export const noLinks = (): Links => Object.create(null) as Links;
+
 export function withLinks(tokens: Token[], links: Links): TokensList {
   attachLinks(tokens, links);
   return tokens;
@@ -77,7 +80,7 @@ export function retain(previous: TokensList, count: number, suffix: TokensList):
   for (let i = 0; i < suffix.length; i++) {
     const old = previous[count + i];
     const token = suffix[i];
-    if (!old || !token || old.type !== token.type) return;
+    if (!token || old?.type !== token.type) return;
     if (old.raw === token.raw && equal(old, token)) {
       suffix[i] = old;
       continue;

@@ -198,11 +198,13 @@ class Scan {
     const end = complete ? lf : this.src.length;
     if (!this.state.mid) {
       if (this.state.open) {
+        const { open } = this.state;
         if (
-          this.state.open.kind === 'math' ? this.inMath(end, complete) : this.inNote(end, complete)
+          open.kind === 'math' ? this.inMath(open, end, complete) : this.inNote(open, end, complete)
         )
           return;
-      } else if (this.state.fence && this.inFence(end, complete)) return;
+      } else if (this.state.fence && this.inFence(this.state.fence, end, complete)) return;
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- The methods above change it.
       if (!this.state.mid && this.startLine(end, complete)) return;
     }
     this.inline(end, complete);
@@ -226,8 +228,11 @@ class Scan {
     this.settle();
   }
 
-  private inFence(end: number, complete: boolean): boolean {
-    const { closer, quotes, indent } = this.state.fence as NonNullable<State['fence']>;
+  private inFence(
+    { closer, quotes, indent }: NonNullable<State['fence']>,
+    end: number,
+    complete: boolean,
+  ): boolean {
     const line = this.src.slice(this.pos, end);
     const text = within(line, quotes, indent);
     if (text === undefined) {
@@ -240,8 +245,8 @@ class Scan {
     return true;
   }
 
-  private inMath(end: number, complete: boolean): boolean {
-    const open = { ...(this.state.open as Open) };
+  private inMath(before: Open, end: number, complete: boolean): boolean {
+    const open = { ...before };
     const line = this.src.slice(this.pos, end);
     const text = within(line, open.quotes, open.indent);
     if (text === undefined) {
@@ -277,8 +282,8 @@ class Scan {
     }
   }
 
-  private inNote(end: number, complete: boolean): boolean {
-    const open = { ...(this.state.open as Open) };
+  private inNote(before: Open, end: number, complete: boolean): boolean {
+    const open = { ...before };
     const line = this.src.slice(this.pos, end);
     if (line.trim() && indentOf(line) < 2 && (open.blank || startsBlock.test(line))) {
       this.finish(open);
@@ -317,7 +322,7 @@ class Scan {
     if (marks) {
       if (complete) {
         const [char = '', length] = [rest[0], (marks[1] ?? marks[2] ?? '').length];
-        const closer = new RegExp(`^ {0,3}${char}{${length},}[ \\t]*$`);
+        const closer = new RegExp(`^ {0,3}${char}{${String(length)},}[ \\t]*$`);
         this.state.fence = { closer, quotes, indent };
       }
       this.copy(line);
@@ -480,7 +485,9 @@ class Scan {
           const result = this.formula(at, opener === '(' ? '\\)' : '\\]', opener === '[', end);
           if (result) {
             copy(at, true);
-            atom(result.end, (index) => this.math(index, at, result));
+            atom(result.end, (index) => {
+              this.math(index, at, result);
+            });
             if (!result.done && !complete) return;
             next = result.end;
             if (next > end) return;
@@ -496,7 +503,9 @@ class Scan {
           const result = this.formula(at, '$$', false, end);
           if (result) {
             copy(at, true);
-            atom(result.end, (index) => this.math(index, at, result));
+            atom(result.end, (index) => {
+              this.math(index, at, result);
+            });
             if (!result.done && !complete) return;
             next = result.end;
             if (next > end) return;
@@ -519,7 +528,9 @@ class Scan {
               done: true,
             };
             copy(at, true);
-            atom(result.end, (index) => this.math(index, at, result));
+            atom(result.end, (index) => {
+              this.math(index, at, result);
+            });
             next = result.end;
           }
         }

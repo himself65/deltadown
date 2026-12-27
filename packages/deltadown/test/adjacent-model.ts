@@ -21,7 +21,7 @@ const rows: Example[] = execFileSync(
 )
   .trim()
   .split('\n')
-  .map((line) => JSON.parse(line));
+  .map((line) => JSON.parse(line) as Example);
 
 let accepted = 0;
 let projected = 0;
@@ -127,5 +127,5 @@ for (const nl of ['\n', '\r\n']) {
   assert.deepStrictEqual(old, before);
 }
 console.log(
-  `Lean / bundled JS / Marked agree on ${checked} adjacent list prefixes. Checked ${projected} suffix projections, ${kept} kept cuts, ${interruptions} additional interruptions and ${rejected} rejected cuts.`,
+  `Lean / bundled JS / Marked agree on ${String(checked)} adjacent list prefixes. Checked ${String(projected)} suffix projections, ${String(kept)} kept cuts, ${String(interruptions)} additional interruptions and ${String(rejected)} rejected cuts.`,
 );

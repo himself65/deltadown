@@ -1,3 +1,4 @@
+import { must } from '@/lib/must';
 import { count, digits } from './format';
 import { pick } from './i18n';
 import {
@@ -32,7 +33,7 @@ function row(name: string, values: number[], format: (n: number) => string = cou
 
 export type Value = 'p50' | 'p95' | 'max' | 'total' | 'whole';
 /** A time that was measured in the browser. */
-export const time = (ms: number) => (ms < clock ? `< ${clock}` : ms < 0.1 ? ms.toFixed(3) : digits(ms));
+export const time = (ms: number) => (ms < clock ? `< ${String(clock)}` : ms < 0.1 ? ms.toFixed(3) : digits(ms));
 
 /** One value of the React measurement, for each text and library. */
 export const reactTable = (locale: string, value: Value): Results => ({
@@ -88,7 +89,7 @@ export function parserTable(locale: string): Results {
   };
   const { cases, sizes } = parsers.about;
   const ids = Object.keys(parsers.results) as Parser[];
-  const p95 = (id: Parser, at: string) => (parsers.results[id].times as Record<string, { p95: number }>)[at]!.p95;
+  const p95 = (id: Parser, at: string) => must((parsers.results[id].times as Record<string, { p95: number }>)[at]).p95;
   const gzip = (id: Parser) => (id in sizes ? sizes[id as keyof typeof sizes].gzip : Infinity);
   const least = [...cases.map((at) => Math.min(...ids.map((id) => p95(id, at)))), Math.min(...ids.map(gzip))];
   return {

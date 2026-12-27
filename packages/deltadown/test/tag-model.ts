@@ -23,7 +23,7 @@ const settings = { tags: { stock: {}, reference: { attributes: ['url', 'href'] }
 const reader = new Marked(createMarkdownExtension(settings));
 let prefixes = 0;
 for (const row of rows) {
-  const { name, chunks, steps }: Example = JSON.parse(row);
+  const { name, chunks, steps } = JSON.parse(row) as Example;
   const stream = createIncrementalLexer(settings);
   const code = createIncrementalLexer(settings);
   let source = 'See ';
@@ -43,4 +43,6 @@ for (const row of rows) {
 }
 assert.equal(rows.length, 45);
 assert.equal(prefixes, 199);
-console.log(`Lean / bundled JS / configured Marked agree on ${prefixes} literal tag prefixes.`);
+console.log(
+  `Lean / bundled JS / configured Marked agree on ${String(prefixes)} literal tag prefixes.`,
+);

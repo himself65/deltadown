@@ -103,7 +103,11 @@ for (const prior of ['', 'Read [a] and [b].\n\n', `${table}\n\n`, '[a]: /first\n
         '[a]: /x\n[b]: /y\n"unfinished\n\n[c]: /z"',
       ]) {
         const input = line.replaceAll('\n[', `\n${indent}[`).replaceAll('\n', sep);
-        replay([prior, ...input, '\n\nRead [a] [b] [strasse] [S] [constructor] [__proto__]']);
+        replay([
+          prior,
+          ...Array.from(input),
+          '\n\nRead [a] [b] [strasse] [S] [constructor] [__proto__]',
+        ]);
       }
     }
   }

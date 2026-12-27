@@ -10,6 +10,7 @@ const choose = `location.replace(${JSON.stringify(basePath)} + (/^zh/i.test(
 export default function Page() {
   return (
     <>
+      {/* eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- The script is written above. */}
       <script dangerouslySetInnerHTML={{ __html: choose }} />
       <noscript>
         <a href={`${basePath}/en/`}>English</a> <a href={`${basePath}/zh/`}>简体中文</a>

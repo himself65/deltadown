@@ -75,15 +75,16 @@ function shortcut(block: Tokens.Paragraph, changed: string[], links: Links) {
   if (!changed.includes(key)) return block;
   const binding = links[key];
   if (!binding) return { ...block, tokens: [{ type: 'text', raw: text, text }] };
+  // Marked turns an empty title into null.
+  const title = binding.title === '' ? null : (binding.title ?? null);
   const old = block.tokens[0];
-  if (isToken(old, 'link') && old.href === binding.href && old.title === (binding.title || null))
-    return block;
+  if (isToken(old, 'link') && old.href === binding.href && old.title === title) return block;
   const link: Tokens.Link = {
     type: 'link',
     raw,
     text: label,
     href: binding.href,
-    title: binding.title || null,
+    title,
     tokens: [{ type: 'text', raw: label, text: label, escaped: false }],
   };
   return { ...block, tokens: [link, ...tail] };

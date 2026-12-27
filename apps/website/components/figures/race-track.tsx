@@ -1,4 +1,5 @@
 'use client';
+import { must } from '@/lib/must';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { digits } from '@/lib/format';
 import { pick } from '@/lib/i18n';
@@ -33,14 +34,14 @@ export function RaceTrack({
   const [here, setHere] = useState<Partial<Record<TextName, number[]>>>({});
   const [running, setRunning] = useState<AbortController>();
   const [failed, setFailed] = useState(false);
-  const figure = useRef<HTMLElement>(null);
+  const figureRef = useRef<HTMLElement>(null);
 
   // Below the first screen nobody has seen the race yet. Start it again on arrival.
   useEffect(() => {
     let away = false;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (!entry!.isIntersecting) away = true;
+        if (!entry?.isIntersecting) away = true;
         else {
           if (away) setRound((n) => n + 1);
           observer.disconnect();
@@ -48,12 +49,12 @@ export function RaceTrack({
       },
       { threshold: 0.25 },
     );
-    observer.observe(figure.current!);
-    return () => observer.disconnect();
+    observer.observe(must(figureRef.current));
+    return () => { observer.disconnect(); };
   }, []);
   useEffect(() => () => running?.abort(), [running]);
 
-  const race = races.find(({ id }) => id === text)!;
+  const race = must(races.find(({ id }) => id === text));
   const mine = here[text];
   const totals = mine ?? race.totals;
   const longest = Math.max(...totals);
@@ -67,7 +68,7 @@ export function RaceTrack({
 
   async function start() {
     const controller = new AbortController();
-    const show = (values: number[] | undefined) => setHere((all) => ({ ...all, [text]: values }));
+    const show = (values: number[] | undefined) => { setHere((all) => ({ ...all, [text]: values })); };
     const values: number[] = [];
     setRunning(controller);
     setFailed(false);
@@ -89,12 +90,12 @@ export function RaceTrack({
   }
 
   return (
-    <figure ref={figure} className="race not-prose">
+    <figure ref={figureRef} className="race not-prose">
       <fieldset className="race-choices">
         <legend className="sr-only">{t('Text', '文字')}</legend>
         {races.map(({ id, label, totals }) => (
           <label key={id} className="race-choice">
-            <input type="radio" name="race" className="sr-only" checked={id === text} onChange={() => choose(id)} />
+            <input type="radio" name="race" className="sr-only" checked={id === text} onChange={() => { choose(id); }} />
             <span className="race-times">{Math.round(times(here[id] && !(running && id === text) ? here[id] : totals))}×</span>
             <span>{label}</span>
           </label>
@@ -109,7 +110,7 @@ export function RaceTrack({
               style={
                 {
                   '--part': (totals[i] ?? 0) / longest,
-                  '--time': `${(totals[i] ?? 0) * slow}ms`,
+                  '--time': `${String((totals[i] ?? 0) * slow)}ms`,
                 } as CSSProperties
               }
             >
@@ -123,9 +124,9 @@ export function RaceTrack({
       <div className="mt-7 flex flex-wrap items-baseline gap-x-6 gap-y-3 text-sm">
         {!mine && !running && (
           <>
-            <button type="button" className="race-again" onClick={() => setRound((n) => n + 1)}>{t('Play again', '再放一次')}</button>
+            <button type="button" className="race-again" onClick={() => { setRound((n) => n + 1); }}>{t('Play again', '再放一次')}</button>
             <span className="text-fd-muted-foreground motion-reduce:hidden">
-              {slow === 1 ? t('In real time', '真实速度') : t(`${slow} times slower than real time`, `放慢 ${slow} 倍`)}
+              {slow === 1 ? t('In real time', '真实速度') : t(`${String(slow)} times slower than real time`, `放慢 ${String(slow)} 倍`)}
             </span>
           </>
         )}
@@ -133,7 +134,7 @@ export function RaceTrack({
         {mine && !running && (
           <>
             <span>{t('Measured on this device just now', '刚才在这台设备上测的')}</span>
-            <button type="button" className="race-again" onClick={() => setHere((all) => ({ ...all, [text]: undefined }))}>
+            <button type="button" className="race-again" onClick={() => { setHere((all) => ({ ...all, [text]: undefined })); }}>
               {t('Show our results', '看我们测的')}
             </button>
           </>
@@ -141,7 +142,10 @@ export function RaceTrack({
         <button
           type="button"
           className="race-here sm:ms-auto"
-          onClick={() => (running ? running.abort() : start())}
+          onClick={() => {
+            if (running) running.abort();
+            else void start();
+          }}
         >
           {running ? t('Stop', '停止') : mine ? t('Run it again', '再跑一遍') : t('Run it on this device', '在这台设备上跑一遍')}
         </button>
@@ -151,16 +155,16 @@ export function RaceTrack({
       </p>
       <figcaption className="mt-5 max-w-[75ch] text-sm leading-relaxed text-fd-muted-foreground">
         {t(
-          `Every ${step} characters the page is updated once. A bar adds up all updates, each from the text to the DOM.`,
-          `每来 ${step} 个字符，页面更新一次。条长是所有更新加起来的时间，每次都从拿到文字算到写进 DOM。`,
+          `Every ${String(step)} characters the page is updated once. A bar adds up all updates, each from the text to the DOM.`,
+          `每来 ${String(step)} 个字符，页面更新一次。条长是所有更新加起来的时间，每次都从拿到文字算到写进 DOM。`,
         )}
         {space}
         {mine || running
           ? process.env.NODE_ENV !== 'production' &&
             t('This page is a development build, in which React is slower for all.', '这个页面是开发版，React 对谁都更慢。')
           : `${machine}${space}${t(
-              `Running it on this device loads the four libraries first, about ${size} kB.`,
-              `在这台设备上跑，会先下载这四个库，约 ${size} kB。`,
+              `Running it on this device loads the four libraries first, about ${String(size)} kB.`,
+              `在这台设备上跑，会先下载这四个库，约 ${String(size)} kB。`,
             )}`}
       </figcaption>
     </figure>

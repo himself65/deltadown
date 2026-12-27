@@ -31,7 +31,7 @@ export function projectTags(
   let masked = '',
     start = 0;
   for (const { offset, tag } of grammar.spans(src, false, live)) {
-    const atom = `<${key}${atoms.size}>`;
+    const atom = `<${key}${String(atoms.size)}>`;
     atoms.set(atom, tag);
     masked += src.slice(start, offset) + atom;
     start = offset + tag.raw.length;
@@ -50,7 +50,7 @@ export function projectTags(
   }
   if (src.includes('[') && Object.keys(links).length) {
     root.links = new Proxy(links, {
-      get: (dict, label) => Reflect.get(dict, lookup(label)),
+      get: (dict, label) => Reflect.get(dict, lookup(label)) as unknown,
       getOwnPropertyDescriptor: (dict, label) =>
         Reflect.getOwnPropertyDescriptor(dict, lookup(label)),
     });

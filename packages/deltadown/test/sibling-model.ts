@@ -87,7 +87,7 @@ const examples = vectors.trim().split('\n');
 let reused = 0;
 let promotions = 0;
 for (const line of examples) {
-  const example: Example = JSON.parse(line);
+  const example = JSON.parse(line) as Example;
   replay(example, '\n');
   replay(example, '\r\n');
   if (example.reuse) reused++;
@@ -97,5 +97,5 @@ assert.equal(examples.length, 310);
 assert.equal(reused, 227);
 assert.equal(promotions, 76);
 console.log(
-  `Lean / bundled JS / Marked agree on ${4 * examples.length} prefixes of ${2 * examples.length} ordinary lists, including ${2 * reused} sibling joins and ${2 * promotions} promotions.`,
+  `Lean / bundled JS / Marked agree on ${String(4 * examples.length)} prefixes of ${String(2 * examples.length)} ordinary lists, including ${String(2 * reused)} sibling joins and ${String(2 * promotions)} promotions.`,
 );

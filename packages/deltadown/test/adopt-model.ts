@@ -5,7 +5,7 @@ import { createIncrementalLexer } from 'deltadown';
 import { Marked, marked, type TokensList } from 'marked';
 import { tokenAt } from './tokens.ts';
 
-type Example = {
+interface Example {
   stable: string[];
   extra: string[];
   rest: string;
@@ -14,7 +14,7 @@ type Example = {
   saved: number;
   live: number;
   independent: boolean;
-};
+}
 
 let prefixes = 0;
 let adopted = 0;
@@ -123,7 +123,7 @@ const lines = execFileSync(
   .trim()
   .split('\n');
 for (const line of lines) {
-  const example: Example = JSON.parse(line);
+  const example = JSON.parse(line) as Example;
   check(example, '\n');
   check(example, '\r\n');
 }
@@ -136,7 +136,7 @@ assert.equal(replayed, 24);
 assert.equal(inheritedCuts, 8);
 assert.equal(retainedTables, 14);
 console.log(
-  `Lean / bundled JS / Marked agree on ${prefixes} prefixes. Adopted ${adopted} cuts, ` +
-    `${inheritedCuts} with inherited links. Checked ${suffixOnly} suffix passes, ` +
-    `${sharedRows} retained rows, ${retainedTables} retained tables and ${replayed} full replays.`,
+  `Lean / bundled JS / Marked agree on ${String(prefixes)} prefixes. Adopted ${String(adopted)} cuts, ` +
+    `${String(inheritedCuts)} with inherited links. Checked ${String(suffixOnly)} suffix passes, ` +
+    `${String(sharedRows)} retained rows, ${String(retainedTables)} retained tables and ${String(replayed)} full replays.`,
 );

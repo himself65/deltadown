@@ -32,11 +32,11 @@ export function Probe({
     <figure className="not-prose">
       <div className={cn('relative', className)}>
         {children}
-        {write && (
+        {write && at !== undefined && (
           <span
             aria-hidden
             className="pointer-events-none absolute top-0 w-px bg-fd-foreground/70"
-            style={{ left: `${((at! + 0.5) / writes.length) * 100}%`, height: `${(write.end / text.length) * 100}%` }}
+            style={{ left: `${String(((at + 0.5) / writes.length) * 100)}%`, height: `${String((write.end / text.length) * 100)}%` }}
           />
         )}
         <input
@@ -46,14 +46,14 @@ export function Probe({
           value={at ?? writes.length - 1}
           aria-label={pick(locale, { en: 'Pick a write', zh: '选一次写入' })}
           className="curtain-probe absolute inset-0 size-full cursor-crosshair opacity-0"
-          onChange={(event) => setAt(Number(event.target.value))}
+          onChange={(event) => { setAt(Number(event.target.value)); }}
           onPointerMove={(event) => {
             const box = event.currentTarget.getBoundingClientRect();
             const next = Math.floor(((event.clientX - box.left) / box.width) * writes.length);
             setAt(Math.max(0, Math.min(writes.length - 1, next)));
           }}
-          onPointerLeave={() => setAt(undefined)}
-          onBlur={() => setAt(undefined)}
+          onPointerLeave={() => { setAt(undefined); }}
+          onBlur={() => { setAt(undefined); }}
         />
         {slot}
       </div>
@@ -75,8 +75,8 @@ export function Probe({
             </mark>
           ) : (
             pick(locale, {
-              en: `one answer, ${count(text.length)} characters, ${writes.length} writes`,
-              zh: `同一个回答，${count(text.length)} 个字符，分 ${writes.length} 次写入`,
+              en: `one answer, ${count(text.length)} characters, ${String(writes.length)} writes`,
+              zh: `同一个回答，${count(text.length)} 个字符，分 ${String(writes.length)} 次写入`,
             })
           )}
         </span>

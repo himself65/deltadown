@@ -21,14 +21,14 @@ export function rows(tokens: Token[]): Row[] {
     if (token.type === 'space') return;
     const t = token as MarkedToken;
     if (t.type === 'table') {
-      add(t, name, `${t.header.length} columns, ${t.rows.length} rows`, depth);
+      add(t, name, `${String(t.header.length)} columns, ${String(t.rows.length)} rows`, depth);
       for (const cells of [t.header, ...t.rows]) {
         add(cells, 'row', cells.map((cell: Tokens.TableCell) => cell.text).join(' | '), depth + 1);
       }
       return;
     }
     if (t.type === 'list') {
-      add(t, name, `${t.items.length} items`, depth);
+      add(t, name, `${String(t.items.length)} items`, depth);
       for (const item of t.items) {
         add(item, 'item', item.raw, depth + 1);
         for (const child of item.tokens) visit(child, depth + 2);
@@ -49,9 +49,10 @@ export function Tree({ list, before }: { list: Row[]; before: Set<object> }) {
       {list.map(({ token, depth, name, text }, i) => {
         const fresh = !before.has(token);
         return (
+          // eslint-disable-next-line @eslint-react/no-array-index-key -- A write adds and replaces rows in place.
           <li key={i} className={cn('flex items-baseline gap-2 whitespace-pre', !fresh && 'text-fd-muted-foreground')}>
             <i aria-hidden className={cn('h-2.5 w-1 shrink-0 self-center', fresh && 'bg-pen')} />
-            <span style={{ paddingInlineStart: `${depth}rem` }} className={cn('shrink-0', fresh && 'font-medium')}>
+            <span style={{ paddingInlineStart: `${String(depth)}rem` }} className={cn('shrink-0', fresh && 'font-medium')}>
               {name}
             </span>
             <span className="truncate opacity-75">{text}</span>

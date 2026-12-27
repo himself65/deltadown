@@ -36,7 +36,10 @@ function readLink(text: string, start: number): Tokens.Link | Tokens.Image | und
   };
 }
 
-type Cursor = { offset: number; count: number };
+interface Cursor {
+  offset: number;
+  count: number;
+}
 const cursors = new WeakMap<Prose, Cursor>();
 
 export function hasLinkCursor(token: Prose): boolean {
@@ -81,7 +84,7 @@ export function linkRun(
     if (!link) {
       if (!offset) return;
       const tail = text.slice(offset);
-      if (text.indexOf('\n', pos) >= 0 || tail.includes('<')) return;
+      if (text.includes('\n', pos) || tail.includes('<')) return;
       for (const token of inline(tail)) tokens.push(token);
       break;
     }

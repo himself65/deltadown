@@ -35,8 +35,8 @@ function replay({ input, spans }: PhraseVector) {
       tokens.map((t) => ({
         type: t.type,
         raw: t.raw,
-        text: 'text' in t ? t.text : undefined,
-        href: t.type === 'link' ? t.href : null,
+        text: 'text' in t ? (t.text as unknown) : undefined,
+        href: t.type === 'link' ? (t.href as unknown) : null,
       })),
       spans.map(({ type, raw, text, href }) => ({
         type,
@@ -64,9 +64,9 @@ function replay({ input, spans }: PhraseVector) {
 }
 
 const rows = vectors.trim().split('\n');
-for (const row of rows) replay(JSON.parse(row));
+for (const row of rows) replay(JSON.parse(row) as Parameters<typeof replay>[0]);
 assert.equal(rows.length, 132);
 assert.equal(accepted, 120);
 console.log(
-  `Lean / bundled JS / Marked agree on ${rows.length} phrase cases (${accepted} accepted), ${prefixes} prefixes of ${streams} streams.`,
+  `Lean / bundled JS / Marked agree on ${String(rows.length)} phrase cases (${String(accepted)} accepted), ${String(prefixes)} prefixes of ${String(streams)} streams.`,
 );

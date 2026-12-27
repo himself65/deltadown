@@ -77,7 +77,7 @@ const vectors = execFileSync(
 );
 const rows = vectors.trim().split('\n');
 for (const row of rows) {
-  const example: Example = JSON.parse(row);
+  const example = JSON.parse(row) as Example;
   check(example, '\n');
   check(example, '\r\n');
 }
@@ -103,7 +103,7 @@ for (const chunks of [
   for (const chunk of chunks) write(chunk);
 }
 console.log(
-  `Lean / bundled JS / Marked agree on ${modeled} prefixes with ${resumes} resumed tails, ` +
-    `${retained} retained spans and ${absent} absent escaped fields. ` +
-    `JS / Marked agree on ${prefixes - modeled} extra prefixes.`,
+  `Lean / bundled JS / Marked agree on ${String(modeled)} prefixes with ${String(resumes)} resumed tails, ` +
+    `${String(retained)} retained spans and ${String(absent)} absent escaped fields. ` +
+    `JS / Marked agree on ${String(prefixes - modeled)} extra prefixes.`,
 );

@@ -2,7 +2,7 @@ import { Lexer, type Token, type Tokens, type TokensList } from 'marked';
 import { linkRun } from './link-run.js';
 import { simpleTasks } from './list.js';
 import { openFence } from './literals.js';
-import { isToken, withLinks } from './snapshot.js';
+import { isToken, noLinks, withLinks } from './snapshot.js';
 
 function literal(text: string): Tokens.Text {
   return { type: 'text', raw: text, text, escaped: false };
@@ -189,7 +189,7 @@ export function simpleBlocks(
       const fence = openFence(src.slice(start));
       if (!fence) break;
       tokens.push(fence);
-      return withLinks(tokens, Object.create(null));
+      return withLinks(tokens, noLinks());
     }
     const lf = src.indexOf('\n', start);
     const end = lf < 0 ? src.length : lf;
@@ -224,11 +224,11 @@ export function simpleBlocks(
       if (quote) tokens.push({ type: 'blockquote', raw, text, tokens: [paragraph] });
       else tokens.push(paragraph);
     }
-    if (lf < 0 || terminal) return withLinks(tokens, Object.create(null));
+    if (lf < 0 || terminal) return withLinks(tokens, noLinks());
     tokens.push({ type: 'space', raw: '\n\n' });
     start = lf + 2;
   }
-  if (start === src.length) return withLinks(tokens, Object.create(null));
+  if (start === src.length) return withLinks(tokens, noLinks());
   // A qualified gap allows reuse even when the next line opens a more
   // complex block. Indentation can instead change ownership of the gap.
   if (!start || /\s/.test(src.charAt(start))) return;

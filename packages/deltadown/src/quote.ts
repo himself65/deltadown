@@ -40,7 +40,7 @@ function project(position: Position, chunk: string) {
 }
 
 export function classifyQuote(token: Tokens.Blockquote): OpenQuote | undefined {
-  if (token.raw[0] !== '>') return;
+  if (!token.raw.startsWith('>')) return;
   const first = project('marker', token.raw.slice(1));
   if (first?.delta !== token.text) return;
   return { kind: 'quote', token, position: first.position };

@@ -4,8 +4,12 @@ import { createIncrementalLexer } from 'deltadown';
 import { Marked, marked, type TokensList } from 'marked';
 import { tokenAt } from './tokens.ts';
 
-type Binding = { tag: string; href: string; title: string | null };
-type Example = {
+interface Binding {
+  tag: string;
+  href: string;
+  title: string | null;
+}
+interface Example {
   prior: string;
   start: string;
   raws: string[];
@@ -14,13 +18,13 @@ type Example = {
   count: number;
   live: string;
   steps: { append: string; links: Binding[] }[];
-};
+}
 
 function bindings(tokens: TokensList): Binding[] {
   return Object.entries(tokens.links).map(([tag, { href, title }]) => ({
     tag,
     href,
-    title: title ?? null,
+    title: (title as string | undefined) ?? null,
   }));
 }
 
@@ -63,7 +67,7 @@ function check(example: Example, newline: string) {
     const token = tokenAt(first, base + i, 'def');
     assert.equal(token.raw, raw, source);
     const { tag, href, title } = token;
-    return { tag, href, title: title ?? null };
+    return { tag, href, title: (title as string | undefined) ?? null };
   });
   assert.deepStrictEqual(defs, example.defs, source);
   assert.equal(example.raws.slice(0, count).join('') + example.live, start);
@@ -101,7 +105,7 @@ const lines = execFileSync(
   .trim()
   .split('\n');
 for (const line of lines) {
-  const example: Example = JSON.parse(line);
+  const example = JSON.parse(line) as Example;
   check(example, '\n');
   check(example, '\r\n');
 }
@@ -112,5 +116,5 @@ assert.equal(replays, 14);
 assert.equal(suffixes, 308);
 assert.equal(shared, 606);
 console.log(
-  `Lean / bundled JS / Marked agree on ${prefixes} prefixes. Saved ${saved} definitions, checked ${suffixes} suffix passes and ${replays} full replays, retained ${shared} definition references.`,
+  `Lean / bundled JS / Marked agree on ${String(prefixes)} prefixes. Saved ${String(saved)} definitions, checked ${String(suffixes)} suffix passes and ${String(replays)} full replays, retained ${String(shared)} definition references.`,
 );

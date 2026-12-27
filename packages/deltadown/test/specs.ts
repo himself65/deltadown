@@ -33,7 +33,7 @@ for (const [file, digest] of Object.entries(sources)) {
   if (!res.ok) throw new Error(res.statusText);
   const text = await res.text();
   assert.equal(createHash('sha256').update(text).digest('hex'), digest);
-  const examples: unknown = JSON.parse(text);
+  const examples = JSON.parse(text) as unknown;
   assert.ok(Array.isArray(examples) && examples.length > 0 && examples.every(isExample));
   let checks = 0;
   for (const { markdown, example } of examples) {
@@ -46,7 +46,7 @@ for (const [file, digest] of Object.entries(sources)) {
         assert.deepStrictEqual(
           stream.write(char),
           marked.lexer(prefix),
-          `${file} #${example} ${JSON.stringify(prefix)}`,
+          `${file} #${String(example)} ${JSON.stringify(prefix)}`,
         );
         checks++;
       }

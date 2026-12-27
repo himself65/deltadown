@@ -16,7 +16,7 @@ export function ready(text: string, { math, footnotes }: MarkdownOptions = {}): 
   // `1. One\n2`: the number of the next item, not a word of this one.
   const [, indent, digits] = /^([\s>]*)(\d{1,9})$/.exec(line) ?? [];
   if (digits) {
-    const items = text.matchAll(new RegExp(`^${indent}(\\d{1,9})[.)] `, 'gm'));
+    const items = text.matchAll(new RegExp(`^${String(indent)}(\\d{1,9})[.)] `, 'gm'));
     const last = [...items].at(-1)?.[1];
     if (last && String(Number(last) + 1).startsWith(digits)) return start;
   }
@@ -45,7 +45,7 @@ export function ends(tokens: Token[], left: string): boolean {
     const mark = left.replace(/^[\s>]+/, '').trimEnd();
     return !!fence && mark.startsWith(fence) && !mark.replaceAll(fence.charAt(0), '');
   }
-  const inside = last.type === 'list' ? last.items.at(-1) : last;
+  const inside = last.type === 'list' ? (last as Tokens.List).items.at(-1) : last;
   return ends((inside as { tokens?: Token[] }).tokens ?? [], left);
 }
 const opening = /\$+/;
@@ -124,11 +124,11 @@ const partialAddress = /^\]\(\S*(?:\s+(?:"[^"]*"?|'[^']*'?)?)?$/;
 function closeInline(tokens: Token[], cjk: boolean): Token[] {
   for (const [i, token] of tokens.entries()) {
     if (token.type !== 'text' || isPendingTag(token)) continue;
-    const source: string = token.text;
+    const source = (token as Tokens.Text).text;
     for (const { 0: mark, 1: tick, index } of source.matchAll(marks)) {
       const end = index + mark.length;
-      const before = source.charAt(index - 1) || tokens[i - 1]?.raw.at(-1) || '';
-      const after = source.charAt(end) || tokens[i + 1]?.raw.charAt(0) || '';
+      const before = index ? source.charAt(index - 1) : (tokens[i - 1]?.raw.at(-1) ?? '');
+      const after = source.charAt(end) || (tokens[i + 1]?.raw.charAt(0) ?? '');
       const head = () => [...tokens.slice(0, i), ...(index ? [text(source.slice(0, index))] : [])];
       const rest = () => [
         ...(source[end] ? [text(source.slice(end))] : []),
@@ -176,7 +176,9 @@ function emphasis(mark: string, rest: Token[], cjk: boolean): Token {
 
 /** The text of a link that has no complete address yet. Undefined if the brackets are only text. */
 function openLabel(rest: Token[]): Token[] | undefined {
-  const i = rest.findIndex((token) => token.type === 'text' && token.text.includes(']'));
+  const i = rest.findIndex(
+    (token) => token.type === 'text' && (token as Tokens.Text).text.includes(']'),
+  );
   if (i < 0) return rest;
   const { text: source } = rest[i] as Tokens.Text;
   const at = source.indexOf(']');
