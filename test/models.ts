@@ -15,6 +15,7 @@ import './closing-model.ts';
 import './cell-model.ts';
 import './code-label-model.ts';
 import './retry-model.ts';
+import './rewind-model.ts';
 import './anchor-model.ts';
 import './tag-cursor-model.ts';
 import './tag-mask-model.ts';

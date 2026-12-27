@@ -47,7 +47,10 @@ function replay(row: Example, newline: string) {
     );
   const number = above === 'list' && /^ {0,3}\d{1,9}[.)] +\S/.test(next);
   const grid =
-    above === 'paragraph' && table && /^[^\n]+\n {0,3}\|?(?:[:\- ]*\|)+[:\- ]*\n/.test(next);
+    above === 'paragraph' &&
+    table &&
+    !/^ {0,3}\[/.test(next) &&
+    /^[^\n]+\n {0,3}\|?(?:[:\- ]*\|)+[:\- ]*\n/.test(next);
   assert.equal(accepted, block || number || grid, fixed + tail);
   cuts[block ? 'block' : number ? 'number' : grid ? 'table' : 'rejected']++;
 
@@ -101,9 +104,9 @@ for (const line of rows) {
   replay(row, '\n');
   replay(row, '\r\n');
 }
-assert.equal(rows.length, 103);
-assert.equal(prefixes, 1196);
-assert.deepStrictEqual(cuts, { block: 160, number: 16, table: 10, rejected: 20 });
+assert.equal(rows.length, 104);
+assert.equal(prefixes, 1200);
+assert.deepStrictEqual(cuts, { block: 160, number: 16, table: 10, rejected: 22 });
 assert.equal(projected, 1116);
 assert.equal(kept, 186);
 assert.equal(changed, 10);

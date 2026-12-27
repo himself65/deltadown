@@ -37,7 +37,8 @@ For every sequence of chunks and every prefix length, a streaming algorithm shou
 | [MarkerOwnership.claimed_length、all_owned、after_opener、resume_safe、tail_safe、sibling_safe、sibling_links](Incremental/MarkerOwnership.lean) | 嵌套列表中的围栏正文可以覆盖所有 `]:`。若每处标记都有局部起点，则旧标签无法跨过切点。引用恢复时通过双重边界与空字典检查可保留先前条目 | 去缩进后的位置必须来自原文且不重复，围栏正文不产生定义，已排除跨界标题，引用来源符合模型中的 `origin` 假设 |
 | [ItemTail.write_correct、every_prefix、snapshot_fields](Incremental/ItemTail.lean) | 单行富文本列表项在追加时保留已确认的行内前缀、已完成的兄弟项和松紧模式。暂存的行尾空格和可见原文都与整项重读相同 | 已确认列表项和行内切点，输入不含换行或新 HTML 标签，只允许 ASCII 空格，中性链接环境且没有任务框 |
 | [Siblings.clear_context、rewind_correct、same_mode、retained_loose、promote_correct、resume_correct](Incremental/Siblings.lean) | 逆推兄弟项的起点，拼合时保留原始起始序号、原文和列表松紧状态。旧项之间已确认的空行可使新项的直接文本转为段落 | 兄弟项边界和原文分割稳定，空行的归属不变，已排除任务框与未闭合锚点的影响。中性引用环境，直接子项的转换满足 `PromotionLaw` |
-| [Retry.failed_write、retry_correct、repeated_update、replacement、every_prefix](Incremental/Retry.lean) | 接受原文后解析失败，下一次写入从完整原文恢复。空写入和重复输入也会重试，替换输入丢弃旧缓存 | 异常发生在接收输入后。完整解析是参考函数，普通成功更新以增量拼接正确为前提 |
+| [Rewind.no_opener、shared、bracket、resume_correct、failed_edit](Incremental/Rewind.lean) | 检查空行后的新首字或保持原有行前缀。证明分界前原文不变，重建最早左方括号的位置，替换失败后从完整新输入恢复 | Marked 已确定旧分界，重新解析含相同证据的后缀能保留分界和引用上下文。实际词法规则由差分对照检验 |
+| [Retry.failed_write、retry_correct、repeated_update、replacement、every_prefix](Incremental/Retry.lean) | 接受原文后解析失败，下一次写入从完整原文恢复。空写入和重复输入也会重试，以丢弃缓存的完整重读为替换输入的参考语义 | 异常发生在接收输入后。完整解析是参考函数，普通成功更新以增量拼接正确为前提 |
 | [CodeLabels.step_inv、no_crossing、local_markers、copy_units](Incremental/CodeLabels.lean) | 每个 `]:` 都有块内未转义的左括号时，较早开始的标签不能在这些位置闭合。补一个单元再删除它不改变 UTF-16 序列 | 已确认稳定代码块和未转义起点，调用方排除未闭合的定义标题。字符串复制和堆内存由运行时决定 |
 | [Normalize.every_prefix](Incremental/Normalize.lean) | 逐块处理 CR、LF、CRLF 后的文本等于一次性归一化的结果 | 任意 UTF-16 输入 |
 | [Table.every_prefix、completed_prefix](Incremental/Table.lean) | 全量和增量的原文、行内容相同，已完成行保持为新结果的前缀 | 仍在同一张表中，表头、对齐、链接环境固定，每行独立解析 |
@@ -143,6 +144,8 @@ The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.le
 [LogMarker vectors](LogMarkerVectors.lean) and the [consumer](../test/log-marker-model.ts) cover 542 prefixes including the exact lookahead boundary, surrogate pairs, title openers, retractions of earlier bindings and a separate quote regression where crossing the physical line would lose a link.
 
 [Shortcut vectors](ShortcutVectors.lean) and the [consumer](../test/shortcut-model.ts) check 328 prefixes with 128 rebindings, missing or empty titles, stable references, literal suffixes and delegation for unsupported jobs.
+
+[Tail edit vectors](RewindVectors.lean) exercise the [compiled update and HTML paths](../test/rewind-model.ts) with stock and declarative grammars. The model treats a successful guarded rewind as a refinement of Retry's fresh replacement. The caller checks the prior cursor, absence of saved links and recovery flags, and supplies an actual cut. The new first unit after a blank line may differ. A greater-than sign can finish an HTML closing tag across a blank line, so this shortcut excludes it when the old source contains a less-than sign. Other cuts require the first complete line and, if present, the next complete line. The Lean statements prove reconstruction, the bracket position, exclusion of list openers and recovery after failure. The grammar premise that these witnesses suffice for a particular Marked cut remains a differential test obligation.
 
 [Interrupt vectors](InterruptVectors.lean) and the [consumer](../test/interrupt-model.ts) check top-level interrupts and ambiguous negative controls with LF and CRLF.
 

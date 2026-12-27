@@ -30,7 +30,7 @@ export interface LexerStats {
 export interface IncrementalLexer {
   /** Append unmodified source text. Treat returned snapshots and children as immutable. */
   write(chunk: string): TokensList;
-  /** Accept a complete source snapshot. A non-append edit starts a fresh stream. */
+  /** Accept a complete source snapshot. An edit can retain blocks before a verified boundary. */
   update(source: string): TokensList;
   /** Read the current result without another pass. */
   end(): TokensList;

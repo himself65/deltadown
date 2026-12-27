@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { marked } from 'marked';
+import { Lexer, marked } from 'marked';
 import { createIncrementalLexer } from 'marked-incremental';
 import { test } from 'vitest';
 import { tokenAt } from './tokens.js';
@@ -52,6 +52,40 @@ test('separate CR and LF writes retain normalized rows and raw update offsets', 
   assert.equal(s.stats.full, 1);
   assert.equal(s.stats.fallback, 0);
   assert.deepStrictEqual(s.update(raw.replaceAll('\r\n', '\n')), marked.lexer(raw));
+});
+
+test('an edited end keeps the blocks before what proved that they ended', () => {
+  const s = createIncrementalLexer();
+  const head = '# Title\n\nFirst.\n\n- a\n- b\n\n';
+  const old = s.update(`${head}Next \`\`\` fun`);
+  for (const end of ['Next text', 'Nex', 'Next\n\n| a | b |\n| - | - |\n| 1']) {
+    const current = s.update(head + end);
+    assert.deepStrictEqual(current, marked.lexer(head + end));
+    assert.equal(tokenAt(current, 0, 'heading'), tokenAt(old, 0, 'heading'));
+    assert.equal(tokenAt(current, 4, 'list'), tokenAt(old, 4, 'list'));
+  }
+  assert.equal(s.stats.writes, 4);
+});
+
+test('an edited end undoes a cut that it proved', () => {
+  const s = createIncrementalLexer();
+  for (const text of [
+    'Intro\nA | B\n--- | ---\n1 | 2\n\nEnd',
+    'Intro\nA | B\n--- | -x-\n1 | 2\n\nEnd',
+    'Intro\n# Title\ntext',
+    'Intro\n#Title\ntext',
+    '- a\n\nb',
+    '- a\n\n  b',
+    '- a\n\n- b',
+    '> a\n\nb',
+    '> a\nb',
+    '[x]\n\n[x]: /one\n\nEnd',
+    '[x]\n\n[x]: /two\n\nEnd',
+    '[x]\n\n[x] /two\n\nEnd',
+    '',
+    'New',
+  ])
+    assert.deepStrictEqual(s.update(text), marked.lexer(text));
 });
 
 test('a committed reference dictionary resolves future cells until a new marker', () => {
@@ -285,4 +319,53 @@ test('a previously bound label survives a new table and a colliding definition',
   assert.equal(updated.rows[0], table.rows[0]);
   assert.equal(updated.header[0], table.header[0]);
   assert.notEqual(updated.header[1], table.header[1]);
+});
+
+test('an isolated table header must not become a standalone definition', () => {
+  for (const indent of ['', ' ', '  ', '   ']) {
+    replay([`x\n${indent}[\n-|\n`, ']:>', '\n\nmore']);
+  }
+});
+
+test('removing text can finish an HTML closing tag across a blank line', () => {
+  const reader = createIncrementalLexer();
+  for (const source of ['</x\n\n>b', '</x\n\n>', '</x\n\n>continued']) {
+    assert.deepStrictEqual(reader.update(source), marked.lexer(source));
+  }
+});
+
+test('failed edits hide the provisional prefix and retry only the new input', () => {
+  const s = createIncrementalLexer();
+  const head = '# Heading\n\n| h |\n| - |\n| ';
+  const old = s.update(`${head}before`);
+  const next = `${head}after\r`;
+  const { lex } = Lexer.prototype;
+  const error = new RangeError('failed edit');
+  try {
+    Lexer.prototype.lex = () => {
+      throw error;
+    };
+    assert.throws(
+      () => s.update(next),
+      (thrown) => thrown === error,
+    );
+  } finally {
+    Lexer.prototype.lex = lex;
+  }
+  assert.equal(s.stats.writes, 2);
+  assert.deepStrictEqual(s.end(), marked.lexer(''));
+  assert.deepStrictEqual(s.write('\n| last'), marked.lexer(`${next}\n| last`));
+  assert.deepStrictEqual(old, marked.lexer(`${head}before`));
+});
+
+test('a placeholder gives way to the block it stood for', () => {
+  const head = '# Title\n\n- a\n- b\n\n';
+  for (const end of ['```js\ncode\n```\n\nNext', '| a |\n| - |\n| 1 |', '> a\nb']) {
+    const s = createIncrementalLexer();
+    const old = s.update(`${head}…`);
+    const current = s.update(head + end);
+    assert.deepStrictEqual(current, marked.lexer(head + end));
+    assert.equal(tokenAt(current, 0, 'heading'), tokenAt(old, 0, 'heading'));
+    assert.equal(tokenAt(current, 2, 'list'), tokenAt(old, 2, 'list'));
+  }
 });
