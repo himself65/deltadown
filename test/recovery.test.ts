@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import { marked } from 'marked';
+import { createIncrementalLexer } from 'marked-incremental';
+import { test } from 'vitest';
+import { tokenAt } from './tokens.js';
+
+function replay(chunks: readonly string[]) {
+  const s = createIncrementalLexer();
+  const history = [];
+  let input = '';
+  for (const chunk of chunks) {
+    input += chunk;
+    const output = s.write(chunk);
+    const expected = marked.lexer(input);
+    history.push({ actual: output, expected });
+    assert.deepStrictEqual(output, expected, JSON.stringify(input));
+  }
+  for (const { actual, expected } of history) assert.deepStrictEqual(actual, expected);
+  return s;
+}
+
+test('ordinary unformatted runs can later become syntax', () => {
+  for (const tail of ['.', 'x', '\n----', '\n\n[late]: /a', '@example.com', '\n-- | --', '\n']) {
+    const s = replay(['First\n\n第二行\n\nwww', tail]);
+    assert.ok(s.stats.paragraphs);
+  }
+  for (const text of [
+    'one\n\n1. hi',
+    'one\n\n    two',
+    'one\n\n***',
+    'one\n\n\t\n\nok',
+    'one   \n\ntwo\n\n',
+    'one\n\nwww.site.test',
+    'one\n\n\nNext',
+    'one\n\none and **two**',
+  ]) {
+    replay([text, '\n', '\nNext']);
+  }
+});
+
+test('separate CR and LF writes retain normalized rows and raw update offsets', () => {
+  const s = createIncrementalLexer();
+  let raw = 'A | B\r\n--- | ---\r\n1 | 2\r';
+  const old = s.update(raw);
+  assert.deepStrictEqual(old, marked.lexer(raw));
+  for (const next of ['\n', 'x | y\r', '\n3 | 4', '\r\n\r\nNext']) {
+    raw += next;
+    const current = s.update(raw);
+    assert.deepStrictEqual(current, marked.lexer(raw));
+    assert.equal(tokenAt(current, 0, 'table').rows[0], tokenAt(old, 0, 'table').rows[0]);
+  }
+  assert.equal(s.stats.full, 1);
+  assert.equal(s.stats.fallback, 0);
+  assert.deepStrictEqual(s.update(raw.replaceAll('\r\n', '\n')), marked.lexer(raw));
+});
+
+test('a committed reference dictionary resolves future cells until a new marker', () => {
+  const s = replay([
+    '[x]\n\n[x]',
+    ': </one> "First"\n[y]: /two\n\nA | B\n--- | ---\n',
+    '[x] | [y]\n',
+    '[y] | [x]\n',
+  ]);
+  assert.equal(s.stats.fallback, 1);
+  assert.equal(s.stats.tables, 2);
+  const first = s.end();
+  const next = s.write('\n[x]: /duplicate\n[z]: /new\n\n[x] and [z]');
+  assert.equal(first.links.z, undefined);
+  assert.equal(next.links.z?.href, '/new');
+  assert.equal(next.links.x?.href, '/one');
+  const paragraph = tokenAt(next, -1, 'paragraph');
+  assert.equal(tokenAt(paragraph.tokens, 0, 'link').href, '/one');
+  assert.equal(s.stats.fallback, 2);
+});
+
+test('uncommitted titles and labels may cross blank lines', () => {
+  for (const [prefix, suffix] of [
+    ['[x]: <a> "b>\n\nx', '"'],
+    ['[x]: <a> (b>\n\nx', ')'],
+    ['[x]: /a\n"open\n\nstill', ' a title"'],
+    ['[x]: /a "one\\"\n\nmore', '"'],
+    ['[x]: /a\n (title\n\nmore', ')'],
+    ['[a\n\nb', ']: /new'],
+    ['[r]\n\n> [r]: /one\n\nhello', ' [r]'],
+    ['[a]: /a\n\nB\n\n[c]', ': /late'],
+  ] as const)
+    replay(['[x]\n\n', prefix, ...suffix]);
+});
+
+test('an actual blank line can close a quote while a list may continue', () => {
+  replay(['> first\n\n1', '.', ' second', '\n\n2. next']);
+  for (const space of ['\u00a0', '\ufeff', '\u3000', '\f', '\u2028']) {
+    replay([`- x\n${space}\n\n- - -`, 'x']);
+  }
+});
+
+test('inline HTML can carry link state, but block HTML can be sealed', () => {
+  replay(['See <a href="link">here\n\n', 'www.example.org', '</a>\n\n', 'www.example.org']);
+  replay([
+    'A | B\n--- | ---\na | b\n',
+    '<a href="/x">open | v\n',
+    'www.test.org | x\n',
+    '\nNext www.test.org',
+  ]);
+  const s = replay(['<pre>\n\ninside', '\n</pre>\n\n## Title\n\nText', ' and more']);
+  assert.equal(s.stats.literals, 1);
+});

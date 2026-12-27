@@ -1,0 +1,40 @@
+# marked-incremental
+
+给 LLM 对话、实时预览等逐段追加 Markdown 的界面用。每次只传新文字，取回当前**完整**的 Marked token 列表。已完成的块、表格行和部分行内格式可以复用，语法还可能变化的部分交回 Marked 解析。
+
+## 复制给你的编程助手
+
+```text
+请按 https://github.com/himself65/marked-incremental 的 README 安装并接入 marked-incremental，加速项目里的 Marked 流式解析，逐块验证输出一致并报告优化前后耗时。
+```
+
+## 先看效果
+
+当前是私有预览版，未在 npm 发布。使用 Node 22.18 或更新版本，在有权限的仓库副本中运行 `npm ci` 和 `npm run dev`。
+
+1. 在网页上选择一个样本，或点编辑按钮粘贴自己的 Markdown。内容只在浏览器里处理。
+2. 选择分块大小。`Tokens` 测词法分析，`HTML` 还包括每次重新生成完整的 HTML 字符串。
+3. 看累计耗时曲线。倍数等于原版耗时除以增量版耗时，低于 1 表示变慢。任一前缀不一致时，页面隐藏倍数并标出首次不一致的位置。
+4. 拖动回放滑块。高亮部分是这一块新到的文字，右侧横条是本次传给 Marked 的 UTF-16 单元数，包含重送的表头。少扫描多少字和实际快多少是两个指标。
+
+## 接入项目
+
+在本仓库运行 `npm run test:package -- ./artifacts`。在使用方项目中检查兼容性，然后安装 `marked@18.1.2` 和刚生成的 `.tgz` 文件。详见[安装步骤](README.md#try-it)。
+
+```ts
+import { createIncrementalLexer } from 'marked-incremental';
+
+const stream = createIncrementalLexer();
+stream.write('今天的**观');
+const tokens = stream.write('察**记录');
+```
+
+一条消息对应一个实例。只拿到完整字符串时用 `stream.update(source)`，替换或截短会重置缓存。`end()` 读取最新快照，`reset()` 清空状态。把快照当作只读对象，旧快照会共享部分行和子节点。
+
+已经在用 `Marked.parse` 的项目可以[直接接入 hook](README.md#pick-one-integration)。它接收完整前缀，`lexer()` 不触发该 hook。渲染用户输入前仍须清理 HTML。
+
+## 正确性和边界
+
+对每个前缀，目标都是与全量 `marked.lexer` 深度相等，包含 `links`。晚到的引用定义可能重写旧段落，复杂的 HTML 与分隔符组合也会限制复用。长表格通常受益较大，个别复杂段落可能更慢。浏览器的计时不包含布局和绘制。
+
+[Lean 证明范围与假设](proofs/README.md) · [可复现的对比实验](BENCHMARK.md) · [维护说明](AGENTS.md) · [发版流程](RELEASING.md) · [MIT 许可](LICENSE)

@@ -1,21 +1,32 @@
 {
   "name": "marked-incremental",
-  "version": "0.0.0-experimental",
+  "version": "0.0.0",
   "description": "Append-only GFM token snapshots and a per-stream Marked lexer hook",
+  "license": "MIT",
+  "author": "Alex Yang (himself65)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/himself65/marked-incremental.git"
+  },
+  "keywords": [
+    "marked",
+    "markdown",
+    "streaming",
+    "incremental",
+    "lexer"
+  ],
   "private": true,
   "type": "module",
   "exports": {
     ".": {
-      "types": "./index.d.ts",
-      "default": "./index.js"
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     }
   },
-  "types": "./index.d.ts",
+  "types": "./dist/index.d.ts",
   "files": [
-    "index.js",
-    "index.d.ts",
-    "README.md",
-    "inline.js"
+    "dist",
+    "README.zh-CN.md"
   ],
   "engines": {
     "node": ">=22.18"
@@ -24,20 +35,53 @@
     "marked": "18.1.2"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@changesets/cli": "3.2.0",
+    "@fontsource-variable/geist": "6.0.0",
+    "@fontsource-variable/geist-mono": "6.0.0",
+    "@playwright/test": "1.66.1",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "lucide-react": "1.67.0",
     "marked": "18.1.2",
-    "mnemonist": "0.40.3"
+    "mnemonist": "0.40.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tsdown": "0.23.13",
+    "typescript": "6.0.3",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs && node test/adversarial.mjs",
+    "dev": "vite",
+    "build:lib": "tsdown",
+    "build:demo": "vite build",
+    "build": "npm run build:lib && npm run build:demo",
+    "preview": "vite preview",
+    "typecheck": "npm run build:lib && tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "npm run build:lib && vitest run && node test/adversarial.ts",
+    "test:extended": "npm run build:lib && node test/adversarial.ts 998712 10000",
+    "test:specs": "npm run build:lib && node test/specs.ts",
+    "test:stress": "npm run build:lib && node test/stress.ts",
+    "test:e2e": "npm run build:demo && playwright test",
+    "prove": "cd proofs && lake build && lake env lean -DwarningAsError=true Audit.lean",
+    "test:proofs": "npm run prove && npm run build:lib && node test/models.ts",
+    "check": "npm run lint && npm run typecheck && npm test && npm run test:e2e",
+    "prepack": "npm run build:lib",
     "bench": "node --expose-gc bench/compare.mjs",
-    "test:specs": "node test/specs.mjs",
-    "test:extended": "node test/adversarial.mjs 998712 10000",
-    "bench:setup": "node bench/baselines/previous.mjs && node bench/baselines/fetch-vecto-hawk.mjs && node bench/baselines/setup-streamdown-qwen.mjs && node bench/baselines/check-vecto-hawk.mjs && node bench/baselines/check-streamdown-qwen.mjs",
+    "bench:setup": "npm run build:lib && node bench/baselines/previous.mjs && node bench/baselines/fetch-vecto-hawk.mjs && node bench/baselines/setup-streamdown-qwen.mjs && node bench/baselines/check-vecto-hawk.mjs && node bench/baselines/check-streamdown-qwen.mjs",
     "bench:audit": "node bench/audit.mjs",
     "bench:memory": "node bench/memory.mjs",
     "bench:report": "node bench/report.mjs",
     "bench:all": "npm run bench:setup && npm run bench:audit && npm run bench && npm run bench:memory && npm run bench:html && npm run bench:report",
     "bench:html": "node bench/output.mjs",
-    "test:stress": "node test/stress.mjs"
-  }
+    "test:package": "npm run build:lib && node scripts/check-package.ts",
+    "changeset": "changeset",
+    "version:packages": "changeset version && npm install --package-lock-only --ignore-scripts"
+  },
+  "sideEffects": false
 }

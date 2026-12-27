@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { cases } from './cases.mjs';
+import { cases } from '../fixtures/cases.ts';
 import { arms } from './arms.mjs';
 
 // One cold child for each stream. Sampling and forced collections are

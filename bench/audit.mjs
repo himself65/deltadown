@@ -2,7 +2,7 @@ import { isDeepStrictEqual as same } from 'node:util';
 import assert from 'node:assert/strict';
 import { marked, Lexer } from 'marked';
 import { arms } from './arms.mjs';
-import { cases } from './cases.mjs';
+import { cases } from '../fixtures/cases.ts';
 import { writeFileSync, mkdirSync } from 'node:fs';
 
 const targets = process.argv.slice(2);

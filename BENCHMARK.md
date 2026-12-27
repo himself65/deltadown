@@ -1,6 +1,6 @@
 # Reproducing the lexer comparison
 
-[Measured results and raw data](results/README.md) · [Original inputs](bench/cases.mjs) · [Additional inputs](bench/holdout.mjs) · [Drivers](bench/arms.mjs)
+[Measured results and raw data](results/README.md) · [Original inputs](fixtures/cases.ts) · [Additional inputs](fixtures/holdout.ts) · [Drivers](bench/arms.mjs)
 
 ## Run from a fresh checkout
 

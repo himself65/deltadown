@@ -1,0 +1,13 @@
+@import "./styles/base.css";
+@import "./styles/controls.css";
+@import "./styles/chart.css";
+@import "./styles/results.css";
+@import "./styles/replay.css";
+@import "./styles/dialog.css";
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  select {
+    transition: none;
+  }
+}
