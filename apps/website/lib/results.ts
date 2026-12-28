@@ -4,6 +4,7 @@ import grammarResults from '@/data/grammar.json';
 import memoryResults from '@/data/memory.json';
 import parserMemoryResults from '@/data/parser-memory.json';
 import parserResults from '@/data/parsers.json';
+import peakResults from '@/data/peak.json';
 import reactResults from '@/data/react.json';
 import stayResults from '@/data/stays.json';
 import storyResults from '@/data/story.json';
@@ -28,6 +29,7 @@ export const grammar = grammarResults;
 export const memory = memoryResults;
 export const parserMemory = parserMemoryResults;
 export const parsers = parserResults;
+export const peak = peakResults;
 export const stays = stayResults;
 export const story = storyResults;
 
