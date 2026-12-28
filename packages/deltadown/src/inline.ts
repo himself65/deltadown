@@ -1,9 +1,10 @@
 import type { Token, Tokens } from 'marked';
+import { plainSpans } from './blocks.js';
 import type { Grammar } from './grammar.js';
 import { hasLinkCursor } from './link-run.js';
 import { literalTail, type OpenLiteral } from './literals.js';
 import { detach, isProse, isToken, type Prose } from './snapshot.js';
-import { plainSpans, simpleSpans } from './spans.js';
+import { simpleSpans } from './spans.js';
 import { isOpenTag, isPendingTag, isTag, type TagToken } from './tags.js';
 
 export interface OpenInline {

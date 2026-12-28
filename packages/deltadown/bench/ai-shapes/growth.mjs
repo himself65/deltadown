@@ -1,4 +1,4 @@
-// node bench/ai-shapes/growth.mjs [path/to/dist/index.js] [ai|hostile] [--json]
+// node bench/ai-shapes/growth.mjs [path/to/dist/eager.js] [ai|hostile] [--json]
 // Count input to Marked, including recursive inline jobs. This is a
 // cumulative ratio per document, independent of wall time.
 import assert from 'node:assert/strict';
@@ -17,11 +17,11 @@ const {
 });
 const group = ['ai', 'hostile'].includes(positionals.at(-1)) ? positionals.pop() : 'ai';
 if (positionals.length > 1) {
-  throw new Error('Expected [path/to/dist/index.js] [ai|hostile] [--json]');
+  throw new Error('Expected [path/to/dist/eager.js] [ai|hostile] [--json]');
 }
 const lib = positionals.length
   ? pathToFileURL(resolve(positionals[0]))
-  : new URL('../../dist/index.js', import.meta.url);
+  : new URL('../../dist/eager.js', import.meta.url);
 const { createIncrementalLexer } = await import(lib);
 
 const cases = shapes.filter(([kind]) => kind === group);

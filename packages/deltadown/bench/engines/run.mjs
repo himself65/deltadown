@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { getHeapStatistics } from 'node:v8';
@@ -17,6 +17,12 @@ const cache = resolve(dir, '../.cache');
 mkdirSync(cache, { recursive: true });
 const work = mkdtempSync(join(cache, 'engine-'));
 
+/** Measures the fast paths, not how they load. Older revisions have only `index`. */
+function entry(library) {
+  const eager = join(library, 'src/eager.ts');
+  return existsSync(eager) ? eager : join(library, 'src/index.ts');
+}
+
 async function bundle() {
   // Share a single installed peer. Only read the comparison revision's source.
   const archive = execFileSync('git', ['archive', sha + ':packages/deltadown', 'src'], {
@@ -28,8 +34,8 @@ async function bundle() {
     logLevel: 'error',
     resolve: {
       alias: {
-        'engine-base': join(work, 'src/index.ts'),
-        'engine-head': resolve(dir, '../../src/index.ts'),
+        'engine-base': entry(work),
+        'engine-head': entry(resolve(dir, '../..')),
       },
     },
     build: {

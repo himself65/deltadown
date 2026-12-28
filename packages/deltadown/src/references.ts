@@ -6,8 +6,8 @@ import {
   type Tokens,
   type TokensList,
 } from 'marked';
+import { plainSpans } from './blocks.js';
 import { equal, isToken, withLinks } from './snapshot.js';
-import { plainSpans } from './spans.js';
 import type { LexerStats } from './types.js';
 
 // A label can span blank lines. An unescaped '[' at the start of a
