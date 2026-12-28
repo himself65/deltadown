@@ -110,7 +110,8 @@ export function Example({ text, words }: { text: string; words: Words }) {
 /** A text with its tags in color. What comes after `fresh` is marked as new. */
 export function Tagged({ text, fresh = text.length }: { text: string; fresh?: number }) {
   let at = 0;
-  return text.split(/(<[^>]*>?)/).map((part) => {
+  // The split leaves empty parts around tags. They would have the key of the part after them.
+  return text.split(/(<[^>]*>?)/).filter(Boolean).map((part) => {
     const from = at;
     at += part.length;
     const cut = Math.max(0, Math.min(part.length, fresh - from));
