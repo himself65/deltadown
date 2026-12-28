@@ -114,9 +114,12 @@ const marks = /(`+)|\*+|_+|~~|!?\[(?!\^)|</g;
 const word = /[\p{L}\p{N}_]/u;
 const han =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff00-\uffef]/u;
-// <br, <b class="x, </b, <!-- a, <https://exa
+// <br, <b class="x, </b, <https://exa
 const partialTag =
-  /^<(?:\/?[a-z][\w-]*(?:\s+[\w:-]+="[^"]*")*\s*(?:[\w:-]+(?:="?[^"]*)?)?\/?|![\s\S]*|https?:\S*)$/i;
+  /^<(?:\/?[a-z][\w-]*(?:\s+[\w:-]+="[^"]*")*\s*(?:[\w:-]+(?:="?[^"]*)?)?\/?|https?:\S*)$/i;
+// <!, <!-- a, <!DOCTYPE a, <![CDATA[a. After any other character `<!` is only text.
+const partialDeclaration =
+  /^<!(?:-?|--[\s\S]*|[a-zA-Z]+(?:\s[^>]*)?|\[(?:C(?:D(?:A(?:T(?:A(?:\[[\s\S]*)?)?)?)?)?)?)$/;
 // ](https://exa, ](https://example.com "Ti
 const partialAddress = /^\]\(\S*(?:\s+(?:"[^"]*"?|'[^']*'?)?)?$/;
 
@@ -136,7 +139,9 @@ function closeInline(tokens: Token[], cjk: boolean): Token[] {
       ];
 
       if (mark === '<') {
-        if (/[a-z/!]/i.test(after) && partialTag.test(mark + raw(rest()))) return head();
+        if (!/[a-z/!]/i.test(after)) continue;
+        const tag = mark + raw(rest());
+        if (partialTag.test(tag) || partialDeclaration.test(tag)) return head();
       } else if (mark.endsWith('[')) {
         const label = openLabel(rest());
         if (!label || /\w/.test(before)) continue;
