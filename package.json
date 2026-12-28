@@ -20,7 +20,7 @@
     "typecheck": "pnpm run build && pnpm -r run typecheck",
     "lint": "biome check --error-on-warnings . && oxlint",
     "format": "biome check --write . && oxlint --fix",
-    "test": "pnpm -r run test",
+    "test": "pnpm -r --workspace-concurrency=1 run test",
     "test:e2e": "pnpm --filter @deltadown/demo run test:e2e",
     "test:website": "pnpm --filter @deltadown/website run types && pnpm --filter @deltadown/website run examples && pnpm --filter @deltadown/website run links",
     "test:package": "pnpm run build && node packages/deltadown/scripts/check-package.ts && node scripts/pack.mjs",
