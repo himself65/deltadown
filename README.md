@@ -120,13 +120,13 @@ The time for all updates of one answer, added up, from the text to the DOM. Lowe
 
 | Text | deltadown | Streamdown | |
 | --- | ---: | ---: | ---: |
-| An answer | **7.2 ms** | 63.1 ms | 8× faster |
-| A list of 100 items | **9.5 ms** | 981.9 ms | 100× faster |
-| A table of 100 rows | **11.7 ms** | 2,240.4 ms | 150× faster |
-| A code block of 200 lines | **14.0 ms** | 241.0 ms | 15× faster |
-| One long paragraph | **1.6 ms** | 43.2 ms | 25× faster |
+| An answer | **7.0 ms** | 65.4 ms | 8× faster |
+| A list of 100 items | **9.0 ms** | 995.1 ms | 100× faster |
+| A table of 100 rows | **11.6 ms** | 2,327.6 ms | 150× faster |
+| A code block of 200 lines | **13.7 ms** | 245.3 ms | 15× faster |
+| One long paragraph | **1.6 ms** | 41.8 ms | 25× faster |
 
-`StyledMarkdown` and Streamdown 2.8.4, both with buttons and line numbers. Steps of 24 characters, React 19.3.1, Chromium, Apple M5 Max. Factors are rounded down. Layout and paint are not included.
+`StyledMarkdown` and Streamdown 2.8.4, both with buttons and line numbers. Steps of 24 characters, React 19.3.1, Chromium, Apple M5 Max. Factors are rounded down, with 5% to spare for differences between runs. Layout and paint are not included.
 
 The [benchmark page](https://deltadown.dev/en/docs/benchmarks/) explains the method and names the cases where other libraries are faster. The [scripts and results](bench/website) are in this repository.
 

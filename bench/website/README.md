@@ -8,13 +8,20 @@ npm ci                         # here, then:
 npx playwright install chromium
 node build.mjs                 # one page per library, and the sizes
 node react.mjs                 # one update of a message, from the text to the DOM
+node story.mjs                 # every update of a long plan, on a slower processor
+node memory.mjs                # memory for the same plan
 node colors.mjs                # the same for code with colors
 node stays.mjs                 # how often text on screen is taken back
 node parsers.mjs               # one write, without drawing
+node parser-memory.mjs         # memory for the same, without drawing
+node grammar.mjs               # which parsers leave links and columns to the application
 node engines.mjs               # the library alone, in each JavaScript engine on this machine
 ```
 
-Each takes about a minute or less. Close other programs first: all but `stays.mjs` measure time.
+Each takes about a minute or less, and `story.mjs` about two. Close other programs first: all but `stays.mjs`, `grammar.mjs` and the two for
+memory measure time.
+Turn off Low Power Mode, which makes everything about 50% slower. Run a script twice before you record its
+numbers: here the totals of two runs differed by 6% at most, except for one of about 1 ms.
 
 - The versions in `package.json` are exact, and `package-lock.json` is part of the repository.
 - All libraries get the same text (`texts.mjs`) in the same steps of 24 characters.

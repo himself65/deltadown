@@ -44,3 +44,8 @@ export const light = theme('docs-light', 'light', {
 export const dark = theme('docs-dark', 'dark', {
   ink: '#e6e6ea', soft: '#a2a4ae', faint: '#7d808b', word: '#a5a2ff', text: '#7fd3ab', back: '#141518',
 });
+
+/** The first page: the yellow of the logo for text in quotes, on a ground that is dark in both themes. */
+export const home = theme('home', 'dark', {
+  ink: '#ededf0', soft: '#c3c5cd', faint: '#8a8d98', word: '#9cc4ff', text: '#ffcb59', back: '#17181b',
+});

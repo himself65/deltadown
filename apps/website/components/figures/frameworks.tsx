@@ -1,9 +1,48 @@
 'use client';
-import { type KeyboardEvent, type ReactNode, useId, useState } from 'react';
+import { createContext, type KeyboardEvent, type ReactNode, use, useId, useMemo, useState } from 'react';
+import { Copy } from '../copy';
+
+const PickedContext = createContext<{ picked: number; setPicked: (index: number) => void }>({ picked: 0, setPicked: () => undefined });
+
+/** The install command and the code show the same framework. */
+export function FrameworkChoice({ children }: { children: ReactNode }) {
+  const [picked, setPicked] = useState(0);
+  return <PickedContext value={useMemo(() => ({ picked, setPicked }), [picked])}>{children}</PickedContext>;
+}
+
+/** The command that installs the packages for the chosen framework. */
+export function Install({ label, items, copy, copied }: {
+  label: string;
+  items: { name: string; package: string }[];
+  copy: string;
+  copied: string;
+}) {
+  const { picked, setPicked } = use(PickedContext);
+  const id = useId();
+  const command = 'npm i marked@18 deltadown ';
+  const chosen = items[picked]?.package ?? '';
+  return (
+    <div className="install">
+      <fieldset>
+        <legend className="sr-only">{label}</legend>
+        {items.map((item, i) => (
+          <label key={item.name}>
+            <input type="radio" name={id} className="sr-only" checked={i === picked} onChange={() => { setPicked(i); }} />
+            {item.name}
+          </label>
+        ))}
+      </fieldset>
+      <div className="install-command">
+        <code>{command}<span key={chosen}>{chosen}</span></code>
+        <Copy text={command + chosen} label={copy} copied={copied} />
+      </div>
+    </div>
+  );
+}
 
 /** The code for one framework at a time. */
 export function Frameworks({ label, items }: { label: string; items: { name: string; code: ReactNode }[] }) {
-  const [picked, setPicked] = useState(0);
+  const { picked, setPicked } = use(PickedContext);
   const id = useId();
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const move = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];

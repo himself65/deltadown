@@ -11,10 +11,25 @@ Describe a tag in the prompt, declare it here, and your component draws it: a ti
 
 ## Describe the tags to the model [#prompt]
 
+Say why the tags are there, explain each one and give an example, as [Claude's prompting guide](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices) suggests.
+
 ```txt title="System prompt"
-When you mention a listed company, put its ticker in a tag: <stock>AAPL</stock>
-After a statement that comes from a source, add: <reference url="https://…">title</reference>
-Put nothing else into these tags, and never use them in code.
+<ui_components>
+Your answer appears in an app that turns these tags into interactive components.
+Use them so that readers can open a stock or check a source with one click.
+
+- <stock>AAPL</stock>
+  The ticker of a listed company. Write it after the name of the company.
+- <reference url="https://example.com/report">Quarterly report</reference>
+  The source of a statement. Write it after the sentence, with the title inside.
+
+Write the tags inside your normal Markdown. The app shows code as it is, so keep
+code blocks and inline code free of these tags.
+</ui_components>
+
+<example>
+Apple <stock>AAPL</stock> publishes its results every quarter. <reference url="https://example.com/report">Quarterly report</reference>
+</example>
 ```
 
 ## Draw them with React [#react]

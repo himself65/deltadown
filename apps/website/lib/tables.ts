@@ -4,8 +4,11 @@ import { pick } from './i18n';
 import {
   characters,
   engines,
+  grammar,
   type Library,
   libraryNames,
+  memory,
+  parserMemory,
   parsers,
   react,
   result,
@@ -17,7 +20,7 @@ import {
 /** A table of measurements. The page draws it, and the Markdown version of the page writes it. */
 export interface Results {
   head: string[];
-  rows: { name: string; note?: string; cells: string[]; best: boolean[] }[];
+  rows: { name: string; note?: string; cells: string[]; best: boolean[]; group?: string }[];
 }
 
 const libraries: Library[] = ['deltadown-styled', 'streamdown', 'deltadown', 'streamdown-plain', 'react-markdown', 'markdown-to-jsx'];
@@ -88,25 +91,60 @@ export function parserTable(locale: string): Results {
     'streaming-markdown': [incremental, t('calls to a renderer', '对渲染器的调用')],
   };
   const { cases, sizes } = parsers.about;
-  const ids = Object.keys(parsers.results) as Parser[];
   const p95 = (id: Parser, at: string) => must((parsers.results[id].times as Record<string, { p95: number }>)[at]).p95;
-  const gzip = (id: Parser) => (id in sizes ? sizes[id as keyof typeof sizes].gzip : Infinity);
-  const least = [...cases.map((at) => Math.min(...ids.map((id) => p95(id, at)))), Math.min(...ids.map(gzip))];
+  // Native code is neither in the size nor on the heap.
+  const native = (id: Parser) => !(id in sizes);
+  const values = (id: Parser) => [
+    ...cases.map((at) => p95(id, at)),
+    ...(native(id) ? [Infinity, Infinity, Infinity] : [parserMemory.results[id].created, parserMemory.results[id].kept, sizes[id as keyof typeof sizes].gzip]),
+  ];
+  const cells = (id: Parser) =>
+    values(id).map((value, i) => {
+      if (value === Infinity) return t('native', '原生');
+      if (i < cases.length) return digits(value);
+      return i === cases.length + 2 ? `${(value / 1000).toFixed(1)} kB` : megabytes(value);
+    });
+  const complete = (id: Parser) => Object.values(grammar[id]).every(Boolean);
+  const all = Object.keys(parsers.results) as Parser[];
   return {
     head: [
       t('Milliseconds', '毫秒'),
       ...cases.map((at) => (at === 'table' ? t('100-row table', '100 行表格') : t(`${count(Number(at))} characters`, `${count(Number(at))} 字符`))),
+      t('allocated', '内存分配'),
+      t('kept', '写完留存'),
       'gzip',
     ],
-    rows: ids.map((id) => ({
-      name: id,
-      note: notes[id].join(t(', ', '，')),
-      cells: [
-        ...cases.map((at) => digits(p95(id, at))),
-        id in sizes ? `${(gzip(id) / 1000).toFixed(1)} kB` : t('native', '原生'),
-      ],
-      best: [...cases.map((at) => p95(id, at)), gzip(id)].map((value, i) => value === least[i]),
-    })),
+    // Those that do less are compared with each other.
+    rows: [true, false].flatMap((whole) => {
+      const ids = all.filter((id) => complete(id) === whole);
+      const least = must(values(must(ids[0]))).map((_, i) => Math.min(...ids.map((id) => must(values(id)[i]))));
+      return ids.map((id) => ({
+        name: id,
+        note: notes[id].join(t(', ', '，')),
+        cells: cells(id),
+        best: values(id).map((value, i) => value === least[i]),
+        group: whole
+          ? t('Links and columns complete', '能判断链接定义和表格对齐')
+          : t('Links or columns left to the application', '不判断链接定义或表格对齐'),
+      }));
+    }),
+  };
+}
+
+const megabytes = (bytes: number) => {
+  const mb = bytes / 1e6;
+  return `${mb < 10 ? mb.toFixed(1) : count(Math.round(mb))} MB`;
+};
+
+/** The memory for one long plan in the page. */
+export function memoryTable(locale: string): Results {
+  const found = memory.results.filter((result) => result.locale === pick(locale, { en: 'en', zh: 'zh' }));
+  return {
+    head: [pick(locale, { en: 'For the whole plan', zh: '写完整份计划' }), ...found.map(({ library }) => libraryNames[library as Library])],
+    rows: [
+      row(pick(locale, { en: 'allocated while it is written', zh: '过程中一共分配' }), found.map(({ created }) => created), megabytes),
+      row(pick(locale, { en: 'kept afterwards', zh: '写完后还占着' }), found.map(({ kept }) => kept), megabytes),
+    ],
   };
 }
 
@@ -125,7 +163,10 @@ export const toMarkdown = ({ head, rows }: Results) =>
   [
     head,
     head.map((_, i) => (i ? '---:' : '---')),
-    ...rows.map(({ name, note, cells }) => [note ? `${name} (${note})` : name, ...cells]),
+    ...rows.flatMap(({ name, note, cells, group }, i) => [
+      ...(group && group !== rows[i - 1]?.group ? [[`**${group}**`, ...cells.map(() => '')]] : []),
+      [note ? `${name} (${note})` : name, ...cells],
+    ]),
   ]
     .map((cells) => `| ${cells.map(cell).join(' | ')} |`)
     .join('\n');

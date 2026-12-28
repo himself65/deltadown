@@ -5,7 +5,7 @@
 
 /*
  * Neutrals carry the page. The yellow of the logo stands for this library: its
- * bars, the text it reads, and the two large areas of the first page.
+ * bars, the text it reads, and the top and the end of the first page.
  */
 @theme {
   --font-sans:
@@ -709,6 +709,15 @@ body {
   font-weight: 500;
 }
 
+.results .results-group th {
+  padding-block: 1.75rem 0.625rem !important;
+  font-weight: 600;
+}
+
+.results tbody:first-of-type .results-group th {
+  padding-block-start: 1rem !important;
+}
+
 .results small {
   display: block;
   color: var(--color-fd-muted-foreground);
@@ -720,8 +729,17 @@ body {
   color: var(--color-fd-muted-foreground);
 }
 
+/* Room for the mark, so that all numbers still end on one line. */
+.results :is(th, td):not(:first-child) {
+  padding-inline-end: 0.5rem !important;
+}
+
 .results td strong {
-  color: var(--color-fd-foreground);
+  margin-inline-end: -0.5rem;
+  padding: 0.1875rem 0.5rem;
+  border-radius: 4px;
+  background: #ffcb59;
+  color: #17181b;
   font-weight: 600;
 }
 
@@ -753,32 +771,49 @@ body {
 
 /* The first page */
 .home {
-  --side: max(1.25rem, calc((100vw - 75rem) / 2));
+  --side: max(1.25rem, calc((100vw - 77.5rem) / 2));
   overflow-x: clip;
 }
 
+/* Yellow in both themes, so its text is always dark. */
+:is(.curve-band, .home-foot) {
+  --color-fd-foreground: #17181b;
+  --color-fd-background: #ffb928;
+  --color-fd-muted-foreground: #4a3300;
+  --color-fd-border: rgb(23 24 27 / 25%);
+  --color-fd-popover: #fcfcfd;
+  --color-fd-popover-foreground: #17181b;
+  --color-fd-secondary: rgb(255 255 255 / 35%);
+  --color-fd-accent: rgb(255 255 255 / 45%);
+  --color-fd-accent-foreground: #17181b;
+  --color-fd-ring: #17181b;
+  --color-slash: #fff;
+  background: #ffb928;
+  color: #17181b;
+}
+
 .home-part {
-  padding: clamp(4.5rem, 9vw, 8rem) var(--side);
+  padding: clamp(4.5rem, 8vw, 7rem) var(--side);
 }
 
 .home h1 {
-  font-size: clamp(2.875rem, 5.4vw, 4.75rem);
-  font-weight: 680;
-  line-height: 1;
-  letter-spacing: -0.045em;
+  font-size: clamp(2.5rem, 4vw, 3.5rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
 }
 
 .home h2 {
   font-size: clamp(2.125rem, 3.7vw, 3.25rem);
-  font-weight: 660;
+  font-weight: 600;
   line-height: 1.06;
-  letter-spacing: -0.038em;
+  letter-spacing: -0.035em;
   text-wrap: balance;
 }
 
-.home:lang(zh) h1,
 :lang(zh) .home h1 {
-  line-height: 1.15;
+  line-height: 1.2;
   letter-spacing: -0.02em;
 }
 
@@ -789,276 +824,873 @@ body {
 
 .home-lead {
   display: grid;
-  gap: 1.25rem 3.75rem;
-  margin-bottom: 3rem;
+  gap: 1.5rem 4rem;
+  margin-bottom: 3.5rem;
 }
 
 .home-lead > p {
   color: var(--color-fd-muted-foreground);
+  font-size: 1.0625rem;
   line-height: 1.6;
 }
 
 @media (width >= 60rem) {
   .home-lead {
-    grid-template-columns: minmax(0, 1fr) 26rem;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     align-items: end;
   }
 }
 
-.home-button {
-  display: inline-block;
-  border: 1.5px solid var(--color-fd-foreground);
-  border-radius: 6px;
-  padding: 0.75rem 1.375rem;
-  font-weight: 600;
-  line-height: 1.4;
-  cursor: pointer;
+.hero-text {
+  padding: 2.5rem var(--side);
 }
 
-.home-button[data-main] {
-  background: var(--color-fd-foreground);
-  color: var(--color-fd-background);
-}
-
-.home-button:hover {
-  opacity: 0.82;
-}
-
-/* The slope is the one of the slash in the logo, made steeper to leave room for the words. */
-.hero-side {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4rem 1.25rem 3rem;
-  background: #ffb928;
-  clip-path: polygon(0 2.5rem, 100% 0, 100% 100%, 0 100%);
-}
-
-@media (width >= 64rem) {
-  .hero {
-    display: grid;
-    grid-template-columns: minmax(0, 13fr) minmax(0, 12fr);
-    min-height: min(46rem, calc(100svh - 3.5rem));
-  }
-  .hero-side {
-    padding: 3rem var(--side) 3rem 7rem;
-    clip-path: polygon(6.5rem 0, 100% 0, 100% 100%, 0 100%);
-  }
-}
-
-.answer-card {
-  width: 100%;
-  max-width: 31rem;
-  border-radius: 10px;
-  background: var(--color-fd-popover);
-  color: var(--color-fd-foreground);
-  box-shadow: 0 1.5rem 3.5rem -1.25rem rgb(122 77 0 / 45%);
-}
-
-/* Both layers share one cell. The hidden one is the finished text and keeps the height. */
-.answer-card > div {
-  display: grid;
-  padding: 1.625rem 1.75rem 1.25rem;
-}
-
-.answer-card > div > * {
-  grid-area: 1 / 1;
-  min-width: 0;
-}
-
-.answer-card .answer {
-  font-size: 0.9375rem;
-}
-
-.answer-card h3 {
-  font-size: 1.1875rem;
-  letter-spacing: -0.01em;
-}
-
-.answer-card .tag-stock {
-  border: 0;
-  border-radius: 4px;
-  padding: 0.15em 0.5em;
-  background: #fff1cf;
-  color: #6b4300;
-  font-weight: 600;
-}
-
-.answer-card .tag-stock span {
-  color: inherit;
-  opacity: 0.75;
-}
-
-.dark .answer-card .tag-stock {
-  background: #43310c;
-  color: #ffd98a;
-}
-
-.answer-card .tag-source {
-  border: 1px solid var(--color-fd-border);
-  border-radius: 1rem;
-  padding: 0.1em 0.6em;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.answer-card footer {
-  display: flex;
-  justify-content: space-between;
-  border-top: 1px solid var(--color-fd-border);
-  padding: 0.75rem 1.75rem;
-  color: var(--color-fd-muted-foreground);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Two libraries side by side, on a dark ground in both themes */
-.home-dark {
-  background: #17181b;
-  color: var(--color-fd-foreground);
-}
-
-.duel-side {
-  min-width: 0;
-  overflow: hidden;
-  border-radius: 10px;
-  background: #232529;
-}
-
-.duel-side header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 1rem 1.5rem;
+.hero-text > p {
+  max-width: 31.25rem;
+  margin-top: 1.25rem;
   font-size: 1.125rem;
+  line-height: 1.5;
 }
 
-.duel-clock {
-  font-size: 1.875rem;
-  font-weight: 650;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-}
-
-.duel-side[data-ours] .duel-clock {
-  color: var(--color-slash);
-}
-
-.duel-bar {
-  height: 6px;
-  background: #383b42;
-}
-
-.duel-bar i {
-  display: block;
-  height: 100%;
-  background: #8b8e99;
-  transform-origin: 0 50%;
-}
-
-.duel-side[data-ours] .duel-bar i {
-  background: var(--color-slash);
-}
-
-.duel-pane > div {
-  height: 22rem;
-  overflow: hidden;
-  padding: 1.25rem 1.5rem;
-}
-
-.duel-pane:empty {
-  height: 22rem;
-}
-
-@media (width < 48rem) {
-  .duel-pane > div,
-  .duel-pane:empty {
-    height: 13rem;
-  }
-}
-
-.home-dark .race-here:hover {
-  background: var(--color-fd-foreground);
-  color: #17181b;
-}
-
-/* One write in three browsers */
-.browsers {
-  display: grid;
-  gap: 2.5rem 3.5rem;
-}
-
-@media (width >= 48rem) {
-  .browsers {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.browsers dt {
-  font-size: 1.75rem;
-  font-weight: 650;
-  letter-spacing: -0.025em;
-}
-
-.browsers small {
-  color: var(--color-fd-muted-foreground);
+.hero-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  margin-top: 0.75rem;
   font-size: 0.9375rem;
-  font-weight: 400;
-  letter-spacing: 0;
-}
-
-.browsers dd {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.375rem 1rem;
-  margin-top: 1rem;
-  color: var(--color-fd-muted-foreground);
-  font-size: 0.9375rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.browsers dd b {
-  order: 1;
   font-weight: 500;
 }
 
-.browsers dd i {
-  order: 2;
-  grid-column: 1 / -1;
-  width: calc(100% * var(--part));
-  min-width: 5px;
-  height: 1.125rem;
-  background: var(--color-thread);
+.hero-links > :is(a, button) {
+  padding-block: 0.75rem;
+  background: linear-gradient(currentcolor, currentcolor) 0 calc(100% - 0.5rem) / 100% 1.5px no-repeat;
 }
 
-.browsers dd[data-ours] {
-  color: var(--color-fd-foreground);
+/* The line leaves on the right and comes back from the left. */
+.hero-links > :is(a, button):hover {
+  animation: underline 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.hero-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.hero-links a svg {
+  width: 0.875rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.75;
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.hero-links a:hover svg {
+  transform: translateX(0.25rem);
+}
+
+@keyframes underline {
+  0% {
+    background-position-x: 100%;
+    background-size: 100% 1.5px;
+  }
+  45% {
+    background-position-x: 100%;
+    background-size: 0 1.5px;
+  }
+  46% {
+    background-position-x: 0;
+    background-size: 0 1.5px;
+  }
+}
+
+/* Both labels share one cell, so the button keeps its width when they trade places. */
+.copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.copy svg {
+  width: 0.875rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+}
+
+.copy path {
+  transition:
+    opacity 0.15s,
+    stroke-dashoffset 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.copy path + path {
+  stroke-width: 2;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+}
+
+.copy[data-copied] path {
+  opacity: 0;
+}
+
+.copy[data-copied] path + path {
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+
+.copy-words {
+  display: grid;
+  overflow: hidden;
+  text-align: start;
+}
+
+.copy-words > span {
+  grid-area: 1 / 1;
+  transition:
+    opacity 0.2s,
+    transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.copy-words > span + span,
+.copy[data-copied] .copy-words > span:first-child {
+  opacity: 0;
+}
+
+.copy-words > span + span {
+  transform: translateY(70%);
+}
+
+.copy[data-copied] .copy-words > span:first-child {
+  transform: translateY(-70%);
+}
+
+.copy[data-copied] .copy-words > span + span {
+  opacity: 1;
+  transform: none;
+}
+
+/* Everything that can be pressed gives way a little. */
+:is(.hero-links > *, .install label, .install-command button, .curve-foot button, .example button, .frameworks [role='tab']) {
+  transition:
+    scale 0.12s ease-out,
+    color 0.15s,
+    background-color 0.15s;
+}
+
+:is(.hero-links > *, .install label, .install-command button, .curve-foot button, .example button, .frameworks [role='tab']):active {
+  scale: 0.96;
+}
+
+.install fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 1.25rem 0 0.25rem -0.625rem;
+}
+
+.install label {
+  padding: 0.625rem;
+  position: relative;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.install label::after {
+  content: '';
+  position: absolute;
+  inset: auto 0.625rem 0.375rem;
+  height: 2px;
+  background: currentcolor;
+  transform: scaleX(0);
+  transform-origin: 100% 50%;
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.install label:is(:hover, :has(:checked))::after {
+  transform: none;
+  transform-origin: 0 50%;
+}
+
+.install label:hover:not(:has(:checked))::after {
+  opacity: 0.4;
+}
+
+.install label:has(:focus-visible) {
+  outline: 2px solid var(--color-fd-ring);
+  outline-offset: -2px;
+}
+
+.install-command {
+  display: flex;
+  flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 6px;
+  background: #17181b;
+  color: #ededf0;
+  font-size: 0.875rem;
+}
+
+.install-command code {
+  flex: 1;
+  padding: 1rem 0.5rem 1rem 1.125rem;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.install-command code span {
+  display: inline-block;
+  color: #ffcb59;
+}
+
+.install-command button {
+  padding-inline: 1.125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* The measured answer. It shows what the chart is about, so a few lines are enough. */
+.paper {
+  width: min(48rem, 100% - 2.5rem);
+  margin: 1.5rem auto 2rem;
+}
+
+.paper > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  font-size: 0.875rem;
+}
+
+.paper > div:first-child > p:first-child {
   font-weight: 600;
 }
 
-.browsers dd[data-ours] b {
-  font-weight: 650;
+.paper > div:first-child > p + p {
+  border-radius: 1rem 1rem 0.25rem;
+  padding: 0.375rem 0.875rem;
+  background: var(--color-fd-secondary);
 }
 
-.browsers dd[data-ours] i {
-  background: var(--color-slash);
+.paper > .answer {
+  height: 9.5rem;
+  margin-top: 0.5rem;
+  overflow: hidden;
+  padding-block: 1rem;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  mask-image: linear-gradient(transparent, #000 1rem calc(100% - 1rem), transparent);
+}
+
+.home .paper > .answer :is(h1, h2, h3) {
+  font-size: 1rem;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.home .paper > .answer h1 {
+  font-size: 1.25rem;
+}
+
+/* Fixed columns do not move while a table is written. */
+.paper .answer table {
+  display: table;
+  width: 100%;
+  table-layout: fixed;
+  font-size: 0.75rem;
+}
+
+.paper .answer :is(th, td) {
+  padding-inline: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+@media (width < 40rem) {
+  .paper .answer table {
+    font-size: 0.65rem;
+  }
+  .paper .answer :is(th, td) {
+    padding-inline: 0.1875rem;
+    overflow-wrap: normal;
+  }
+}
+
+.paper .answer li:has(> input) {
+  list-style: none;
+}
+
+/* The time for each update. The space on the right is for the labels. */
+.curve-band {
+  padding-top: 2.5rem;
+}
+
+.curve {
+  position: relative;
+  height: 15rem;
+}
+
+.curve > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.curve-line {
+  fill: none;
+  stroke: #17181b;
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.curve-line[data-line='0'] {
+  stroke: #fff;
+  stroke-width: 5px;
+}
+
+.curve-line[data-line='1'] {
+  stroke-dasharray: 2 4;
+}
+
+.curve-line[data-line='2'] {
+  stroke-dasharray: 7 5;
+}
+
+.curve-guide {
+  position: absolute;
+  inset-inline: 0;
+  border-bottom: 1.5px solid #17181b;
+  pointer-events: none;
+}
+
+.curve-guide span {
+  position: absolute;
+  bottom: 0.25rem;
+  left: 1.25rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* The lines need this space on a phone. The note says the same. */
+@media (width < 60rem) {
+  .curve-guide span {
+    display: none;
+  }
+}
+
+/* From the newest point down to the answer that it belongs to. */
+.curve-head {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-inline-start: 1.5px solid #17181b;
+}
+
+/* The rows and columns stay where they are, and only the numbers change. */
+.curve-legend {
+  align-self: end;
+  width: calc(100% - 2.5rem);
+  margin: 2.25rem 1.25rem 0;
+  table-layout: fixed;
+  font-size: 0.8125rem;
+  line-height: 1.75rem;
+  white-space: nowrap;
+}
+
+.curve-legend :is(th, td) {
+  font-weight: 500;
+  text-align: end;
+}
+
+.curve-legend tr > :first-child {
+  width: 44%;
+  text-align: start;
+}
+
+.curve-legend svg {
+  display: inline-block;
+  width: 1rem;
+  margin-inline-end: 0.375rem;
+  vertical-align: middle;
+}
+
+.curve-legend tbody td {
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.curve-legend [data-line='0'] > * {
+  font-weight: 700;
+}
+
+.curve-legend [data-line='0'] td {
+  font-size: 1.25rem;
+}
+
+/* Before the lines draw themselves, the finished chart must not flash. */
+@media (prefers-reduced-motion: reduce) {
+  .home *,
+  .home ::before,
+  .home ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  :is(.curve, .paper):not([data-ready]) {
+    visibility: hidden;
+  }
+}
+
+.curve-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1rem var(--side);
+  font-size: 0.8125rem;
+}
+
+.curve-foot a {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.curve-foot button {
+  border-radius: 999px;
+  padding: 0.5rem;
+  cursor: pointer;
+}
+
+.curve-foot button:first-child {
+  margin-inline-start: -0.5rem;
+}
+
+.curve-foot button + button {
+  padding-inline: 0.75rem;
+  font-weight: 600;
+}
+
+.curve-foot a {
+  margin-inline-start: auto;
+}
+
+.curve-foot button:hover {
+  background: rgb(23 24 27 / 10%);
+}
+
+.curve-foot svg {
+  width: 1.125rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (width >= 60rem) {
+  .hero-text {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: start;
+    column-gap: 4rem;
+  }
+  .hero-text > h1 {
+    grid-row: 1 / span 9;
+  }
+  .hero-text > p {
+    margin-top: 0;
+  }
+  .curve-band {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) calc(var(--side) + 22.5rem);
+  }
+  .curve-legend {
+    width: 21rem;
+    margin: 0 var(--side) 0 1.5rem;
+  }
+  .curve-head {
+    bottom: -4.25rem;
+  }
+  .curve-foot {
+    grid-column: 1 / -1;
+    height: 4.25rem;
+    padding: 1rem var(--side) 0.5rem;
+  }
+  .curve {
+    height: 13.5rem;
+  }
+}
+
+/* A dark ground in both themes */
+.home-ink {
+  --color-fd-muted-foreground: #c3c5cd;
+  background: #17181b;
+  color: #ededf0;
+}
+
+.home-ink .home-lead a {
+  color: #ffcb59;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+/* What the model writes, and what becomes of it */
+.example {
+  display: grid;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.example header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.75rem;
+  margin-bottom: 0.75rem;
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.875rem;
+}
+
+.example header h3 {
+  color: var(--color-fd-foreground);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.example header button {
+  margin-inline-start: auto;
+  padding-block: 0.625rem;
+  color: var(--color-fd-foreground);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.example-source {
+  padding: 1.25rem 1.5rem 2rem;
+  background: #0f1012;
+}
+
+.example-result {
+  --color-fd-foreground: #17181b;
+  --color-fd-muted-foreground: #5b5d66;
+  --color-fd-secondary: #eeeef2;
+  --color-fd-border: #dcdde3;
+  color-scheme: light;
+  position: relative;
+  padding: 1.5rem 1.5rem 2rem;
+  background: #fcfcfd;
+  color: #17181b;
+}
+
+/* A long answer scrolls in a fixed frame, like a chat. */
+.example-scroll {
+  height: 24rem;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+/* While it runs, the wheel scrolls the page. */
+.example-scroll[data-running] {
+  overflow: hidden;
+}
+
+@media (width >= 60rem) {
+  .example-scroll {
+    height: 34rem;
+  }
+}
+
+.home-ink pre:not(.home-code pre) {
+  color: #c3c5cd;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.home-ink pre i {
+  color: #ffcb59;
+  font-style: normal;
+}
+
+.home-ink mark {
+  background: #ffcb59;
+  color: #17181b;
+}
+
+.example-question {
+  width: fit-content;
+  margin: 0 0 1.25rem auto;
+  border-radius: 1rem 1rem 0.25rem;
+  padding: 0.625rem 1rem;
+  background: #eeeef2;
+}
+
+.example .answer {
+  font-size: 1.0625rem;
+  line-height: 1.7;
+}
+
+.example .answer li:has(> input) {
+  list-style: none;
+}
+
+.home .example .answer h2 {
+  font-size: 1.625rem;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+.example .answer h3 {
+  font-size: 1.375rem;
+  letter-spacing: -0.015em;
+}
+
+.example .answer :not(pre) > code {
+  border-radius: 4px;
+}
+
+/* These stand for the parts of another product, so they do not use the yellow of this one. */
+/* Three days side by side. Each card has its place before the next one arrives. */
+.example .answer p:has(> .example-weather) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.example-weather {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  border-radius: 14px;
+  padding: 0.875rem 1rem;
+  background: linear-gradient(#5b7089, #7b8ea3);
+  color: #fff;
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+
+.example-weather:has([data-sky='sun']) {
+  background: linear-gradient(#2f7fd6, #5ba4e8);
+}
+
+.example-weather svg {
+  width: 2.25rem;
+  fill: rgb(255 255 255 / 90%);
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.example-weather svg[data-sky='sun'] {
+  fill: #ffd84d;
+  stroke: #ffd84d;
+}
+
+.answer .example-weather b {
+  display: block;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.example-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: #1d63c4;
+  font-weight: 500;
+}
+
+.example-place svg {
+  width: 0.75rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.4;
+}
+
+.example-remind {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5rem;
+  border: 1px solid #dcdde3;
+  border-radius: 14px;
+  padding: 0.625rem 0.625rem 0.625rem 1.125rem;
+  background: #fff;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.example-remind small {
+  display: block;
+  color: #5b5d66;
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.answer .example-remind b {
+  border-radius: 9px;
+  padding: 0.625rem 1rem;
+  background: #17181b;
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .example :is(.example-weather, .example-place, .example-remind)[data-done] {
+    animation: pop 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .frameworks .home-code > :not([hidden]) {
+    animation: slide 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .paper .answer[data-running] :is(h1, h2, p, blockquote, li, tr) {
+    animation: appear 0.5s ease-out;
+  }
+  .install-command code span {
+    animation: rise 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.86);
+  }
+  60% {
+    transform: scale(1.05);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+@keyframes slide {
+  from {
+    opacity: 0;
+    transform: translateX(0.625rem);
+  }
+}
+
+@media (width >= 60rem) {
+  .example {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .example-source {
+    padding: 1.5rem 2rem 2rem;
+  }
+  .example-result {
+    padding: 2.125rem 2rem 2rem;
+  }
+}
+
+.home-setup-title {
+  margin-top: 5rem;
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.home-setup {
+  display: grid;
+  gap: 2.5rem 1.5rem;
+  margin-top: 2rem;
+  counter-reset: step;
+}
+
+.home-setup > li {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  counter-increment: step;
+}
+
+.home-setup h4 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.home-setup h4::before {
+  content: counter(step) '. ';
+  color: #ffcb59;
+}
+
+.home-setup li > p {
+  margin: 0.25rem 0 1.25rem;
+  color: var(--color-fd-muted-foreground);
+}
+
+.home-setup .home-code {
+  --color-fd-border: transparent;
+  flex: 1;
+  background: #0f1012;
+}
+
+.home-setup .home-code > span {
+  display: block;
+  padding: 0.75rem 1rem 0;
+  color: #a2a4ae;
+  font-size: 0.875rem;
+}
+
+.home-setup .home-code > pre {
+  padding: 0.875rem 1rem 1.25rem;
+  font-size: 0.875rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (width >= 60rem) {
+  .home-setup {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* A list of frameworks next to the code for one of them */
 .frameworks {
-  border-top: 2px solid var(--color-fd-foreground);
+  display: grid;
+  gap: 1.5rem 3.5rem;
 }
 
 .frameworks [role='tablist'] {
   display: flex;
-  overflow-x: auto;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
 }
 
 .frameworks [role='tab'] {
-  flex: none;
-  padding: 0.875rem 1rem;
+  display: flex;
+  align-items: center;
+  padding-block: 0.625rem;
   color: var(--color-fd-muted-foreground);
+  font-size: 1.625rem;
   font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
   text-align: start;
   cursor: pointer;
 }
@@ -1067,15 +1699,28 @@ body {
   color: var(--color-fd-foreground);
 }
 
-.frameworks [role='tab'][aria-selected='true'] {
-  box-shadow: inset 0 -3px var(--color-slash);
+/* The slash of the logo */
+.frameworks [role='tab']::before {
+  content: '';
+  width: 0;
+  height: 1.25rem;
+  background: var(--color-slash);
+  clip-path: polygon(62% 0, 100% 0, 21% 100%, 0 76%);
+  transition:
+    width 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+    margin 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.frameworks [role='tab'][aria-selected='true']::before {
+  width: 0.875rem;
+  margin-inline-end: 0.75rem;
 }
 
 .home-code {
   min-width: 0;
-  background: #17181b;
   border-radius: 10px;
   overflow: hidden;
+  background: #17181b;
 }
 
 .home-code figure {
@@ -1085,38 +1730,192 @@ body {
   box-shadow: none;
 }
 
+.frameworks .home-code {
+  --color-fd-border: transparent;
+  padding: 0.5rem 0.75rem 1.25rem;
+}
+
+.frameworks .home-code pre {
+  font-size: 0.9375rem;
+  line-height: 1.8;
+}
+
+.home-setup .home-code figure pre {
+  font-size: 0.875rem;
+  line-height: 1.75;
+}
+
 @media (width >= 60rem) {
   .frameworks {
-    display: grid;
     grid-template-columns: 18.75rem minmax(0, 1fr);
   }
   .frameworks [role='tablist'] {
     flex-direction: column;
   }
-  .frameworks [role='tab'] {
-    display: flex;
-    justify-content: space-between;
-    border-bottom: 1px solid var(--color-fd-border);
-    padding: 1.125rem 1.75rem 1.125rem 0;
-    font-size: 1.5rem;
-    letter-spacing: -0.02em;
-  }
-  .frameworks [role='tab'][aria-selected='true'] {
-    box-shadow: none;
-  }
-  .frameworks [role='tab'][aria-selected='true']::after {
-    content: '→' / '';
-  }
   .frameworks .home-code {
-    border-radius: 0 0 10px;
+    min-height: 34.5rem;
   }
 }
 
-/* Yellow in both themes, so its text is always dark. */
-.home-yellow {
-  --color-fd-foreground: #17181b;
-  --color-fd-background: #fcfcfd;
-  --color-fd-muted-foreground: #4a3300;
+/* What the library does for the engine */
+.tuning {
+  display: grid;
+  gap: 3rem 2rem;
+  margin-bottom: 4.5rem;
+}
+
+.tuning [data-kind] {
+  display: flex;
+  gap: 3px;
+  height: 3.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.tuning i {
+  flex: 1;
+  border-radius: 3px;
+  background: var(--color-fd-foreground);
+}
+
+/* The old text is let go, and the new piece stands on its own. */
+.tuning [data-kind='copy'] i {
+  border: 1.5px dashed var(--color-fd-muted-foreground);
+  background: none;
+  opacity: 0.55;
+}
+
+.tuning [data-kind='copy'] i:nth-child(n + 11) {
+  border: 0;
   background: #ffb928;
-  color: #17181b;
+  opacity: 1;
+}
+
+.tuning [data-kind='copy'] i:nth-child(11) {
+  margin-inline-start: 0.75rem;
+}
+
+/* One string without a seam */
+.tuning [data-kind='join'] {
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--color-fd-foreground);
+}
+
+.tuning [data-kind='join'] i {
+  border-radius: 0;
+  background: none;
+}
+
+.tuning [data-kind='join'] i:last-child {
+  background: #ffb928;
+}
+
+.tuning [data-kind='keep'] i:last-child {
+  background: #ffb928;
+}
+
+.tuning h3 {
+  margin-bottom: 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+.tuning p {
+  color: var(--color-fd-muted-foreground);
+  line-height: 1.6;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tuning i:last-child {
+    animation: arrive 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-timeline: view();
+    animation-range: cover 15% cover 40%;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateX(0.75rem);
+  }
+}
+
+@media (width >= 60rem) {
+  .tuning {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* One update in four engines */
+.engine-times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2.25rem 1.25rem;
+}
+
+.engine-times > div {
+  border-top: 2px solid var(--color-fd-foreground);
+  padding-top: 1.25rem;
+}
+
+.engine-times dt {
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.engine-times small {
+  display: block;
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.engine-times dd {
+  margin-top: 2.5rem;
+  font-size: 2.75rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+@media (width >= 60rem) {
+  .engine-times {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: 2rem;
+  }
+}
+
+.home-foot {
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.home-foot > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+  padding: 2.5rem var(--side) 2rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.home-foot a {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.home-foot > p {
+  height: 0.86em;
+  padding-inline-end: 0.065em;
+  font-size: 21cqw;
+  font-weight: 700;
+  line-height: 0.92;
+  letter-spacing: -0.065em;
+  text-align: center;
+  white-space: nowrap;
 }

@@ -12,7 +12,7 @@ import { answer, texts } from './texts.mjs';
 
 // `load` returns a function that starts a stream. A stream takes the new text and all text so far.
 // The incremental ones have `same`: what must be equal to the result for all text at once.
-const parsers = {
+export const parsers = {
   deltadown: {
     output: 'Marked tokens',
     async load() {
@@ -190,9 +190,9 @@ async function measure({ load, same }) {
   return { times, different, writes };
 }
 
-if (process.env.PARSER) {
+if (import.meta.main && process.env.PARSER) {
   console.log(JSON.stringify(await measure(parsers[process.env.PARSER])));
-} else {
+} else if (import.meta.main) {
   const results = {};
   for (const [name, { output }] of Object.entries(parsers)) {
     const args = [import.meta.filename, String(step)];
