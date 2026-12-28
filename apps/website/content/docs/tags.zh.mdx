@@ -11,10 +11,24 @@ import { sample } from '@/lib/samples';
 
 ## 把标签告诉模型 [#prompt]
 
+说明为什么要用标签，逐个解释，再给一个例子。这也是 [Claude 提示词指南](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices)的建议。
+
 ```txt title="系统提示词"
-提到上市公司时，把股票代码写进标签：<stock>AAPL</stock>
-引用来源的句子后面，加上：<reference url="https://…">标题</reference>
-标签里不要写别的内容，代码里不要用标签。
+<ui_components>
+你的回答会显示在一个应用里，下面的标签会变成可以操作的组件。
+请用这些标签，让用户点一下就能打开股票页面或查看来源。
+
+- <stock>AAPL</stock>
+  上市公司的股票代码，写在公司名称后面。
+- <reference url="https://example.com/report">季度财报</reference>
+  一句话的来源，写在这句话后面，标签里写来源的标题。
+
+标签直接写在正常的 Markdown 里。应用会原样显示代码，所以代码块和行内代码里只写代码。
+</ui_components>
+
+<example>
+苹果<stock>AAPL</stock>每个季度公布一次业绩。<reference url="https://example.com/report">季度财报</reference>
+</example>
 ```
 
 ## 用 React 画出来 [#react]
