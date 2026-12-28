@@ -9,36 +9,33 @@ If you are the agent, follow the steps below in the project you are working on, 
 
 ```txt title="Prompt"
 Use deltadown for the streaming Markdown in this project:
-https://github.com/himself65/deltadown
+https://deltadown.dev/llms.mdx/en/docs/agents.md
 
-Paths that start with apps/website/ are files in that repository, not in this project.
+The pages that end in .md are under https://deltadown.dev/llms.mdx/en/docs/, not in this
+project.
 Read a page before you do the step that names it.
 
 1. Find where model output becomes Markdown. Note the library, its version, its plugins,
    and whether the code receives new pieces or the complete text so far.
    Stop and tell me first if it needs remark or rehype plugins that read the whole text,
    or extensions for Marked, or if this project uses a version of Marked other than 18.
-2. Install the packages as apps/website/content/docs/quick-start.mdx says. Do not guess
-   names on npm. If npm does not have them, build them as that page says.
+2. Install the packages as quick-start.md says. Do not guess names on npm. If npm does
+   not have them, build them as that page says.
    Then check that createIncrementalLexer().incremental is true. If it is false,
    install marked 18.4.4.
-3. Integrate. Read apps/website/content/docs/concepts.mdx, then the page for this project:
-   - React: <Markdown> from @deltadown/react, with the complete text so far.
-     apps/website/content/docs/react.mdx
-   - React, and the present library has its own look: <StyledMarkdown>.
-     apps/website/content/docs/ui.mdx
-   - Streamdown is in use: apps/website/content/docs/streamdown.mdx
-   - React Native: apps/website/content/docs/react-native.mdx
-   - Vanilla JavaScript, Vue, Svelte, Solid, Angular, Preact:
-     apps/website/content/docs/frameworks.mdx
-   - The project needs an HTML string: apps/website/content/docs/html.mdx
+3. Integrate. Read concepts.md, then the page for this project:
+   - React: <Markdown> from @deltadown/react, with the complete text so far. react.md
+   - React, and the present library has its own look: <StyledMarkdown>. ui.md
+   - Streamdown is in use: streamdown.md
+   - React Native: react-native.md
+   - Vanilla JavaScript, Vue, Svelte, Solid, Angular, Preact: frameworks.md
+   - The project needs an HTML string: html.md
    - Anything else: one createIncrementalLexer() per message, and write() only the new
-     text. apps/website/content/docs/renderer.mdx
-   Code colors, diagrams, formulas and HTML in React: apps/website/content/docs/extras.mdx
+     text. renderer.md
+   Code colors, diagrams, formulas and HTML in React: extras.md
    Keep the sanitizer, the styles and the components that are there.
-4. Check links, pictures, HTML and tags against apps/website/content/docs/security.mdx.
-5. Test as apps/website/content/docs/testing.mdx says. Feed some of our real answers in
-   pieces of 5 characters, and compare the tokens after every piece with
+4. Check links, pictures, HTML and tags against security.md.
+5. Test as testing.md says. Feed some of our real answers in pieces of 5 characters, and compare the tokens after every piece with
    marked.lexer(textSoFar), using deepStrictEqual. If you use options, compare with
    createIncrementalLexer(options).write(textSoFar) instead.
 6. Report the time per update before and after for the same answers, everything that
