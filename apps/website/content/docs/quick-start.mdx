@@ -13,6 +13,27 @@ Not React? There are packages for [React Native](./react-native.mdx) and for [va
 
 Every version of Marked 18 works, but [only some are fast](./limits.mdx#marked).
 
+## With an AI assistant [#agent]
+
+Or let Claude Code, Codex, Cursor or another assistant do the work. Paste this in your project:
+
+```txt title="Prompt"
+Show the streaming Markdown in this project with deltadown.
+
+1. Read https://deltadown.dev/llms.mdx/en/docs/agents.md and follow its steps.
+2. Install from npm: marked@18, deltadown and the package for this project.
+   - React: @deltadown/react
+   - React Native: @deltadown/react-native
+   - Vanilla JavaScript: @deltadown/dom
+   - Vue, Svelte, Solid: @deltadown/vue, @deltadown/svelte, @deltadown/solid
+   - Angular: @deltadown/angular and @deltadown/dom
+3. Keep the styles, the components and the HTML sanitizer that are there.
+4. Run the checks of this project. Then tell me what you changed, what looks
+   different, and what you could not do.
+```
+
+[For coding agents](./agents.mdx) has the complete steps, and rules for your `AGENTS.md`.
+
 ## Show an answer that streams [#react]
 
 Copy this file and put `<Answer />` on a page. It needs no server and no key: `ask` sends a fixed text in small pieces, as a model would.

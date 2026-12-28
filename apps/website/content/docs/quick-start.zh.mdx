@@ -13,6 +13,26 @@ npm install marked@18 deltadown @deltadown/react
 
 Marked 18 的所有版本都能用，但[只有一部分是快的](./limits.mdx#marked)。
 
+## 交给 AI 助手 [#agent]
+
+也可以让 Claude Code、Codex、Cursor 或别的助手来做。在你的项目里把这段发给它：
+
+```txt title="提示词"
+这个项目里的流式 Markdown 改用 deltadown 显示。
+
+1. 先读 https://deltadown.dev/llms.mdx/zh/docs/agents.md，照里面的步骤做。
+2. 从 npm 安装 marked@18、deltadown，再加上本项目对应的包：
+   - React：@deltadown/react
+   - React Native：@deltadown/react-native
+   - Vanilla JavaScript：@deltadown/dom
+   - Vue、Svelte、Solid：@deltadown/vue、@deltadown/svelte、@deltadown/solid
+   - Angular：@deltadown/angular 和 @deltadown/dom
+3. 原来的样式、组件和 HTML 清理步骤都保留。
+4. 跑一遍本项目的检查，然后告诉我改了什么、哪些地方看起来不一样、哪些没做成。
+```
+
+完整的步骤，还有写进 `AGENTS.md` 的规则，见[给 agent 用](./agents.mdx)。
+
 ## 显示一个流式回答 [#react]
 
 把这个文件复制过去，在页面上放一个 `<Answer />`。不用服务器，也不用密钥：`ask` 模仿模型，把一段固定的文字分成小段发出来。
