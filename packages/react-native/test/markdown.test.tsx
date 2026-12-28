@@ -309,6 +309,9 @@ test('adds your styles, and follows the colors of the system', () => {
   expect(styleOf(find(once('a'), 'a')).color).toBe('#f4f4f5');
   expect(styleOf(find(once('a', { colorScheme: 'light' }), 'a')).color).toBe('#18181b');
   expect(find(once('a', { selectable: true }), 'a')?.getAttribute('data-selectable')).toBe('true');
+  // A marker is drawn like the words next to it.
+  const item = once('1. a', { selectable: true });
+  expect(find(item, '1.')?.getAttribute('data-selectable')).toBe('true');
 });
 
 test('draws only what changed, also with props that are written in place', () => {

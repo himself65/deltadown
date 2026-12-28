@@ -533,12 +533,13 @@ function List({ list }: { list: ElementView }): ReactNode {
 }
 
 const Item = memo(function Item({ item, marker }: { item: Part; marker: string }): ReactNode {
-  const { look, Words } = useSettings();
+  const { look, selectable, Words } = useSettings();
   const { checked, parts } = readItem(item);
   return (
     <View style={look.item}>
       {checked === undefined ? (
-        <Words style={[look.text, look.marker]} nested={false}>
+        // Native text views leave text that is not selectable to `Text`, which places it higher.
+        <Words style={[look.text, look.marker]} selectable={selectable} nested={false}>
           {marker}
         </Words>
       ) : (
