@@ -1,6 +1,6 @@
 {
   "name": "@deltadown/dom",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Draws streaming Markdown into an element, without a framework. Only what changed is touched.",
   "license": "MIT",
   "author": "Alex Yang (himself65)",
@@ -44,7 +44,7 @@
     "prepack": "pnpm run build"
   },
   "peerDependencies": {
-    "deltadown": "1.0.0",
+    "deltadown": "1.1.0",
     "marked": "^18.0.0"
   },
   "devDependencies": {

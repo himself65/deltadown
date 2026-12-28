@@ -1,5 +1,21 @@
 # deltadown
 
+## 1.1.0
+
+### Minor Changes
+
+- d670a90: With `cjkUrlBoundary`, link an address that starts with `www.` directly after a CJK character or full-width punctuation, as in `见www.example.com（官网）`. Marked wants a space before it, which Chinese and Japanese text does not have. A later address with `@` also no longer turns a part of `awww.example.com` into a link. Without the option nothing changes.
+- 3ba59fc: Add `pendingTags`, off by default. With it, the component for one of your tags is drawn as soon as the name of the tag is complete, with `pending: true` and the attributes that have arrived. It stays mounted when the opening tag is complete. Use it to show a placeholder while a long address arrives.
+- 100c7fb: Draw a table while its header is still arriving. Header cells appear one by one, with and without a space after the first pipe. Before, nothing was shown until the line below the header was complete. A line that starts with a pipe and turns out to be no table becomes text with the next line, or with the end of the stream.
+- ffc296b: Say once on the console, in development only, when the installed version of Marked has no fast paths. The result is right with such a version, but every update reads the complete text again. The message names the versions to install.
+
+### Patch Changes
+
+- d60bdd6: Drop the space after U+2028 and U+2029 in a paragraph whose first line is indented, as Marked does.
+- d9d1a3b: Show `<!` in ordinary text while it is streamed. Before, it hid the rest of its paragraph until the next block. It now waits only while a comment, a declaration or CDATA can still follow.
+- 5aebde0: End a `<script>`, `<pre>`, `<style>` or `<textarea>` block at the end tag of any of these elements, as Marked does. Before, text after an end tag with another name could stay inside the HTML block while it was streamed.
+- d60bdd6: Keep the text after an underscore that is directly before a star open, as in `a_*"* b`. How Marked reads that star depends on whether another underscore follows later. Before, the emphasis could stay when Marked no longer had it.
+
 ## 1.0.0
 
 ### Major Changes
