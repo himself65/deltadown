@@ -1,6 +1,6 @@
 # Releases
 
-Use [Changesets](https://github.com/changesets/changesets) for reviewed versions and changelogs. The repository is private and nothing is on npm yet. The first release is 1.0.0 for all eight packages. No push, tag or merged PR uploads to npm.
+Use [Changesets](https://github.com/changesets/changesets) for reviewed versions and changelogs. The repository is private and npm only has placeholders. The first release is 1.0.0 for all eight packages. No push, tag or merged PR uploads to npm.
 
 ## Prepare and review
 
@@ -9,22 +9,24 @@ Use [Changesets](https://github.com/changesets/changesets) for reviewed versions
 3. Run `pnpm run check` and `pnpm run test:package ./artifacts` in the root, and `pnpm run test:extended` and `pnpm run test:proofs` in `packages/deltadown`. `test:package` packs all eight packages, checks their files and tests ESM imports and TypeScript declarations outside the checkout. Use an empty output directory for a repeated version.
 4. Review the archive and the final commit. Only cut a tag after release approval: `v<version>` for a new version of `deltadown`, or `@deltadown/react@<version>` when only packages for frameworks changed. One tag releases every version that npm does not have yet. Push the reviewed tag, then select this exact tag for the manual workflow and type it again. Stable releases use `latest` and prereleases use `next`.
 
+## Trusted publishing
+
+GitHub Actions uploads to npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers/), so there is no npm token to store. It may only [stage](https://docs.npmjs.com/staged-publishing/) a version: a maintainer approves each one on npm with 2FA. The first release takes the same way.
+
+- **npm:** each of the eight packages trusts the repository `himself65/deltadown`, the workflow `release.yml` and the environment `npm`, for staging only. npm needs a package to exist before it accepts this, so version 0.0.1 is a placeholder without code. For a new package do the same: publish a placeholder, then run `npm trust github <package> --file release.yml --repo himself65/deltadown --env npm --allow-stage-publish`.
+- **GitHub:** the environment `npm` accepts only the tags `v*` and `@deltadown/*`, and only admins can create, move or delete these tags. The workflow does not run while the repository is private or the variable `NPM_STAGING_ENABLED` is not `true`.
+
 ## First public release
 
-The workflow does not run while the repository is private or `NPM_STAGING_ENABLED` is not `true`. npm needs a package to exist before it accepts a trusted publisher, so a maintainer makes the first release by hand, with an npm account with 2FA:
+1. Make the repository public. The archives and the website link to it. Then add a required reviewer to the environment `npm`, which GitHub does not offer for this repository while it is private.
+2. Set the variable `NPM_STAGING_ENABLED` to `true`.
+3. Merge the version PR, tag it as `v1.0.0`, push the tag and run the workflow for it.
+4. Inspect and approve the eight packages on npm in the order of the workflow.
+5. Set `released` in `apps/website/lib/shared.ts` to `true` and merge that, which deploys the website. The quick start then shows `npm install`.
 
-1. Create the `deltadown` organization on npm. It owns the `@deltadown` scope. Neither the scope nor the name `deltadown` has been reserved.
-2. Make the repository public. The archives and the website link to it.
-3. Merge the version PR, tag it, and run `pnpm run test:package ./checked --tag v1.0.0`.
-4. Stage the archives in `checked/latest` in the order of their numbers: `pnpm stage publish ./checked/latest/<file>.tgz --no-git-checks --access public --tag latest`. **Staging a new name creates a public placeholder immediately.** Never use this command for a private rehearsal.
-5. Inspect and approve them on npm in the same order.
-6. Set `released` in `apps/website/lib/shared.ts` to `true` and merge that, which deploys the website. The quick start then shows `npm install`.
+## The workflow
 
-## Subsequent versions
-
-Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) for each of the eight packages: `himself65/deltadown`, filename `release.yml`, GitHub environment `npm`. Grant staging only. Keep direct publishing and dist-tag changes disabled. Configure required reviewers and protected release tags on GitHub, then set the repository variable `NPM_STAGING_ENABLED=true`.
-
-The [manual workflow](.github/workflows/release.yml) verifies the selected version tag, reruns CI, checks the archives and transfers only them to a separate job with OIDC, which stages them in order. If it stops halfway, approve or reject what is staged before the next run. It requests [npm staging](https://docs.npmjs.com/staged-publishing/). No stored npm token is needed. Review the version, SHA, dist-tag and contents in npm before approving with 2FA. Reject a bad stage. For a bad published build, ship a corrected version and deprecate the affected one.
+The [manual workflow](.github/workflows/release.yml) verifies the selected version tag, reruns CI, checks the archives and transfers only them to a separate job with OIDC, which stages them in order. If it stops halfway, approve or reject what is staged before the next run. Review the version, SHA, dist-tag and contents in npm before approving with 2FA. Reject a bad stage. For a bad published build, ship a corrected version and deprecate the affected one.
 
 ## A new version of Marked
 
