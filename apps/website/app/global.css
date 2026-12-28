@@ -1771,7 +1771,7 @@ body {
   }
 }
 
-/* The memory of each parser, as dots that fill at the same pace */
+/* The memory of each parser. The numbers and the dots count up at the same pace. */
 .dots {
   display: grid;
 }
@@ -1801,13 +1801,9 @@ body {
   font-size: 1.75rem;
   font-weight: 600;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
   white-space: nowrap;
-  transition: opacity 0.4s;
-}
-
-.dots b:not([data-done]) {
-  opacity: 0;
 }
 
 .dots svg {
