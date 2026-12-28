@@ -11,7 +11,7 @@ interface Text { chart: string; same: string; question: string; screen: string; 
 
 const options: MarkdownOptions = { cjkEmphasis: true };
 const seconds = 30;
-/** The first time, the lines arrive at once: nobody has to wait for the result. */
+/** The first time, everything still counts from zero, but nobody has to wait long for the result. */
 const firstSeconds = 2;
 const frame = 1000 / 120;
 /** Each point is the median of three updates. */
@@ -31,7 +31,6 @@ export function CurveChart({ answer, step, lines, text, note }: { answer: string
   const count = Math.floor(at);
   const over = count >= updates;
   const running = playing && !over;
-  const shown = first ? updates : count;
 
   useEffect(() => {
     const plot = must(plotRef.current);
@@ -99,8 +98,8 @@ export function CurveChart({ answer, step, lines, text, note }: { answer: string
             {[...lines.entries()].reverse().map(([i, { name, times, memory }]) => (
               <tr key={name} data-line={i}>
                 <th scope="row"><svg viewBox="0 0 20 8" aria-hidden><path d="M0 4h20" className="curve-line" data-line={i} /></svg>{name}</th>
-                <td>{total(times.slice(0, shown))} ms</td>
-                <td>{digits(Math.round(along(memory, shown / updates) / 1e6))} MB</td>
+                <td>{total(times.slice(0, count))} ms</td>
+                <td>{digits(Math.round(along(memory, count / updates) / 1e6))} MB</td>
               </tr>
             ))}
           </tbody>
