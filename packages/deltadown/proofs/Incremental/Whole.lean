@@ -87,8 +87,8 @@ inductive Block where
 inductive Live (Token : Type) where
   /-- Everything was read again, and there is no cut. -/
   | closed (tokens : List Token)
-  /-- This tail was read on its own. -/
-  | tail (src : Text)
+  /-- These are the tokens of this tail alone. -/
+  | tail (src : Text) (tokens : List Token)
   | block (state : Block)
 
 structure Cursor (Token Links : Type) where
@@ -114,7 +114,7 @@ def Block.shown : Block → Text × Token
 def view (c : Cursor Token Links) : List Token × Links :=
   (c.tokens ++ match c.live with
     | .closed tokens => tokens
-    | .tail src => g.parse c.links src
+    | .tail _ tokens => tokens
     | .block b => [(b.shown g).2], c.links)
 
 /-- The block is open and its state describes exactly this text. -/
@@ -165,10 +165,10 @@ theorem open_correct {body : Text} {b : Block} (isOpen : Open g body b) (links :
 def Inv (src : Text) (c : Cursor Token Links) : Prop :=
   match c.live with
   | .closed _ => view g c = g.lex src
-  | .tail tail => ∃ before, src = before ++ tail ∧
+  | .tail tail tokens => ∃ before, src = before ++ tail ∧
       Cut.Cut g.toReader c.labels.isSealed before tail c.tokens c.links ∧
       c.labels.Valid g.toReader src c.links ∧ c.labels.known = true ∧
-      g.defs tail = g.empty
+      g.defs tail = g.empty ∧ tokens = g.parse c.links tail
   | .block b => ∃ before body, src = before ++ body ∧
       Cut.Cut g.toReader c.labels.isSealed before body c.tokens c.links ∧
       c.labels.Valid g.toReader src c.links ∧ c.labels.known = true ∧ Open g body b
@@ -179,8 +179,10 @@ theorem view_correct (src : Text) (c : Cursor Token Links) (valid : Inv g src c)
   obtain ⟨tokens, links, labels, live⟩ := c
   cases live with
   | closed => exact valid
-  | tail tail =>
-    obtain ⟨before, rfl, cut, seen, known, none⟩ := valid
+  | tail tail shown =>
+    obtain ⟨before, rfl, cut, seen, known, none, same⟩ := valid
+    dsimp only at same
+    subst same
     exact (Cut.read cut (Cut.Labels.free seen known none)).symm
   | block b =>
     obtain ⟨before, body, rfl, cut, seen, known, isOpen⟩ := valid
@@ -337,43 +339,69 @@ theorem heading_grows : Grows g (headingAppend g.unicode) := by
 
 variable [DecidableEq Links]
 
-/-- Give the text after the last cut to Marked, without the text before it. -/
-def tailPath : Path Token Links := fun c chunk =>
+/-- A faster way to read the text after the last cut. It knows the old text, the
+tokens of the old text and the new text. What a runtime cursor caches is a
+function of the old text. -/
+abbrev Quick (Token Links : Type) := Links → Text → List Token → Text → Option (List Token)
+
+/-- Its obligation: the same tokens as Marked. The rest of the document is absent. -/
+def Reads (q : Quick Token Links) : Prop :=
+  ∀ links old chunk out, g.defs old = g.empty → q links old (g.parse links old) chunk = some out →
+    out = g.parse links (old ++ chunk) ∧ g.defs (old ++ chunk) = g.empty
+
+/-- Every such reader is a path of the stream. -/
+def reading (q : Quick Token Links) : Path Token Links := fun c chunk =>
   let labels := c.labels.next chunk
-  let read (old : Text) :=
-    if labels.known && decide (g.defs (old ++ chunk) = g.empty) then
-      some { c with labels, live := .tail (old ++ chunk) }
+  let read (old : Text) (tokens : List Token) :=
+    if labels.known then (q c.links old tokens chunk).map fun out =>
+      { c with labels, live := .tail (old ++ chunk) out }
     else none
   match c.live with
   | .closed _ => none
-  | .tail old => read old
-  | .block b => read (b.shown g).1
+  | .tail old tokens => read old tokens
+  | .block b => read (b.shown g).1 [(b.shown g).2]
 
-theorem tail_sound : Sound g (tailPath g) := by
+omit [DecidableEq Links] in
+theorem reading_sound (q : Quick Token Links) (reads : Reads g q) : Sound g (reading g q) := by
   rintro src ⟨tokens, links, labels, live⟩ chunk next valid accepted
   have all (before old : Text) (same : src = before ++ old)
       (cut : Cut.Cut g.toReader labels.isSealed before old tokens links)
-      (seen : labels.Valid g.toReader src links)
-      (hit : (if (labels.next chunk).known && decide (g.defs (old ++ chunk) = g.empty) then
-          some (⟨tokens, links, labels.next chunk, .tail (old ++ chunk)⟩ : Cursor Token Links)
-        else none) = some next) : Inv g (src ++ chunk) next := by
+      (seen : labels.Valid g.toReader src links) (none : g.defs old = g.empty)
+      (hit : (if (labels.next chunk).known then (q links old (g.parse links old) chunk).map fun out =>
+          (⟨tokens, links, labels.next chunk, .tail (old ++ chunk) out⟩ : Cursor Token Links)
+        else .none) = some next) : Inv g (src ++ chunk) next := by
     split at hit
-    · rename_i ok
-      simp only [Bool.and_eq_true, decide_eq_true_eq] at ok
-      cases Option.some.inj hit
+    · rename_i known
+      obtain ⟨out, found, rfl⟩ := Option.map_eq_some_iff.mp hit
+      obtain ⟨shown, still⟩ := reads links old chunk out none found
       exact ⟨before, by simp [same], Cut.extend cut chunk, Cut.Labels.next_valid seen chunk,
-        ok.1, ok.2⟩
+        known, still, shown⟩
     · contradiction
   cases live with
   | closed => contradiction
-  | tail old =>
-    obtain ⟨before, same, cut, seen, _, _⟩ := valid
-    exact all before old same cut seen accepted
+  | tail old shown =>
+    obtain ⟨before, same, cut, seen, _, none, tokens⟩ := valid
+    dsimp only at tokens
+    subst tokens
+    exact all before old same cut seen none accepted
   | block b =>
     obtain ⟨before, body, same, cut, seen, _, isOpen⟩ := valid
-    dsimp only [tailPath] at accepted
-    rw [(open_correct g isOpen links).2.2] at accepted
-    exact all before body same cut seen accepted
+    obtain ⟨shown, none, raw⟩ := open_correct g isOpen links
+    dsimp only [reading] at accepted
+    rw [raw, ← shown] at accepted
+    exact all before body same cut seen none accepted
+
+/-- Give the text after the last cut to Marked, without the text before it. -/
+def readTail : Quick Token Links := fun links old _ chunk =>
+  if g.defs (old ++ chunk) = g.empty then some (g.parse links (old ++ chunk)) else none
+
+theorem tail_reads : Reads g (readTail g) := by
+  intro links old chunk out _ found
+  unfold readTail at found
+  split at found
+  · rename_i none
+    exact ⟨(Option.some.inj found).symm, none⟩
+  · contradiction
 
 /-- The last resort reads everything and starts without a cut. -/
 def fresh (src : Text) : Cursor Token Links :=
@@ -391,7 +419,8 @@ def Settles (settle : Text → Cursor Token Links → Cursor Token Links) : Prop
 def begin (src : Text) (c : Cursor Token Links) : Cursor Token Links :=
   match c.live with
   | .closed _ =>
-    if g.defs src = g.empty then ⟨[], g.empty, Cut.Labels.first src, .tail src⟩ else c
+    if g.defs src = g.empty then
+      ⟨[], g.empty, Cut.Labels.first src, .tail src (g.parse g.empty src)⟩ else c
   | _ => c
 
 theorem begin_settles : Settles g (begin g) := by
@@ -403,21 +432,23 @@ theorem begin_settles : Settles g (begin g) := by
     split
     · rename_i none
       exact ⟨[], rfl, Cut.start g.toReader src, Cut.Labels.first_valid src,
-        by simp [Cut.Labels.known, Cut.Labels.first], none⟩
+        by simp [Cut.Labels.known, Cut.Labels.first], none, rfl⟩
     · exact valid
 
 /-- Move the cut behind the first `count` tokens of the tail, if the rules allow it. -/
 def moveCut (count : Text → Nat) (_ : Text) (c : Cursor Token Links) : Cursor Token Links :=
   match c.live with
-  | .tail src =>
-    let first : List Token := (g.parse c.links src).take (count src)
+  | .tail src shown =>
+    let first : List Token := shown.take (count src)
+    let rest : List Token := shown.drop (count src)
     let length := (Cut.raws g.raw first).length
     let labels : Cut.Labels := { c.labels with
       isSealed := c.labels.isSealed && Cut.closed (Cut.raws g.raw first) }
     let tail : Text := src.drop length
     if c.links = g.empty ∧ Cut.raws g.raw first <+: src ∧ Cut.Quiet (Cut.raws g.raw first) ∧
-        Cut.ends g.kind g.raw first tail = true ∧ labels.known = true ∧ g.defs tail = g.empty then
-      ⟨c.tokens ++ first, c.links, labels, .tail tail⟩
+        (Cut.ends g.kind g.raw g.leaks first tail ||
+          Cut.stops g.kind g.raw g.leaks first (rest.head?.map g.kind) tail) = true ∧ labels.known = true ∧ g.defs tail = g.empty then
+      ⟨c.tokens ++ first, c.links, labels, .tail tail rest⟩
     else c
   | _ => c
 
@@ -425,26 +456,34 @@ theorem moveCut_settles (count : Text → Nat) : Settles g (moveCut g count) := 
   rintro src ⟨tokens, links, labels, live⟩ valid
   cases live with
   | closed | block => exact valid
-  | tail old =>
+  | tail old shown =>
     dsimp only [moveCut]
     split
     · rename_i ok
       obtain ⟨rfl, starts, quiet, stop, known, none⟩ := ok
-      obtain ⟨before, rfl, cut, seen, _, whole⟩ := valid
+      obtain ⟨before, rfl, cut, seen, _, whole, same⟩ := valid
+      dsimp only at same
+      subst same
       have shown := (take_append_drop (count old) (g.parse g.empty old)).symm
       generalize take (count old) (g.parse g.empty old) = first at *
+      generalize drop (count old) (g.parse g.empty old) = rest at *
       obtain ⟨tail, rfl⟩ := starts
       simp only [drop_left] at stop none ⊢
-      exact ⟨before ++ Cut.raws g.raw first, by simp,
-        Cut.advance cut whole quiet shown stop, by simpa [Cut.Labels.Valid] using seen,
-        known, none⟩
+      have next := Cut.advance cut whole quiet shown stop
+      refine ⟨before ++ Cut.raws g.raw first, by simp, next, by simpa [Cut.Labels.Valid] using seen,
+        known, none, ?_⟩
+      refine Cut.advance_rest whole quiet shown stop ?_
+      simp only [Cut.Labels.known, Bool.or_eq_true, Bool.and_eq_true] at known
+      rcases known with quiet | ⟨_, isClosed⟩
+      · exact Or.inl fun found => (seen.1 quiet).2 (infix_append_of_infix_right found)
+      · exact Or.inr ⟨isClosed, none⟩
     · exact valid
 
 /-- Recognize the only block of the tail. `find` can use any test, but the block
 has to be open. -/
 def enter (find : Text → Option Block) (_ : Text) (c : Cursor Token Links) : Cursor Token Links :=
   match c.live with
-  | .tail src => match find src with
+  | .tail src _ => match find src with
     | some b => { c with live := .block b }
     | none => c
   | _ => c
@@ -455,7 +494,7 @@ theorem enter_settles (find : Text → Option Block)
   rintro src ⟨tokens, links, labels, live⟩ valid
   cases live with
   | closed | block => exact valid
-  | tail old =>
+  | tail old shown =>
     dsimp only [enter]
     split
     · rename_i b found
@@ -585,11 +624,11 @@ theorem stream_correct (calls : List (Retry.Call (Cache Token Links))) (n : Nat)
 
 end
 
-/-- The connected paths, before any others. -/
+/-- The connected paths and all others. Marked reads the tail only if they decline. -/
 def paths (rest : List (Path Token Links)) : List (Path Token Links) :=
   within fenceAppend :: within rawHtmlAppend :: within htmlGapAppend ::
     within (plainAppend g.unicode) :: within asciiAppend :: within (headingAppend g.unicode) ::
-    tailPath g :: rest
+    (rest ++ [reading g (readTail g)])
 
 /-- Start at the beginning, move the cut and look for an open block, then
 anything else. -/
@@ -617,15 +656,15 @@ theorem every_prefix (count : Text → Nat) (find : Text → Option Block)
     exact settles src _ (enter_settles g find right src _
       (moveCut_settles g count src _ (begin_settles g src c valid)))
   · intro p known
-    simp only [paths, mem_cons] at known
-    rcases known with rfl | rfl | rfl | rfl | rfl | rfl | rfl | other
+    simp only [paths, mem_cons, mem_append, not_mem_nil, or_false] at known
+    rcases known with rfl | rfl | rfl | rfl | rfl | rfl | other | rfl
     · exact within_sound g _ (fence_grows g)
     · exact within_sound g _ (rawHtml_grows g)
     · exact within_sound g _ (htmlGap_grows g)
     · exact within_sound g _ (plain_grows g)
     · exact within_sound g _ (ascii_grows g)
     · exact within_sound g _ (heading_grows g)
-    · exact tail_sound g
     · exact sound p other
+    · exact reading_sound g _ (tail_reads g)
 
 end Incremental.Whole

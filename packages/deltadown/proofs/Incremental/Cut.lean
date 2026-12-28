@@ -1,4 +1,4 @@
-import Incremental.BlockCuts
+import Incremental.Interrupt
 import Incremental.Lookback
 
 /-!
@@ -27,7 +27,7 @@ instance (src : Text) : Decidable (Quiet src) := by unfold Quiet; infer_instance
 
 /-- The kinds of blocks that the rules of boundaries.ts tell apart. -/
 inductive Kind where
-  | list | heading | hr | fence | other
+  | list (ordered : Bool) | heading | hr | fence | code | table | paragraph | other
   deriving DecidableEq
 
 def blank (raw : Text) : Bool := raw.all BlockCuts.space
@@ -39,20 +39,16 @@ def closed (before : Text) : Bool :=
   | [] => true
   | u :: rest => u == 93 && rest.head? != some 92
 
-/-- An anchor can change how later links are read. Then there is no cut. -/
-def anchor : Text → Bool
-  | 60 :: u :: rest => u == 97 || u == 65 || anchor (u :: rest)
-  | _ :: rest => anchor rest
-  | [] => false
-
 section
-variable {Token : Type} (kind : Token → Kind) (raw : Token → Text)
+variable {Token : Type} (kind : Token → Kind) (raw : Token → Text) (leaks : Token → Bool)
 
 def raws (tokens : List Token) : Text := (tokens.map raw).flatten
 
 /-- White space after a list still belongs to the question whether it goes on. -/
 def inList (tokens : List Token) : Bool :=
-  (tokens.reverse.find? fun t => !blank (raw t)).any (kind · == .list)
+  (tokens.reverse.find? fun t => !blank (raw t)).any fun t => match kind t with
+    | .list _ => true
+    | _ => false
 
 /-- A block of whole lines that no later text can change. -/
 def solid (t : Token) : Bool :=
@@ -63,12 +59,13 @@ def solid (t : Token) : Bool :=
 
 /-- The rules for a blank line and for a finished line in splitAt. -/
 def ends (tokens : List Token) (tail : Text) : Bool :=
-  !anchor (raws raw tokens) &&
+  !tokens.any leaks &&
   (tokens.getLast?.any (solid kind raw) || decide ([10, 10] <:+ raws raw tokens)) &&
   if inList kind raw tokens then BlockCuts.afterList tail else !BlockCuts.boundary tail
 
 theorem ends_append (tokens : List Token) (tail more : Text)
-    (h : ends kind raw tokens tail = true) : ends kind raw tokens (tail ++ more) = true := by
+    (h : ends kind raw leaks tokens tail = true) :
+    ends kind raw leaks tokens (tail ++ more) = true := by
   simp only [ends, Bool.and_eq_true] at h ⊢
   refine ⟨h.1, ?_⟩
   have next := h.2
@@ -81,9 +78,52 @@ theorem ends_append (tokens : List Token) (tail more : Text)
     | cons => exact next
 
 theorem ends_filled (tokens : List Token) (tail : Text)
-    (h : ends kind raw tokens tail = true) : tail ≠ [] := by
+    (h : ends kind raw leaks tokens tail = true) : tail ≠ [] := by
   rintro rfl
   simp [ends, BlockCuts.afterList, BlockCuts.boundary] at h
+
+/-- The last block, for the rules about an interruption. -/
+def above (tokens : List Token) : Interrupt.Above :=
+  match tokens.reverse.dropWhile fun t => blank (raw t) && kind t == .other with
+  | [] => .other
+  | t :: _ => if blank (raw t) then .other else match kind t with
+    | .list _ => .list
+    | .heading => .heading
+    | .hr => .hr
+    | .fence | .code => .code
+    | .table => .table
+    | .paragraph => .paragraph
+    | .other => .other
+
+/-- A list item with visible text. The rule for bullets excludes rules and emphasis. -/
+def itemText (ordered : Bool) (tail : Text) : Bool :=
+  let line := tail.dropWhile (· == 32)
+  let body := if ordered then line.dropWhile BlockCuts.digit else line
+  let digits := line.length - body.length
+  (tail.takeWhile (· == 32)).length ≤ 3 && (!ordered || (1 ≤ digits && digits ≤ 9)) &&
+  match body with
+  | p :: 32 :: rest => (if ordered then BlockCuts.stop p else BlockCuts.bullet p) &&
+      match rest.dropWhile (· == 32) with
+      | u :: _ => !BlockCuts.space u && (ordered || !([42, 95, 45] : Text).contains u)
+      | [] => false
+  | _ => false
+
+/-- A list of the other kind follows, at most after a gap. -/
+def otherList (tokens : List Token) (next : Option Kind) (tail : Text) : Bool :=
+  match tokens, next with
+  | first :: gap, some (.list ordered) => kind first == .list (!ordered) &&
+      (raws raw tokens).getLast? == some 10 && itemText ordered tail &&
+      match gap with
+      | [] => true
+      | [t] => kind t == .other && !(raw t).isEmpty && (raw t).all fun u => u == 32 || u == 10
+      | _ => false
+  | _, _ => false
+
+/-- The next block ends the one above it, whatever follows. -/
+def stops (tokens : List Token) (next : Option Kind) (tail : Text) : Bool :=
+  !tokens.any leaks &&
+  (Interrupt.accept (above kind raw tokens) (next == some .table) (raws raw tokens) tail ||
+    otherList kind raw tokens next tail)
 end
 
 /-- Marked, seen from outside. `defs` is the dictionary of a complete input and
@@ -94,6 +134,8 @@ structure Reader (Token Links : Type) where
   empty : Links
   kind : Token → Kind
   raw : Token → Text
+  /-- An anchor in the token can still be open at its end. It changes later links. -/
+  leaks : Token → Bool
   /-- A definition needs a `]:`. -/
   quiet : ∀ src, Quiet src → defs src = empty
   /-- If the first tokens of an input end like this, they stay the same for every
@@ -102,12 +144,21 @@ structure Reader (Token Links : Type) where
   split : ∀ tokens rest tail other, Quiet (raws raw tokens) →
     defs (raws raw tokens ++ tail) = empty →
     parse empty (raws raw tokens ++ tail) = tokens ++ rest →
-    ends kind raw tokens tail = true → ends kind raw tokens other = true →
+    ends kind raw leaks tokens tail = true → ends kind raw leaks tokens other = true →
     tail.head? = other.head? →
     Quiet (raws raw tokens ++ other) ∨
       (closed (raws raw tokens) = true ∧ defs other = empty) →
     parse empty (raws raw tokens ++ other) = tokens ++ parse empty other ∧
       defs (raws raw tokens ++ other) = empty
+  /-- A block that interrupts the one above it still does so in a longer input. -/
+  interrupt : ∀ tokens rest tail more, Quiet (raws raw tokens) →
+    defs (raws raw tokens ++ tail) = empty →
+    parse empty (raws raw tokens ++ tail) = tokens ++ rest →
+    stops kind raw leaks tokens (rest.head?.map kind) tail = true →
+    Quiet (raws raw tokens ++ (tail ++ more)) ∨
+      (closed (raws raw tokens) = true ∧ defs (tail ++ more) = empty) →
+    parse empty (raws raw tokens ++ (tail ++ more)) = tokens ++ parse empty (tail ++ more) ∧
+      defs (raws raw tokens ++ (tail ++ more)) = empty
 
 variable {Token Links : Type} (r : Reader Token Links)
 
@@ -154,15 +205,23 @@ theorem advance {isSealed : Bool} {before tail : Text} {tokens first rest : List
     (none : r.defs (raws r.raw first ++ tail) = r.empty)
     (quiet : Quiet (raws r.raw first))
     (shown : r.parse r.empty (raws r.raw first ++ tail) = first ++ rest)
-    (stop : ends r.kind r.raw first tail = true) :
+    (stop : (ends r.kind r.raw r.leaks first tail ||
+      stops r.kind r.raw r.leaks first (rest.head?.map r.kind) tail) = true) :
     Cut r (isSealed && closed (raws r.raw first)) (before ++ raws r.raw first) tail
       (tokens ++ first) r.empty := by
   intro more free
-  have next := r.split first rest tail (tail ++ more) quiet none shown stop
-    (ends_append _ _ _ _ _ stop) (by
-      cases tail with
-      | nil => exact (ends_filled _ _ _ _ stop rfl).elim
-      | cons => rfl)
+  have next : Quiet (raws r.raw first ++ (tail ++ more)) ∨
+      (closed (raws r.raw first) = true ∧ r.defs (tail ++ more) = r.empty) →
+      r.parse r.empty (raws r.raw first ++ (tail ++ more)) =
+        first ++ r.parse r.empty (tail ++ more) ∧
+      r.defs (raws r.raw first ++ (tail ++ more)) = r.empty := by
+    rcases Bool.or_eq_true_iff.mp stop with stop | stop
+    · exact r.split first rest tail (tail ++ more) quiet none shown stop
+        (ends_append _ _ _ _ _ _ stop) (by
+          cases tail with
+          | nil => exact (ends_filled _ _ _ _ _ stop rfl).elim
+          | cons => rfl)
+    · exact r.interrupt first rest tail more quiet none shown stop
   have old := cut more
   simp only [Free, append_assoc, Bool.and_eq_true] at free old ⊢
   rcases free with ⟨-, clean⟩ | ⟨⟨wasSealed, isClosed⟩, inner⟩
@@ -172,6 +231,22 @@ theorem advance {isSealed : Bool} {before tail : Text} {tokens first rest : List
   · obtain ⟨here, still⟩ := next (Or.inr ⟨isClosed, inner⟩)
     obtain ⟨whole, same⟩ := old (Or.inr ⟨wasSealed, still⟩)
     exact ⟨by rw [whole, here], same⟩
+
+/-- The tokens after the new cut are those of the new tail. They need no other pass. -/
+theorem advance_rest {tail : Text} {first rest : List Token}
+    (none : r.defs (raws r.raw first ++ tail) = r.empty)
+    (quiet : Quiet (raws r.raw first))
+    (shown : r.parse r.empty (raws r.raw first ++ tail) = first ++ rest)
+    (stop : (ends r.kind r.raw r.leaks first tail ||
+      stops r.kind r.raw r.leaks first (rest.head?.map r.kind) tail) = true)
+    (free : Quiet (raws r.raw first ++ tail) ∨
+      (closed (raws r.raw first) = true ∧ r.defs tail = r.empty)) :
+    rest = r.parse r.empty tail := by
+  have alone : r.parse r.empty (raws r.raw first ++ tail) = first ++ r.parse r.empty tail := by
+    rcases Bool.or_eq_true_iff.mp stop with stop | stop
+    · exact (r.split first rest tail tail quiet none shown stop stop rfl free).1
+    · simpa using (r.interrupt first rest tail [] quiet none shown stop (by simpa using free)).1
+  exact append_cancel_left (shown.symm.trans alone)
 
 /-- What a stream remembers about labels. -/
 structure Labels where

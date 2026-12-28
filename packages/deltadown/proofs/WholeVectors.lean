@@ -37,7 +37,7 @@ private def paths : List (Path Unit Unit) := [Whole.fenceAppend, Whole.rawHtmlAp
 
 private def shown (c : Cursor Unit Unit) : Option (Text × Text) :=
   match c.live with
-  | .closed _ | .tail _ => none
+  | .closed _ | .tail _ _ => none
   | .block b => match b with
   | .fence _ _ _ s => some (s.token.raw, s.token.text)
   | .rawHtml s => some (s.raw, s.raw)
