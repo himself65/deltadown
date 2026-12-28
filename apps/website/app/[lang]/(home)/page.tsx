@@ -9,6 +9,7 @@ import { Example, Tagged } from '@/components/figures/example';
 import { FrameworkChoice, Frameworks, Install } from '@/components/figures/frameworks';
 import { Garbage } from '@/components/figures/garbage';
 import { Tuning } from '@/components/figures/tuning';
+import { LastWord } from '@/components/word';
 import { home } from '@/lib/code-theme';
 import { pick } from '@/lib/i18n';
 import { sample } from '@/lib/samples';
@@ -128,6 +129,7 @@ export default async function Page({ params }: PageProps<'/[lang]'>) {
       </FrameworkChoice>
 
       <footer className="home-foot">
+        <LastWord />
         <div>
           <span>MIT © 2026 Alex Yang</span>
           <span className="flex gap-7">
@@ -136,7 +138,6 @@ export default async function Page({ params }: PageProps<'/[lang]'>) {
             <a href={`${repository}/blob/main/LICENSE`}>{t('License', '许可证')}</a>
           </span>
         </div>
-        <p aria-hidden>{packageName}</p>
       </footer>
     </main>
   );

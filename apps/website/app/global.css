@@ -1983,7 +1983,7 @@ body {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.75rem 2rem;
-  padding: 2.5rem var(--side) 2rem;
+  padding: 1.5rem var(--side) 2rem;
   font-size: 0.9375rem;
   font-weight: 500;
 }
@@ -1993,13 +1993,216 @@ body {
   text-underline-offset: 0.25em;
 }
 
+/* The space above the name is the way that "delta" falls. */
 .home-foot > p {
-  height: 0.86em;
+  --rule: clamp(2px, 0.4cqw, 5px);
+  position: relative;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  height: 26cqw;
+  overflow: hidden;
   padding-inline-end: 0.065em;
   font-size: 21cqw;
   font-weight: 700;
-  line-height: 0.92;
   letter-spacing: -0.065em;
-  text-align: center;
+}
+
+.home-foot .word {
+  --wider: 0.069em;
+  --lead: 0.0345em;
+  --fall: 1.3em;
+  margin-bottom: calc(var(--rule) - 0.145em);
+}
+
+/* What is left of "mark" */
+.home-foot > p::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--rule);
+  background: #fff;
+  transform-origin: 0 50%;
+}
+
+/*
+ * The name comes from Markdown: "delta" falls on "mark" and presses it into a line. The lengths are
+ * those of Geist: its baseline is at 0.855em of a line, and "k" is 0.71em tall.
+ */
+.word {
+  --wider: 0.048em; /* "mark" is wider than "delta" by this */
+  --lead: 0em; /* and starts this much further left */
+  --fall: 3em;
+  position: relative;
+  display: inline-block;
+  line-height: 1;
   white-space: nowrap;
+}
+
+.word > span,
+.word::before {
+  display: inline-block;
+  transform-origin: 50% 85.5%;
+}
+
+.word::before {
+  content: 'mark' / '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: calc(-1 * var(--lead));
+  transform: scaleY(0);
+}
+
+/* The name in the header has no line of its own when it is at rest. */
+#nd-nav .word::after {
+  content: '';
+  position: absolute;
+  inset: 0.88em 0 auto;
+  height: 0.125em;
+  background: var(--color-slash);
+  opacity: 0;
+  transform-origin: 0 50%;
+}
+
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  /* Only the first page has `.home`. */
+  body:has(.home) #nd-nav .word,
+  .home-foot > p {
+    --word: 1.6s both;
+  }
+
+  .word::before {
+    animation: word-mark var(--word);
+  }
+
+  .word > span:first-child {
+    animation: word-delta var(--word);
+  }
+
+  .word > span:last-child {
+    animation: word-down var(--word);
+  }
+
+  #nd-nav .word::after {
+    animation: word-line-short var(--word);
+  }
+
+  .home-foot > p::after {
+    animation: word-line var(--word);
+  }
+
+  .home-foot > p:not([data-seen])::after,
+  .home-foot > p:not([data-seen]) .word::before,
+  .home-foot > p:not([data-seen]) .word > span {
+    animation-play-state: paused;
+  }
+}
+
+/* From 46% to 69%, "delta" stands on "mark": both move with the same easing. */
+@keyframes word-delta {
+  0%,
+  30% {
+    transform: translateY(calc(-1 * var(--fall)));
+    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33);
+  }
+  46% {
+    transform: translateY(-0.71em);
+    animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+  }
+  54% {
+    transform: translateY(-0.355em);
+    animation-timing-function: linear;
+  }
+  62% {
+    transform: translateY(-0.3124em);
+    animation-timing-function: cubic-bezier(0.32, 0, 0.67, 0);
+  }
+  69% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+  }
+  73% {
+    transform: scale(1.01, 0.96);
+  }
+  82%,
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes word-mark {
+  0%,
+  46% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+  }
+  54% {
+    transform: scale(1.035, 0.5);
+    animation-timing-function: linear;
+  }
+  62% {
+    transform: scale(1.04, 0.44);
+    animation-timing-function: cubic-bezier(0.32, 0, 0.67, 0);
+  }
+  69%,
+  100% {
+    transform: scale(1.07, 0);
+  }
+}
+
+@keyframes word-down {
+  0%,
+  62% {
+    transform: translateX(calc(var(--wider) - var(--lead)));
+  }
+  69% {
+    transform: translateX(calc((var(--wider) - var(--lead)) / 2));
+    animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+  }
+  75% {
+    transform: translateY(-0.045em);
+    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33);
+  }
+  82%,
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes word-line {
+  0%,
+  68% {
+    opacity: 0;
+    transform: translateX(2%) scaleX(0.48);
+  }
+  69% {
+    opacity: 1;
+    transform: translateX(2%) scaleX(0.48);
+    animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes word-line-short {
+  0%,
+  68% {
+    opacity: 0;
+    transform: scaleX(0.5);
+  }
+  69% {
+    opacity: 1;
+    transform: scaleX(0.5);
+    animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+  }
+  86% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
 }
