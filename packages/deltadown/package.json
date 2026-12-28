@@ -58,6 +58,7 @@
     "test:specs": "pnpm run build && node test/specs.ts",
     "test:versions": "pnpm run build && node test/versions.ts",
     "test:engines": "node bench/engines/run.mjs",
+    "test:speed": "node bench/speed.mjs",
     "test:growth": "pnpm run build && node bench/ai-shapes/growth.mjs",
     "test:bound": "pnpm run build && node test/write-bound.ts",
     "test:guards": "node bench/check-guards.mjs",
