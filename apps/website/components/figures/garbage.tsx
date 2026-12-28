@@ -14,18 +14,14 @@ const notes = {
   remark: { en: 'used by react-markdown', zh: 'react-markdown 用的就是它' },
 };
 
-const size = (mb: number) => (mb < 1000 ? `${String(Math.round(mb))} MB` : `${(mb / 1000).toFixed(1)} GB`);
-
 /** The memory that parsers allocate for the same answer. */
 export function Garbage({ locale, more }: { locale: string; more: React.ReactNode }) {
   const { about, results } = parserMemory;
   return (
     <figure className="not-prose">
       <Dots
-        rows={names.map((name) => {
-          const mb = results[name].created / 1e6;
-          return { name, note: pick(locale, notes[name]), dots: Math.max(1, Math.round(mb / dot)), value: size(mb) };
-        })}
+        dot={dot}
+        rows={names.map((name) => ({ name, note: pick(locale, notes[name]), mb: results[name].created / 1e6 }))}
       />
       <figcaption className="home-note">
         {pick(locale, {
