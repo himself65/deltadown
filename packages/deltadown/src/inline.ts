@@ -269,6 +269,11 @@ function settleLines(state: OpenInline): OpenInline {
   return { ...next, lines: true, held: state.held, proseTail };
 }
 
+// Marked also drops the white space after a line separator, if it drops that of the first line.
+function separated(token: Prose, text: string): boolean {
+  return /[\u2028\u2029]/.test(text) && token.raw.startsWith(' ');
+}
+
 export function classifyInline(token: Token, grammar?: Grammar): OpenInline | undefined {
   if (!isProse(token)) return;
   const lines = token.raw.includes('\n');
@@ -295,7 +300,7 @@ export function classifyInline(token: Token, grammar?: Grammar): OpenInline | un
       cjk: grammar?.cjk,
     });
   }
-  if (token.raw.includes('\r')) return;
+  if (token.raw.includes('\r') || separated(token, token.raw)) return;
   return advance(token, 0, token.text, undefined, grammar?.cjk);
 }
 
@@ -408,7 +413,7 @@ export function extendInline(
   chunk: string,
   lexInline: (source: string) => Token[],
 ): OpenInline | undefined {
-  if (/[\r\n]/.test(chunk)) return;
+  if (/[\r\n]/.test(chunk) || separated(state.token, chunk)) return;
   if (state.literal) {
     const next = appendTag(state, state.literal, chunk);
     if (next) return next;

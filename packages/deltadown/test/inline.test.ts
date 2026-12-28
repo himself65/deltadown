@@ -161,6 +161,13 @@ test('an underscore before a star stays open for a later underscore', () => {
   check(['- a_*"* b ', 'c_ d']);
 });
 
+test('an indented line drops the space after a line separator', () => {
+  check([' *q* a\u2028', ' b']);
+  check([' *q* a', '\u2028', ' b ', 'c']);
+  check(['x\n\n  *q* a \u2029 ', ' b', '\n\nc']);
+  check(['*q* a\u2028', ' b']);
+});
+
 test('close a paragraph at a verified blank line and lex only the unsettled text', () => {
   const stream = createIncrementalLexer();
   const stable = 'First **visit** and [notes](/a)';
