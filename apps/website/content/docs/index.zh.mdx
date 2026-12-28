@@ -3,40 +3,56 @@ title: 简介
 description: 模型一边写，页面一边解析、显示 Markdown。
 ---
 
-模型每吐一段文字，就写入 `deltadown` 一次，拿到目前为止全文的 [Marked](https://marked.js.org) token。`@deltadown/react` 负责把它们画出来，[其他框架也有包](./frameworks.mdx)。
+模型的回答是一小段一小段到的。普通的 Markdown 解析器要拿到全文才能工作，所以每到一段，它都把整个回答重读一遍，页面也跟着全部重画。回答越长，每次要做的事越多。而且加粗没写完时，读者看到的是带星号的 `**粗体`。
+
+`deltadown` 就是为这种情况写的。它只读新到的文字，写完的部分原样留着，返回的是到目前为止全文的 [Marked](https://marked.js.org) token。上层的组件负责把 token 画出来，`**粗体` 还没写完就已经显示成粗体。
+
+在 React 里，用一个组件就够了：
 
 ```tsx
-<Markdown parseIncompleteMarkdown={streaming}>{textSoFar}</Markdown> // React
-const tokens = stream.write(newText); // 其他情况
+<Markdown parseIncompleteMarkdown={streaming}>{textSoFar}</Markdown>
+```
+
+不用组件的话，把每段新到的文字写进 stream，拿到全文的 token：
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+const stream = createIncrementalLexer();
+stream.write('# DNS\n\n它把域');
+const tokens = stream.write('名换成地址。');
+
+console.log(tokens.map((token) => token.type));
+```
+
+```txt title="输出"
+[ 'heading', 'space', 'paragraph' ]
 ```
 
 ## 从哪里开始 [#start]
 
-| 你想做的事 | 用什么 | 看哪页 |
-| --- | --- | --- |
-| 在 React 里显示回答 | `@deltadown/react` 的 `<Markdown>` | [快速上手](./quick-start.mdx) |
-| 要现成的样式和按钮 | `@deltadown/react/ui` 的 `<StyledMarkdown>` | [样式和按钮](./ui.mdx) |
-| 代码高亮、图表、公式 | 每样引入一次 | [高亮、图表、公式](./extras.mdx) |
-| 让编程 agent 来接入 | 一段提示词，和写进项目的规则 | [给 agent 用](./agents.mdx) |
-| 替换 Streamdown | 每个 prop 的对应写法 | [从 Streamdown 迁移](./streamdown.mdx) |
-| 在 React Native 里显示回答 | `@deltadown/react-native` 的 `<Markdown>` | [React Native](./frameworks.mdx#react-native) |
-| 用 Vanilla JavaScript、Vue、Svelte、Solid、Angular 或 Preact | 每个框架一个包 | [其他框架](./frameworks.mdx) |
-| 自己画 token | `createIncrementalLexer` | [自己写渲染器](./renderer.mdx) |
-| 拿 HTML 字符串 | `new Marked(stream.extension)` | [HTML](./html.mdx) |
-| 画出提示词里约定的标签，比如 `<stock>` | `tags` | [自定义标签](./tags.mdx) |
-| 修好中文、日文里的加粗、`5~8` 和网址 | 三个选项 | [中日韩文字](./cjk.mdx) |
+| 你想做的事 | 看哪页 |
+| --- | --- |
+| 在 React 里显示第一个回答 | [快速上手](./quick-start.mdx) |
+| 用别的框架 | [React Native](./react-native.mdx)，或者 [Vanilla JavaScript、Vue、Svelte、Solid、Angular、Preact](./frameworks.mdx) |
+| 自己处理 token，或者拿 HTML 字符串 | 先看[核心概念](./concepts.mdx)，再看[自己写渲染器](./renderer.mdx)或 [HTML](./html.mdx) |
+| 替换 Streamdown | [从 Streamdown 迁移](./streamdown.mdx) |
+
+让编程 agent 来接入的话，把[给 agent 用](./agents.mdx)里的提示词发给它。
 
 ## 有哪些包 [#packages]
+
+每个包都要和 `deltadown`、Marked 18 一起装。
 
 | 包 | 在哪里能用 | 作用 |
 | --- | --- | --- |
 | `deltadown` | 浏览器、Node.js、React Native | 写入文字，拿到 Marked token |
-| `@deltadown/react` | React 18 以上，浏览器和服务器都行 | 把回答画成 HTML 元素 |
+| `@deltadown/react` | React 18 以上，浏览器和服务器都行 | 把回答画成 HTML 元素。`@deltadown/react/ui` 另外带[样式和按钮](./ui.mdx) |
 | `@deltadown/react-native` | React Native 0.79 以上，用不用 Expo 都行 | 用原生组件画出回答 |
-| `@deltadown/dom` | 浏览器 | 一样的事，不用框架 |
-| `@deltadown/vue`、`/svelte`、`/solid`、`/angular` | [各自的框架](./frameworks.mdx) | 一样的事，做成组件，还在 Beta 阶段 |
+| `@deltadown/dom` | 浏览器 | 不用框架，直接画出回答 |
+| `@deltadown/vue`、`/svelte`、`/solid`、`/angular` | [各自的框架](./frameworks.mdx) | 画出回答的组件，还在 Beta 阶段 |
 
 ## 什么时候用别的 [#not]
 
-- **文字已经是完整的。** 直接用 Marked。
-- **要用读全文的插件，或者别的语法。** 这里是 Marked 18 的 GitHub 风格语法，另外有[几个选项](./reference/options.mdx)。
+- **文字已经是完整的。** 直接用 Marked。只解析一次，没有什么可省的。
+- **要用别的语法，或者要读全文的插件。** 这里的语法是 Marked 18 的 GitHub 风格 Markdown，另外有[几个选项](./reference/options.mdx)。缺什么，见[限制](./limits.mdx#syntax)。

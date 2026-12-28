@@ -1,39 +1,58 @@
 ---
 title: 中日韩文字
-description: 三个选项，修好没有空格的文字里的加粗、波浪号和网址。
+description: 三个选项，解决中日韩文字里加粗失效、波浪号变成删除线、网址带上后面的文字这三个问题。
 ---
 
 import { sample } from '@/lib/samples';
 
-回答是中文、日文或韩文的话，三个都打开：
+Markdown 的规则默认词和词之间有空格。回答是中文、日文或韩文时，就会出现这些问题：星号留在页面上，`5~8` 这样的范围被划掉，网址后面的整句话都变成链接。有三个选项可以解决，全部设上就行：
 
-```ts twoslash
-import type { MarkdownOptions } from 'deltadown';
+<Tabs items={['React', 'Token']}>
+<Tab value="React">
 
-export const options: MarkdownOptions = {
-  cjkEmphasis: true,
-  singleTilde: false,
-  cjkUrlBoundary: true,
-};
+```tsx twoslash
+import { Markdown } from '@deltadown/react';
+
+const options = { cjkEmphasis: true, singleTilde: false, cjkUrlBoundary: true };
+
+export const Answer = ({ text }: { text: string }) => <Markdown options={options}>{text}</Markdown>;
 ```
 
-传给 `createIncrementalLexer(options)`，或者作为 `options` 传给 `@deltadown/react` 的 `Markdown`。
+</Tab>
+<Tab value="Token">
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+const options = { cjkEmphasis: true, singleTilde: false, cjkUrlBoundary: true };
+
+export const stream = createIncrementalLexer(options);
+```
+
+</Tab>
+</Tabs>
+
+`StyledMarkdown` 和[其他框架](./frameworks.mdx)的组件，也用同样的 `options`。
 
 <Lab locale="zh" samples={[{ id: 'cjk', label: '中文', text: sample('cjk', 'zh'), size: 8, grammar: true }]} />
 
 ## 每个选项管什么 [#options]
 
-| 选项 | 原文 | 不打开 | 打开以后 |
+默认都没有设置，因为设置以后，结果就和 Marked 不一样了。
+
+| 选项 | 原文 | 不设置 | 设置以后 |
 | --- | --- | --- | --- |
-| `cjkEmphasis: true` | `**“重点”**是这个` | 星号留在页面上 | <strong>“重点”</strong>加粗，斜体和删除线也一样 |
-| `singleTilde: false` | `5~8 度，明天 6~9 度` | 中间被划掉 | 保持原样，`~~文字~~` 照常可用 |
+| `cjkEmphasis: true` | `**“重点”**是这个` | 星号留在页面上 | <strong>“重点”</strong>加粗 |
+| `singleTilde: false` | `5~8 度，明天 6~9 度` | 中间被划掉 | 保持原样 |
 | `cjkUrlBoundary: true` | `https://example.com/a，然后继续。` | 整句话都变成链接 | 链接到 `，` 之前为止 |
 
-默认都是关的，因为打开之后，结果就和 Marked 不一样了。只要习惯用波浪号写范围，什么语言都用得上 `singleTilde: false`。
+- **`cjkEmphasis`** 管的是星号挨着标点的情况。`**重点**是这个` 不设置也能加粗。斜体和删除线也按同样的方式处理。
+- **`singleTilde: false`** 对所有习惯用波浪号写范围的语言都有用。`~~文字~~` 还是删除线，`~文字~` 就不再是了。
+- **`cjkUrlBoundary`** 让直接写出来的网址到全角标点为止。网址后面没有标点、直接跟着字，比如 `https://example.com/a到`，这个字还是会算进链接。`[文字](网址)` 和 `<网址>` 里的网址保持完整。
 
-## 完整的文字用同样的规则 [#complete]
+## 写完的回答也用同样的选项 [#complete]
 
-重新显示旧回答时，也用同样的选项，样子就和流式输出时一样：
+从数据库里读出来的旧回答，应该和流式输出时一个样子。如果你用 Marked 解析完整的文字，比如在服务器上，就给它同样的选项：
 
 ```ts twoslash
 import { createMarkdownExtension } from 'deltadown';

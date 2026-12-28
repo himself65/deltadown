@@ -1,7 +1,9 @@
 ---
 title: React
-description: 显示回答、换成自己的组件，还有安全。
+description: 用 Markdown 组件显示回答，换成自己的组件，传 token，以及在服务器上渲染。
 ---
+
+`Markdown` 把回答画成普通元素。每次更新，都把到目前为止的全文传给它。
 
 ```tsx twoslash
 import { Markdown } from '@deltadown/react';
@@ -15,13 +17,16 @@ export function Answer({ text, streaming }: { text: string; streaming: boolean }
 }
 ```
 
-- 每次更新都传到目前为止的全文。
-- 它不加外层元素，也不带样式。放进给正文定样式的元素里，或者用 [`StyledMarkdown`](./ui.mdx)。
-- 最后一次更新时，`streaming` 传 false。
+- `parseIncompleteMarkdown` 默认打开。结尾的标记还没到，`**粗体` 就先显示成粗体；[还看不出是什么的标记](./concepts.mdx#open-marks)先不显示。
+- 最后一次更新传 `false`。一直开着的话，回答结尾的 `*` 不会显示，结尾的 `---` 也画不出横线。
+- 每条消息用一个 `Markdown`。放在列表里时，用消息的 id 作 `key`。
+- 它不加外层元素，不加用来定样式的 class，也不带 CSS。把它放进会给正文定样式的元素里。
+
+想要现成的样式和按钮，用 [`StyledMarkdown`](./ui.mdx)。[代码高亮、图表、公式、脚注和 HTML](./extras.mdx)，还有[画标签的组件](./tags.mdx#react)，两个组件的用法一样。
 
 ## 换成自己的组件 [#components]
 
-`components` 按元素名替换。组件拿到的就是那个元素的 props。
+`components` 按元素名替换。值可以是组件，它会拿到那个元素的 props；也可以是另一个元素的名字。
 
 ```tsx twoslash
 import { type Components, Markdown } from '@deltadown/react';
@@ -43,30 +48,52 @@ const components: Components = {
 export const Answer = ({ text }: { text: string }) => <Markdown components={components}>{text}</Markdown>;
 ```
 
-- 组件要定义在渲染 `Markdown` 的组件外面。定义在里面，每次都是新的，就会全部重画。
-- 这个对象本身可以直接写在 JSX 里。
-- [所有名字和对应的 props](./reference/react.mdx#components)。
+组件要定义在渲染 `Markdown` 的组件外面。写在里面，每次渲染都是一个新组件，React 会换掉它画过的元素，整篇回答也要重画。外面那层对象可以直接写在 JSX 里，因为 `Markdown` 比较的是里面的每一项。
 
-## 现成的部分 [#ready-made]
+### 代码块 [#code-block]
 
-- [样式、按钮、打开链接前确认](./ui.mdx)
-- [代码高亮、图表、公式、脚注、HTML、remark 插件](./extras.mdx)
+代码块是 `pre` 里面套一个 `code`。想用一个组件换掉这两层，就用 `codeBlock` 这个名字。它直接拿到代码字符串，`done` 表示代码块写完了没有。
 
-## 文字还在到的时候 [#streaming]
+```tsx twoslash
+import { type CodeBlockProps, Markdown } from '@deltadown/react';
 
-`parseIncompleteMarkdown` 默认打开。末尾还没写完的粗体、斜体、删除线、代码和链接，会先补全再显示。
+function CodeBlock({ code, language, done }: CodeBlockProps) {
+  return (
+    <figure>
+      <figcaption>{language || '纯文本'}</figcaption>
+      <pre>
+        <code>{code}</code>
+      </pre>
+      <button type="button" disabled={!done} onClick={() => navigator.clipboard.writeText(code)}>
+        复制
+      </button>
+    </figure>
+  );
+}
 
-最后一次更新时传 `false`。不然，回答真的以 `*` 或 `---` 结尾的话，这几个字符就不见了。
+const components = { codeBlock: CodeBlock };
+
+export const Answer = ({ text }: { text: string }) => <Markdown components={components}>{text}</Markdown>;
+```
+
+参考页里有[所有名字和对应的 props](./reference/react.mdx#components)。
+
+### 链接和图片 [#safety]
+
+你的 `a` 组件只会拿到通过了[链接检查](./security.mdx#links)的地址。图片默认只显示替代文字，加了 `img` 组件才会画出来。加之前先看看[图片会泄露什么](./security.mdx#pictures)。
 
 ## 不传文字，传 token [#tokens]
 
-token 还有别的用处时，比如要做目录，就这样写。token 会原样画出来，不会补全没写完的标记。
+token 还有别的用处时，比如要做目录，就自己管理 stream，把结果传给 `tokens`。这样两处共用，只解析一次。
 
 ```tsx twoslash
 import { Markdown } from '@deltadown/react';
-import type { TokensList } from 'marked';
+import { createIncrementalLexer } from 'deltadown';
+import { useMemo, useState } from 'react';
 
-export function Answer({ tokens }: { tokens: TokensList }) {
+export function Answer({ text }: { text: string }) {
+  const [stream] = useState(() => createIncrementalLexer());
+  const tokens = useMemo(() => stream.update(text), [stream, text]);
   const headings = tokens.filter((token) => token.type === 'heading');
   return (
     <>
@@ -77,16 +104,30 @@ export function Answer({ tokens }: { tokens: TokensList }) {
 }
 ```
 
-## 安全 [#safety]
+传 token 时有两点不同：
 
-文字来自模型，而模型读过的东西可能来自任何人。默认情况下：
+- token 会原样画出来，不会补全没写完的标记。结尾的标记到达之前，`**粗体` 会带着星号显示。
+- [选项](./reference/options.mdx)要传给 stream，标签名也要在那里声明。stream 不归 `Markdown` 管，它没法替你声明。
 
-- 除了 `http`、`https`、`mailto`、`tel` 和本站地址，其他链接都显示成文字。
-- 图片只显示替代文字。图片地址不用点击就能把数据带到任意服务器。想显示图片，就传一个会检查地址的 `img` 组件。
-- HTML 显示成文字，只有 `<br>` 例外。用 [`html`](./extras.mdx#html) 可以画出其中无害的部分。
-
-如果你的组件自己写入 HTML，就要负责转义。
+`StyledMarkdown` 只接收文字。
 
 ## 在服务器上渲染 [#server]
 
-`Markdown` 也能在服务器上渲染。它是客户端组件，可以在服务端组件里使用，但 `components` 和 `tags` 里的函数也要来自客户端组件。
+`Markdown` 和 `StyledMarkdown` 都能在服务器上渲染，到了浏览器里，React 会接着用同一批元素。它们都是客户端组件。回答已经写完的话，可以直接在服务端组件里用：
+
+```tsx twoslash
+declare function loadAnswer(id: string): Promise<string>;
+// ---cut---
+import { Markdown } from '@deltadown/react';
+
+export async function SavedAnswer({ id }: { id: string }) {
+  const text = await loadAnswer(id);
+  return (
+    <Markdown parseIncompleteMarkdown={false} components={{ h1: 'h2' }}>
+      {text}
+    </Markdown>
+  );
+}
+```
+
+写在服务端组件里的函数，React 没法传到浏览器。你传的组件，包括 `tags` 里的，都要来自以 `'use client'` 开头的文件，`html`、`block` 这些函数也一样。最省事的做法，是把它们和用到它们的 `Markdown` 放进同一个这样的文件。

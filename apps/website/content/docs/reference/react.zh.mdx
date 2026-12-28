@@ -1,67 +1,93 @@
 ---
 title: Markdown
-description: 这个 React 组件的 props，以及它会画哪些元素。
+description: React 组件 Markdown 的 props、标签组件的 props，以及 components 里能用的名字。
 ---
 
 ```tsx
 import { Markdown } from '@deltadown/react';
 ```
 
-怎么用，见 [React](../react.mdx)。这一页是清单。
+需要 React 18 或更新的版本。用法见[指南](../react.mdx)。[`StyledMarkdown`](./styled.mdx) 另有一页。
 
 ## Props [#props]
+
+`children` 和 `tokens` 二选一。
 
 | Prop | 类型 | 默认值 | |
 | --- | --- | --- | --- |
 | `children` | `string` | | 到目前为止的全文 |
-| `options` | `MarkdownOptions` | 无 | 语法[选项](./options.mdx) |
-| `parseIncompleteMarkdown` | `boolean` | `true` | 后面的标记还没到，就把 `**粗体` 显示成粗体 |
-| `tags` | `Record<string, ComponentType<TagProps>>` | 无 | 画标签的组件，键是标签名，会自动声明 |
-| `components` | `Components` | 无 | 代替普通元素的组件，或者别的元素 |
+| `options` | `MarkdownOptions` | 无 | 语法[选项](./options.mdx)。按值比较，变了就新建 stream |
+| `parseIncompleteMarkdown` | `boolean` | `true` | 补全末尾[没写完的标记](../concepts.mdx#open-marks)。最后一次更新传 `false` |
+| `tokens` | `Token[]` | | 你自己管理的 stream 的 token，代替 `children`、`options` 和 `parseIncompleteMarkdown` |
+| `components` | `Components` | 无 | 代替普通元素的组件，或者别的元素名。[所有名字](#components) |
+| `tags` | `Record<string, ComponentType<TagProps>>` | 无 | 画标签的组件，键是标签名。传 `children` 时会自动声明 |
 | `highlight` | `ComponentType<CodeBlockProps>` | 无 | 画 `<pre><code>` 里面的文字，比如[加上颜色](../extras.mdx#code) |
-| `languages` | `Record<string, ComponentType<CodeBlockProps>>` | 无 | 按语言指定画代码块的组件，比如[图表](../extras.mdx#diagrams) |
-| `html` | `(tokens: Token[]) => Token[]` | 无 | 怎么读[文字里的 HTML](../extras.mdx#html) |
-| `block` | `(token: Token) => ReactNode` | 无 | 自己画一整块，比如[用插件](../extras.mdx#plugins)。返回 `undefined` 就照常画 |
-| `tokens` | `Token[]` | | 你自己管理的 stream 的 token，用来代替 `children`、`options` 和 `parseIncompleteMarkdown` |
+| `languages` | `Record<string, ComponentType<CodeBlockProps>>` | 无 | 按语言指定画代码块的组件，比如[图表](../extras.mdx#diagrams)。名字要和文字里写的完全一样，`ts` 和 `TS` 不算同一个。优先于 `components.codeBlock` 和 `highlight` |
+| `html` | `(tokens: Token[]) => Token[]` | 无 | 读[文字里的 HTML](../extras.mdx#html)。不传时，HTML 显示成文字 |
+| `block` | `(token: Token) => ReactNode \| undefined` | 无 | 自己画一整块，比如[用插件](../extras.mdx#plugins)。返回 `undefined` 就照常画 |
+
+`components`、`tags` 和 `languages` 是逐项比较的，对象可以直接写在 JSX 里。里面的组件，还有 `highlight`、`html` 和 `block`，要一直是同一个函数，换了就会全部重画。
 
 ## TagProps [#tag-props]
 
-`tags` 里的组件会拿到：
+`tags` 里的组件拿到的 props：
 
 | Prop | 类型 | |
 | --- | --- | --- |
-| `name` | `string` | `tags` 里的写法 |
+| `name` | `string` | 标签名，和 `tags` 里的写法一样 |
 | `text` | `string` | 标签之间的文字。标签没写完时，是已经到达的部分 |
-| `attributes` | `Record<string, string>` | `options.tags` 里列出的属性 |
-| `done` | `boolean` | 结束标签到了没有 |
+| `attributes` | `Record<string, string>` | `options.tags` 里给这个标签列出的属性。属性名都是小写，`chartId` 会变成 `chartid` |
+| `done` | `boolean` | 结束标签到了就是 true |
 
-`text` 和 `attributes` 里的 `&amp;` 这类实体已经还原成字符。
-
-没有对应组件的标签，显示它的文字。
+`text` 和 `attributes` 里的 `&amp;` 这类实体已经还原成字符。声明了但没有组件的标签，显示它的文字。
 
 ## Components [#components]
 
-`components` 里可以用这些名字，组件拿到的是元素的 props。
+组件拿到的是对应元素的 props。
 
 | 名字 | 来自 | `children` 以外的 props |
 | --- | --- | --- |
 | `h1` 到 `h6`、`p`、`blockquote` | 标题、段落、引用 | |
-| `ul`、`ol`、`li` | 列表 | `ol` 有 `start`；带任务的列表有 `className` |
+| `ul`、`ol` | 列表 | 不从 1 开始的 `ol` 有 `start`。带任务的列表有 `className="contains-task-list"` |
+| `li` | 列表项 | 任务有 `className="task-list-item"`。脚注有 `id` 和 `value` |
 | `input` | 任务前面的方框 | `type`、`checked`、`disabled` |
 | `pre`、`code` | 代码 | `pre` 里的 `code` 有 `className="language-…"` |
-| `table`、`thead`、`tbody`、`tr`、`th`、`td` | 表格 | `th` 和 `td` 用 `style` 写对齐方式 |
-| `strong`、`em`、`del`、`br`、`hr` | 行内标记和分隔线 | |
-| `a` | 链接 | `href`、`title` |
+| `table`、`thead`、`tbody`、`tr` | 表格 | |
+| `th`、`td` | 单元格 | 这一列设了对齐方式时，有带 `textAlign` 的 `style` |
+| `strong`、`em`、`del` | 粗体、斜体、删除线 | |
+| `br`、`hr` | 换行、分隔线 | |
+| `a` | [地址允许](../security.mdx#links)的链接，还有脚注的编号 | `href`、`title` |
 | `img` | 图片 | `src`、`alt`、`title` |
 
-传了 `img` 组件才会画图片，不传就显示替代文字。
+没有 `img` 组件就显示替代文字。地址不允许时也一样。
 
 还有三个名字不是元素：
 
 | 名字 | 代表 | Props |
 | --- | --- | --- |
-| `codeBlock` | 一个代码块，代替 `pre` 和 `code` | `code`、`language`、`meta`（语言后面的内容）、`done` |
-| `math` | 一个公式，要打开 `math` 选项 | `text`、`display`、`done` |
+| `codeBlock` | 一个代码块，代替 `pre` 和 `code` | `CodeBlockProps` |
+| `math` | 一个公式，要打开 `math` 选项 | `MathProps` |
 | `text` | 不带标记的文字 | `children`，是字符串 |
 
-代码或公式的结尾到达之前，`done` 是 false。
+## CodeBlockProps [#code-block-props]
+
+`codeBlock`、`highlight` 和 `languages` 里的组件拿到的 props：
+
+| Prop | 类型 | |
+| --- | --- | --- |
+| `code` | `string` | 已经到达的代码，不含最后的换行 |
+| `language` | `string` | 围栏后面的第一个词，没有就是空字符串 |
+| `meta` | `string` | 同一行里语言后面的内容 |
+| `done` | `boolean` | 结尾的围栏到达之前是 false。缩进写的代码始终是 true |
+
+## MathProps [#math-props]
+
+| Prop | 类型 | |
+| --- | --- | --- |
+| `text` | `string` | 公式本身，不含 `$$` 这类标记 |
+| `display` | `boolean` | 单独成行的公式是 true |
+| `done` | `boolean` | 公式的结尾到达之前是 false |
+
+## 类型 [#types]
+
+`@deltadown/react` 导出 `MarkdownProps`、`TokensProps`、`Components`、`TagProps`、`CodeBlockProps` 和 `MathProps`。`Looks` 是传文字和传 token 时共有的 props。

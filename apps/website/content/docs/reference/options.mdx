@@ -1,9 +1,7 @@
 ---
 title: Options
-description: Six switches for the grammar. Without them it is the grammar of Marked.
+description: Six options for the grammar. Without them, the text is read as Marked reads it.
 ---
-
-`createIncrementalLexer`, `createMarkdownExtension` and the prop `options` of `Markdown` take the same object:
 
 ```ts twoslash
 import type { MarkdownOptions } from 'deltadown';
@@ -18,17 +16,45 @@ const options: MarkdownOptions = {
 };
 ```
 
-| Option | Default | Effect |
-| --- | --- | --- |
-| `tags` | none | Names that are read as [tags](../tags.mdx). `attributes` lists the ones you want to have in the token |
-| `singleTilde` | `true` | With `false`, only `~~two tildes~~` strike text out, and `5~8` keeps its tilde |
-| `cjkEmphasis` | `false` | Recognizes `**bold**` next to Chinese, Japanese and Korean punctuation |
-| `cjkUrlBoundary` | `false` | Ends a bare address at full-width punctuation such as `，` |
-| `math` | `false` | Reads [formulas](../extras.mdx#formulas): `$$…$$`, `\(…\)` and `\[…\]`. With `{ singleDollar: true }` also `$…$` |
-| `footnotes` | `false` | Reads [footnotes](../extras.mdx#footnotes): `[^1]` and `[^1]: A note.` |
+[`createIncrementalLexer`](./lexer.mdx) and [`createMarkdownExtension`](./extension.mdx) take this object, and so does the prop `options` of the framework packages.
 
-[Chinese, Japanese and Korean](../cjk.mdx) shows `singleTilde` and the two after it with examples.
+| Option | Type | Default | Effect |
+| --- | --- | --- | --- |
+| `tags` | `Record<string, { attributes?: string[] }>` | none | Names that are read as [tags](#tags) |
+| `singleTilde` | `boolean` | `true` | With `false`, only `~~two tildes~~` strike text out, and `5~8` keeps its tilde |
+| `cjkEmphasis` | `boolean` | `false` | Recognizes `**bold**` when Chinese, Japanese or Korean punctuation stands next to the marks |
+| `cjkUrlBoundary` | `boolean` | `false` | Ends a bare address at full-width punctuation such as `，` and `。`. Addresses in `[…](…)` and `<…>` stay as they are |
+| `math` | `boolean \| { singleDollar?: boolean }` | `false` | Reads [formulas](#math) |
+| `footnotes` | `boolean` | `false` | Reads [footnotes](#footnotes) |
 
-Options are part of the grammar. If you compare results, or read the same text in two places, use the same options in both.
+[Chinese, Japanese and Korean](../cjk.mdx#options) has examples for the three options in the middle.
 
-They are read when the stream is created. Changing the object later has no effect.
+Do not change the object after you pass it. For other options, create a new stream. If two places read the same text, such as the server and the page, give both the same options.
+
+## tags [#tags]
+
+- A name starts with a letter, followed by letters, digits, `-` and `_`. Upper and lower case are the same.
+- A name that opens a block in HTML, such as `section` or `table`, throws a `TypeError`. So does the same name twice.
+- `attributes` lists the attributes that you want in the token. Others are left out. Their names start with a letter, followed by letters, digits, `.`, `:`, `-` and `_`.
+
+What a tag can contain and where it can stand: [Rules for tags](../tags.mdx#rules). In the framework packages, a component in the prop `tags` declares its name, and `options.tags` is only needed for attributes.
+
+## math [#math]
+
+| Written | Where it can end |
+| --- | --- |
+| `\(…\)` | On the same line |
+| `\[…\]`, `$$…$$` | On a later line, before the next blank line |
+| `\[` or `$$` alone on a line | On any later line, also after blank lines. The end of the list item or quote around it also ends the formula |
+| `$…$`, with `{ singleDollar: true }` | On the same line. A space inside of the marks or a digit after them makes it text, so `$5 and $10` stays text |
+
+In code, all of these stay text. The library reads formulas and does not draw them. [Formulas](../extras.mdx#formulas) shows how to draw them in React.
+
+## footnotes [#footnotes]
+
+- `[^label]` in the text is a reference. A label has at most 64 characters, without spaces or brackets.
+- `[^label]: Text` at the start of a line is the note. Inside of a list item or a quote it is not read as one.
+- The note goes on until a blank line or the start of another block. After a blank line, lines that are indented by at least two spaces still belong to it.
+- A note can contain blocks and formulas. A reference inside of a note stays text.
+
+[Footnotes](../extras.mdx#footnotes) shows how to draw them in React.

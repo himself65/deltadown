@@ -1,9 +1,9 @@
 ---
-title: HTML
-description: Get an HTML string instead of tokens. One line changes if you already use Marked.
+title: HTML string
+description: Get an HTML string from Marked while the text is still arriving.
 ---
 
-Give your `Marked` the extension of a stream. Then pass it the complete text so far, as before:
+Give the extension of a stream to a `Marked`. Then call `parse` with the whole text so far, as you would without this library:
 
 ```ts twoslash
 import { createIncrementalLexer } from 'deltadown';
@@ -22,23 +22,27 @@ console.log(parser.parse('Hello **world**'));
 <p>Hello <strong>world</strong></p>
 ```
 
-- The string is the same as from `marked.parse`.
-- Use one stream and one `Marked` for each message. `stream.reset()` starts the next one.
-- Call only `parse` on it. After a call of `lexer()`, it no longer uses the stream or its options.
+The string is the same as from `marked.parse`, so a mark that is still open shows its characters.
+
+- Use one stream and one `Marked` for each message. To use them for the next message, call `stream.reset()` first.
+- Call only `parse`. After one call of `parser.lexer()`, this `Marked` ignores the stream and its options.
+- For a message that is already complete, use [`createMarkdownExtension`](./reference/extension.mdx).
 
 ## Clean it before you show it [#clean]
 
-The text can contain HTML, and Marked passes it on. Run the string through a sanitizer such as [DOMPurify](https://github.com/cure53/DOMPurify) with every update:
+Marked passes HTML in the text on. Run every string through a sanitizer such as [DOMPurify](https://github.com/cure53/DOMPurify) before it reaches the page. [HTML in Security](./security.mdx#html) explains the risk.
 
 ```ts
 element.innerHTML = DOMPurify.sanitize(parser.parse(text) as string);
 ```
 
-This replaces all elements with every update, so selected text is lost. To avoid that, draw the tokens with [`@deltadown/react`](./react.mdx) or [your own renderer](./renderer.mdx).
+This line replaces every element with every update, so the reader loses a selection. To keep unchanged elements, use a [package](./index.mdx#packages) or [your own renderer](./renderer.mdx).
 
 ## With your own renderer or extensions [#html-of-your-own]
 
-Do not add them to the `Marked` above. It would stop using the stream and its options. Let the stream read the text, and use a second `Marked` to turn the tokens into HTML:
+Do not add a renderer, an extension or an option such as `breaks` to the `Marked` above. It would read the whole text again with every call, without the options of the stream. Only the hooks `preprocess` and `postprocess` can be added there.
+
+Let the stream read the text instead, and use a second `Marked` to turn the tokens into HTML:
 
 ```ts twoslash
 import { createIncrementalLexer, createMarkdownExtension } from 'deltadown';
@@ -62,4 +66,6 @@ console.log(html.parser(stream.write('Buy <stock>NVDA</stock> **now')));
 <p>Buy <b class="stock">NVDA</b> **now</p>
 ```
 
-Check or escape the text of a tag before you put it into HTML, as this renderer does.
+- Give both the same options. The first argument of `new Marked` contains a renderer for each kind of token that the options add, and yours replaces it.
+- A renderer returns HTML as it is. Check or escape the [text of a tag](./security.mdx#tags) first, as the one above does.
+- An extension of Marked that adds syntax has no effect here, because the stream reads the text. For your own syntax, use a [tag](./tags.mdx).

@@ -1,0 +1,96 @@
+---
+title: StyledMarkdown
+description: StyledMarkdown 的 props，以及它的按钮、文字、图标和 CSS 变量。
+---
+
+```tsx
+import { StyledMarkdown } from '@deltadown/react/ui';
+import '@deltadown/react/styles.css';
+```
+
+用法见[指南](../ui.mdx)。
+
+## Props [#props]
+
+[`Markdown`](./react.mdx#props) 的这些 props 都能用：`children`、`options`、`components`、`tags`、`highlight`、`languages`、`html` 和 `block`。不能传 `tokens`。`parseIncompleteMarkdown` 换成了 `streaming`。
+
+| Prop | 类型 | 默认值 | |
+| --- | --- | --- | --- |
+| `streaming` | `boolean` | `false` | 后面还有文字要来时为 true，会补全[没写完的标记](../concepts.mdx#open-marks) |
+| `animated` | `boolean \| AnimationOptions` | `false` | `streaming` 时新来的字淡入。[选项](#animation) |
+| `caret` | `boolean` | `false` | `streaming` 时在文字末尾显示光标。表格和代码块后面不显示 |
+| `controls` | `boolean \| Controls` | `true` | 按钮。[各个部分](#controls) |
+| `lineNumbers` | `boolean` | `true` | 代码的行号。写 ` ```ts startLine=10 ` 就从 10 开始 |
+| `codeMaxHeight` | `number \| string` | `400` | 代码块超过这个高度就滚动。数字的单位是像素，`'none'` 表示不限 |
+| `tableMaxHeight` | `number \| string` | 无 | 表格超过这个高度就滚动。表格至少要留一个按钮才有效 |
+| `confirmLinks` | `boolean \| ((url: string) => boolean \| Promise<boolean>)` | `true` | 打开[其他网站的链接](../ui.mdx#links)之前先确认。传函数时，返回 `false` 或出错才问 |
+| `images` | `boolean \| ((url: string) => boolean)` | `false` | 显示图片。传函数时，返回 `true` 的才显示 |
+| `labels` | `Partial<Labels>` | 英文 | 按钮和对话框里的文字。[全部文字](#labels) |
+| `icons` | `Icons` | 自带图标 | 换成你的图标组件。[全部图标](#icons) |
+| `filename` | `string` | `'download'` | 下载的文件名，不含扩展名。图片地址里有文件名时，用地址里的 |
+| `dir` | `'ltr' \| 'rtl' \| 'auto'` | 无 | 文字方向。`auto` 会逐个判断段落、标题、列表项和单元格 |
+| `className` | `string` | 无 | 加在最外层元素上，排在 `deltadown` 后面 |
+| `style` | `CSSProperties` | 无 | 最外层元素的样式 |
+
+`controls`、`labels`、`icons` 和 `animated` 是按值比较的，可以直接写在 JSX 里。`icons` 里的组件要一直是同一个函数。
+
+如果你传了自己的 `text` 组件，`animated` 就不起作用。用 `dir="auto"` 时，如果段落、标题、列表项或单元格换成了你的组件，要自己在元素上写 `dir="auto"`。行号要求每一行外面都有 `<span className="line">`。[`createHighlight`](../extras.mdx#code) 会加上，自己写的 `highlight` 组件也要这样做。
+
+## AnimationOptions [#animation]
+
+| 名字 | 类型 | 默认值 | |
+| --- | --- | --- | --- |
+| `effect` | `'fade' \| 'blur' \| 'slide'` | `'fade'` | 新来的字怎么出现 |
+| `duration` | `number` | `150` | 一个词用多少毫秒 |
+| `stagger` | `number` | `20` | 同时到达的词，前后隔多少毫秒。一个词最多等 320 毫秒 |
+
+## Controls [#controls]
+
+| 名字 | 类型 | 按钮 |
+| --- | --- | --- |
+| `table` | `boolean \| { copy, download, fullscreen }` | 复制、下载 CSV、全屏 |
+| `code` | `boolean \| { copy, download }` | 复制、下载 |
+| `diagram` | `boolean \| { copy, download, fullscreen }` | 复制源码、下载 SVG 和 PNG、全屏缩放 |
+| `image` | `boolean` | 下载 |
+
+`copy`、`download` 和 `fullscreen` 都是可选的布尔值，没写就是打开。
+
+## Labels [#labels]
+
+| 名字 | 英文 | 用在哪里 |
+| --- | --- | --- |
+| `copy` | Copy | 表格、代码、图表 |
+| `copied` | Copied | 复制后代替 `copy` 和 `copyLink`，显示两秒 |
+| `download` | Download | 表格、代码、图片，以及图表的 SVG |
+| `downloadPicture` | Download as picture | 图表的 PNG |
+| `fullscreen` | Full screen | 表格、图表 |
+| `close` | Close | 对话框、全屏 |
+| `linkQuestion` | Open this page? | 打开链接前的确认框 |
+| `copyLink` | Copy link | 同一个对话框 |
+| `cancel` | Cancel | 同一个对话框 |
+| `open` | Open | 同一个对话框 |
+| `diagramFailed` | This diagram has an error. | 图表出错时，显示在源码上方 |
+| `zoomIn` | Larger | 全屏的图表 |
+| `zoomOut` | Smaller | 全屏的图表 |
+| `resetZoom` | Original size | 全屏的图表 |
+
+## Icons [#icons]
+
+名字有 `check`、`close`、`copy`、`download`、`fullscreen`、`picture`、`reset`、`zoomIn` 和 `zoomOut`。`check` 在复制后显示，`picture` 是把图表下载成 PNG，`reset` 是还原缩放。这些组件不会拿到 props。给读屏软件用的文字已经写在外面的按钮上。
+
+## CSS 变量 [#variables]
+
+在 `.deltadown` 上设置，CSS 要放在 `styles.css` 后面，也可以写在 `style` 里。设在外面的元素上不起作用，因为样式表就是在 `.deltadown` 上设置它们的。
+
+| 名字 | 默认值 | 用在哪里 |
+| --- | --- | --- |
+| `--md-line` | 文字颜色的 16% | 边框 |
+| `--md-fill` | 文字颜色的 4% | 代码和图表的底色 |
+| `--md-quiet` | 文字颜色的 64% | 行号、图标、引用、表头 |
+| `--md-radius` | `6px` | 外框、图片和对话框按钮的圆角。对话框再加 4px |
+| `--md-mono` | `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace` | 代码字体 |
+| `--md-surface` | `Canvas` | 对话框的底色，以及图片上按钮的底色 |
+
+## 类型 [#types]
+
+`@deltadown/react/ui` 导出 `StyledMarkdownProps`、`AnimationOptions`、`Controls`、`Labels`、`Icons` 和 `IconName`。

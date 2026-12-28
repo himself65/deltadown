@@ -1,0 +1,140 @@
+---
+title: 其他框架
+description: React Native、Vanilla JavaScript、Vue、Svelte、Solid 和 Angular 这几个包的设置。
+---
+
+怎么用，见 [React Native](../react-native.mdx) 和[其他框架](../frameworks.mdx)。React 的在 [Markdown](./react.mdx)。
+
+## 设置 [#settings]
+
+在 Vue、Svelte、Solid 里是 prop，在 Angular 里是 input。在 Vanilla JavaScript 里是 `createMarkdown` 的第二个参数，没有 `text` 和 `streaming`。React Native 看[它自己的表格](#react-native)。
+
+| 名字 | 类型 | 默认值 | |
+| --- | --- | --- | --- |
+| `text` | `string` | 必填 | 到目前为止的全文 |
+| `streaming` | `boolean` | `true` | 最后一次更新时传 `false`，没写完的标记会照原样显示 |
+| `options` | `MarkdownOptions` | 无 | 语法[选项](./options.mdx) |
+| `tags` | 键是标签名 | 无 | 用什么画自定义标签，写上就算声明了 |
+| `components` | 键是元素名 | 无 | 用什么画其他元素，还有 `codeBlock` 和 `math` |
+| `html` | `(tokens: Token[]) => Token[]` | 无 | 传同一个包导出的 `html`，就会画[文字里的 HTML](../security.mdx#html) |
+| `id` | `string` | 见下表 | 脚注 id 的开头 |
+
+`components` 里没有 `img` 时，图片[只显示替代文字](../security.mdx#pictures)。
+
+`tags` 和 `components` 的值是什么，`id` 默认从哪来：
+
+| | `tags` | `components` | `id` |
+| --- | --- | --- | --- |
+| Vanilla JavaScript | [函数](#vanilla-components) | 函数或元素名 | 空 |
+| Vue | 组件 | 组件或元素名 | `useId` |
+| Svelte | 组件 | 组件或元素名 | `$props.id` |
+| Solid | 组件 | 组件或元素名 | `createUniqueId` |
+| Angular | 组件 | 元素名，`codeBlock` 和 `math` 用组件 | 空 |
+
+默认为空的，一个页面上有多段带脚注的文字时要自己设 `id`。
+
+除了 Vanilla JavaScript，`options`、`tags`、`components` 都可以直接写在用的地方：对象是新的，内容没变，就不会重画。组件本身要定义在外面，因为新的函数或类就是另一个组件。
+
+## 组件拿到什么 [#components]
+
+| 组件 | 拿到的值 |
+| --- | --- |
+| `tags` 里的 | `name`、`text`、`attributes`（键都是小写）、`done` |
+| `codeBlock` | `code`、`language`、`meta`（语言后面的内容）、`done` |
+| `math`，要打开 `math` 选项 | `text`、`display`、`done` |
+| 其他元素 | 元素的属性，用 HTML 里的名字：是 `class`，没有 `className` |
+
+结束标签、代码块或公式的结尾到达之前，`done` 是 `false`。每个包都导出 `TagProps`、`CodeBlockProps` 和 `MathProps` 这几个类型。有哪些元素，见 [Markdown](./react.mdx#components)，其中 `text` 只有 React 有。
+
+画其他元素的组件，还会拿到里面的内容：
+
+| | 怎么拿 |
+| --- | --- |
+| Vanilla JavaScript | 内容会画进函数返回的元素里 |
+| Vue | 默认插槽 |
+| Svelte | snippet `children`，元素里能放内容时才有 |
+| Solid | `props.children` |
+
+没有对应组件时，标签显示它的文字，公式显示源码。
+
+## React Native [#react-native]
+
+```tsx
+import { html, Markdown } from '@deltadown/react-native';
+```
+
+| Prop | 类型 | 默认值 | |
+| --- | --- | --- | --- |
+| `children` | `string` | 必填 | 到目前为止的全文 |
+| `streaming` | `boolean` | `true` | 最后一次更新时传 `false` |
+| `options` | `MarkdownOptions` | 无 | 语法[选项](./options.mdx) |
+| `tags` | `Record<string, ComponentType<TagProps>>` | 无 | 画自定义标签的组件 |
+| `components` | `Components` | 无 | 只有 `codeBlock`、`math` 和 `img` |
+| `styles` | `MarkdownStyles` | 无 | 叠加在自带的[样式](#react-native-styles)上 |
+| `colorScheme` | `'light' \| 'dark'` | 跟随系统 | 用哪套颜色 |
+| `onLinkPress` | `(href: string) => void` | `Linking.openURL` | 打开链接。不传时，没有协议的链接只显示文字 |
+| `selectable` | `boolean` | `false` | 文字能不能选中 |
+| `html` | `(tokens: Token[]) => Token[]` | 无 | 传这个包导出的 `html`，就会画文字里的 HTML |
+
+`codeBlock` 和 `math` 拿到的值见[上面](#components)。`img` 拿到的是 `ImageProps`：`src`、`alt` 和 `title`，`title` 可能是 `undefined`。这个包还导出 `MarkdownProps`、`MarkdownOptions`、`MarkdownStyles`、`Components` 和 `ImageProps` 这几个类型。
+
+### 样式 [#react-native-styles]
+
+| 名字 | 类型 | 管什么 |
+| --- | --- | --- |
+| `root` | `ViewStyle` | 整个回答的外层，`gap` 是块与块的间距 |
+| `text` | `TextStyle` | 所有文字 |
+| `h1` 到 `h6` | `TextStyle` | 标题 |
+| `strong`、`em`、`del`、`a`、`code` | `TextStyle` | 行内的内容，`code` 是行内代码 |
+| `pre` | `ViewStyle` | 代码块的方框 |
+| `preText` | `TextStyle` | 方框里的文字 |
+| `blockquote`、`hr` | `ViewStyle` | 引用和分隔线 |
+| `list`、`item`、`itemContent` | `ViewStyle` | 列表、带标记的列表项、去掉标记的列表项 |
+| `marker` | `TextStyle` | 圆点或编号 |
+| `checkbox` | `ViewStyle` | 任务前面的方框 |
+| `table`、`tr` | `ViewStyle` | 表格和行 |
+| `td` | `ViewStyle` | 单元格，表头也算。`width` 是一列的最小宽度，默认 120 |
+| `th` | `TextStyle` | 表头里的文字 |
+
+## Vanilla JavaScript [#vanilla]
+
+```ts
+import { createMarkdown, html } from '@deltadown/dom';
+
+const markdown = createMarkdown(root, settings);
+```
+
+`root` 是一个 `Element`，会先清空。`settings` 可以不传，只在开始时读一次。
+
+| 方法 | |
+| --- | --- |
+| `write(chunk)` | 加上新到的那一段 |
+| `update(text, streaming = true)` | 传到目前为止的全文，用来代替 `write`。可以和之前的文字不一样 |
+| `end()` | 文字到齐了，没写完的标记照原样显示 |
+
+三个方法都没有返回值，返回时页面已经更新好了。
+
+### 组件 [#vanilla-components]
+
+```ts
+type Component<T> = (props: T, last?: Element) => Element;
+```
+
+一部分内容第一次出现时，以及它的值变了时，会调用这个函数。`last` 是上次返回的元素，可以改完再返回，也可以返回一个新的。画其他元素的函数，要自己设置属性。
+
+导出的类型有 `Markdown`、`MarkdownSettings`、`Components` 和 `Component`。
+
+## Vue、Svelte、Solid 和 Angular [#others]
+
+| | 导出 |
+| --- | --- |
+| `@deltadown/vue` | `Markdown`、`html`，类型 `Components` |
+| `@deltadown/svelte` | `Markdown`、`html`，类型 `MarkdownProps`、`Components`、`Tags` |
+| `@deltadown/solid` | `Markdown`、`html`，类型 `MarkdownProps`、`Components` |
+| `@deltadown/angular` | `Markdown`（selector 是 `deltadown-markdown`）、`html`，类型 `Components` |
+
+在 Angular 里，除了 `codeBlock` 和 `math`，给其他元素传组件会被忽略。
+
+## 网页用的样式 [#css]
+
+`@deltadown/dom`、`vue`、`svelte`、`solid` 和 `angular` 都带一个 `styles.css`，和 `@deltadown/react/styles.css` 是同一个文件，只在 class 是 `deltadown` 的元素里生效。变量列在 [StyledMarkdown](./styled.mdx)。

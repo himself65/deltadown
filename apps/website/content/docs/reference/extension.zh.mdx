@@ -1,6 +1,6 @@
 ---
 title: createMarkdownExtension
-description: 文字已经完整时，用同样的语法解析。
+description: 文字已经完整时，让 Marked 按同样的选项解析。
 ---
 
 ```ts twoslash
@@ -15,10 +15,47 @@ console.log(marked.parse('价格 5~8 美元：<stock>NVDA</stock>'));
 <p>价格 5~8 美元：NVDA</p>
 ```
 
-返回一个扩展，让 `Marked` 按你的[选项](./options.mdx)来解析。它没有状态，同一个 `Marked` 可以解析任意多段文字，花的时间和 Marked 自己差不多。
+接收[选项](./options.mdx)，返回给 `Marked` 用的扩展。标签名不能用时抛出 `TypeError`。
 
-适合用来处理旧消息、在服务器上渲染、发邮件，或者在测试里比对结果。文字还在到达时，用 [`createIncrementalLexer`](./lexer.mdx)。
+它不保存文字，同一个 `Marked` 可以解析任意多段。适合用来处理旧消息、在服务器上渲染、发邮件，或者[在测试里比对结果](../testing.mdx#compare)。文字还在到达时，用 [`createIncrementalLexer`](./lexer.mdx)。
 
-没有自己的渲染器时，标签会变成转义之后的文字，不带属性。怎么写渲染器，见[带上自己的渲染器](../html.mdx#html-of-your-own)。
+传空对象时，结果和直接用 Marked 一样。
 
-不传选项时没有东西可加，直接用 `marked.parse` 结果也一样。
+## 多出来的 token 输出什么 HTML [#output]
+
+| Token | HTML |
+| --- | --- |
+| 标签 | 转义之后的文字，不带属性 |
+| 行内的公式 | `<code class="language-math math-inline">`，里面是转义之后的源码 |
+| 单独占行的公式 | 同上，类名换成 `math-display`，外面有 `<pre>` |
+| 脚注的引用 | `<sup><a href="#fn-1">1</a></sup>` |
+| 脚注 | `<div class="footnote" id="fn-1">`，留在原文的位置 |
+
+```ts twoslash
+import { createMarkdownExtension } from 'deltadown';
+import { Marked } from 'marked';
+
+const marked = new Marked(createMarkdownExtension({ math: true, footnotes: true }));
+console.log(marked.parse('面积是 \\(x^2\\)[^1]。\n\n[^1]: 指正方形。'));
+```
+
+```txt title="输出"
+<p>面积是 <code class="language-math math-inline">x^2</code><sup><a href="#fn-1">1</a></sup>。</p>
+<div class="footnote" id="fn-1"><sup>1</sup>
+<p>指正方形。</p>
+</div>
+```
+
+公式不会排版，类名是 `rehype-katex` 会找的那几个。每段文字的脚注都从 1 开始编号，所以同一页上的两段文字会有相同的 id。
+
+想输出别的 HTML，加一个渲染器，名字是 `tag`、`math`、`footnoteReference` 或 `footnote`，写法见[带上自己的渲染器](../html.mdx#html-of-your-own)。
+
+## 用了公式或脚注时 [#syntax]
+
+`math` 和 `footnotes` 的做法和别的选项不同：文字由一个 stream 替这个 `Marked` 来读。所以要注意三点：
+
+- **只有 `parse` 认识它们。** `parseInline` 和 `lexer` 会把公式和脚注当成文字。想要 token，用 `createIncrementalLexer(options).write(text)`。
+- **你自己的语法不会生效。** 同一个 `Marked` 上的 tokenizer、带 tokenizer 的扩展，还有 `breaks` 这样的选项，都没有作用。
+- **你自己的输出照常工作。** 渲染器、`walkTokens`，以及 `preprocess` 和 `postprocess` 两个 hook 都可以加。
+
+只用别的选项时，这些和普通的 `Marked` 一样，都能用。

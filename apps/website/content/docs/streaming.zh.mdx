@@ -1,11 +1,13 @@
 ---
 title: 接收流式输出
-description: 从模型的 SDK 到页面，每帧更新一次，以及中途断了怎么办。
+description: 把文字从模型送到页面，每帧更新一次，中途断了也能收场。
 ---
+
+回答到屏幕上要走三步：服务器请求模型，接口把文字转发出去，页面读到文字后每帧更新一次。
 
 ## 在服务器上请求模型 [#server]
 
-密钥留在服务器上，只把文字传给页面。
+密钥留在服务器上，页面只拿到文字。
 
 <Tabs items={['Claude', 'OpenAI']}>
 <Tab value="Claude">
@@ -55,7 +57,7 @@ export async function* ask(prompt: string) {
 </Tab>
 </Tabs>
 
-再写一个接口，文字到了就转发：
+接口收到一段就转发一段：
 
 ```ts twoslash norun title="route.ts"
 declare function ask(prompt: string): AsyncGenerator<string, void>;
@@ -79,38 +81,92 @@ export async function POST(request: Request) {
 }
 ```
 
-## 在页面上写入 [#page]
+模型中途出错，响应就会断开，页面读的时候会收到错误。读者离开时，`cancel` 会结束这个生成器。
 
-每条消息建一个 stream，只写入新到的部分。
+## 在页面上读取 [#page]
 
-```ts twoslash norun
-import type { TokensList } from 'marked';
-declare function draw(tokens: TokensList): void;
-declare const prompt: string;
-// ---cut---
-import { createIncrementalLexer } from 'deltadown';
-
-const response = await fetch('/api/answer', {
-  method: 'POST',
-  body: JSON.stringify({ prompt }),
-});
-const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
-const stream = createIncrementalLexer();
-
-for (;;) {
-  const { done, value } = await reader.read();
-  if (done) break;
-  draw(stream.write(value));
+```ts twoslash norun title="read.ts"
+export async function* read(prompt: string, signal?: AbortSignal) {
+  const response = await fetch('/api/answer', {
+    method: 'POST',
+    body: JSON.stringify({ prompt }),
+    signal,
+  });
+  if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    yield value;
+  }
 }
 ```
 
-- 要用 `TextDecoderStream`。一个汉字的几个字节分两次到达时，它会拼好。
-- 一段文字断在哪里都行：词中间、链接中间、表格一行的中间都可以。
-- 最后不用收尾，最后一次写入得到的就是最终结果。
+一个汉字的几个字节可能分两次到，`TextDecoderStream` 会把它拼好。除此之外，一段文字断在哪里都行：词中间、链接中间、表格一行的中间，都不用你处理。
 
-## 每帧写入一次 [#frame]
+拿到一段之后怎么做，看你用什么来画：
 
-模型吐字快的时候，两帧之间会到好几段，攒在一起写：
+| 用什么 | 每次更新 | 结束时 |
+| --- | --- | --- |
+| `@deltadown/react` 的 `Markdown` | 传到目前为止的全文 | `parseIncompleteMarkdown={false}` |
+| `StyledMarkdown`、React Native、Vue、Svelte、Solid、Angular | 传到目前为止的全文 | `streaming` 传 `false` |
+| Vanilla JavaScript 的 [`createMarkdown`](./frameworks.mdx#vanilla) | `answer.write(piece)` | `answer.end()` |
+| [`createIncrementalLexer`](./reference/lexer.mdx) | `stream.write(piece)` | 什么都不用做，最后一次的 token 就是最终结果 |
+
+两种传法的区别见[传全文还是传新到的文字](./concepts.mdx#whole-or-new)。
+
+## 每帧更新一次 [#frame]
+
+模型吐字快的时候，两帧之间会到好几段，屏幕只显示得出最后一次更新。所以先攒着，每帧更新一次。
+
+在 React 里，每帧设置一次 state：
+
+```tsx twoslash norun title="chat.tsx"
+declare function read(prompt: string, signal?: AbortSignal): AsyncGenerator<string, void>;
+// ---cut---
+import { Markdown } from '@deltadown/react';
+import { useRef, useState } from 'react';
+
+export function Chat() {
+  const [{ text, streaming, failed }, show] = useState({ text: '', streaming: false, failed: false });
+  const request = useRef<AbortController>(null);
+
+  async function ask(prompt: string) {
+    const controller = new AbortController();
+    request.current = controller;
+    let text = '';
+    let failed = false;
+    let frame = 0;
+    show({ text, streaming: true, failed });
+    try {
+      for await (const piece of read(prompt, controller.signal)) {
+        text += piece;
+        frame ||= requestAnimationFrame(() => {
+          frame = 0;
+          show({ text, streaming: true, failed: false });
+        });
+      }
+    } catch {
+      failed = !controller.signal.aborted; // 读者点了停止
+    }
+    cancelAnimationFrame(frame);
+    show({ text, streaming: false, failed });
+  }
+
+  return (
+    <>
+      <button type="button" disabled={streaming} onClick={() => ask('什么是 DNS？')}>提问</button>
+      <button type="button" disabled={!streaming} onClick={() => request.current?.abort()}>停止</button>
+      <Markdown parseIncompleteMarkdown={streaming}>{text}</Markdown>
+      {failed && <p role="alert">回答中断了。</p>}
+    </>
+  );
+}
+```
+
+最后一次 `show` 不等下一帧。它带着全文，并且把 `streaming` 关掉，出错时也一样。
+
+自己画 token 的话，攒好了再写入：
 
 ```ts twoslash norun
 import type { TokensList } from 'marked';
@@ -121,68 +177,28 @@ import { createIncrementalLexer } from 'deltadown';
 const stream = createIncrementalLexer();
 let waiting = '';
 
-export function receive(chunk: string) {
+export function receive(piece: string) {
   if (!waiting) requestAnimationFrame(flush);
-  waiting += chunk;
+  waiting += piece;
 }
 
 function flush() {
-  draw(stream.write(waiting));
+  const piece = waiting;
   waiting = '';
+  draw(stream.write(piece));
 }
 ```
 
 标签页在后台时没有帧，文字会先攒着，切回来时一次写入。
 
-在 React 里，保存文字的那个 state 每帧更新一次：
-
-```tsx twoslash norun
-import { Markdown } from '@deltadown/react';
-import { useState } from 'react';
-
-export function Chat() {
-  const [{ text, streaming }, show] = useState({ text: '', streaming: false });
-
-  async function ask(prompt: string) {
-    const response = await fetch('/api/answer', {
-      method: 'POST',
-      body: JSON.stringify({ prompt }),
-    });
-    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
-    let text = '';
-    let frame = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      text += value;
-      frame ||= requestAnimationFrame(() => {
-        frame = 0;
-        show({ text, streaming: true });
-      });
-    }
-    cancelAnimationFrame(frame);
-    show({ text, streaming: false });
-  }
-
-  return (
-    <>
-      <button type="button" onClick={() => ask('什么是 DNS？')}>提问</button>
-      <Markdown parseIncompleteMarkdown={streaming}>{text}</Markdown>
-    </>
-  );
-}
-```
-
 ## 中途断了 [#break]
 
-| 出了什么事 | 怎么办 |
-| --- | --- |
-| 连接断了，模型接着断的地方写 | 继续往同一个 stream 里写 |
-| 回答从头再来 | `stream.reset()`，或者新建一个 stream |
-| `write` 抛错了 | 接着写下一段。同一段不要再写一遍，stream 已经收下了 |
+怎么处理，看接下来会收到什么：
 
-## 放进 Worker [#worker]
+| 出了什么事 | 用组件 | 用 `write` |
+| --- | --- | --- |
+| 模型接着断的地方写 | 接在原来的文字后面 | 继续往同一个 stream 里写 |
+| 回答从头再来 | 从空的文字重新开始 | `stream.reset()`，或者新建一个 stream |
+| 后面没有了 | 留着已有的文字，把 `streaming` 关掉，像上面的例子那样 | 留着最后一次的 token |
 
-为了速度的话，用不着。`postMessage` 每次更新都要复制全部 token，复制出来的都是新对象。
-
-如果有人可能故意写出[读起来很慢的文字](./limits.mdx#long-text)，就放进 Worker，这样它卡不住页面。
+如果是 `write` 自己抛错，说明文字[嵌套得太深](./security.mdx#long-text)。同一段不要再写一遍，stream 已经收下了。后面的文字再写进去也会报错，因为那些嵌套还在。这时就别写了，直接显示原文。在 React 里怎么接住错误，也写在那一节。

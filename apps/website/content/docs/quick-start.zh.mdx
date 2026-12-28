@@ -1,6 +1,6 @@
 ---
 title: 快速上手
-description: 装好包，显示第一个流式回答，再拿自己的文本检查一遍。
+description: 装好包，在 React 里一边接收一边显示回答。
 ---
 
 ## 安装 [#install]
@@ -11,7 +11,7 @@ description: 装好包，显示第一个流式回答，再拿自己的文本检�
 npm install marked@18 deltadown @deltadown/react
 ```
 
-不用 React？[React Native、Vanilla JavaScript、Vue、Svelte、Solid、Angular](./frameworks.mdx) 也都有包。
+不用 React？[React Native](./react-native.mdx)，还有 [Vanilla JavaScript、Vue、Svelte、Solid、Angular](./frameworks.mdx) 也都有包。
 
 </Released>
 <Unreleased>
@@ -35,76 +35,81 @@ npm install marked@18 \
   ../deltadown/artifacts/deltadown-react-0.0.0.tgz
 ```
 
-不用 React？把 `@deltadown/react` 换成[你的框架对应的包](./frameworks.mdx)。
+不用 React？把 `@deltadown/react` 换成[你的框架](./frameworks.mdx)或 [React Native](./react-native.mdx) 对应的包。`@deltadown/angular` 还依赖 `@deltadown/dom`，两个都要打包、安装。
 
 </Unreleased>
 
 Marked 18 的所有版本都能用，但[只有一部分是快的](./limits.mdx#marked)。
 
-## 用 React 显示回答 [#react]
+## 显示一个流式回答 [#react]
 
-每次更新，都把到目前为止的全文传给 `Markdown`。
+把这个文件复制过去，在页面上放一个 `<Answer />`。不用服务器，也不用密钥：`ask` 模仿模型，把一段固定的文字分成小段发出来。
 
-```tsx twoslash
+```tsx twoslash title="answer.tsx"
+'use client';
+
 import { Markdown } from '@deltadown/react';
+import { useEffect, useState } from 'react';
 
-export function Answer({ text, streaming }: { text: string; streaming: boolean }) {
+const sample = `## DNS 做什么
+
+它把**域名**换成*地址*：
+
+1. 浏览器去问**解析器**。
+2. 解析器再去问这个域的服务器。
+
+| 步骤 | 耗时 |
+| --- | ---: |
+| **缓存** | 0 ms |
+| **解析器** | 20 ms |
+
+详见 [RFC](https://www.rfc-editor.org/rfc/rfc1034)。`;
+
+// 代替模型。
+async function* ask() {
+  for (let at = 0; at < sample.length; at += 3) {
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    yield sample.slice(at, at + 3);
+  }
+}
+
+export function Answer() {
+  const [{ text, streaming }, show] = useState({ text: '', streaming: true });
+
+  useEffect(() => {
+    let stopped = false;
+
+    async function read() {
+      let text = '';
+      for await (const piece of ask()) {
+        if (stopped) return;
+        text += piece;
+        show({ text, streaming: true });
+      }
+      if (!stopped) show({ text, streaming: false });
+    }
+
+    void read();
+    return () => {
+      stopped = true;
+    };
+  }, []);
+
   return <Markdown parseIncompleteMarkdown={streaming}>{text}</Markdown>;
 }
 ```
 
-- `text` 是到目前为止的整个回答，不是新到的那一段。
-- 文字还在到的时候，`streaming` 为 true，写到一半的 `**粗体` 就已经是粗体。最后一次更新时传 false。
-- 输出的是不带样式的普通元素，放进给正文定样式的元素里。
+文字一边到，标题、列表和表格一边长出来。`**域名` 后面的星号还没到，就已经是粗体。
 
-## 或者自己处理 token [#tokens]
+- **传到目前为止的全文。** `text += piece` 把每一段攒起来，每次更新都把攒好的全文交给 `Markdown`。
+- **最后传 `false`。** `parseIncompleteMarkdown` 为 true 时，文字的末尾按没写完处理：没闭合的标记先闭合，还说不准是什么的标记先不显示。如果回答真的以 `*` 结尾，这个 `*` 就不见了。
+- **组件卸载时停下来。** effect 的清理函数会结束循环。开发时 `StrictMode` 会让 effect 跑两次，只有第二次的循环会继续。
 
-一条消息用一个 stream，每次只写入新到的文字。`write` 返回到目前为止全文的 token，用它替换上一次的。
-
-```ts twoslash
-import type { TokensList } from 'marked';
-declare function draw(tokens: TokensList): void;
-// ---cut---
-import { createIncrementalLexer } from 'deltadown';
-
-export async function show(answer: AsyncIterable<string>) {
-  const stream = createIncrementalLexer();
-  for await (const chunk of answer) draw(stream.write(chunk));
-}
-```
-
-怎么画出来，见[自己写渲染器](./renderer.mdx)。
-
-## 拿自己的文本对一遍 [#check]
-
-切换之前，先用几段真实的回答跑一下。它会把每一步的结果都和 Marked 比对。
-
-```ts twoslash
-import { deepStrictEqual } from 'node:assert';
-import { createIncrementalLexer } from 'deltadown';
-import { marked } from 'marked';
-
-function check(text: string, size = 5) {
-  const stream = createIncrementalLexer();
-  for (let end = size; end < text.length + size; end += size) {
-    const tokens = stream.write(text.slice(end - size, end));
-    deepStrictEqual(tokens, marked.lexer(text.slice(0, end)));
-  }
-}
-
-check('| 步骤 | 耗时 |\n| --- | ---: |\n| **DNS** | 2 ms |\n\n就[这些][1]。\n\n[1]: https://example.com');
-console.log('每一步都一样');
-```
-
-```txt title="输出"
-每一步都一样
-```
-
-如果用了[选项](./reference/options.mdx)，要和[带同样选项](./reference/extension.mdx)的 `Marked` 比对。
+`Markdown` 画的是不带样式的普通元素。把它放进给正文定样式的元素里，或者用自带样式表和按钮的 [`StyledMarkdown`](./ui.mdx)。
 
 ## 接下来 [#next]
 
-- [React](./react.mdx)：换成自己的组件、代码上色、安全
-- [接收流式输出](./streaming.mdx)：从 SDK 到页面
-- [自定义标签](./tags.mdx)：`<stock>` 这类标签，用自己的组件画
-- [给 agent 用](./agents.mdx)：提示词和规则，让 agent 来接入
+1. [核心概念](./concepts.mdx)：其他页面都用得到的几条规则
+2. [接收流式输出](./streaming.mdx)：把 `ask` 换成真的模型
+3. [React](./react.mdx)：链接、表格、代码换成自己的组件
+4. [安全](./security.mdx)和[测试](./testing.mdx)：上线之前看

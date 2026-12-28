@@ -1,1 +1,1 @@
-{ "pages": ["lexer", "options", "tokens", "extension", "react"] }
+{"pages": ["lexer", "extension", "options", "tokens", "react", "styled", "frameworks"]}

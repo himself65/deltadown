@@ -1,0 +1,148 @@
+---
+title: Test with your own text
+description: Compare every step with Marked on your own answers, and measure how long an update takes.
+---
+
+Take some real answers of your application, with the tables, lists, code and links that your model writes. Replay them in small pieces, first to compare the result, then to measure the time.
+
+## Compare with Marked [#compare]
+
+After every piece, the tokens have to equal those that Marked gives for the same text:
+
+```ts twoslash
+import { deepStrictEqual } from 'node:assert';
+import { createIncrementalLexer } from 'deltadown';
+import { marked } from 'marked';
+
+function compare(text: string, size: number) {
+  const stream = createIncrementalLexer();
+  for (let at = 0; at < text.length; at += size) {
+    const tokens = stream.write(text.slice(at, at + size));
+    deepStrictEqual(tokens, marked.lexer(text.slice(0, at + size)));
+  }
+}
+
+const answer = `| Step | Cost |
+| --- | ---: |
+| **DNS** | 2 ms |
+
+That is [all][1].
+
+[1]: https://example.com`;
+
+for (const size of [1, 5, 40]) compare(answer, size);
+console.log('same after every piece');
+```
+
+```txt title="Output"
+same after every piece
+```
+
+- `deepStrictEqual` throws an error that shows the first differences. It compares the whole tree, and also `links`, the property with the link definitions.
+- Use several sizes. With one character at a time, every place where a piece can end gets its turn.
+- Marked reads the whole text again at every step, so long answers take a while here.
+
+Compare the tokens of a stream, and leave the components out. While text is arriving, a component [closes marks that are still open](./concepts.mdx#open-marks), so its page differs from that of Marked on purpose.
+
+## With options [#options]
+
+`marked` alone does not know your [options](./reference/options.mdx). Compare with a new stream that gets the text in one piece:
+
+```ts twoslash
+import { deepStrictEqual } from 'node:assert';
+import { createIncrementalLexer, type MarkdownOptions } from 'deltadown';
+
+const options: MarkdownOptions = { tags: { stock: {} }, math: true };
+
+function compare(text: string, size: number) {
+  const stream = createIncrementalLexer(options);
+  for (let at = 0; at < text.length; at += size) {
+    const tokens = stream.write(text.slice(at, at + size));
+    deepStrictEqual(tokens, createIncrementalLexer(options).write(text.slice(0, at + size)));
+  }
+}
+
+for (const size of [1, 5, 40]) compare('Buy <stock>NVDA</stock> if $$p < 100$$ holds.', size);
+console.log('same after every piece');
+```
+
+```txt title="Output"
+same after every piece
+```
+
+This shows that the pieces make no difference. Whether the options do what you want is a second question: look at the tokens of a few answers.
+
+If you use [HTML](./html.mdx), compare the strings:
+
+```ts twoslash
+import { strictEqual } from 'node:assert';
+import { createIncrementalLexer, createMarkdownExtension, type MarkdownOptions } from 'deltadown';
+import { Marked } from 'marked';
+
+const options: MarkdownOptions = { tags: { stock: {} }, math: true };
+const once = new Marked(createMarkdownExtension(options));
+
+function compare(text: string, size: number) {
+  const parser = new Marked(createIncrementalLexer(options).extension);
+  for (let end = size; end < text.length + size; end += size) {
+    const soFar = text.slice(0, end);
+    strictEqual(parser.parse(soFar), once.parse(soFar));
+  }
+}
+
+for (const size of [1, 5, 40]) compare('Buy <stock>NVDA</stock> if $$p < 100$$ holds.', size);
+console.log('same after every piece');
+```
+
+```txt title="Output"
+same after every piece
+```
+
+Without options, compare with `marked.parse(soFar)`.
+
+## Measure the time [#speed]
+
+Measure without the comparison, because Marked would take up most of the time.
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+function measure(text: string, size = 20) {
+  const stream = createIncrementalLexer();
+  const times: number[] = [];
+  for (let at = 0; at < text.length; at += size) {
+    const start = performance.now();
+    stream.write(text.slice(at, at + size));
+    times.push(performance.now() - start);
+  }
+  times.sort((a, b) => a - b);
+  const { lexUnits, full, fallback } = stream.stats;
+  return {
+    incremental: stream.incremental,
+    median: times[times.length >> 1],
+    slowest: times.at(-1),
+    length: text.length,
+    lexUnits,
+    full,
+    fallback,
+  };
+}
+
+const answer = 'A paragraph with **bold** text and `code`.\n\n'.repeat(200);
+for (let run = 0; run < 5; run++) measure(answer); // The first runs are slower.
+console.log(measure(answer));
+```
+
+| Look at | What it tells you |
+| --- | --- |
+| `incremental` | With `false`, every write reads the whole text. [Install a version of Marked that is fast](./limits.mdx#marked) |
+| `slowest` | The update that a reader may notice. Compare it with the time your page has for one frame |
+| `lexUnits` | Characters handed to Marked to find blocks. If it is many times `length`, parts of the text were read again and again |
+| `full` | How often the whole text was handed over at once |
+| `fallback` | Writes with a link definition, or with something that could become one |
+
+[All counters](./reference/lexer.mdx#stats) are in the reference.
+
+To compare with the parser you have now, give both the same pieces and the same task: tokens against tokens, or HTML against HTML. Run them in the browser your readers use. The time to draw and the time the model takes are not included.
+
+The project's own measurements are under [Benchmarks](./benchmarks.mdx).

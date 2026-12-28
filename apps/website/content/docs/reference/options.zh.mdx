@@ -1,9 +1,7 @@
 ---
 title: 选项
-description: 六个语法开关。都不设时，就是 Marked 的语法。
+description: 六个语法选项。都不设时，读法和 Marked 一样。
 ---
-
-`createIncrementalLexer`、`createMarkdownExtension` 和 `Markdown` 的 `options`，接收的是同一种对象：
 
 ```ts twoslash
 import type { MarkdownOptions } from 'deltadown';
@@ -18,17 +16,45 @@ const options: MarkdownOptions = {
 };
 ```
 
-| 选项 | 默认值 | 作用 |
-| --- | --- | --- |
-| `tags` | 无 | 哪些名字当作[标签](../tags.mdx)来读。`attributes` 列出 token 里要保留的属性 |
-| `singleTilde` | `true` | 设成 `false` 后，只有 `~~两个波浪线~~` 是删除线，`5~8` 保持原样 |
-| `cjkEmphasis` | `false` | 中日韩标点旁边的 `**粗体**` 也能识别 |
-| `cjkUrlBoundary` | `false` | 裸网址遇到 `，` 这样的全角标点就结束 |
-| `math` | `false` | 识别[公式](../extras.mdx#formulas)：`$$…$$`、`\(…\)`、`\[…\]`。设成 `{ singleDollar: true }` 时还有 `$…$` |
-| `footnotes` | `false` | 识别[脚注](../extras.mdx#footnotes)：`[^1]` 和 `[^1]: 一条注释。` |
+[`createIncrementalLexer`](./lexer.mdx) 和 [`createMarkdownExtension`](./extension.mdx) 接收这个对象，各个框架包的 `options` 也是。
 
-`singleTilde` 和它后面两个的例子见[中日韩文字](../cjk.mdx)。
+| 选项 | 类型 | 默认值 | 作用 |
+| --- | --- | --- | --- |
+| `tags` | `Record<string, { attributes?: string[] }>` | 无 | 哪些名字当作[标签](#tags)来读 |
+| `singleTilde` | `boolean` | `true` | 设成 `false` 后，只有 `~~两个波浪线~~` 是删除线，`5~8` 保持原样 |
+| `cjkEmphasis` | `boolean` | `false` | 星号旁边是中日韩标点时，`**粗体**` 也能识别 |
+| `cjkUrlBoundary` | `boolean` | `false` | 裸网址遇到 `，`、`。` 这样的全角标点就结束。`[…](…)` 和 `<…>` 里的网址不受影响 |
+| `math` | `boolean \| { singleDollar?: boolean }` | `false` | 识别[公式](#math) |
+| `footnotes` | `boolean` | `false` | 识别[脚注](#footnotes) |
 
-选项是语法的一部分。要比对结果，或者在两个地方读同一段文字，两边的选项必须一样。
+中间三个选项的例子见[中日韩文字](../cjk.mdx#options)。
 
-选项在创建 stream 时读取，之后再改这个对象没有作用。
+对象传进去之后不要再改。想换选项，就新建一个 stream。两个地方读同一段文字时，比如服务器和页面，两边的选项要一样。
+
+## tags [#tags]
+
+- 名字以字母开头，后面可以有字母、数字、`-` 和 `_`。不区分大小写。
+- 在 HTML 里会开始一个块的名字不能用，比如 `section`、`table`，用了会抛出 `TypeError`。同一个名字写两次也会。
+- `attributes` 列出 token 里要保留的属性，没列的会丢掉。属性名以字母开头，后面可以有字母、数字、`.`、`:`、`-` 和 `_`。
+
+标签里能写什么、能放在哪里，见[标签的规则](../tags.mdx#rules)。在框架包里，写在 `tags` 里的组件已经声明了名字，只有需要属性时才用 `options.tags`。
+
+## math [#math]
+
+| 写法 | 可以在哪里结束 |
+| --- | --- |
+| `\(…\)` | 同一行 |
+| `\[…\]`、`$$…$$` | 下一个空行之前的任意一行 |
+| 单独占一行的 `\[` 或 `$$` | 后面任意一行，中间有空行也行。外面的列表项或引用结束时，公式也结束 |
+| `$…$`，要设 `{ singleDollar: true }` | 同一行。标记内侧有空格，或者后面紧跟数字，就当文字，所以 `$5 和 $10` 还是文字 |
+
+代码里的这些写法都是文字。这个库只识别公式，不负责画。在 React 里怎么画，见[公式](../extras.mdx#formulas)。
+
+## footnotes [#footnotes]
+
+- 正文里的 `[^label]` 是引用。label 最多 64 个字符，不能有空格和方括号。
+- 行首的 `[^label]: 文字` 是注释。写在列表项或引用块里时，不当作注释。
+- 注释到空行或另一个块开始时结束。空行之后，缩进至少两个空格的行仍然属于它。
+- 注释里可以有块和公式。注释里面再写引用，会当成文字。
+
+在 React 里怎么画，见[脚注](../extras.mdx#footnotes)。

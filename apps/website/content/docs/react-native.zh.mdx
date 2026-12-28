@@ -1,0 +1,174 @@
+---
+title: React Native
+description: 在 React Native 里边收边显示回答，用的是原生组件，有没有 Expo 都行。
+---
+
+## 安装 [#install]
+
+```npm
+npm install marked@18 deltadown @deltadown/react-native
+```
+
+需要 React Native 0.79 以上和 React 19。包里没有原生代码，原生工程不用改。
+
+<Unreleased>
+
+这些包还没有发到 npm，怎么自己打包见[快速上手](./quick-start.mdx#install)。
+
+</Unreleased>
+
+## 显示一个回答 [#first]
+
+下面这个页面不需要服务器。这里用定时器假装模型，每次多显示四个字符。
+
+```tsx title="App.tsx"
+import { Markdown } from '@deltadown/react-native';
+import { useEffect, useState } from 'react';
+import { ScrollView } from 'react-native';
+
+const answer = `## 一日游
+
+- 9:10 的**火车**
+- 在[湖边](https://www.openstreetmap.org)吃午饭
+
+| 日期 | 天气 |
+| --- | ---: |
+| 周六 | 22° |
+| 周日 | 18° |
+`;
+
+export default function App() {
+  const [length, setLength] = useState(0);
+  const streaming = length < answer.length;
+
+  useEffect(() => {
+    if (!streaming) return;
+    const timer = setTimeout(() => setLength(length + 4), 50);
+    return () => clearTimeout(timer);
+  }, [length, streaming]);
+
+  return (
+    <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 64 }}>
+      <Markdown streaming={streaming}>{answer.slice(0, length)}</Markdown>
+    </ScrollView>
+  );
+}
+```
+
+- `children` 是[到目前为止的全文](./concepts.mdx#whole-or-new)，别只传新到的那一段。
+- 最后一次更新时传 `streaming={false}`。在那之前，没写完的 `**粗体` 就已经是粗体。在 `@deltadown/react` 的 `Markdown` 里，这个 prop 叫 `parseIncompleteMarkdown`。
+- `Markdown` 自己不滚动，放进你的 `ScrollView` 或列表里，一条消息用一个 `Markdown`。
+- 文字默认不能选中，传 `selectable` 才能选。
+
+宽表格和很长的代码行可以横向滚动，不用另外处理。
+
+## 改样式 [#styles]
+
+`styles` 叠加在自带的样式上，只写要改的就行。颜色跟随系统的深色浅色，想固定成一种就传 `colorScheme`。
+
+```tsx
+import { Markdown, type MarkdownStyles } from '@deltadown/react-native';
+
+const styles: MarkdownStyles = {
+  root: { gap: 16 },
+  text: { fontSize: 17, lineHeight: 26 },
+  a: { color: '#2563eb' },
+  td: { width: 160 },
+};
+
+export const Answer = ({ text, streaming }: { text: string; streaming: boolean }) => (
+  <Markdown streaming={streaming} styles={styles}>{text}</Markdown>
+);
+```
+
+`root.gap` 是块与块的间距，`text` 管所有文字。`td.width` 是一列的最小宽度：所有列一样宽，新的一行到了，上面的行也不会动。自己设的颜色在深色和浅色下都一样。全部名字见[参考](./reference/frameworks.mdx#react-native-styles)。
+
+## 画自己的标签 [#tags]
+
+`tags` 里写上标签名，属性列在 `options` 里。提示词里也要[告诉模型](./tags.mdx#prompt)有这些标签。
+
+```tsx
+import { Markdown, type TagProps } from '@deltadown/react-native';
+import { Text, View } from 'react-native';
+
+const Weather = ({ text, attributes }: TagProps) => (
+  <View style={{ padding: 16, borderRadius: 12, backgroundColor: '#fde68a' }}>
+    <Text>{attributes.day}</Text>
+    <Text style={{ fontSize: 28 }}>{text}</Text>
+  </View>
+);
+
+const Stock = ({ text, done }: TagProps) => (
+  <Text style={{ fontWeight: '600', opacity: done ? 1 : 0.5 }}>{text}</Text>
+);
+
+const options = { tags: { weather: { attributes: ['day'] } } };
+const tags = { weather: Weather, stock: Stock };
+
+export const Answer = ({ text, streaming }: { text: string; streaming: boolean }) => (
+  <Markdown streaming={streaming} options={options} tags={tags}>{text}</Markdown>
+);
+```
+
+- 标签单独成段时，组件可以和回答一样宽，比如自己占一行的 `<weather day="周六">22°</weather>`。
+- 标签写在句子里时是文字的一部分，要用 `<Text>` 画。
+- 结束标签到达之前，`done` 是 false。要查数据，等它变成 true 再查。
+- 组件要定义在外面，别写在用 `Markdown` 的那个组件里。写在里面，每次更新都是一个新组件，状态会全部重来。
+
+标签里的值是模型写的，[检查过](./security.mdx#tags)再用。
+
+## 打开链接 [#links]
+
+默认交给系统打开：浏览器、邮件或电话。`/docs` 这种没有协议的链接，系统打不开，所以只显示文字。传了 `onLinkPress` 就由你来打开，没有协议的链接也会交给它。
+
+```tsx
+import { Markdown } from '@deltadown/react-native';
+import { Alert, Linking } from 'react-native';
+
+function openLink(href: string) {
+  const url = /^[a-z]+:/i.test(href) ? href : `https://example.com/${href.replace(/^\/+/, '')}`;
+  Alert.alert('打开这个链接吗？', url, [
+    { text: '取消', style: 'cancel' },
+    { text: '打开', onPress: () => void Linking.openURL(url) },
+  ]);
+}
+
+export const Answer = ({ text, streaming }: { text: string; streaming: boolean }) => (
+  <Markdown streaming={streaming} onLinkPress={openLink}>{text}</Markdown>
+);
+```
+
+`javascript:` 这类其他协议的链接始终只是文字，规则见[安全](./security.mdx#links)。
+
+## 显示图片 [#pictures]
+
+不传 `img` 组件，图片只显示替代文字，因为[图片地址可以把数据带到任何服务器](./security.mdx#pictures)。只从你信任的域名加载。
+
+```tsx
+import { type ImageProps, Markdown } from '@deltadown/react-native';
+import { Image, Text } from 'react-native';
+
+const Picture = ({ src, alt }: ImageProps) =>
+  src.startsWith('https://images.example.com/') ? (
+    <Image source={{ uri: src }} accessibilityLabel={alt} style={{ width: 280, height: 180 }} />
+  ) : (
+    <Text>{alt}</Text>
+  );
+
+const components = { img: Picture };
+
+export const Answer = ({ text, streaming }: { text: string; streaming: boolean }) => (
+  <Markdown streaming={streaming} components={components}>{text}</Markdown>
+);
+```
+
+## 目前没有的 [#missing]
+
+- **代码高亮和复制按钮。** 代码就是方框里的纯文字。想自己画，传一个 `codeBlock` 组件。
+- **公式。** 打开 `options={{ math: true }}` 后能认出公式，但显示的是源码。传一个 `math` 组件来画。
+- **图表。** `codeBlock` 组件会拿到 `language`，可以自己画 `mermaid` 代码块。
+- **替换段落、标题、列表的组件。** 这些用 `styles` 改样式。
+- **脚注跳转。** 打开 `options={{ footnotes: true }}` 后，脚注显示在最后，编号是上标，但点了不会跳。
+- **HTML。** 要传这个包导出的 `html` 函数才会画，画出来的 `<details>` 总是展开的。
+
+所有 prop，以及每种组件拿到什么，见[参考](./reference/frameworks.mdx#react-native)。

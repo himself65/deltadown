@@ -1,9 +1,9 @@
 ---
 title: Token
-description: Marked 的 token，以及这个库加上的几种。
+description: 每种 token 有哪些字段，包括 Marked 的和这个库加上的。
 ---
 
-`write`、`update` 和 `end` 返回的是 Marked 的 `TokensList`：由块组成的数组，另外带一个 `links` 属性。类型都来自 `marked`。
+`write`、`update` 和 `end` 返回 `TokensList`：由块组成的数组，另外带一个 [`links`](#links) 属性。这个类型来自 `marked`；除了[标签](#tag)、[公式](#math)和[脚注](#footnotes)，其他 token 的类型也是。
 
 ```ts twoslash
 import { createIncrementalLexer } from 'deltadown';
@@ -32,7 +32,7 @@ paragraph "端口 **443** 是 `HT"
   text " 是 `HT"
 ```
 
-每个 token 都有 `type` 和 `raw`，`raw` 是它对应的那段原文。所有块的 `raw` 连起来就是全文。还没写完的标记，比如上面那个反引号，在另一半到达之前都是文字。
+每个 token 都有 `type` 和 `raw`，`raw` 是它对应的那段原文。`raw` 里的换行统一是 `\n`。[还没写完的标记](../concepts.mdx#open-marks)是文字，比如上面那个反引号。
 
 ## 块 [#blocks]
 
@@ -41,15 +41,15 @@ paragraph "端口 **443** 是 `HT"
 | `heading` | `depth`、`text`、`tokens` |
 | `paragraph` | `text`、`tokens` |
 | `list` | `ordered`、`start`、`loose`、`items` |
-| `items` 里的 `list_item` | `task`、`checked`、`loose`、`text`、`tokens` |
+| `items` 里的 `list_item` | `task`、`loose`、`text`、`tokens`；是任务时还有 `checked` |
 | `table` | `align`、`header`、`rows`。单元格有 `text`、`tokens`、`header`、`align` |
-| `code` | `lang`、`text`；用缩进写的代码块还有 `codeBlockStyle: 'indented'` |
+| `code` | `text`；用围栏写的有 `lang`，用缩进写的有 `codeBlockStyle: 'indented'` |
 | `blockquote` | `text`、`tokens` |
 | `html` | `text`、`block: true` |
 | `hr`、`space` | 无 |
 | `def` | `tag`、`href`、`title` |
 
-如果列表项是任务，它的第一个 token 是 `checkbox`。项与项之间没有空行时，文字放在带 `tokens` 的 `text` 里；有空行时，放在 `paragraph` 里。
+如果列表项是任务，它的 token 里有一个 `checkbox`，带有 `checked`。项与项之间没有空行时，文字放在带 `tokens` 的 `text` 里；`loose` 的列表里，放在 `paragraph` 里。
 
 ## 块的里面 [#inline]
 
@@ -58,55 +58,57 @@ paragraph "端口 **443** 是 `HT"
 | `text`、`escape` | `text` |
 | `strong`、`em`、`del` | `text`、`tokens` |
 | `codespan` | `text` |
-| `link` | `href`、`title`、`text`、`tokens`；裸网址还有 `autolink: true` |
+| `link` | `href`、`title`、`text`、`tokens`；裸网址和 `<…>` 还有 `autolink: true` |
 | `image` | `href`、`title`、`text`、`tokens` |
 | `html` | `text`、`block: false` |
 | `br` | 无 |
 
-`text` 和 `href` 都没有转义，`href` 可以是任何协议。`&amp;` 这样的实体在 token 的文字里还是原来的写法。
+`text` 和 `href` 都没有转义，`href` 可以是[任何协议](../security.mdx#links)。`&amp;` 这样的实体在 token 的文字里还是原来的写法。
 
 ## TagToken [#tag]
 
-你自己的[标签](../tags.mdx)。用 `isTag(token)` 判断，类型也会随之收窄。
+你自己的[标签](../tags.mdx)，需要 [`tags`](./options.mdx#tags) 选项。用 `isTag(token)` 判断，类型也会随之收窄。
 
 | 字段 | 类型 | |
 | --- | --- | --- |
 | `type` | `'tag'` | |
 | `name` | `string` | 声明时的写法 |
 | `text` | `string` | 标签之间的文字。标签没写完时，是已经到达的部分 |
-| `attributes` | `Record<string, string>` | 你列出的属性，写了的才有 |
+| `attributes` | `Record<string, string>` | 你列出的属性，写了的才有。键是小写的：`chartId` 变成 `chartid`。没写值时是 `''` |
 | `done` | `boolean` | 结束标签到了没有 |
 | `raw` | `string` | 全部原文，包括写到一半的结束标签 |
 
 ## PendingTag [#pending]
 
-一段可能会变成标签的开头，比如 `<sto`。它是全文末尾的一个 `text` token，带有 `pending: true`，用 `isPendingTag(token)` 判断。后面还有文字要来时，先别显示它。
+一段可能会变成标签的开头，比如 `<sto`。它是全文末尾的一个 `text` token，带有 `pending: true`，用 `isPendingTag(token)` 判断。后面还有文字要来时，先别显示它。如果全文就到这里，它就是普通文字。
 
 ## MathToken [#math]
 
-公式，需要打开 [`math`](./options.mdx) 选项。用 `isMath(token)` 判断。
+公式，需要打开 [`math`](./options.mdx#math) 选项。用 `isMath(token)` 判断。
 
 | 字段 | 类型 | |
 | --- | --- | --- |
 | `type` | `'math'` | |
-| `text` | `string` | 公式源码，不含两边的标记 |
-| `display` | `boolean` | 是否单独占行显示。这样的公式一般是一个块；写在句子里的 `\[…\]` 属于那个段落 |
-| `done` | `boolean` | 结尾到了没有 |
+| `text` | `string` | 公式源码，不含两边的标记和空格。没写完时，是已经到达的部分 |
+| `display` | `boolean` | 要不要单独占行来画。这样的公式一般是一个块；写在句子里的 `\[…\]` 属于那个段落 |
+| `done` | `boolean` | 结束标记到了没有 |
+
+没写完的公式也已经是 token 了，只有 `$…$` 例外。结尾没有及时出现时，它可能会变回文字，见[公式可以在哪里结束](./options.mdx#math)。
 
 ## 脚注 [#footnotes]
 
-需要打开 [`footnotes`](./options.mdx) 选项。正文里的 `[^label]` 用 `isFootnoteReference(token)` 判断，注释用 `isFootnote(token)` 判断。
+需要打开 [`footnotes`](./options.mdx#footnotes) 选项。正文里的 `[^label]` 用 `isFootnoteReference(token)` 判断，注释用 `isFootnote(token)` 判断。
 
 | `type` | 字段 |
 | --- | --- |
-| `footnoteReference` | `label`，以及按正文顺序的编号 `number` |
+| `footnoteReference` | `label`、`number` |
 | `footnote`，是一个块 | `label`、`number`、`text`、`tokens` |
 
-注释还没到的时候，引用也已经是 token 了。
+`number` 从 1 开始，按 label 第一次出现的顺序编号，引用和它的注释编号相同。注释还没到，或者一直没到，引用也是 token。
 
 ## links [#links]
 
-到目前为止出现过的链接定义，键是小写的名字：
+到目前为止出现过的链接定义，键是小写的名字，值里有 `href` 和 `title`。`link` token 里已经有网址，自己要查定义时才用得到：
 
 ```ts twoslash
 import { createIncrementalLexer } from 'deltadown';

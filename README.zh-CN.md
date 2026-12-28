@@ -136,8 +136,10 @@ const html = parser.parse('今天的**观察**记录');
 | 你想做的事 | 看哪页 |
 | --- | --- |
 | 显示第一个回答 | [快速上手](https://deltadown.dev/zh/docs/quick-start/) |
+| 弄懂所有包共用的规则 | [核心概念](https://deltadown.dev/zh/docs/concepts/) |
 | 把模型 SDK 接到页面 | [接收流式输出](https://deltadown.dev/zh/docs/streaming/) |
 | 用自己的 React 组件 | [React](https://deltadown.dev/zh/docs/react/) |
+| 在 React Native 里显示回答 | [React Native](https://deltadown.dev/zh/docs/react-native/) |
 | 用 Vanilla JavaScript、Vue、Svelte、Solid、Angular 或 Preact | [其他框架](https://deltadown.dev/zh/docs/frameworks/) |
 | 调整现成的外观 | [样式和按钮](https://deltadown.dev/zh/docs/ui/) |
 | 把提示词里的标签换成组件 | [自定义标签](https://deltadown.dev/zh/docs/tags/) |
@@ -145,7 +147,8 @@ const html = parser.parse('今天的**观察**记录');
 | 替换 Streamdown | [从 Streamdown 迁移](https://deltadown.dev/zh/docs/streamdown/) |
 | 让编程 agent 来接入 | [给 agent 用](https://deltadown.dev/zh/docs/agents/) |
 | 查函数和选项 | [Lexer](https://deltadown.dev/zh/docs/reference/lexer/) · [选项](https://deltadown.dev/zh/docs/reference/options/) · [Token](https://deltadown.dev/zh/docs/reference/tokens/) · [React](https://deltadown.dev/zh/docs/reference/react/) |
-| 了解语法、浏览器、超长或不可信文字的限制 | [限制](https://deltadown.dev/zh/docs/limits/) |
+| 处理模型写出的链接、图片、HTML 和超长文字 | [安全](https://deltadown.dev/zh/docs/security/) |
+| 了解语法、浏览器和版本的限制 | [限制](https://deltadown.dev/zh/docs/limits/) |
 
 ## 许可证
 

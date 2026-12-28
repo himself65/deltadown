@@ -1,17 +1,23 @@
 ---
 title: Coming from Streamdown
-description: Replace Streamdown with @deltadown/react, prop by prop, and when it is better to stay.
+description: Replace Streamdown with @deltadown/react, find the new name of every prop, and see what will look different.
 ---
 
-[Streamdown](https://streamdown.ai) and `StyledMarkdown` draw the same things: styles, buttons, colored code, diagrams, formulas, footnotes, HTML, a check before a link opens. The updates are [faster](./benchmarks.mdx) here.
+`StyledMarkdown` takes the place of [Streamdown](https://streamdown.ai). It has styles, buttons, code colors, diagrams, formulas, footnotes, HTML and a check before a link opens. The names below are those of Streamdown 2.8.4.
 
-| Switch if | Stay if |
-| --- | --- |
-| Answers contain long tables, lists or code, or readers use slow phones | You use remark or rehype plugins that need the whole text, such as a table of contents |
-| Size matters: <Size library="streamdown" /> compressed there, <Size library="deltadown-styled" /> here with styles, <Size library="deltadown" /> without | You rely on its Tailwind classes to change the look |
-| You use tags of your own, and want to know when one is complete | You need a version that has been in use for a while. This one is new |
+## Before you switch [#before]
+
+Updates are [faster](./benchmarks.mdx) here, most of all in long tables and lists. The code is smaller, too: compressed, Streamdown adds <Size library="streamdown" /> to a page with React, `StyledMarkdown` <Size library="deltadown-styled" /> and the plain `Markdown` <Size library="deltadown" />.
+
+Stay with Streamdown if one of these is true for you:
+
+- You use remark or rehype plugins that need the whole text, such as a table of contents. Plugins see [one block at a time](./extras.mdx#plugins) here.
+- You change the look by overriding its Tailwind classes, and do not want to write that CSS again.
+- You need a library that has been in use for a while. This one is new, and its names can still change.
 
 ## Replace it [#replace]
+
+[Install the packages](./quick-start.mdx#install), then change the component:
 
 ```tsx
 import { Streamdown } from 'streamdown'; // [!code --]
@@ -30,31 +36,33 @@ return ( // [!code ++]
 ); // [!code ++]
 ```
 
-1. Pass the same text as before. Both take the complete text so far.
-2. Set `streaming` to `false` with the last update.
-3. Remove the `@source` line for Streamdown from your CSS.
-4. Add [colors, diagrams and formulas](./extras.mdx) if you use those plugins.
-5. Compare some of your own answers. The grammar is that of Marked, not of remark. For what models write, the results are nearly always the same.
+1. Pass the same text as before. Both components take the complete text so far.
+2. Set `streaming` to `true` while text arrives, and to `false` with the last update. Streamdown closes open marks such as `**bold` even without `isAnimating`. `StyledMarkdown` does so only while `streaming` is `true`, and it is `false` by default.
+3. Leave out `html` or `footnotes` if you do not want them. Streamdown has both turned on.
+4. Remove the `@source` lines for Streamdown from your CSS.
+5. Add [code colors, diagrams and formulas](./extras.mdx) if you use those plugins.
+6. Look at some of your own answers in both. Marked reads the text here, and remark reads it in Streamdown. They can disagree on unusual Markdown.
 
-For a design of your own, take the plain [`Markdown`](./react.mdx) in place of `StyledMarkdown`.
+If you have a design of your own, use the plain [`Markdown`](./react.mdx) in place of `StyledMarkdown`. Its prop for step 2 is called `parseIncompleteMarkdown`, and is `true` by default.
 
-## What is different [#differences]
+## What will look different [#differences]
 
 | | Streamdown | `StyledMarkdown` |
 | --- | --- | --- |
-| Pictures | Shown | Their text, until you set [`images`](./ui.mdx#links) |
-| Links | A button | `<a>`, so the browser shows the address and can open it in a new tab. A click asks first, as there |
+| Pictures | Shown | Their text, until you set `images`. [The reason](./security.mdx#pictures) |
+| Links | A button that asks first | A real link that asks first. The browser shows its address and can open it in a new tab |
+| Tables | Scroll above 300 pixels | Full height, until you set `tableMaxHeight` |
 | Diagrams | SVG in the page | A picture. Nothing in it can run or load, and its links cannot be clicked |
-| Remark and rehype plugins | Read the whole text | [Read the blocks you choose](./extras.mdx#plugins), one at a time |
-| Styles | Tailwind classes | Plain CSS with variables |
-| `5~8` and `6~9` in one line | Stays as it is | Struck out, as on GitHub. `options={{ singleTilde: false }}` turns it off |
+| `5~8` and `6~9` in one line | Stay as they are | The part between the tildes is struck out, as on GitHub. `options={{ singleTilde: false }}` turns that off |
+| Styles | Tailwind classes | Plain CSS with [variables](./ui.mdx#look) |
 
-## Tags [#tags]
+## Move your tags [#tags]
 
-`allowedTags` and `components` become `options.tags` and `tags`:
+`allowedTags` becomes `options.tags`, and the components move from `components` to `tags`:
 
 ```tsx
 <Streamdown // [!code --]
+  isAnimating={streaming} // [!code --]
   allowedTags={{ stock: [], reference: ['url'] }} // [!code --]
   literalTagContent={['stock', 'reference']} // [!code --]
   components={{ // [!code --]
@@ -62,7 +70,8 @@ For a design of your own, take the plain [`Markdown`](./react.mdx) in place of `
     reference: ({ url }) => <Source url={url} />, // [!code --]
   }} // [!code --]
 > // [!code --]
-<Markdown // [!code ++]
+<StyledMarkdown // [!code ++]
+  streaming={streaming} // [!code ++]
   options={{ tags: { reference: { attributes: ['url'] } } }} // [!code ++]
   tags={{ // [!code ++]
     stock: ({ text, done }) => done && <Quote ticker={text} />, // [!code ++]
@@ -71,35 +80,46 @@ For a design of your own, take the plain [`Markdown`](./react.mdx) in place of `
 > // [!code ++]
 ```
 
-The content of a tag is always plain text, as with `literalTagContent`. `done` is new: it is false until the closing tag has arrived. [All rules](./tags.mdx#rules).
+- A tag without attributes needs no entry in `options.tags`. Its key in `tags` is enough.
+- The content is always plain text, as with `literalTagContent`. You get it as `text`.
+- `done` is new. It is `false` until the closing tag has arrived, so you can wait for the complete name before you look it up.
 
-## All props [#props]
+A few names cannot be used as tags, and a tag cannot hold several paragraphs. See [the rules](./tags.mdx#rules).
+
+## Find a prop [#props]
+
+`StyledMarkdown` has these under a different name or in a different form. [Its own list](./reference/styled.mdx#props) has the types and defaults.
 
 | Streamdown | Here |
 | --- | --- |
-| `children` | The same |
-| `isAnimating`, `parseIncompleteMarkdown`, `mode` | `streaming` |
-| `components` | The same names. Your component gets the props of the element, without `node` |
-| `allowedTags`, `literalTagContent`, `fallbackComponent` | `options.tags` and `tags`, see above |
-| `controls` | `controls`. The names inside are `table`, `code`, `diagram` and `image` |
-| `icons`, `className`, `dir` | The same |
-| `translations` | `labels` |
-| `linkSafety` | `confirmLinks`. A function takes the place of `onLinkCheck` |
-| `lineNumbers`, `codeBlockMaxHeight`, `tableMaxHeight` | `lineNumbers`, `codeMaxHeight`, `tableMaxHeight` |
-| `caret` | `caret`, one shape |
-| `animated` | `animated`, with `effect`, `duration` and `stagger`. Always by word |
+| `children`, `className`, `dir`, `lineNumbers` | The same |
+| `isAnimating`, `mode`, `parseIncompleteMarkdown` | `streaming` |
+| `components` | `components`, with the same element names. Your component gets the props of the element, without `node`. A whole block of code is `codeBlock`, and `inlineCode` is `code` |
+| `allowedTags`, `literalTagContent`, `fallbackComponent` | [`options.tags` and `tags`](#tags) |
+| `controls` | `controls`. `mermaid` is called `diagram` in it. The name of downloaded files is the prop `filename` |
+| `icons` | `icons`, with other names: `copy` for `CopyIcon` |
+| `translations` | `labels`, with [other names](./ui.mdx#labels) |
+| `linkSafety` | `confirmLinks`. Pass `false` for `enabled: false`, or your `onLinkCheck` function. For a dialog of your own, write an `a` component |
+| `codeBlockMaxHeight` | `codeMaxHeight`. No limit is `'none'`, not `0` |
+| `tableMaxHeight` | `tableMaxHeight`, without a limit by default |
+| `caret` | `caret`, `true` or `false`. There is one shape |
+| `animated` | `animated`. `animation` is called `effect` in it: `fade`, `blur` or `slide`. Text always appears by word |
 | `plugins.code`, `shikiTheme` | [`highlight`](./extras.mdx#code) |
 | `plugins.mermaid`, `mermaid` | [`languages={{ mermaid: Diagram }}`](./extras.mdx#diagrams) |
 | `plugins.renderers` | `languages`, with a component for each language |
 | `plugins.math` | [`options.math` and `components.math`](./extras.mdx#formulas) |
-| `plugins.cjk` | `options={{ cjkEmphasis: true, cjkUrlBoundary: true }}`, see [Chinese, Japanese and Korean](./cjk.mdx) |
+| `plugins.cjk` | [`options={{ cjkEmphasis: true, cjkUrlBoundary: true }}`](./cjk.mdx) |
 | `remarkPlugins`, `rehypePlugins` | [`block={createPlugins({ … })}`](./extras.mdx#plugins) |
-| `skipHtml` | Leave out `html`. Then HTML is shown as text |
+| `skipHtml` | Leave out `html`. HTML is then shown as text |
 | `urlTransform`, `disableAutolinkProtocols` | An `a` component |
 | `allowedElements`, `disallowedElements`, `allowElement`, `unwrapDisallowed` | A component that shows only its `children`, or nothing |
-| `prefix`, `portal` | Not needed. The classes and attributes do not collide with those of Tailwind, and dialogs are `<dialog>` |
-| `onAnimationStart`, `onAnimationEnd` | Nothing like it. You know when the text begins and ends |
-| `codeBlockRawLanguages`, `remarkRehypeOptions` | Nothing like it |
-| `remend`, `parseMarkdownIntoBlocksFn`, `BlockComponent`, `normalizeHtmlIndentation` | Not needed. There is no step of this kind |
 
-This is the list for Streamdown 2.8.4.
+These have no counterpart:
+
+| Streamdown | Why, or what to do |
+| --- | --- |
+| `prefix`, `portal` | Not needed. The classes and attributes do not collide with those of Tailwind, and dialogs are `<dialog>` |
+| `remend`, `parseMarkdownIntoBlocksFn`, `BlockComponent`, `normalizeHtmlIndentation` | Not needed. There is no step of this kind |
+| `onAnimationStart`, `onAnimationEnd` | Your code knows when the text begins and ends |
+| `data-*` and `aria-*` on the component | Put them on an element around it |
+| `codeBlockRawLanguages`, `remarkRehypeOptions` | Not available |
