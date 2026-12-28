@@ -13,7 +13,7 @@ import { getMDXComponents } from '@/components/mdx';
 import { cn } from '@/lib/cn';
 import { docsPath } from '@/lib/pages';
 import { seo } from '@/lib/seo';
-import { basePath, released, repository } from '@/lib/shared';
+import { basePath, repository } from '@/lib/shared';
 import { headline, source } from '@/lib/source';
 
 type Props = PageProps<'/[lang]/docs/[[...slug]]'>;
@@ -40,7 +40,7 @@ export default async function Page(props: Props) {
         <MarkdownCopyButton markdownUrl={markdownUrl} />
         <ViewOptionsPopover
           markdownUrl={markdownUrl}
-          githubUrl={released ? `${repository}/blob/main/apps/website/content/docs/${encodeURI(page.path)}` : undefined}
+          githubUrl={`${repository}/blob/main/apps/website/content/docs/${encodeURI(page.path)}`}
         />
       </div>
       <DocsBody>

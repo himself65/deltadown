@@ -15,7 +15,7 @@ import { home } from '@/lib/code-theme';
 import { pick } from '@/lib/i18n';
 import { sample } from '@/lib/samples';
 import { homeTitle, seo, summary, tagline } from '@/lib/seo';
-import { packageName, released, repository, site } from '@/lib/shared';
+import { packageName, repository, site } from '@/lib/shared';
 
 const guide = 'https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices';
 
@@ -45,14 +45,12 @@ export default async function Page({ params }: PageProps<'/[lang]'>) {
                 '每次只处理新增的内容，所以速度快。长报告、大表格、整段代码，从第一个字到最后一个字都流畅。',
               )}
             </p>
-            {released && (
-              <Install
-                label={t('Framework', '框架')}
-                items={frameworks.map(({ short, id }) => ({ name: short, package: `@deltadown/${id}` }))}
-                copy={t('Copy', '复制')}
-                copied={t('Copied', '已复制')}
-              />
-            )}
+            <Install
+              label={t('Framework', '框架')}
+              items={frameworks.map(({ short, id }) => ({ name: short, package: `@deltadown/${id}` }))}
+              copy={t('Copy', '复制')}
+              copied={t('Copied', '已复制')}
+            />
             <div className="hero-links">
               <Link href={`/${lang}/docs/quick-start`}>{t('Quick start', '快速上手')}<svg viewBox="0 0 16 16" aria-hidden><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5" /></svg></Link>
               <Copy text={prompt(lang)} label={t('Copy prompt for your agent', '复制接入提示词')} copied={t('Copied', '已复制')} />
@@ -142,8 +140,8 @@ export default async function Page({ params }: PageProps<'/[lang]'>) {
           <span>MIT © 2026 Alex Yang</span>
           <span className="flex gap-7">
             <Link href={`/${lang}/docs`}>{t('Docs', '文档')}</Link>
-            {released && <a href={repository}>GitHub</a>}
-            {released && <a href={`${repository}/blob/main/LICENSE`}>{t('License', '许可证')}</a>}
+            <a href={repository}>GitHub</a>
+            <a href={`${repository}/blob/main/LICENSE`}>{t('License', '许可证')}</a>
           </span>
         </div>
       </footer>
