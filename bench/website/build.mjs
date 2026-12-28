@@ -1,5 +1,5 @@
 // One page per library with the production build of React, one script for all engines, and the size
-// of each library alone.
+// of each library alone: what a page needs at once, and what the library loads later by itself.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { build } from 'vite';
@@ -59,8 +59,41 @@ export { TreeFragment } from '@lezer/common'`,
 };
 
 async function size(entry) {
-  const code = await bundle(entry, { format: 'cjs', external: [/^react($|\/)/, /^react-dom($|\/)/] });
-  return { minified: Buffer.byteLength(code), gzip: gzipSync(code, { level: 9 }).length };
+  const { output } = await build({
+    root,
+    configFile: false,
+    logLevel: 'error',
+    resolve: { dedupe: ['react', 'react-dom', 'marked', 'deltadown'] },
+    define: { 'process.env.NODE_ENV': '"production"' },
+    build: {
+      write: false,
+      minify: true,
+      modulePreload: false,
+      rolldownOptions: {
+        input: entry,
+        // Like a page that uses all of it.
+        preserveEntrySignatures: 'allow-extension',
+        external: [/^react($|\/)/, /^react-dom($|\/)/],
+      },
+    },
+  });
+  const parts = new Map(output.filter((part) => part.code).map((part) => [part.fileName, part]));
+  const first = new Set();
+  const visit = (name) => {
+    if (!parts.has(name) || first.has(name)) return;
+    first.add(name);
+    parts.get(name).imports.forEach(visit);
+  };
+  for (const part of parts.values()) if (part.isEntry) visit(part.fileName);
+  const sum = (names) => {
+    const codes = names.map((name) => parts.get(name).code);
+    return {
+      minified: codes.reduce((total, code) => total + Buffer.byteLength(code), 0),
+      gzip: codes.reduce((total, code) => total + gzipSync(code, { level: 9 }).length, 0),
+    };
+  };
+  const later = [...parts.keys()].filter((name) => !first.has(name));
+  return { ...sum([...first]), ...(later.length && { later: sum(later) }) };
 }
 
 if (import.meta.main) {
