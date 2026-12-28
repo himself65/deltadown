@@ -1,18 +1,25 @@
 ---
-title: 高亮、图表、公式
-description: Shiki、Mermaid、KaTeX、脚注、HTML 和 remark 插件，加了哪个才加载哪个。
+title: 代码高亮、图表、公式
+description: 给 React 组件加上 Shiki、Mermaid、KaTeX、脚注、HTML 或 remark 插件。
 ---
 
-下面每一样都能配合 [`Markdown`](./react.mdx) 或 [`StyledMarkdown`](./ui.mdx) 使用。
+模型写的不只是普通 Markdown。下面这些默认都是关的，用哪个加哪个，没引入的不会进你的构建产物。
 
-| 用来 | 安装 | 从哪里引入 |
+| 要显示 | 安装 | 传给 |
 | --- | --- | --- |
-| [代码高亮](#code) | `shiki` | `@deltadown/react/code` |
-| [图表](#diagrams) | `mermaid` | `@deltadown/react/mermaid` |
-| [公式](#formulas) | `katex` | `@deltadown/react/math` |
-| [脚注](#footnotes) | | 一个选项 |
-| [文字里的 HTML](#html) | | `@deltadown/react/html` |
-| [remark 和 rehype 插件](#plugins) | `unified remark-parse remark-gfm remark-rehype hast-util-to-jsx-runtime` | `@deltadown/react/plugins` |
+| [代码高亮](#code) | `shiki` | `highlight` |
+| [图表](#diagrams) | `mermaid` | `languages` |
+| [公式](#formulas) | `katex` | `options` 和 `components` |
+| [脚注](#footnotes) | | `options` |
+| [文字里的 HTML](#html) | | `html` |
+| [自己的 remark 和 rehype 插件](#plugins) | `unified remark-parse remark-gfm remark-rehype hast-util-to-jsx-runtime` | `block` |
+
+这些属性 [`Markdown`](./react.mdx) 和 [`StyledMarkdown`](./ui.mdx) 都有，可以一起写在同一个组件上。有两点，每个例子都一样：
+
+- **这些值在组件外面创建。** 如果渲染时才创建 `highlight`，每次都是一个新组件，React 会把所有代码重画一遍。
+- **回答写完了要传 `false`。** `StyledMarkdown` 传给 `streaming`，`Markdown` 传给 `parseIncompleteMarkdown`。
+
+用 `StyledMarkdown` 的话，应用里还要引入一次[它的样式表](./ui.mdx)。
 
 ## 代码高亮 [#code]
 
@@ -25,15 +32,24 @@ import light from 'shiki/themes/github-light.mjs';
 
 const highlight = createHighlight({ themes: { light, dark }, languages: bundledLanguages });
 
-export const Answer = ({ text }: { text: string }) => (
-  <StyledMarkdown highlight={highlight}>{text}</StyledMarkdown>
+export const Answer = ({ text, streaming }: { text: string; streaming: boolean }) => (
+  <StyledMarkdown streaming={streaming} highlight={highlight}>
+    {text}
+  </StyledMarkdown>
 );
 ```
 
-- 写完的行只上一次色。200 行的代码块，所有更新加起来是 <ColorTime library="deltadown-code" />；用 `@streamdown/code` 是 <ColorTime library="streamdown-code" />。
-- 遇到某种语言才加载它。加载好之前，或者语言不认识时，代码没有颜色。
-- 想让构建产物小一些，就只列出需要的语言：`{ ts: () => import('shiki/langs/typescript.mjs') }`。
-- 外层元素有 `dark` 这个 class，或者有 `data-theme="dark"` 时，用深色主题。用不带样式的 `Markdown` 时，要自己加上这段 CSS：
+第一次遇到某种语言时才加载它。加载好之前，或者列表里没有这种语言，代码就没有颜色。写完的行只上一次色：200 行的代码块，所有更新加起来是 <ColorTime library="deltadown-code" />，用 `@streamdown/code` 是 <ColorTime library="streamdown-code" />。
+
+想让构建产物小一些，就别用 `bundledLanguages`，只列出需要的语言：
+
+```ts
+{ ts: () => import('shiki/langs/typescript.mjs') }
+```
+
+键是代码块开头写的语言名，用小写。模型有时写 ` ```ts `，有时写 ` ```typescript `，两种写法都要列。
+
+外层元素有 `dark` 这个 class，或者有 `data-theme="dark"` 时，用深色主题。这由 `StyledMarkdown` 的样式表负责。用不带样式的 `Markdown` 时，自己加上这段：
 
 ```css
 .dark .line span {
@@ -43,23 +59,30 @@ export const Answer = ({ text }: { text: string }) => (
 
 ## 图表 [#diagrams]
 
-语言写成 `mermaid` 的代码块，写完之后会变成图：
-
 ```tsx twoslash
 import { Diagram } from '@deltadown/react/mermaid';
 import { StyledMarkdown } from '@deltadown/react/ui';
 
 const languages = { mermaid: Diagram };
 
-export const Answer = ({ text }: { text: string }) => (
-  <StyledMarkdown languages={languages}>{text}</StyledMarkdown>
+export const Answer = ({ text, streaming }: { text: string; streaming: boolean }) => (
+  <StyledMarkdown streaming={streaming} languages={languages}>
+    {text}
+  </StyledMarkdown>
 );
 ```
 
-- 出现第一张图时，才加载 Mermaid 本身。
-- 图是当成图片显示的。不管模型在里面写了什么，都不会运行脚本，也不会向别的服务器请求东西。图里的链接点不了。
-- `createDiagram({ theme: 'neutral' })` 可以传 Mermaid 的设置。没指定主题时，看画图那一刻文字是浅色还是深色。
-- `languages` 可以写任何语言，组件会拿到 `code`、`language`、`meta` 和 `done`。
+语言是 `mermaid` 的代码块，写的过程中显示源码，结尾的围栏到了就变成图。图有错误时，源码留着，上面多一行提示。出现第一张图时，才加载 Mermaid 本身。
+
+图是当成图片显示的。不管模型在里面写了什么，都不会运行脚本，不会向别的服务器请求东西，里面的链接也点不了。
+
+想改图的样子，就把 `Diagram` 换成 `createDiagram({ theme: 'neutral' })`。它接受 Mermaid 的设置，只有 `securityLevel` 和 `htmlLabels` 是固定的。没指定主题时，看画图那一刻周围的文字：文字是浅色，图就用深色主题。
+
+用不带样式的 `Markdown` 时，图和按钮都没有样式，也没有属性能关掉按钮。不想要按钮，就自己写一个组件来画。
+
+### 其他语言 [#languages]
+
+`languages` 里可以给任何语言配一个组件，比如把 `csv` 代码块画成图表。组件会拿到 `code`、`language`、`meta`（第一行里语言名后面的内容）和 `done`。代码只到一半画不出来的话，就等 `done` 变成 true。键要和代码块开头写的语言名完全一致，大小写也算：` ```Mermaid ` 还是显示成代码。
 
 ## 公式 [#formulas]
 
@@ -71,30 +94,42 @@ import 'katex/dist/katex.min.css';
 const options = { math: true };
 const components = { math: Formula };
 
-export const Answer = ({ text }: { text: string }) => (
-  <StyledMarkdown options={options} components={components}>
+export const Answer = ({ text, streaming }: { text: string; streaming: boolean }) => (
+  <StyledMarkdown streaming={streaming} options={options} components={components}>
     {text}
   </StyledMarkdown>
 );
 ```
 
-| 写法 | 显示 |
+| 模型写的 | 显示成 |
 | --- | --- |
-| `\(x^2\)`，或者句子里的 `$$x^2$$` | 在行内 |
-| `\[x^2\]`，或者单独占行的 `$$x^2$$` | 单独一块 |
-| `$x^2$` | 还是文字，因为 `$5 和 $10` 这种写法更常见。用 `math: { singleDollar: true }` 打开 |
+| `\(x^2\)`，或者句子里的 `$$x^2$$` | 行内公式 |
+| `\[x^2\]`，或者单独占行的 `$$x^2$$` | 单独一块的公式 |
+| `$x^2$` | 原样的文字 |
 
-公式写到一半时，保留上一次完整的样子。写错的公式显示源码。
+单个美元符号更多时候是价格，比如 `$5 和 $10`。如果你的模型就是这样写公式，设置 `math: { singleDollar: true }`。
 
-`createFormula(settings)` 可以传 KaTeX 的设置。想换别的库，就自己写一个组件，它会拿到 `text`、`display` 和 `done`。
+公式写到一半时，保留 KaTeX 上一次能画出来的样子。写完了但有错误的公式，显示源码。
+
+`createFormula(settings)` 接受 KaTeX 的设置。`trust` 不要打开，打开以后公式里就能放链接、加载图片。想换别的库，就把自己的组件作为 `math` 传进去，它会拿到 `text`、`display` 和 `done`。
 
 ## 脚注 [#footnotes]
 
-```tsx
-<Markdown options={{ footnotes: true }}>{text}</Markdown>
+```tsx twoslash
+import { Markdown } from '@deltadown/react';
+
+const options = { footnotes: true };
+
+export const Answer = ({ text, streaming }: { text: string; streaming: boolean }) => (
+  <Markdown options={options} parseIncompleteMarkdown={streaming}>
+    {text}
+  </Markdown>
+);
 ```
 
-`[^1]` 会链接到对应的注释，注释统一列在末尾，按正文里提到的先后编号。回答写完了还没有注释的，就是普通文字。
+模型在正文里写 `[^1]`，再另起一行写 `[^1]: 注释内容。`。正文里的标记会链接到注释，注释统一列在末尾，按正文提到的先后编号。
+
+注释往往比标记晚到很久。在那之前，`[^1]` 是一个没有链接的数字，`[^source]` 这种带名字的标记先显示成文字。注释一直没来的话，传了 `false` 之后，`[^1]` 也变回文字。
 
 ## 文字里的 HTML [#html]
 
@@ -102,19 +137,25 @@ export const Answer = ({ text }: { text: string }) => (
 import { Markdown } from '@deltadown/react';
 import { html } from '@deltadown/react/html';
 
-export const Answer = ({ text }: { text: string }) => <Markdown html={html}>{text}</Markdown>;
+export const Answer = ({ text, streaming }: { text: string; streaming: boolean }) => (
+  <Markdown html={html} parseIncompleteMarkdown={streaming}>
+    {text}
+  </Markdown>
+);
 ```
 
-文字、列表、表格和 `<details>` 相关的元素会画出来，各自该有的属性也会保留。其余的都去掉：
+不传 `html` 时，除了 `<br>`，标签都显示成文字。传了以后，每个允许的标签变成一个 React 元素。文字从来不会作为 HTML 交给浏览器。
 
-- `<script>`、`<style>`、`<iframe>`、`<svg>`、`<select>` 等，连同里面的内容
-- 其他标签，比如 `<form>` 和 `<button>`，里面的文字会留下
-- `class`、`id`、`style`，以及所有 `on` 开头的属性
-- `http`、`https`、`mailto`、`tel` 和本站以外的地址
+- **会画出来：** 文字、列表、表格和 `<details>` 相关的元素，连同 `href`、`title`、`colspan`、`open` 这些属性。
+- **只留下文字：** 其他标签，比如 `<form>` 和 `<button>`。
+- **连内容一起去掉：** `<script>`、`<style>`、`<iframe>`、`<svg>`、`<select>` 等。
+- **任何标签上都去掉：** `class`、`id`、`style`，以及所有 `on` 开头的属性。
 
-这些文字从来不会作为 HTML 交给浏览器。每个允许的标签都变成 React 元素，也能用 `components` 替换。
+这样能防住什么、哪些地址可以用，见[安全](./security.mdx#html)。图片的规则和 Markdown 里的图片[一样](./security.mdx#pictures)。HTML 里来的元素，也能用 `components` 替换。
 
 ## remark 和 rehype 插件 [#plugins]
+
+如果你已经在用某个插件，可以这样接着用。下面的例子保留引用里的换行：
 
 ```tsx twoslash
 import { Markdown } from '@deltadown/react';
@@ -126,10 +167,18 @@ const block = createPlugins({
   test: (source) => source.startsWith('> '),
 });
 
-export const Answer = ({ text }: { text: string }) => <Markdown block={block}>{text}</Markdown>;
+export const Answer = ({ text, streaming }: { text: string; streaming: boolean }) => (
+  <Markdown block={block} parseIncompleteMarkdown={streaming}>
+    {text}
+  </Markdown>
+);
 ```
 
-- `test` 决定哪些块交给插件，这里是引用。交给插件的块每次更新都要整块重读，所以选得越少越好。
-- 插件一次只看到一块。它做不了目录，也找不到定义在别的块里的链接。
-- 只能用同步的插件。
-- `createPlugins` 的 `components` 可以替换这些块里的元素。
+`test` 挑出要交给插件的块。这样的块还在变长时，每次更新都要整块重新解析，所以挑得越少越好。其他块照常显示。
+
+交给插件的块有这些限制：
+
+- **插件一次只看到一块。** 它做不了目录，也找不到定义在别的块里的链接。列表和引用里面的块，不会单独交给 `test`。
+- **异步的插件会报错。**
+- **其他设置都不起作用：** [标签](./tags.mdx)、公式、脚注和 HTML 都没有。`StyledMarkdown` 在这里不加按钮，打开链接前也不会询问。要替换元素，就把 `components` 传给 `createPlugins`。
+- **没写完的标记会露出来。** `**加粗` 的星号会一直显示，直到结尾的星号到了为止。

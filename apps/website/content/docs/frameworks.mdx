@@ -1,64 +1,29 @@
 ---
-title: React Native and other frameworks
-description: Draw answers in React Native, vanilla JavaScript, Vue, Svelte, Solid, Angular and Preact.
+title: Other frameworks
+description: Show an answer while it arrives in vanilla JavaScript, Vue, Svelte, Solid, Angular or Preact.
 ---
 
-All of them read the text with the same code as `@deltadown/react`. The packages for the web also draw the same elements, check links the same way and leave finished parts of the page alone. Buttons, code colors and diagrams exist for [React](./ui.mdx) only.
+Find your framework, copy the first sample and pass it your text. These rules hold for all of them:
 
-The packages for Vue, Svelte, Solid and Angular are in beta: their API can still change.
+- **Text:** give the component the [complete text so far](./concepts.mdx#whole-or-new) with every update. Vanilla JavaScript can take the new piece instead.
+- **End:** pass `streaming={false}` with the last text. Until then, a `**bold` that is not closed yet is already bold. Only `Markdown` from `@deltadown/react` calls this prop `parseIncompleteMarkdown`.
+- **Messages:** use one component per message.
+- **Pictures:** only their text is shown until `components` has an `img`, because [the address of a picture can carry data away](./security.mdx#pictures).
+- **Look:** the output is plain elements. The styles are optional and apply inside an element with the class `deltadown`. [Its variables](./ui.mdx#look) change lines, backgrounds and fonts.
+
+The buttons, code colors, diagrams and formulas of [React](./ui.mdx) exist only in `@deltadown/react`. In the other packages, draw code and formulas with your own components.
+
+The packages for Vue, Svelte, Solid and Angular are in beta: their API can still change. [Settings](./reference/frameworks.mdx) lists every prop.
+
+<Unreleased>
+
+The packages are not on npm yet. [Quick start](./quick-start.mdx#install) shows how to build them.
+
+</Unreleased>
 
 ## React Native [#react-native]
 
-React Native 0.79 or newer, with Expo or without. There is no native code to install.
-
-```npm
-npm install marked@18 deltadown @deltadown/react-native
-```
-
-```tsx
-import { Markdown } from '@deltadown/react-native';
-
-export function Answer({ text, streaming }: { text: string; streaming: boolean }) {
-  return <Markdown streaming={streaming}>{text}</Markdown>;
-}
-```
-
-It draws with `Text` and `View`, in the light or dark colors of the system. Wide tables and code scroll to the side. Links open in the browser, in the mail app or as a call.
-
-Your own tags and styles:
-
-```tsx
-import { Markdown, type TagProps } from '@deltadown/react-native';
-import { Text, View } from 'react-native';
-
-const Weather = ({ text, attributes }: TagProps) => (
-  <View style={{ padding: 16, borderRadius: 12, backgroundColor: '#fde68a' }}>
-    <Text>{attributes.day}</Text>
-    <Text style={{ fontSize: 28 }}>{text}</Text>
-  </View>
-);
-
-const options = { tags: { weather: { attributes: ['day'] } } };
-const tags = { weather: Weather };
-const styles = { text: { fontSize: 17, lineHeight: 26 }, a: { color: '#2563eb' } };
-
-export const Answer = ({ text }: { text: string }) => (
-  <Markdown options={options} tags={tags} styles={styles}>{text}</Markdown>
-);
-```
-
-A tag that is alone in its paragraph can be as wide as the answer. A tag inside a sentence is part of the text, so draw it with `<Text>`.
-
-| Prop | What it does |
-| --- | --- |
-| `children` | The complete text so far |
-| `styles` | Added to the styles that are there: `root`, `text`, `h1` to `h6`, `strong`, `em`, `del`, `a`, `code`, `pre`, `preText`, `blockquote`, `list`, `item`, `marker`, `itemContent`, `checkbox`, `hr`, `table`, `tr`, `td`, `th` |
-| `colorScheme` | `light` or `dark`. By default the setting of the system |
-| `onLinkPress` | Opens a link in your own way |
-| `selectable` | Lets readers select text |
-| `components` | Your components for `codeBlock`, `math` and `img` |
-
-`streaming`, `options`, `tags` and `html` are as [below](#settings).
+It has [its own guide](./react-native.mdx).
 
 ## Vanilla JavaScript [#vanilla]
 
@@ -66,7 +31,7 @@ A tag that is alone in its paragraph can be as wide as the answer. A tag inside 
 npm install marked@18 deltadown @deltadown/dom
 ```
 
-```ts
+```ts twoslash
 import { createMarkdown } from '@deltadown/dom';
 import '@deltadown/dom/styles.css';
 
@@ -78,17 +43,34 @@ export async function show(root: HTMLElement, stream: AsyncIterable<string>) {
 }
 ```
 
-`write` takes the new piece. If you have the complete text so far, call `answer.update(text, streaming)` in place of it.
+`createMarkdown` empties the element first. `write` takes the new piece. If you have the complete text so far, call `answer.update(text, streaming)` in place of `write` and `end`.
+
+A component is a function that returns an element. When its values change, it gets the element from the last call. Change that one and return it:
+
+```ts twoslash
+import { createMarkdown, type TagProps } from '@deltadown/dom';
+
+function stock({ text, done }: TagProps, last?: Element) {
+  const element = last ?? document.createElement('b');
+  element.textContent = text;
+  element.classList.toggle('loading', !done);
+  return element;
+}
+
+export const start = (root: Element) => createMarkdown(root, { tags: { stock } });
+```
+
+The settings are read once. To change them, call `createMarkdown` again and give it the complete text.
 
 ## Vue (beta) [#vue]
 
-Vue 3.5 and newer.
+Vue 3.5 or newer.
 
 ```npm
 npm install marked@18 deltadown @deltadown/vue
 ```
 
-```vue
+```vue title="Answer.vue"
 <script setup lang="ts">
 import { Markdown } from '@deltadown/vue';
 import '@deltadown/vue/styles.css';
@@ -103,15 +85,33 @@ defineProps<{ text: string; streaming: boolean }>();
 </template>
 ```
 
+For [your own tag](./tags.mdx) `<stock>`, write a component and pass `:tags="{ stock: Stock }"`:
+
+```vue title="Stock.vue"
+<script setup lang="ts">
+import type { TagProps } from '@deltadown/vue';
+
+defineProps<TagProps>();
+</script>
+
+<template>
+  <b :class="{ loading: !done }">{{ text }}</b>
+</template>
+```
+
+Declare all of `TagProps`, as here. Vue puts props that you do not declare on the element as attributes.
+
+On the server it works with `@vue/server-renderer`, and the browser takes over the elements. If a page has more than one Vue application and footnotes, set `app.config.idPrefix` or `id` so that their ids differ.
+
 ## Svelte (beta) [#svelte]
 
-Svelte 5.
+Svelte 5.20 or newer.
 
 ```npm
 npm install marked@18 deltadown @deltadown/svelte
 ```
 
-```svelte
+```svelte title="Answer.svelte"
 <script lang="ts">
   import { Markdown } from '@deltadown/svelte';
   import '@deltadown/svelte/styles.css';
@@ -124,6 +124,20 @@ npm install marked@18 deltadown @deltadown/svelte
 </div>
 ```
 
+For [your own tag](./tags.mdx) `<stock>`, write a component and pass `tags={{ stock: Stock }}`:
+
+```svelte title="Stock.svelte"
+<script lang="ts">
+  import type { TagProps } from '@deltadown/svelte';
+
+  let { text, done }: TagProps = $props();
+</script>
+
+<b class={{ loading: !done }}>{text}</b>
+```
+
+It draws on the server too, and the browser takes over the elements.
+
 ## Solid (beta) [#solid]
 
 Solid 2. Solid 1 is not supported.
@@ -133,21 +147,27 @@ npm install marked@18 deltadown @deltadown/solid
 ```
 
 ```tsx
-import { Markdown } from '@deltadown/solid';
+import { Markdown, type TagProps } from '@deltadown/solid';
 import '@deltadown/solid/styles.css';
+
+const Stock = (props: TagProps) => <b>{props.done ? props.text : `${props.text}…`}</b>;
 
 export function Answer(props: { text: string; streaming: boolean }) {
   return (
     <div class="deltadown">
-      <Markdown text={props.text} streaming={props.streaming} />
+      <Markdown text={props.text} streaming={props.streaming} tags={{ stock: Stock }} />
     </div>
   );
 }
 ```
 
+`Stock` draws [your own tag](./tags.mdx) `<stock>`. A component runs once and stays while its text grows, so read `props.text` where you use it and do not destructure the props. Define components outside of the JSX: a function written in place can be a new one after an update, and then its part is made again.
+
+`renderToString` works, and `hydrate` takes over the elements.
+
 ## Angular (beta) [#angular]
 
-Angular 22.
+Angular 22 or newer. It works without zone.js.
 
 ```npm
 npm install marked@18 deltadown @deltadown/angular
@@ -157,23 +177,42 @@ npm install marked@18 deltadown @deltadown/angular
 import { Component, input } from '@angular/core';
 import { Markdown } from '@deltadown/angular';
 
+@Component({
+  selector: 'app-stock',
+  template: `<b [class.loading]="!done()">{{ text() }}</b>`,
+})
+export class Stock {
+  readonly text = input.required<string>();
+  readonly done = input.required<boolean>();
+}
+
 // Add @deltadown/angular/styles.css to "styles" in angular.json.
 @Component({
   selector: 'app-answer',
   imports: [Markdown],
   template: `
-    <deltadown-markdown class="deltadown" [text]="text()" [streaming]="streaming()" />
+    <deltadown-markdown
+      class="deltadown"
+      [text]="text()"
+      [streaming]="streaming()"
+      [tags]="tags"
+    />
   `,
 })
 export class Answer {
-  text = input.required<string>();
-  streaming = input(false);
+  readonly text = input.required<string>();
+  readonly streaming = input(false);
+  protected readonly tags = { stock: Stock };
 }
 ```
 
+`Stock` draws [your own tag](./tags.mdx) `<stock>`. Declare only the inputs that you need. Only tags, `codeBlock` and `math` can be Angular components. For other elements you can give another element name, such as `[components]="{ h1: 'h2' }"`.
+
+On the server the text is drawn too. With hydration, the browser draws it again when the application starts, and the components inside the text start again too.
+
 ## Preact [#preact]
 
-Use `@deltadown/react`, with `react` and `react-dom` pointing to `preact/compat`. Most Preact setups already do that. In Vite:
+Use `@deltadown/react` and let `react` and `react-dom` point to `preact/compat`. In Vite:
 
 ```ts title="vite.config.ts"
 import { defineConfig } from 'vite';
@@ -185,20 +224,8 @@ export default defineConfig({
 });
 ```
 
-## Settings [#settings]
+The props are those of [React](./react.mdx), so the prop for the end of an answer is `parseIncompleteMarkdown` on `Markdown`.
 
-The names are the same everywhere. In vanilla JavaScript they are the second argument of `createMarkdown`, everywhere else they are props or inputs. React Native takes the text as `children` and has [its own `components`](#react-native).
+## Another framework [#other]
 
-| Name | What it does |
-| --- | --- |
-| `text` | The complete text so far. Not in vanilla JavaScript |
-| `streaming` | `true` by default. Pass `false` with the last update. Not in vanilla JavaScript |
-| `tags` | Components for [your own tags](./tags.mdx), by name |
-| `components` | Other elements in place of the plain ones, by name. Also `codeBlock` and `math` |
-| `options` | The [options](./reference/options.mdx) of the grammar |
-| `html` | Pass `html` from the same package to draw HTML in the text, without anything that can run |
-| `id` | The start of the ids of footnotes. Not in React Native |
-
-Pictures are shown as their text until `components` has an `img`. The address of a picture can carry what the model knows to any server.
-
-Another framework? [Your own renderer](./renderer.mdx) shows how to draw the tokens.
+[Your own renderer](./renderer.mdx) shows how to draw the tokens.

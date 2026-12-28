@@ -5,35 +5,54 @@ description: Three options that fix bold text, tildes and links in text without 
 
 import { sample } from '@/lib/samples';
 
-Turn on all three if your answers are in Chinese, Japanese or Korean:
+The rules of Markdown expect spaces between words. In Chinese, Japanese and Korean answers this leaves asterisks on the page, strikes out ranges such as `5~8`, and pulls whole sentences into a link. Three options fix it. Set all three:
 
-```ts twoslash
-import type { MarkdownOptions } from 'deltadown';
+<Tabs items={['React', 'Tokens']}>
+<Tab value="React">
 
-export const options: MarkdownOptions = {
-  cjkEmphasis: true,
-  singleTilde: false,
-  cjkUrlBoundary: true,
-};
+```tsx twoslash
+import { Markdown } from '@deltadown/react';
+
+const options = { cjkEmphasis: true, singleTilde: false, cjkUrlBoundary: true };
+
+export const Answer = ({ text }: { text: string }) => <Markdown options={options}>{text}</Markdown>;
 ```
 
-Pass them to `createIncrementalLexer(options)`, or as `options` to `Markdown` from `@deltadown/react`.
+</Tab>
+<Tab value="Tokens">
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+const options = { cjkEmphasis: true, singleTilde: false, cjkUrlBoundary: true };
+
+export const stream = createIncrementalLexer(options);
+```
+
+</Tab>
+</Tabs>
+
+`StyledMarkdown` and the components for [other frameworks](./frameworks.mdx) take the same `options`.
 
 <Lab locale="en" samples={[{ id: 'cjk', label: 'Japanese', text: sample('cjk', 'en'), size: 8, grammar: true }]} />
 
 ## What each one does [#options]
 
+None of them is set by default, because with them the result differs from Marked.
+
 | Option | Text | Without it | With it |
 | --- | --- | --- | --- |
-| `cjkEmphasis: true` | `**“重点”**是这个` | The asterisks stay on the page | <strong>“重点”</strong> is bold. Italic and strikethrough too |
-| `singleTilde: false` | `5~8 度，明天 6~9 度` | The middle is struck out | Stays as it is. `~~text~~` still works |
+| `cjkEmphasis: true` | `**“重点”**是这个` | The asterisks stay on the page | <strong>“重点”</strong> is bold |
+| `singleTilde: false` | `5~8 度，明天 6~9 度` | The middle is struck out | The text stays as it is |
 | `cjkUrlBoundary: true` | `https://example.com/a，然后继续。` | The whole sentence is a link | The link ends before `，` |
 
-They are off by default, because the result then differs from Marked. `singleTilde: false` helps in every language that writes ranges with a tilde.
+- **`cjkEmphasis`** matters where punctuation stands next to the marks. `**重点**是这个` is bold without it. It also covers italic and strikethrough.
+- **`singleTilde: false`** helps in every language that writes ranges with a tilde. `~~text~~` still strikes out, `~text~` no longer does.
+- **`cjkUrlBoundary`** ends a bare address at full-width punctuation. If a word follows without any punctuation, as in `https://example.com/a到`, it still becomes part of the link. Addresses in `[text](address)` and `<address>` stay whole.
 
-## The same rules for complete text [#complete]
+## Use them for finished answers too [#complete]
 
-Use the same options when you draw an old answer again, so that it looks the same as while it was streaming:
+An answer from your database should look the way it did while it was streaming. If you read complete texts with Marked, on a server for example, give it the same options:
 
 ```ts twoslash
 import { createMarkdownExtension } from 'deltadown';

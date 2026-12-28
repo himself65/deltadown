@@ -1,6 +1,6 @@
 ---
 title: Quick start
-description: Install the packages, show a first answer, and check the result on your own text.
+description: Install the packages and show an answer in React while it is still arriving.
 ---
 
 ## Install [#install]
@@ -11,7 +11,7 @@ description: Install the packages, show a first answer, and check the result on 
 npm install marked@18 deltadown @deltadown/react
 ```
 
-Not React? [React Native, vanilla JavaScript, Vue, Svelte, Solid and Angular](./frameworks.mdx) have packages too.
+Not React? There are packages for [React Native](./react-native.mdx) and for [vanilla JavaScript, Vue, Svelte, Solid and Angular](./frameworks.mdx).
 
 </Released>
 <Unreleased>
@@ -35,76 +35,81 @@ npm install marked@18 \
   ../deltadown/artifacts/deltadown-react-0.0.0.tgz
 ```
 
-Not React? Pack [the package for your framework](./frameworks.mdx) in place of `@deltadown/react`.
+Not React? Pack the package for [your framework](./frameworks.mdx) or for [React Native](./react-native.mdx) in place of `@deltadown/react`. `@deltadown/angular` also needs `@deltadown/dom`, so pack and install both.
 
 </Unreleased>
 
-Every version of Marked 18 works. [Only some are fast](./limits.mdx#marked).
+Every version of Marked 18 works, but [only some are fast](./limits.mdx#marked).
 
-## Show an answer in React [#react]
+## Show an answer that streams [#react]
 
-Give `Markdown` the complete text so far with every update.
+Copy this file and put `<Answer />` on a page. It needs no server and no key: `ask` sends a fixed text in small pieces, as a model would.
 
-```tsx twoslash
+```tsx twoslash title="answer.tsx"
+'use client';
+
 import { Markdown } from '@deltadown/react';
+import { useEffect, useState } from 'react';
 
-export function Answer({ text, streaming }: { text: string; streaming: boolean }) {
+const sample = `## What DNS does
+
+It turns a **name** into an *address*:
+
+1. The browser asks a **resolver**.
+2. The resolver asks the servers of the zone.
+
+| Step | Time |
+| --- | ---: |
+| **Cache** | 0 ms |
+| **Resolver** | 20 ms |
+
+More in [the RFC](https://www.rfc-editor.org/rfc/rfc1034).`;
+
+// Stands in for a model.
+async function* ask() {
+  for (let at = 0; at < sample.length; at += 6) {
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    yield sample.slice(at, at + 6);
+  }
+}
+
+export function Answer() {
+  const [{ text, streaming }, show] = useState({ text: '', streaming: true });
+
+  useEffect(() => {
+    let stopped = false;
+
+    async function read() {
+      let text = '';
+      for await (const piece of ask()) {
+        if (stopped) return;
+        text += piece;
+        show({ text, streaming: true });
+      }
+      if (!stopped) show({ text, streaming: false });
+    }
+
+    void read();
+    return () => {
+      stopped = true;
+    };
+  }, []);
+
   return <Markdown parseIncompleteMarkdown={streaming}>{text}</Markdown>;
 }
 ```
 
-- `text` is the whole answer so far, not the new piece.
-- `streaming` is true while text is arriving, and `**bold` already shows as bold. Set it to false with the last update.
-- The output is plain elements without styles. Put it into an element that styles your text.
+The heading, the list and the table grow as the text arrives. `**name` is bold before its closing asterisks are there.
 
-## Or use the tokens yourself [#tokens]
+- **Pass the complete text so far.** `text += piece` collects the pieces, and `Markdown` gets all of it with every update.
+- **Pass `false` at the end.** While `parseIncompleteMarkdown` is true, the end of the text counts as unfinished: open marks are closed, and marks that could still become something else are left out. An answer that really ends in `*` would lose it.
+- **Stop when the component goes away.** The cleanup of the effect ends the loop. In development, `StrictMode` starts effects twice, and only the second loop goes on.
 
-Use one stream for each message, and write only the new text. `write` returns the tokens of the whole text so far, which replace the ones before.
-
-```ts twoslash
-import type { TokensList } from 'marked';
-declare function draw(tokens: TokensList): void;
-// ---cut---
-import { createIncrementalLexer } from 'deltadown';
-
-export async function show(answer: AsyncIterable<string>) {
-  const stream = createIncrementalLexer();
-  for await (const chunk of answer) draw(stream.write(chunk));
-}
-```
-
-[Your own renderer](./renderer.mdx) shows how to draw them.
-
-## Check it with your own text [#check]
-
-Run some of your real answers through this before you switch. It compares every step with Marked.
-
-```ts twoslash
-import { deepStrictEqual } from 'node:assert';
-import { createIncrementalLexer } from 'deltadown';
-import { marked } from 'marked';
-
-function check(text: string, size = 5) {
-  const stream = createIncrementalLexer();
-  for (let end = size; end < text.length + size; end += size) {
-    const tokens = stream.write(text.slice(end - size, end));
-    deepStrictEqual(tokens, marked.lexer(text.slice(0, end)));
-  }
-}
-
-check('| Step | Cost |\n| --- | ---: |\n| **DNS** | 2 ms |\n\nThat is [all][1].\n\n[1]: https://example.com');
-console.log('same after every write');
-```
-
-```txt title="Output"
-same after every write
-```
-
-If you use [options](./reference/options.mdx), compare with a `Marked` that has the [same options](./reference/extension.mdx).
+`Markdown` draws plain elements without styles. Put it into an element that styles your text, or use [`StyledMarkdown`](./ui.mdx), which comes with a style sheet and buttons.
 
 ## Next [#next]
 
-- [React](./react.mdx): your own components, highlighted code, safety
-- [Streaming an answer](./streaming.mdx): from the SDK to the page
-- [Your own tags](./tags.mdx): `<stock>` and others, drawn by your components
-- [For coding agents](./agents.mdx): a prompt and rules, if an agent does the work
+1. [Core concepts](./concepts.mdx): the few rules that all other pages build on
+2. [Streaming an answer](./streaming.mdx): replace `ask` with a real model
+3. [React](./react.mdx): use your own components for links, tables and code
+4. [Security](./security.mdx) and [Testing](./testing.mdx): before you ship

@@ -1,64 +1,29 @@
 ---
-title: React Native 和其他框架
-description: 在 React Native、Vanilla JavaScript、Vue、Svelte、Solid、Angular 和 Preact 里显示回答。
+title: 其他框架
+description: 在 Vanilla JavaScript、Vue、Svelte、Solid、Angular 和 Preact 里边收边显示回答。
 ---
 
-读文字的代码都和 `@deltadown/react` 是同一份。网页用的几个包，画出来的元素、检查链接的方式也一样，已经画好的部分不会再动。按钮、代码高亮和图表目前只有 [React](./ui.mdx) 有。
+找到你的框架，复制第一段代码，把文字传进去就能用。下面几条在哪个框架里都一样：
 
-Vue、Svelte、Solid、Angular 的包还在 Beta 阶段，API 可能会变。
+- **文字：** 每次更新都传[到目前为止的全文](./concepts.mdx#whole-or-new)。Vanilla JavaScript 也可以只传新到的那一段。
+- **结束：** 最后一次更新时传 `streaming={false}`。在那之前，没写完的 `**粗体` 就已经是粗体。只有 `@deltadown/react` 的 `Markdown` 把这个 prop 叫作 `parseIncompleteMarkdown`。
+- **消息：** 一条消息用一个组件。
+- **图片：** `components` 里没有 `img` 时只显示替代文字，因为[图片地址可以把数据带出去](./security.mdx#pictures)。
+- **样式：** 输出的是普通元素。自带的样式用不用都行，只在 class 是 `deltadown` 的元素里生效。线条、背景和字体可以用[变量](./ui.mdx#look)改。
+
+按钮、代码高亮、图表和公式只有 [`@deltadown/react`](./ui.mdx) 有。用其他包时，代码和公式可以用自己的组件画。
+
+Vue、Svelte、Solid、Angular 的包还在 Beta 阶段，API 可能会变。所有 prop 都在[参考](./reference/frameworks.mdx)里。
+
+<Unreleased>
+
+这些包还没有发到 npm，怎么自己打包见[快速上手](./quick-start.mdx#install)。
+
+</Unreleased>
 
 ## React Native [#react-native]
 
-React Native 0.79 以上，用不用 Expo 都行。没有原生代码要装。
-
-```npm
-npm install marked@18 deltadown @deltadown/react-native
-```
-
-```tsx
-import { Markdown } from '@deltadown/react-native';
-
-export function Answer({ text, streaming }: { text: string; streaming: boolean }) {
-  return <Markdown streaming={streaming}>{text}</Markdown>;
-}
-```
-
-它用 `Text` 和 `View` 画，深色浅色跟随系统。宽表格和代码可以横向滚动。点链接会打开浏览器、邮件或电话。
-
-加上自己的标签和样式：
-
-```tsx
-import { Markdown, type TagProps } from '@deltadown/react-native';
-import { Text, View } from 'react-native';
-
-const Weather = ({ text, attributes }: TagProps) => (
-  <View style={{ padding: 16, borderRadius: 12, backgroundColor: '#fde68a' }}>
-    <Text>{attributes.day}</Text>
-    <Text style={{ fontSize: 28 }}>{text}</Text>
-  </View>
-);
-
-const options = { tags: { weather: { attributes: ['day'] } } };
-const tags = { weather: Weather };
-const styles = { text: { fontSize: 17, lineHeight: 26 }, a: { color: '#2563eb' } };
-
-export const Answer = ({ text }: { text: string }) => (
-  <Markdown options={options} tags={tags} styles={styles}>{text}</Markdown>
-);
-```
-
-标签单独成段时，组件可以和回答一样宽。标签写在句子里时是文字的一部分，要用 `<Text>` 来画。
-
-| Prop | 作用 |
-| --- | --- |
-| `children` | 到目前为止的全文 |
-| `styles` | 在自带样式上叠加：`root`、`text`、`h1` 到 `h6`、`strong`、`em`、`del`、`a`、`code`、`pre`、`preText`、`blockquote`、`list`、`item`、`marker`、`itemContent`、`checkbox`、`hr`、`table`、`tr`、`td`、`th` |
-| `colorScheme` | `light` 或 `dark`，默认跟随系统 |
-| `onLinkPress` | 自己决定怎么打开链接 |
-| `selectable` | 文字可以选中 |
-| `components` | 用你的组件画 `codeBlock`、`math` 和 `img` |
-
-`streaming`、`options`、`tags` 和 `html` 见[下面的设置](#settings)。
+有[单独的一页](./react-native.mdx)。
 
 ## Vanilla JavaScript [#vanilla]
 
@@ -66,7 +31,7 @@ export const Answer = ({ text }: { text: string }) => (
 npm install marked@18 deltadown @deltadown/dom
 ```
 
-```ts
+```ts twoslash
 import { createMarkdown } from '@deltadown/dom';
 import '@deltadown/dom/styles.css';
 
@@ -78,7 +43,24 @@ export async function show(root: HTMLElement, stream: AsyncIterable<string>) {
 }
 ```
 
-`write` 传新到的那一段。手里是到目前为止的全文，就改用 `answer.update(text, streaming)`。
+`createMarkdown` 会先清空这个元素。`write` 传新到的那一段。手里是到目前为止的全文，就用 `answer.update(text, streaming)` 代替 `write` 和 `end`。
+
+组件就是一个返回元素的函数。值变了会再调用一次，并带上它上次返回的元素，改完再返回就行：
+
+```ts twoslash
+import { createMarkdown, type TagProps } from '@deltadown/dom';
+
+function stock({ text, done }: TagProps, last?: Element) {
+  const element = last ?? document.createElement('b');
+  element.textContent = text;
+  element.classList.toggle('loading', !done);
+  return element;
+}
+
+export const start = (root: Element) => createMarkdown(root, { tags: { stock } });
+```
+
+设置只在开始时读一次。要改设置，重新调用 `createMarkdown`，再把全文传给它。
 
 ## Vue（Beta） [#vue]
 
@@ -88,7 +70,7 @@ Vue 3.5 以上。
 npm install marked@18 deltadown @deltadown/vue
 ```
 
-```vue
+```vue title="Answer.vue"
 <script setup lang="ts">
 import { Markdown } from '@deltadown/vue';
 import '@deltadown/vue/styles.css';
@@ -103,15 +85,33 @@ defineProps<{ text: string; streaming: boolean }>();
 </template>
 ```
 
+要画[自定义标签](./tags.mdx) `<stock>`，写一个组件，再传 `:tags="{ stock: Stock }"`：
+
+```vue title="Stock.vue"
+<script setup lang="ts">
+import type { TagProps } from '@deltadown/vue';
+
+defineProps<TagProps>();
+</script>
+
+<template>
+  <b :class="{ loading: !done }">{{ text }}</b>
+</template>
+```
+
+像这样把 `TagProps` 全部声明。没声明的 prop，Vue 会当成属性写到元素上。
+
+服务端用 `@vue/server-renderer` 渲染，浏览器会接管已有的元素。同一个页面有多个 Vue 应用又用了脚注时，设置 `app.config.idPrefix` 或 `id`，免得 id 重复。
+
 ## Svelte（Beta） [#svelte]
 
-Svelte 5。
+Svelte 5.20 以上。
 
 ```npm
 npm install marked@18 deltadown @deltadown/svelte
 ```
 
-```svelte
+```svelte title="Answer.svelte"
 <script lang="ts">
   import { Markdown } from '@deltadown/svelte';
   import '@deltadown/svelte/styles.css';
@@ -124,6 +124,20 @@ npm install marked@18 deltadown @deltadown/svelte
 </div>
 ```
 
+要画[自定义标签](./tags.mdx) `<stock>`，写一个组件，再传 `tags={{ stock: Stock }}`：
+
+```svelte title="Stock.svelte"
+<script lang="ts">
+  import type { TagProps } from '@deltadown/svelte';
+
+  let { text, done }: TagProps = $props();
+</script>
+
+<b class={{ loading: !done }}>{text}</b>
+```
+
+服务端也能渲染，浏览器会接管已有的元素。
+
 ## Solid（Beta） [#solid]
 
 Solid 2，不支持 Solid 1。
@@ -133,21 +147,27 @@ npm install marked@18 deltadown @deltadown/solid
 ```
 
 ```tsx
-import { Markdown } from '@deltadown/solid';
+import { Markdown, type TagProps } from '@deltadown/solid';
 import '@deltadown/solid/styles.css';
+
+const Stock = (props: TagProps) => <b>{props.done ? props.text : `${props.text}…`}</b>;
 
 export function Answer(props: { text: string; streaming: boolean }) {
   return (
     <div class="deltadown">
-      <Markdown text={props.text} streaming={props.streaming} />
+      <Markdown text={props.text} streaming={props.streaming} tags={{ stock: Stock }} />
     </div>
   );
 }
 ```
 
+`Stock` 画的是[自定义标签](./tags.mdx) `<stock>`。组件只运行一次，文字变长时不会重新创建，所以在用到的地方读 `props.text`，不要解构 props。组件定义在 JSX 外面：写在里面的函数，更新后可能是新的，那一部分就会重新创建。
+
+`renderToString` 能用，`hydrate` 会接管已有的元素。
+
 ## Angular（Beta） [#angular]
 
-Angular 22。
+Angular 22 以上，不需要 zone.js。
 
 ```npm
 npm install marked@18 deltadown @deltadown/angular
@@ -157,23 +177,42 @@ npm install marked@18 deltadown @deltadown/angular
 import { Component, input } from '@angular/core';
 import { Markdown } from '@deltadown/angular';
 
-// Add @deltadown/angular/styles.css to "styles" in angular.json.
+@Component({
+  selector: 'app-stock',
+  template: `<b [class.loading]="!done()">{{ text() }}</b>`,
+})
+export class Stock {
+  readonly text = input.required<string>();
+  readonly done = input.required<boolean>();
+}
+
+// 把 @deltadown/angular/styles.css 加到 angular.json 的 "styles" 里。
 @Component({
   selector: 'app-answer',
   imports: [Markdown],
   template: `
-    <deltadown-markdown class="deltadown" [text]="text()" [streaming]="streaming()" />
+    <deltadown-markdown
+      class="deltadown"
+      [text]="text()"
+      [streaming]="streaming()"
+      [tags]="tags"
+    />
   `,
 })
 export class Answer {
-  text = input.required<string>();
-  streaming = input(false);
+  readonly text = input.required<string>();
+  readonly streaming = input(false);
+  protected readonly tags = { stock: Stock };
 }
 ```
 
+`Stock` 画的是[自定义标签](./tags.mdx) `<stock>`，只声明用得到的 input 就行。能用 Angular 组件画的只有标签、`codeBlock` 和 `math`。其他元素只能换成另一个元素名，比如 `[components]="{ h1: 'h2' }"`。
+
+服务端也会画出文字。用了 hydration 的话，应用启动时浏览器会重新画一遍，文字里的组件也会重新创建。
+
 ## Preact [#preact]
 
-用 `@deltadown/react`，让 `react` 和 `react-dom` 指向 `preact/compat`。多数 Preact 项目已经这样配好了。在 Vite 里是：
+用 `@deltadown/react`，让 `react` 和 `react-dom` 指向 `preact/compat`。在 Vite 里是：
 
 ```ts title="vite.config.ts"
 import { defineConfig } from 'vite';
@@ -185,20 +224,8 @@ export default defineConfig({
 });
 ```
 
-## 设置 [#settings]
+Props 和 [React](./react.mdx) 的一样，所以回答写完时，`Markdown` 要传的是 `parseIncompleteMarkdown={false}`。
 
-名字在哪里都一样。Vanilla JavaScript 里是 `createMarkdown` 的第二个参数，其他框架里是 prop 或 input。React Native 的全文写在 `children` 里，`components` 也[有自己的一套](#react-native)。
+## 别的框架 [#other]
 
-| 名字 | 作用 |
-| --- | --- |
-| `text` | 到目前为止的全文。Vanilla JavaScript 里没有 |
-| `streaming` | 默认 `true`，最后一次更新时传 `false`。Vanilla JavaScript 里没有 |
-| `tags` | 画[自定义标签](./tags.mdx)的组件，按名字 |
-| `components` | 替换普通元素，按名字。另外还有 `codeBlock` 和 `math` |
-| `options` | 语法的[选项](./reference/options.mdx) |
-| `html` | 传同一个包导出的 `html`，就会画出文字里的 HTML，能执行的内容都会去掉 |
-| `id` | 脚注 id 的开头。React Native 里没有 |
-
-`components` 里没有 `img` 时，图片只显示文字：图片地址可以把模型知道的内容带到任何服务器。
-
-用的是别的框架？[自己写渲染器](./renderer.mdx)讲了怎么画 token。
+[自己写渲染器](./renderer.mdx)讲了怎么画 token。

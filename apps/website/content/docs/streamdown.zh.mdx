@@ -1,17 +1,23 @@
 ---
 title: 从 Streamdown 迁移
-description: 把 Streamdown 换成 @deltadown/react，每个 prop 怎么改，以及什么情况下不必换。
+description: 把 Streamdown 换成 @deltadown/react，每个 prop 现在叫什么，换完哪些地方会不一样。
 ---
 
-[Streamdown](https://streamdown.ai) 有的，`StyledMarkdown` 也都有：样式、按钮、代码高亮、图表、公式、脚注、HTML、打开链接前的确认。这里更新起来[更快](./benchmarks.mdx)。
+用 `StyledMarkdown` 替换 [Streamdown](https://streamdown.ai)。样式、按钮、代码高亮、图表、公式、脚注、HTML、打开链接前的确认，这里都有。下面的 Streamdown 名称以 2.8.4 版为准。
 
-| 适合换 | 不必换 |
-| --- | --- |
-| 回答里有长表格、长列表或长代码，或者读者的手机比较慢 | 用到的 remark 或 rehype 插件要看全文，比如生成目录 |
-| 在意体积：压缩后它是 <Size library="streamdown" />；这里带样式 <Size library="deltadown-styled" />，不带样式 <Size library="deltadown" /> | 靠覆盖它的 Tailwind class 来改样子 |
-| 用了自定义标签，想知道标签写完没有 | 想要用过一段时间的版本。这个库还很新 |
+## 换之前 [#before]
+
+这里更新起来[更快](./benchmarks.mdx)，长表格和长列表差得最多。体积也更小：页面已经有 React 时，压缩后 Streamdown 要加 <Size library="streamdown" />，`StyledMarkdown` 加 <Size library="deltadown-styled" />，不带样式的 `Markdown` 加 <Size library="deltadown" />。
+
+有下面任何一种情况，就先别换：
+
+- 你用的 remark 或 rehype 插件要看全文，比如生成目录。这里的插件[一次只能看到一个块](./extras.mdx#plugins)。
+- 你靠覆盖它的 Tailwind class 改样子，又不想重写这些 CSS。
+- 你想要用过一段时间的库。这个还很新，名字以后还可能改。
 
 ## 替换 [#replace]
+
+先[装好包](./quick-start.mdx#install)，再换组件：
 
 ```tsx
 import { Streamdown } from 'streamdown'; // [!code --]
@@ -30,31 +36,33 @@ return ( // [!code ++]
 ); // [!code ++]
 ```
 
-1. 文字照旧传。两边接收的都是到目前为止的全文。
-2. 最后一次更新时，`streaming` 传 `false`。
-3. 从 CSS 里删掉 Streamdown 的那行 `@source`。
-4. 用到高亮、图表、公式这几个插件的话，[加上对应的部分](./extras.mdx)。
-5. 拿几段自己的回答比一比。这里用的是 Marked 的语法，不是 remark 的；对模型写出来的文字，两者的结果几乎总是一样。
+1. 文字照旧传，两边要的都是到目前为止的全文。
+2. 文字还在来的时候，`streaming` 传 `true`，最后一次更新传 `false`。Streamdown 不传 `isAnimating` 也会补全 `**粗体` 这类没写完的标记；`StyledMarkdown` 只在 `streaming` 为 `true` 时补全，而它默认是 `false`。
+3. 不想要 HTML 或脚注，就去掉 `html` 或 `footnotes`。Streamdown 默认两个都开着。
+4. 从 CSS 里删掉 Streamdown 的那几行 `@source`。
+5. 用到高亮、图表、公式插件的话，[加上对应的部分](./extras.mdx)。
+6. 拿几段自己的回答，两边都看一遍。这里用 Marked 解析，Streamdown 用 remark，遇到少见的写法，结果可能不同。
 
-有自己的设计，就不用 `StyledMarkdown`，改用不带样式的 [`Markdown`](./react.mdx)。
+有自己的设计，就用不带样式的 [`Markdown`](./react.mdx) 代替 `StyledMarkdown`。第 2 步的 prop 在那里叫 `parseIncompleteMarkdown`，默认是 `true`。
 
-## 有什么不同 [#differences]
+## 换完哪里会不一样 [#differences]
 
 | | Streamdown | `StyledMarkdown` |
 | --- | --- | --- |
-| 图片 | 直接显示 | 先显示替代文字，设了 [`images`](./ui.mdx#links) 才显示图片 |
-| 链接 | 一个按钮 | `<a>`，浏览器能显示地址，也能在新标签页打开。点击后同样先确认 |
+| 图片 | 直接显示 | 先显示替代文字，设了 `images` 才显示图片。[为什么](./security.mdx#pictures) |
+| 链接 | 一个按钮，点击后先确认 | 真正的链接，点击后也先确认。浏览器能显示地址，也能在新标签页打开 |
+| 表格 | 高过 300 像素就滚动 | 全部展开，设了 `tableMaxHeight` 才滚动 |
 | 图表 | 页面里的 SVG | 一张图片，里面的东西不能运行，也不能加载，链接点不了 |
-| remark 和 rehype 插件 | 读全文 | [只读你选的块](./extras.mdx#plugins)，一次一块 |
-| 样式 | Tailwind class | 普通 CSS，用变量调整 |
-| 一行里的 `5~8` 和 `6~9` | 保持原样 | 和 GitHub 一样变成删除线，用 `options={{ singleTilde: false }}` 关掉 |
+| 一行里的 `5~8` 和 `6~9` | 保持原样 | 和 GitHub 一样，两个波浪号之间的文字变成删除线。用 `options={{ singleTilde: false }}` 关掉 |
+| 样式 | Tailwind class | 普通 CSS，用[变量](./ui.mdx#look)调整 |
 
-## 标签 [#tags]
+## 标签怎么改 [#tags]
 
-`allowedTags` 和 `components` 换成 `options.tags` 和 `tags`：
+`allowedTags` 换成 `options.tags`，组件从 `components` 挪到 `tags`：
 
 ```tsx
 <Streamdown // [!code --]
+  isAnimating={streaming} // [!code --]
   allowedTags={{ stock: [], reference: ['url'] }} // [!code --]
   literalTagContent={['stock', 'reference']} // [!code --]
   components={{ // [!code --]
@@ -62,7 +70,8 @@ return ( // [!code ++]
     reference: ({ url }) => <Source url={url} />, // [!code --]
   }} // [!code --]
 > // [!code --]
-<Markdown // [!code ++]
+<StyledMarkdown // [!code ++]
+  streaming={streaming} // [!code ++]
   options={{ tags: { reference: { attributes: ['url'] } } }} // [!code ++]
   tags={{ // [!code ++]
     stock: ({ text, done }) => done && <Quote ticker={text} />, // [!code ++]
@@ -71,35 +80,46 @@ return ( // [!code ++]
 > // [!code ++]
 ```
 
-标签的内容总是纯文本，相当于一直开着 `literalTagContent`。`done` 是新的：结束标签到达之前，它是 false。[全部规则](./tags.mdx#rules)。
+- 没有属性的标签不用写进 `options.tags`，`tags` 里有它的名字就够了。
+- 标签的内容总是纯文本，相当于一直开着 `literalTagContent`，从 `text` 里取。
+- `done` 是新的，结束标签到了才变成 `true`。要拿名字去查东西，可以等它写完再查。
 
-## 全部 props [#props]
+有些名字不能当标签用，一个标签里也放不下好几段文字，见[标签的规则](./tags.mdx#rules)。
+
+## 查 prop [#props]
+
+下面这些在 `StyledMarkdown` 里都有，只是有的换了名字或写法。类型和默认值见[它自己的列表](./reference/styled.mdx#props)。
 
 | Streamdown | 这里 |
 | --- | --- |
-| `children` | 一样 |
-| `isAnimating`、`parseIncompleteMarkdown`、`mode` | `streaming` |
-| `components` | 名字一样。组件拿到的是元素的 props，没有 `node` |
-| `allowedTags`、`literalTagContent`、`fallbackComponent` | `options.tags` 和 `tags`，见上文 |
-| `controls` | `controls`，里面的名字是 `table`、`code`、`diagram`、`image` |
-| `icons`、`className`、`dir` | 一样 |
-| `translations` | `labels` |
-| `linkSafety` | `confirmLinks`，传函数就相当于 `onLinkCheck` |
-| `lineNumbers`、`codeBlockMaxHeight`、`tableMaxHeight` | `lineNumbers`、`codeMaxHeight`、`tableMaxHeight` |
-| `caret` | `caret`，只有一种形状 |
-| `animated` | `animated`，可以设 `effect`、`duration`、`stagger`，总是按词出现 |
+| `children`、`className`、`dir`、`lineNumbers` | 一样 |
+| `isAnimating`、`mode`、`parseIncompleteMarkdown` | `streaming` |
+| `components` | `components`，元素名一样。组件拿到的是元素的 props，没有 `node`。整个代码块叫 `codeBlock`，`inlineCode` 叫 `code` |
+| `allowedTags`、`literalTagContent`、`fallbackComponent` | [`options.tags` 和 `tags`](#tags) |
+| `controls` | `controls`，里面的 `mermaid` 叫 `diagram`。下载的文件名用单独的 prop `filename` 设 |
+| `icons` | `icons`，里面的名字不同，比如 `CopyIcon` 叫 `copy` |
+| `translations` | `labels`，里面的[名字不同](./ui.mdx#labels) |
+| `linkSafety` | `confirmLinks`。`enabled: false` 就传 `false`，`onLinkCheck` 函数可以直接传进来。想换成自己的对话框，就写一个 `a` 组件 |
+| `codeBlockMaxHeight` | `codeMaxHeight`。不限高度写 `'none'`，不能写 `0` |
+| `tableMaxHeight` | `tableMaxHeight`，默认不限高度 |
+| `caret` | `caret`，只有 `true` 和 `false`，形状只有一种 |
+| `animated` | `animated`，里面的 `animation` 叫 `effect`，可以是 `fade`、`blur`、`slide`。文字总是按词出现 |
 | `plugins.code`、`shikiTheme` | [`highlight`](./extras.mdx#code) |
 | `plugins.mermaid`、`mermaid` | [`languages={{ mermaid: Diagram }}`](./extras.mdx#diagrams) |
 | `plugins.renderers` | `languages`，每种语言一个组件 |
 | `plugins.math` | [`options.math` 和 `components.math`](./extras.mdx#formulas) |
-| `plugins.cjk` | `options={{ cjkEmphasis: true, cjkUrlBoundary: true }}`，见[中日韩文字](./cjk.mdx) |
+| `plugins.cjk` | [`options={{ cjkEmphasis: true, cjkUrlBoundary: true }}`](./cjk.mdx) |
 | `remarkPlugins`、`rehypePlugins` | [`block={createPlugins({ … })}`](./extras.mdx#plugins) |
 | `skipHtml` | 不传 `html`，HTML 就显示成文字 |
 | `urlTransform`、`disableAutolinkProtocols` | 自己写 `a` 组件 |
 | `allowedElements`、`disallowedElements`、`allowElement`、`unwrapDisallowed` | 换成只显示 `children` 或什么都不显示的组件 |
-| `prefix`、`portal` | 不需要。class 和属性不会和 Tailwind 冲突，对话框用的是 `<dialog>` |
-| `onAnimationStart`、`onAnimationEnd` | 没有。文字什么时候开始、结束，你的代码本来就知道 |
-| `codeBlockRawLanguages`、`remarkRehypeOptions` | 没有 |
-| `remend`、`parseMarkdownIntoBlocksFn`、`BlockComponent`、`normalizeHtmlIndentation` | 不需要，这里没有这些步骤 |
 
-以上对应 Streamdown 2.8.4。
+这些没有对应的 prop：
+
+| Streamdown | 原因或办法 |
+| --- | --- |
+| `prefix`、`portal` | 不需要。class 和属性不会和 Tailwind 冲突，对话框用的是 `<dialog>` |
+| `remend`、`parseMarkdownIntoBlocksFn`、`BlockComponent`、`normalizeHtmlIndentation` | 不需要，这里没有这些步骤 |
+| `onAnimationStart`、`onAnimationEnd` | 文字什么时候开始、结束，你的代码本来就知道 |
+| 写在组件上的 `data-*` 和 `aria-*` | 写到外面一层元素上 |
+| `codeBlockRawLanguages`、`remarkRehypeOptions` | 没有 |

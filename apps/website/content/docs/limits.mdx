@@ -1,48 +1,61 @@
 ---
 title: Limits
-description: Syntax that is not supported, long and untrusted text, browsers and versions.
+description: Syntax that is not supported, the versions of Marked that are fast, and what each package needs.
 ---
 
 ## Syntax that is not supported [#syntax]
 
-The grammar is that of the Marked 18 you have installed, with its default settings, plus [tags](./tags.mdx) and [options](./reference/options.mdx).
+The grammar is that of the Marked 18 you have installed, with its default settings. [Tags](./tags.mdx) and [options](./reference/options.mdx) add to it.
 
 | Written | Result |
 | --- | --- |
-| Formulas and footnotes | Text, until you [turn them on](./extras.mdx#formulas) |
+| Formulas and footnotes | Text, until you turn on [formulas](./extras.mdx#formulas) or [footnotes](./extras.mdx#footnotes) |
 | `> [!NOTE]` | A quote that begins with `[!NOTE]` |
-| HTML | In the tokens as it was written. [`Markdown`](./react.mdx#safety) shows it as text, or [draws it](./extras.mdx#html) |
+| HTML | A token with the HTML as it was written. The components [show it as text](./security.mdx#html) |
 | Extensions for Marked | Not in a stream. [Add them when you make HTML](./html.mdx#html-of-your-own) |
 | Remark and rehype plugins | [For single blocks](./extras.mdx#plugins), in React |
 
-## Long and untrusted text [#long-text]
-
-Some text is slow in every Markdown parser. Marked needs about four seconds for 28,000 characters of `**a *b ` in a row, and throws a `RangeError` for thousands of nested quotes. Models do not write this by themselves, but somebody who controls what the model reads can make it.
-
-- Limit the length of an answer.
-- Catch errors from `write`, and [go on with the next piece](./streaming.mdx#break).
-- For untrusted text, [parse in a worker](./streaming.mdx#worker).
-
-Lists and quotes with tabs or uneven indentation are read again as a whole with every write. The result is right, only slower.
-
 ## Versions of Marked [#marked]
+
+Every version of Marked 18 gives the right result. Only some are fast:
 
 | Installed | With every write |
 | --- | --- |
 | 18.4.3, 18.4.4 | Reads what is new |
 | Any other 18 | Reads the whole text again |
 
-The result is that of the version you have installed in both cases. Reading everything takes about 0.3 ms for 6,600 characters, and more as the text grows. [`stream.incremental`](./reference/lexer.mdx#incremental) says which of the two you have.
+deltadown needs to know the rules of a version before it can skip text. If it does not know them, it hands everything to Marked, and an update takes longer as the text grows. [`stream.incremental`](./reference/lexer.mdx#incremental) tells you which of the two you have.
 
-A new version of Marked is slow until deltadown knows its rules. All versions are tested, and the newest one again every day.
+A new release of Marked can therefore be slow until deltadown knows it. A test compares the newest Marked 18 with deltadown every day.
 
 ## Browsers and versions [#versions]
 
-| | Needed |
-| --- | --- |
-| Browsers | Chrome 97, Firefox 104, Safari 16.4, or newer |
-| Node.js | 22.18 or newer |
-| `marked` | [18](#marked), best 18.4.4 |
-| React | 18 or newer |
+Every package needs `marked` 18 and `deltadown`. In addition:
 
-Both packages are ES modules. Their version is 0.0.0: names and options can still change.
+| Package | Needs |
+| --- | --- |
+| `deltadown` | On a server, Node.js 22.18 or newer |
+| `@deltadown/react` | React 18 or newer |
+| `@deltadown/react-native` | React Native 0.79 or newer, React 19 or newer |
+| `@deltadown/dom` | Nothing else |
+| `@deltadown/vue` | Vue 3.5 or newer |
+| `@deltadown/svelte` | Svelte 5.20 or newer |
+| `@deltadown/solid` | `solid-js` 2 and `@solidjs/web` 2, or newer. Solid 1 does not work |
+| `@deltadown/angular` | Angular 22 or newer |
+
+Some [extras for React](./extras.mdx) need a package of their own: Shiki 3, Mermaid 11 or KaTeX 0.16, or newer. Plugins need `unified` 11, `remark-parse` 11, `remark-rehype` 11, `remark-gfm` 4 and `hast-util-to-jsx-runtime` 2.3.
+
+| | Chrome | Firefox | Safari |
+| --- | --- | --- | --- |
+| All packages for the web | 97 | 104 | 16.4 |
+| Their `styles.css` | 111 | 121 | 16.4 |
+
+These are the first versions with the features that the code needs. Your framework can need newer ones. In a browser that is too old for the styles, borders, backgrounds or the [caret](./ui.mdx) can be missing.
+
+All packages are ES modules. Their version is 0.0.0, so names and options can still change. The packages for Vue, Svelte, Solid and Angular are in beta.
+
+## Long text [#long-text]
+
+A normal answer can be long. Text that somebody has built to cause trouble can be very slow to read, or throw an error. [Long or malicious text](./security.mdx#long-text) shows what to do.
+
+A few ordinary forms are slower, too. A list with tabs after its marks, a quote with tabs, and a quote with indented code are read again from their beginning with every write. The result is right.

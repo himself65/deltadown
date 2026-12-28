@@ -7,11 +7,15 @@ full: true
 
 <Race locale="zh" />
 
+和 Streamdown 的差距，长表格最大，普通回答最小。Streamdown 和 `StyledMarkdown` 都画了按钮、行号和 HTML。时间只算到元素写进页面为止，之后的样式、布局和绘制，每个库都要另外花时间。
+
+也有别的库更快的时候，比如 `markdown-to-jsx` 画代码块，见[别人更快的地方](#others)。
+
 ## 内容块变长时的更新耗时 [#growth]
 
 <Growth locale="zh" />
 
-Streamdown 会保留写完的块。在这些样例里，每次更新时，它都会重新处理还没写完的表格或列表。deltadown 可以复用已完成的表格行和列表项。如果新文字改变了前文的 Markdown 结构，就可能需要重新解析更多内容。
+Streamdown 会保留写完的块，但在这些样例里，还没写完的表格或列表，每次更新它都要从头处理一遍。deltadown 可以复用已完成的表格行和列表项。如果新文字改变了前文的 Markdown 结构，就可能需要重新解析更多内容。
 
 120 Hz 的屏幕每 8.3 ms 换一帧。到了 100 行表格的末尾，Streamdown 更新一次要 <Ms text="table" library="streamdown" />，已经超过一帧；这里是 <Ms text="table" library="deltadown-styled" />。
 
@@ -26,29 +30,24 @@ Streamdown 会保留写完的块。在这些样例里，每次更新时，它都
 
 加上代码高亮，200 行的代码块所有更新加起来，用 [`createHighlight`](./extras.mdx#code) 是 <ColorTime library="deltadown-code" />，用 `@streamdown/code` 是 <ColorTime library="streamdown-code" />。两边都用 Shiki 4.8.2。Streamdown 在更新之后才做的那部分也算在内。
 
-## 不同 JavaScript 引擎的解析耗时 [#engines]
+## 别人更快的地方 [#others]
 
-<Engines locale="zh" />
+- **`markdown-to-jsx`：代码块，以及文字已经完整的时候。** 在代码块里更新一次只要 <Ms text="code" library="markdown-to-jsx" />（第 95 百分位）。一个长段落的话，它和 `StyledMarkdown` 差不多。
+- **`streaming-markdown`：不用 React 时，全都更快。** 它每个字只读一次，读过就不再改判。代价是少了一部分语法：后面才定义的链接、用 `===` 画线的标题、表格的对齐方式；内容也由它自己写进页面。
+- **`satteri`：短文字。** 它用 Rust 写成，在 Node.js 里以原生代码运行。文字长了就慢。
+- **Marked：文字已经完整的时候。** 把一段文字读一遍，两边花的时间差不多。
 
-这里只测 `deltadown`，不画出来，对比的是 Marked 把全部文字重新解析一遍。
+后三个是[不带 React](#parsers) 测的。另外，有的库[体积更小](#size)，有的库写完后[占的内存更少](#memory)。
 
-## 回放模拟的 AI 回答 [#ai-replay]
+用 React 把完整的文字画一遍的时间：
 
-[各运行环境的结果和复现步骤](https://github.com/himself65/deltadown/blob/fac06d785494304030eae5e0d9156b3d48b21c7c/packages/deltadown/results/streaming-engines.zh-CN.md)对比了 deltadown 的 `87242ab` 和 `a7ce955` 两个提交，都使用 Marked 18.4.4。计时只包括创建流和生成 token，不包括 React 渲染、DOM 更新和浏览器绘制。
+<ReactTable locale="zh" value="whole" />
 
-回答只在末尾追加时，用 `write(chunk)` 传入新片段。发送方可能改写前文时，例如要替换临时补上的闭合标签，用 `update(fullText)` 传入当前全文。计时前，回放程序会在每一步重新解析全文，核对 token 和 HTML。
+## 显示了又收回的文字 [#stays]
 
-每个运行环境的总耗时是各组回放耗时中位数之和。即使总耗时下降，部分更新也可能变慢。例如在 Node.js 上，`write-fixed` 的单次写入耗时第 95 百分位有所上升。这一页和其他库的对比，用的也是 Marked 18.4.4。
+`**粗体` 写到一半时，库得猜该显示什么。猜错了，读者已经看到的文字就会变样或消失。一段 1,658 个字符的回答，每次写入 4 个，数出来是这样：
 
-## 不带 React 的解析器 [#parsers]
-
-不同长度的文字，写入一次的时间，第 95 百分位：
-
-<ParserTable locale="zh" />
-
-各家给出的东西不一样：有的是 token，有的是语法树，有的是文字里的位置，有的是 HTML。所以分成两组，各比各的。第一组自己就能判断链接在后文有没有定义、表格每一列怎么对齐。第二组把其中一项或两项留给应用，要做的事就少一些：`@incremark/core` 会把 `arr[i][j]` 当成链接，`@lezer/markdown` 和 `streaming-markdown` 两项都不给。这是用 `grammar.mjs` 测出来的。
-
-内存算的是把 33,200 字符那份文字从头写到尾。“内存分配”是过程中一共用过多少，大部分随后会被回收；“写完留存”是最后连同结果还占着多少。
+<StaysTable locale="zh" />
 
 ## 页面内存 [#memory]
 
@@ -64,35 +63,53 @@ Streamdown 会保留写完的块。在这些样例里，每次更新时，它都
 
 <SizeTable locale="zh" />
 
-## 显示了又收回的文字 [#stays]
+## 不带 React 的解析器 [#parsers]
 
-`**粗体` 写到一半时，库得猜该显示什么。猜错了，读者已经看到的文字就会变样或消失。一段 1,658 个字符的回答，每次写入 4 个，数出来是这样：
+自己画内容的话，只用看解析器。这是不同长度的文字写入一次的时间，第 95 百分位：
 
-<StaysTable locale="zh" />
+<ParserTable locale="zh" />
 
-## 别人更快的地方 [#others]
+有的解析器把一部分工作留给应用，所以分成两组，各比各的。第一组自己就能判断链接在后文有没有定义、表格每一列怎么对齐。第二组少了其中一项或两项：`@incremark/core` 会把 `arr[i][j]` 当成链接，`@lezer/markdown` 和 `streaming-markdown` 两项都不给。这是用 `grammar.mjs` 测出来的。各家给出的东西也不一样：有的是 token，有的是语法树，有的是文字里的位置，有的是 HTML。
 
-- **`markdown-to-jsx`：代码块，以及文字已经完整的时候。** 在代码块里更新一次只要 <Ms text="code" library="markdown-to-jsx" />（第 95 百分位）。
-- **`streaming-markdown`：不用 React 时，全都更快。** 它每个字只读一次，读过就不再改判。代价是少了一部分语法：后面才定义的链接、用 `===` 画线的标题、表格的对齐方式；内容也由它自己写进页面。
-- **`satteri`：短文字。** 它用 Rust 写成，在 Node.js 里以原生代码运行。文字长了就慢。
-- **Marked：文字已经完整的时候。** 把一段文字读一遍，两边花的时间差不多。
+内存算的是把 33,200 字符那份文字从头写到尾。“内存分配”是过程中一共用过多少，大部分随后会被回收；“写完留存”是最后连同结果还占着多少。
 
-把完整的文字画一遍的时间：
+## 不同 JavaScript 引擎的解析耗时 [#engines]
 
-<ReactTable locale="zh" value="whole" />
+这里只测 `deltadown`，不画出来，对比的是 Marked 把全部文字重新解析一遍：
 
-## React 对比的测量方法 [#method]
+<Engines locale="zh" />
+
+## deltadown 两个版本的对比 [#ai-replay]
+
+这里比的是 deltadown 自己的两个提交 `87242ab` 和 `a7ce955`，都用 Marked 18.4.4，回放的是模拟的 AI 回答。[各运行环境的结果和复现步骤](https://github.com/himself65/deltadown/blob/fac06d785494304030eae5e0d9156b3d48b21c7c/packages/deltadown/results/streaming-engines.zh-CN.md)在仓库里。
+
+每个运行环境的总耗时是各组回放耗时中位数之和。即使总耗时下降，部分更新也可能变慢。例如在 Node.js 上，`write-fixed` 的单次写入耗时第 95 百分位有所上升。
+
+计时只包括创建 stream 和生成 token，不包括 React 渲染、DOM 更新和浏览器绘制。计时前，回放程序会在每一步重新解析全文，核对 token 和 HTML。
+
+回放用了两种方法：文字只在末尾追加时用 `write(chunk)`；发送方可能改写前文时用 `update(fullText)`，例如要替换临时补上的闭合标签。
+
+## 测量方法 [#method]
+
+和 React 一起测的部分：
 
 - 每个库拿到的文字相同，每次都是 24 个字符。
-- 每个库单独一个页面，预热之后才开始计时。几个库轮流测，每次更新取五轮的中位数。
+- 每个库单独一个页面，预热之后才开始计时。几个库轮流测，每次更新取五轮的中位数。所有更新加起来的时间，取总耗时排在中间的那一轮。
 - 时间从调用 React 开始，到元素写进页面为止。没有测样式、布局、绘制和手机。
-- 首页的曲线单独用 `story.mjs` 测：一份带长表格的咖啡馆开店计划，从第一个字写到最后一个字，每次更新取五轮的中位数，图旁的数字是所有更新的总和。多数人的电脑没有这台快，所以这里让 Chromium 把 CPU 降到一半速度。咖啡馆是虚构的。
-- 页面内存用 `memory.mjs` 测，同一份计划；解析器的内存用 `parser-memory.mjs` 在 Node.js 里测，都取三轮的中位数。分配量由 V8 的采样分析器估算；留存是回收垃圾之后，内存比开始前多出来的部分。原生代码用的内存不在这里面，所以 `satteri` 没有数字。
-- 代码高亮单独用 `colors.mjs` 测：七轮，从第一次更新到全部上完色，页面做的事都算。
 - React 用生产版，Chromium 不开窗口，同一台电脑（Apple M5 Max，接电源，高性能模式），2026 年 12 月 28 日。浏览器时钟的最小刻度是 0.005 ms，所以最小的几个数字只是大概。
 - `markstream-react` 不在里面，因为它把工作分摊到后面几帧，这种测法看不到。
 
-版本：Streamdown 2.8.4 加 @streamdown/code 2.0.2，react-markdown 10.1.0 加 remark-gfm 4.0.1，markdown-to-jsx 9.12.1，Marked 18.4.4，markdown-it 15.2.2，mdast-util-from-markdown 2.1.0（remark），satteri 0.12.0，stream-markdown-parser 1.2.40，@incremark/core 1.0.2，@lezer/markdown 1.8.3，streaming-markdown 0.2.15。
+有几项用单独的脚本测：
+
+- **首页的曲线：`story.mjs`。** 一份带长表格的咖啡馆开店计划，从第一个字写到最后一个字，每次更新取五轮的中位数，图旁的数字是所有更新的总和。多数人的电脑没有这台快，所以这里让 Chromium 把 CPU 降到一半速度。咖啡馆是虚构的。
+- **内存：页面用 `memory.mjs`，测同一份计划；解析器用 `parser-memory.mjs`，在 Node.js 里测。** 都取三轮的中位数。分配量由 V8 的采样分析器估算；留存是回收垃圾之后，内存比开始前多出来的部分。原生代码用的内存不在这里面，所以 `satteri` 没有数字。
+- **代码高亮：`colors.mjs`。** 七轮，从第一次更新到全部上完色，页面做的事都算。
+
+### 版本 [#versions]
+
+Streamdown 2.8.4 加 @streamdown/code 2.0.2，react-markdown 10.1.0 加 remark-gfm 4.0.1，markdown-to-jsx 9.12.1，Marked 18.4.4，markdown-it 15.2.2，mdast-util-from-markdown 2.1.0（remark），satteri 0.12.0，stream-markdown-parser 1.2.40，@incremark/core 1.0.2，@lezer/markdown 1.8.3，streaming-markdown 0.2.15。
+
+### 自己跑一遍 [#reproduce]
 
 脚本、文本和结果都在仓库的 [`bench/website`](https://github.com/himself65/deltadown/tree/main/bench/website) 里，每个脚本大约一分钟，`story.mjs` 大约两分钟：
 
@@ -101,7 +118,10 @@ pnpm install && pnpm run build
 cd bench/website && pnpm install
 pnpm exec playwright install chromium
 node build.mjs && node react.mjs && node story.mjs && node memory.mjs && node colors.mjs
-node parsers.mjs && node parser-memory.mjs && node grammar.mjs
+node stays.mjs && node parsers.mjs && node parser-memory.mjs && node grammar.mjs
+node engines.mjs
 ```
 
-如果哪个库在这里用得不对，请提 issue。
+你的电脑上没有的引擎，`engines.mjs` 会跳过。
+
+如果哪个库在这里用得不对，请[提 issue](https://github.com/himself65/deltadown/issues)。

@@ -3,7 +3,7 @@ import { llms, loader } from 'fumadocs-core/source';
 import { metaSchema, pageSchema } from 'fumadocs-core/source/schema';
 import { defineDocs } from 'fumadocs-mdx/macro';
 import { z } from 'zod';
-import { Ms, Size } from '@/components/figures/tables';
+import { ColorTime, Ms, Size } from '@/components/figures/tables';
 import { i18n } from './i18n';
 import { range } from './results';
 import { released } from './shared';
@@ -35,6 +35,7 @@ function figures(markdown: string): string {
     Engines: ({ locale }) => toMarkdown(engineTable(must(locale))),
     Ms: (props) => Ms(props as unknown as Parameters<typeof Ms>[0]),
     Size: (props) => Size(props as unknown as Parameters<typeof Size>[0]),
+    ColorTime: (props) => ColorTime(props as unknown as Parameters<typeof ColorTime>[0]),
     Growth: () => '',
     Lab: () => '',
   };

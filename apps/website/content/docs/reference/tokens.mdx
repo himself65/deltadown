@@ -1,9 +1,9 @@
 ---
 title: Tokens
-description: The tokens of Marked, and the kinds that this library adds.
+description: The fields of every token, those of Marked and those that this library adds.
 ---
 
-`write`, `update` and `end` return a `TokensList` of Marked: an array of blocks with the additional property `links`. The types come from `marked`.
+`write`, `update` and `end` return a `TokensList`: an array of blocks with the additional property [`links`](#links). The type comes from `marked`, and so do the types of all tokens except for [tags](#tag), [formulas](#math) and [footnotes](#footnotes).
 
 ```ts twoslash
 import { createIncrementalLexer } from 'deltadown';
@@ -32,7 +32,7 @@ paragraph "Port **443** is `HT"
   text " is `HT"
 ```
 
-Every token has `type` and `raw`, the part of the text that it stands for. The `raw` of all blocks together is the whole text. A mark that is still open, such as the backtick above, is text until the closing one arrives.
+Every token has `type` and `raw`, the part of the text that it stands for. Line ends in `raw` are always `\n`. A [mark that is still open](../concepts.mdx#open-marks), such as the backtick above, is text.
 
 ## Blocks [#blocks]
 
@@ -41,15 +41,15 @@ Every token has `type` and `raw`, the part of the text that it stands for. The `
 | `heading` | `depth`, `text`, `tokens` |
 | `paragraph` | `text`, `tokens` |
 | `list` | `ordered`, `start`, `loose`, `items` |
-| `list_item`, in `items` | `task`, `checked`, `loose`, `text`, `tokens` |
+| `list_item`, in `items` | `task`, `loose`, `text`, `tokens`, and `checked` if it is a task |
 | `table` | `align`, `header`, `rows`. A cell has `text`, `tokens`, `header` and `align` |
-| `code` | `lang`, `text`, and `codeBlockStyle: 'indented'` if it is indented |
+| `code` | `text`, `lang` if it is fenced, and `codeBlockStyle: 'indented'` if it is indented |
 | `blockquote` | `text`, `tokens` |
 | `html` | `text`, `block: true` |
 | `hr`, `space` | none |
 | `def` | `tag`, `href`, `title` |
 
-The tokens of a list item begin with a `checkbox` if it is a task. In a tight list its text is a `text` token with `tokens` of its own, and in a loose one a `paragraph`.
+The tokens of a task include a `checkbox`, which has `checked`. In a list without blank lines between the items, the text of an item is a `text` token with `tokens` of its own. In a `loose` list it is a `paragraph`.
 
 ## Inside a block [#inline]
 
@@ -58,55 +58,57 @@ The tokens of a list item begin with a `checkbox` if it is a task. In a tight li
 | `text`, `escape` | `text` |
 | `strong`, `em`, `del` | `text`, `tokens` |
 | `codespan` | `text` |
-| `link` | `href`, `title`, `text`, `tokens`, and `autolink: true` for a bare address |
+| `link` | `href`, `title`, `text`, `tokens`, and `autolink: true` for a bare address or `<…>` |
 | `image` | `href`, `title`, `text`, `tokens` |
 | `html` | `text`, `block: false` |
 | `br` | none |
 
-`text` and `href` are not escaped, and `href` can have any protocol. Entities such as `&amp;` are still in the text of a token as they were written.
+`text` and `href` are not escaped, and `href` can have [any protocol](../security.mdx#links). Entities such as `&amp;` are still in the text of a token as they were written.
 
 ## TagToken [#tag]
 
-One of your own [tags](../tags.mdx). `isTag(token)` recognizes it and narrows the type.
+One of your own [tags](../tags.mdx), with the option [`tags`](./options.mdx#tags). `isTag(token)` recognizes it and narrows the type.
 
 | Field | Type | |
 | --- | --- | --- |
 | `type` | `'tag'` | |
 | `name` | `string` | As you declared it |
 | `text` | `string` | What is between the tags. While the tag is open, the part that has arrived |
-| `attributes` | `Record<string, string>` | The ones you listed, as far as they are there |
+| `attributes` | `Record<string, string>` | The ones that you listed and that are there. The keys are in lower case: `chartId` becomes `chartid`. Without a value it is `''` |
 | `done` | `boolean` | Whether the closing tag has arrived |
 | `raw` | `string` | All of it, including a closing tag that is still incomplete |
 
 ## PendingTag [#pending]
 
-The beginning of what may become one of your tags, such as `<sto`. It is a `text` token with `pending: true` at the end of the text, and `isPendingTag(token)` recognizes it. Leave it out as long as more text is coming.
+The beginning of what may become one of your tags, such as `<sto`. It is a `text` token with `pending: true` at the end of the text, and `isPendingTag(token)` recognizes it. Leave it out as long as more text is coming. If the text ends there, it is ordinary text.
 
 ## MathToken [#math]
 
-A formula, with the option [`math`](./options.mdx). `isMath(token)` recognizes it.
+A formula, with the option [`math`](./options.mdx#math). `isMath(token)` recognizes it.
 
 | Field | Type | |
 | --- | --- | --- |
 | `type` | `'math'` | |
-| `text` | `string` | The source without the marks around it |
-| `display` | `boolean` | Whether it is shown on lines of its own. Most of these are blocks. `\[…\]` in a sentence is part of the paragraph |
-| `done` | `boolean` | Whether its end has arrived |
+| `text` | `string` | The source without the marks and the spaces around it. While it is open, the part that has arrived |
+| `display` | `boolean` | Whether to draw it on lines of its own. Most of these are blocks. `\[…\]` in a sentence is part of the paragraph |
+| `done` | `boolean` | Whether its closing marks have arrived |
+
+An open formula is a token already, except for `$…$`. It can turn back into text if its end does not arrive in time: see [where a formula can end](./options.mdx#math).
 
 ## Footnotes [#footnotes]
 
-With the option [`footnotes`](./options.mdx). `isFootnoteReference(token)` recognizes `[^label]` in the text, and `isFootnote(token)` the note.
+With the option [`footnotes`](./options.mdx#footnotes). `isFootnoteReference(token)` recognizes `[^label]` in the text, and `isFootnote(token)` the note.
 
 | `type` | Fields |
 | --- | --- |
-| `footnoteReference` | `label`, and `number` in the order of the text |
+| `footnoteReference` | `label`, `number` |
 | `footnote`, a block | `label`, `number`, `text`, `tokens` |
 
-A reference is a token even if its note has not arrived yet.
+`number` starts at 1 and follows the order in which the labels first appear. A reference and its note have the same number. A reference is a token even if its note has not arrived yet or never does.
 
 ## links [#links]
 
-The definitions in the text so far, by their name in lower case:
+The definitions of links in the text so far, by their name in lower case. Each has `href` and `title`. The `link` tokens already have their address, so you only need these to look up a definition yourself.
 
 ```ts twoslash
 import { createIncrementalLexer } from 'deltadown';

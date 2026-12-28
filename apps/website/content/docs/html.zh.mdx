@@ -1,9 +1,9 @@
 ---
-title: HTML
-description: 不要 token，直接拿 HTML 字符串。已经在用 Marked 的话，只改一行。
+title: HTML 字符串
+description: 文字还在到达时，就从 Marked 拿到 HTML 字符串。
 ---
 
-把 stream 的扩展交给你的 `Marked`。之后还和以前一样，每次传到目前为止的全文：
+把 stream 的扩展交给一个 `Marked`，然后每次用到目前为止的全文调用 `parse`，和不用这个库时一样：
 
 ```ts twoslash
 import { createIncrementalLexer } from 'deltadown';
@@ -22,23 +22,27 @@ console.log(parser.parse('你好 **世界**'));
 <p>你好 <strong>世界</strong></p>
 ```
 
-- 得到的字符串和 `marked.parse` 的结果相同。
-- 每条消息用一个 stream 和一个 `Marked`。换下一条时调用 `stream.reset()`。
-- 只调用它的 `parse`。调过一次 `lexer()` 之后，它就不再用这个 stream，也不再用它的选项。
+得到的字符串和 `marked.parse` 的结果相同，所以还没写完的标记会原样显示。
+
+- 每条消息用一个 stream 和一个 `Marked`。想留给下一条用，先调用 `stream.reset()`。
+- 只调用 `parse`。调过一次 `parser.lexer()` 之后，这个 `Marked` 就不再理会 stream 和它的选项。
+- 消息已经完整时，用 [`createMarkdownExtension`](./reference/extension.mdx)。
 
 ## 显示之前先清理 [#clean]
 
-文字里可能有 HTML，Marked 会原样输出。每次更新都要先用 [DOMPurify](https://github.com/cure53/DOMPurify) 这样的工具清理一遍：
+文字里的 HTML，Marked 会原样输出。每个字符串放到页面上之前，都要用 [DOMPurify](https://github.com/cure53/DOMPurify) 这样的工具清理一遍。有什么风险，见[安全：HTML](./security.mdx#html)。
 
 ```ts
 element.innerHTML = DOMPurify.sanitize(parser.parse(text) as string);
 ```
 
-这样写，每次更新都会把元素全部换掉，选中的文字会丢。介意的话，用 [`@deltadown/react`](./react.mdx) 或[自己的渲染器](./renderer.mdx)来画 token。
+这一行每次更新都会换掉全部元素，读者选中的文字会丢。想保留没变的元素，就用[现成的包](./index.mdx#packages)或[自己的渲染器](./renderer.mdx)。
 
 ## 带上自己的渲染器或扩展 [#html-of-your-own]
 
-不要加到上面那个 `Marked` 里，加了它就不再用这个 stream，也不再用它的选项。让 stream 读文字，再用另一个 `Marked` 把 token 变成 HTML：
+不要给上面那个 `Marked` 加渲染器、扩展或 `breaks` 这样的选项。加了之后，它每次都会重读全文，stream 的选项也不起作用。能加的只有 `preprocess` 和 `postprocess` 这两个 hook。
+
+要加的话，让 stream 读文字，再用另一个 `Marked` 把 token 变成 HTML：
 
 ```ts twoslash
 import { createIncrementalLexer, createMarkdownExtension } from 'deltadown';
@@ -62,4 +66,6 @@ console.log(html.parser(stream.write('买入 <stock>NVDA</stock> **现在')));
 <p>买入 <b class="stock">NVDA</b> **现在</p>
 ```
 
-标签里的文字写进 HTML 之前，要先检查或转义，像这个渲染器一样。
+- 两边的选项要一样。`new Marked` 的第一个参数里，选项多出来的每种 token 都有渲染器，你写的会替换它。
+- 渲染器返回的 HTML 不会再处理。[标签里的文字](./security.mdx#tags)要先检查或转义，像上面那样。
+- 给 Marked 增加语法的扩展在这里没有作用，因为文字是 stream 读的。想要自己的语法，用[标签](./tags.mdx)。

@@ -31,7 +31,7 @@ for (const file of files.sort()) {
     // Node.js cannot import CSS.
     const code = body.replace(/^import '[^']+\.css';$/gm, '').replace(/^\s*\/\/\s*(?:---cut.*|\^\?.*|@\w+.*)$/gm, '');
     // The sample is written next to node_modules, where its imports are found.
-    const path = join(root, `.example-${ran}.${language}`);
+    const path = join(root, `.example-${process.pid}-${ran}.${language}`);
     writeFileSync(path, code);
     lines = [];
     try {

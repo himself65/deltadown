@@ -1,48 +1,61 @@
 ---
 title: 限制
-description: 不支持的语法、很长或不可信的文字，还有浏览器和版本。
+description: 哪些语法不支持，哪些 Marked 版本是快的，每个包要求什么环境。
 ---
 
 ## 不支持的语法 [#syntax]
 
-语法就是你装的 Marked 18 默认设置下的语法，另外可以加[标签](./tags.mdx)和[选项](./reference/options.mdx)。
+语法就是你装的 Marked 18 默认设置下的语法，[标签](./tags.mdx)和[选项](./reference/options.mdx)可以再加一些。
 
 | 写法 | 结果 |
 | --- | --- |
-| 公式和脚注 | 是文字，[打开选项](./extras.mdx#formulas)后才识别 |
+| 公式和脚注 | 是文字，打开[公式](./extras.mdx#formulas)或[脚注](./extras.mdx#footnotes)选项后才识别 |
 | `> [!NOTE]` | 一段以 `[!NOTE]` 开头的引用 |
-| HTML | 原样放在 token 里。[`Markdown`](./react.mdx#safety) 把它显示成文字，也可以[画出来](./extras.mdx#html) |
+| HTML | 一个 token，里面是原样的 HTML。组件把它[显示成文字](./security.mdx#html) |
 | Marked 的扩展 | stream 里不能用，[生成 HTML 时再加](./html.mdx#html-of-your-own) |
 | remark 和 rehype 插件 | 在 React 里，[可以用在单独的块上](./extras.mdx#plugins) |
 
-## 很长或不可信的文字 [#long-text]
-
-有些文字，什么 Markdown 解析器读起来都慢。把 `**a *b ` 重复到 28,000 个字符，Marked 要读大约四秒；嵌套几千层引用，它会抛出 `RangeError`。模型自己不会这样写，但能控制模型读什么的人，可以让它这样写。
-
-- 限制回答的长度。
-- 接住 `write` 抛出的错误，[接着写下一段](./streaming.mdx#break)。
-- 文字不可信时，[放进 Worker 里解析](./streaming.mdx#worker)。
-
-带制表符，或者缩进不整齐的列表和引用，每次写入都会整块重读。结果是对的，只是慢一些。
-
 ## Marked 的版本 [#marked]
+
+Marked 18 的每个版本，结果都是对的，但只有一部分是快的：
 
 | 装的版本 | 每次写入 |
 | --- | --- |
 | 18.4.3、18.4.4 | 只读新的部分 |
 | 其他 18 | 重读全文 |
 
-两种情况下，结果都和你装的那个版本一致。重读 6,600 个字符大约要 0.3 毫秒，文字越长越慢。现在是哪一种，看 [`stream.incremental`](./reference/lexer.mdx#incremental)。
+deltadown 要先认识某个版本的规则，才知道哪些文字可以跳过。不认识的话，就把全文交给 Marked，文字越长，更新越慢。现在是哪一种，看 [`stream.incremental`](./reference/lexer.mdx#incremental)。
 
-Marked 出了新版本，在 deltadown 认识它的规则之前是慢的。所有版本都测试过，最新的版本每天再测一次。
+所以 Marked 刚出的新版本，可能要慢一阵子，等 deltadown 认识了才快。每天都有测试拿最新的 Marked 18 和 deltadown 比对。
 
 ## 浏览器和版本 [#versions]
 
-| | 要求 |
-| --- | --- |
-| 浏览器 | Chrome 97、Firefox 104、Safari 16.4 或更新 |
-| Node.js | 22.18 或更新 |
-| `marked` | [18](#marked)，最好是 18.4.4 |
-| React | 18 或更新 |
+每个包都需要 `marked` 18 和 `deltadown`，另外还要：
 
-两个包都是 ES 模块。版本号还是 0.0.0，名字和选项还可能会变。
+| 包 | 要求 |
+| --- | --- |
+| `deltadown` | 在服务器上用时，Node.js 22.18 或更新 |
+| `@deltadown/react` | React 18 或更新 |
+| `@deltadown/react-native` | React Native 0.79 或更新，React 19 或更新 |
+| `@deltadown/dom` | 没有别的要求 |
+| `@deltadown/vue` | Vue 3.5 或更新 |
+| `@deltadown/svelte` | Svelte 5.20 或更新 |
+| `@deltadown/solid` | `solid-js` 2 和 `@solidjs/web` 2，或更新。Solid 1 不能用 |
+| `@deltadown/angular` | Angular 22 或更新 |
+
+[React 的扩展功能](./extras.mdx)有些要另外装包：Shiki 3、Mermaid 11、KaTeX 0.16，或更新的版本。用插件的话，需要 `unified` 11、`remark-parse` 11、`remark-rehype` 11、`remark-gfm` 4 和 `hast-util-to-jsx-runtime` 2.3。
+
+| | Chrome | Firefox | Safari |
+| --- | --- | --- | --- |
+| 所有网页用的包 | 97 | 104 | 16.4 |
+| 它们的 `styles.css` | 111 | 121 | 16.4 |
+
+代码里用到的功能，从这些版本开始才齐全。你的框架可能要求更新的版本。浏览器太旧、认不出这些样式时，边框、底色或[光标](./ui.mdx)可能不显示。
+
+所有包都是 ES 模块。版本号还是 0.0.0，名字和选项还可能会变。Vue、Svelte、Solid、Angular 的包还是 beta。
+
+## 很长的文字 [#long-text]
+
+正常的回答长一点没关系。会变慢或者报错的，是有人故意构造的文字，怎么应付见[很长或恶意的文字](./security.mdx#long-text)。
+
+也有几种正常的写法会慢一些：列表符号后面用制表符、引用里有制表符、引用里有缩进的代码。这样的块每次写入都从头重读，结果是对的。

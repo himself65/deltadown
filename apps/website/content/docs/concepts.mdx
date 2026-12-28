@@ -1,0 +1,165 @@
+---
+title: Core concepts
+description: The rules that all packages share, from the first piece of text to the last.
+---
+
+## Complete text or new piece [#whole-or-new]
+
+There are two ways to hand over text. Each function takes one of them:
+
+| You use | You pass |
+| --- | --- |
+| A component | The complete text so far |
+| `write(text)` of a stream, or of `createMarkdown` from `@deltadown/dom` | Only the new piece |
+| `update(text)` of either one | The complete text so far |
+| `new Marked(stream.extension).parse(text)` | The complete text so far |
+
+The result always covers the complete text so far, whichever way you use:
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+const stream = createIncrementalLexer();
+stream.write('It is ');
+const tokens = stream.write('**done**.');
+
+console.log(tokens.map((token) => token.raw).join(''));
+```
+
+```txt title="Output"
+It is **done**.
+```
+
+If you mix the two up, nothing throws. The complete text passed to `write` shows the answer several times over. A new piece passed to a component shows that piece alone.
+
+A piece can end anywhere, also in the middle of a word, a link or a table row.
+
+## A result replaces the one before [#replaces]
+
+Draw the newest result in place of the last one. Do not append it: it contains the earlier blocks already, and the last block can still turn into something else. `Title` is a paragraph until `---` arrives on the next line and makes it a heading.
+
+After the last `write` there is nothing to finish. Its tokens are the final ones.
+
+## One stream for each message [#one-stream]
+
+A stream remembers the text it has read. Two messages in one stream become one text, so each message needs its own:
+
+```ts twoslash
+import { createIncrementalLexer, type IncrementalLexer } from 'deltadown';
+
+const streams = new Map<string, IncrementalLexer>();
+
+export function receive(message: string, piece: string) {
+  let stream = streams.get(message);
+  if (!stream) {
+    stream = createIncrementalLexer();
+    streams.set(message, stream);
+  }
+  return stream.write(piece);
+}
+```
+
+Drop the stream when the message is complete, and keep its last tokens. To use a stream for another text, call `stream.reset()` first.
+
+A component has a stream inside. Render one component per message, and in a list use the id of the message as its `key`.
+
+## Marks that are still open [#open-marks]
+
+While text arrives, its end is often half a mark. Components show it the way it will probably look. This is what `Markdown` draws, with `parseIncompleteMarkdown` on and off:
+
+| Text so far | On, while text arrives | Off, for the final text |
+| --- | --- | --- |
+| `It is **ver` | It is **ver** | It is \*\*ver |
+| `` Run `npm i `` | Run `npm i` | Run \`npm i |
+| `See [the do` | See the do | See \[the do |
+| `Wait **` | Wait | Wait \*\* |
+| A list, then a lone `-` on a new line | The list so far | The list with an empty item |
+| `\| Step \| Time \|` | Nothing until the line below it (`\| --- \| --- \|`) is complete | The line as text |
+
+The setting has different names and defaults:
+
+| Where | Setting | Default |
+| --- | --- | --- |
+| `Markdown` from `@deltadown/react` | `parseIncompleteMarkdown` | `true` |
+| `StyledMarkdown` from `@deltadown/react/ui` | `streaming` | `false` |
+| React Native, Vue, Svelte, Solid, Angular | `streaming` | `true` |
+| `update(text, streaming)` of `createMarkdown` | The second argument | `true` |
+
+Set it to `false` with the last update. If you use `write` of `createMarkdown`, call `end()` instead. The component cannot know that no more text comes, and it keeps leaving out marks at the end: `Total: 5 *` loses its asterisk, and a final `---` draws no line.
+
+Tokens do not guess. In the result of a stream, `**ver` is text with two asterisks until the closing marks arrive, as in Marked. The same is true for HTML from `stream.extension`, and for tokens that you [pass to `Markdown`](./react.mdx#tokens).
+
+Code blocks, formulas and [your own tags](./tags.mdx#react) are handed to your components while they are open, with `done` set to `false`.
+
+## What did not change is the same object [#unchanged]
+
+When a block is finished, the next results contain the same token object again:
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+const stream = createIncrementalLexer();
+const before = stream.write('# DNS\n\nIt turns a na');
+const after = stream.write('me into an address.');
+
+console.log(before[0] === after[0]); // the heading
+console.log(before[2] === after[2]); // the paragraph
+```
+
+```txt title="Output"
+true
+false
+```
+
+The same is true inside the last block: finished items of a list and rows of a table keep their objects. So a renderer can compare with `===` and skip what is equal. The components do this. A finished paragraph is not drawn again, and finished code is not colored again.
+
+Two things follow from it:
+
+- **Do not change tokens.** Earlier and later results share them. Copy a token before you edit it.
+- **Keep your own components and functions outside of the component that renders.** If they are new with every update, [everything is drawn again](./react.mdx#components).
+
+A new object does not always mean new content. When a definition such as `[1]: https://example.com` arrives, `[1]` further up turns into a link, and blocks around it can get new objects.
+
+## When earlier text changes [#edits]
+
+`write` can only add to the end. Use `update` with the complete text if something further up can change: a formatter runs over the answer, or the reader edits a draft.
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+const stream = createIncrementalLexer();
+
+const before = stream.update('The first paragraph.\n\nSee [1].');
+const after = stream.update('The first paragraph.\n\nSee [the source](https://example.com).');
+
+console.log(before[0] === after[0]);
+```
+
+```txt title="Output"
+true
+```
+
+- The result always belongs to the new text.
+- After a change in the last block, the blocks before it can stay the same objects. After a change further up, the whole text is read again and all objects are new.
+- If text is only added, `update` gives the same result as `write`. `write` is faster, because it does not have to compare the texts.
+- You can mix them. After an `update`, `write` goes on from the new text.
+
+Components take the complete text, so you can change it anywhere without another setting.
+
+### Sources in an answer [#sources]
+
+Do not replace marks such as `[1]` in the text while it arrives. Each replacement is a change further up, and the whole answer is read again. Let the model write a [tag](./tags.mdx) instead, and look up the source in the component that draws it:
+
+```tsx twoslash
+import { Markdown, type TagProps } from '@deltadown/react';
+
+const sources: Record<string, string> = { dns: 'https://www.rfc-editor.org/rfc/rfc1034' };
+
+const tags = {
+  cite: ({ text, done }: TagProps) => (done && sources[text] ? <a href={sources[text]}>{text}</a> : null),
+};
+
+export const Answer = ({ text }: { text: string }) => <Markdown tags={tags}>{text}</Markdown>;
+```
+
+The model writes `<cite>dns</cite>`, and the text stays as it arrived.

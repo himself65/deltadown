@@ -1,7 +1,9 @@
 ---
 title: React
-description: Show an answer, replace elements with your own components, and keep it safe.
+description: Show an answer with the Markdown component, use your own components, pass tokens, and render on the server.
 ---
+
+`Markdown` draws an answer as plain elements. Give it the complete text so far with every update.
 
 ```tsx twoslash
 import { Markdown } from '@deltadown/react';
@@ -15,13 +17,16 @@ export function Answer({ text, streaming }: { text: string; streaming: boolean }
 }
 ```
 
-- Pass the complete text so far with every update.
-- There is no wrapper and no style. Put it into an element that styles text, or use [`StyledMarkdown`](./ui.mdx).
-- `streaming` is false in the last update.
+- `parseIncompleteMarkdown` is on by default. It shows `**bold` as bold before the closing marks arrive, and [holds back marks that are not decided yet](./concepts.mdx#open-marks).
+- Pass `false` with the last update. If you leave it on, an answer that ends in `*` or `---` loses its asterisk or its line.
+- Render one `Markdown` per message, and use the id of the message as `key` in a list.
+- The component adds no wrapper, no classes for styling and no CSS. Put it into an element that styles text.
+
+If you want a finished look with buttons, use [`StyledMarkdown`](./ui.mdx). Both components take the same [additions for code colors, diagrams, formulas, footnotes and HTML](./extras.mdx), and the same [components for your own tags](./tags.mdx#react).
 
 ## Your own components [#components]
 
-`components` replaces elements by name. A component gets the props of the element.
+`components` replaces elements by name. The value is a component, which gets the props of the element, or the name of another element.
 
 ```tsx twoslash
 import { type Components, Markdown } from '@deltadown/react';
@@ -43,30 +48,52 @@ const components: Components = {
 export const Answer = ({ text }: { text: string }) => <Markdown components={components}>{text}</Markdown>;
 ```
 
-- Define the components outside of the component that renders `Markdown`. Inside, they are new each time, and everything is drawn again.
-- The object itself can be written in place.
-- [All names and their props](./reference/react.mdx#components).
+Define the components outside of the component that renders `Markdown`. A function that is written inside is a new component at every render, so React replaces the elements it drew, and the whole answer is drawn again. The object around them can be written in place, because `Markdown` compares its entries.
 
-## Ready-made parts [#ready-made]
+### Blocks of code [#code-block]
 
-- [Styles, buttons, a check before links open](./ui.mdx)
-- [Code colors, diagrams, formulas, footnotes, HTML, remark plugins](./extras.mdx)
+A block of code is a `code` inside a `pre`. To replace both with one component, use the name `codeBlock`. It gets the code as a string, and `done` tells you whether the block is complete.
 
-## While text is arriving [#streaming]
+```tsx twoslash
+import { type CodeBlockProps, Markdown } from '@deltadown/react';
 
-`parseIncompleteMarkdown` is on by default. It closes what is still open at the end: bold, italic, strikethrough, code and links.
+function CodeBlock({ code, language, done }: CodeBlockProps) {
+  return (
+    <figure>
+      <figcaption>{language || 'text'}</figcaption>
+      <pre>
+        <code>{code}</code>
+      </pre>
+      <button type="button" disabled={!done} onClick={() => navigator.clipboard.writeText(code)}>
+        Copy
+      </button>
+    </figure>
+  );
+}
 
-Set it to `false` with the last update. Otherwise an answer that really ends in `*` or `---` loses it.
+const components = { codeBlock: CodeBlock };
+
+export const Answer = ({ text }: { text: string }) => <Markdown components={components}>{text}</Markdown>;
+```
+
+The reference lists [all names and their props](./reference/react.mdx#components).
+
+### Links and pictures [#safety]
+
+Your `a` component only gets addresses that passed the [check for links](./security.mdx#links). Pictures are shown as their alternative text until you add an `img` component. Read [what a picture can give away](./security.mdx#pictures) before you add one.
 
 ## Pass tokens instead of text [#tokens]
 
-Use this if you need the tokens for something else, such as a table of contents. They are drawn as they are, so open marks are not closed.
+If you need the tokens for something else, such as a table of contents, keep the stream yourself and pass its result as `tokens`. The text is then parsed once for both uses.
 
 ```tsx twoslash
 import { Markdown } from '@deltadown/react';
-import type { TokensList } from 'marked';
+import { createIncrementalLexer } from 'deltadown';
+import { useMemo, useState } from 'react';
 
-export function Answer({ tokens }: { tokens: TokensList }) {
+export function Answer({ text }: { text: string }) {
+  const [stream] = useState(() => createIncrementalLexer());
+  const tokens = useMemo(() => stream.update(text), [stream, text]);
   const headings = tokens.filter((token) => token.type === 'heading');
   return (
     <>
@@ -77,16 +104,30 @@ export function Answer({ tokens }: { tokens: TokensList }) {
 }
 ```
 
-## Safety [#safety]
+Two things change when you pass tokens:
 
-The text comes from a model, and part of what the model has read can come from anyone. By default:
+- They are drawn as they are. Open marks are not closed, so `**bold` shows its asterisks until the closing marks arrive.
+- The stream needs the [options](./reference/options.mdx), including the names of your tags. `Markdown` cannot declare them for a stream that it does not own.
 
-- Links to anything other than `http`, `https`, `mailto`, `tel` or the page itself are shown as text.
-- Pictures are shown as their alternative text. The address of a picture can carry data to any server without a click. To show pictures, pass an `img` component that checks the address.
-- HTML is shown as text, except for `<br>`. [`html`](./extras.mdx#html) draws what is harmless.
-
-A component of yours that sets HTML has to escape the text.
+`StyledMarkdown` takes text only.
 
 ## On the server [#server]
 
-`Markdown` renders on the server, too. It is a client component: you can use it in a server component, but the functions in `components` and `tags` have to come from a client component.
+`Markdown` and `StyledMarkdown` render on the server, and React takes over the same elements in the browser. Both are client components. A server component can use them for an answer that is already complete:
+
+```tsx twoslash
+declare function loadAnswer(id: string): Promise<string>;
+// ---cut---
+import { Markdown } from '@deltadown/react';
+
+export async function SavedAnswer({ id }: { id: string }) {
+  const text = await loadAnswer(id);
+  return (
+    <Markdown parseIncompleteMarkdown={false} components={{ h1: 'h2' }}>
+      {text}
+    </Markdown>
+  );
+}
+```
+
+React cannot send a function that is written in a server component to the browser. The components you pass, also those in `tags`, have to come from a file that starts with `'use client'`. The same is true for functions such as `html` and `block`. The simplest way is to put them and the `Markdown` that uses them into one such file.

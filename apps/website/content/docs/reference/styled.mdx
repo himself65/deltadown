@@ -1,0 +1,96 @@
+---
+title: StyledMarkdown
+description: The props of StyledMarkdown, and its controls, labels, icons and CSS variables.
+---
+
+```tsx
+import { StyledMarkdown } from '@deltadown/react/ui';
+import '@deltadown/react/styles.css';
+```
+
+The [guide](../ui.mdx) shows how to use it.
+
+## Props [#props]
+
+`StyledMarkdown` takes these props of [`Markdown`](./react.mdx#props): `children`, `options`, `components`, `tags`, `highlight`, `languages`, `html` and `block`. It does not take `tokens`. `streaming` takes the place of `parseIncompleteMarkdown`.
+
+| Prop | Type | Default | |
+| --- | --- | --- | --- |
+| `streaming` | `boolean` | `false` | True while more text arrives. Closes [open marks](../concepts.mdx#open-marks) |
+| `animated` | `boolean \| AnimationOptions` | `false` | New words fade in while `streaming`. [Options](#animation) |
+| `caret` | `boolean` | `false` | A mark at the end of the text while `streaming`. Not after a table or a block of code |
+| `controls` | `boolean \| Controls` | `true` | The buttons. [Parts](#controls) |
+| `lineNumbers` | `boolean` | `true` | Numbers before the lines of code. ` ```ts startLine=10 ` starts at 10 |
+| `codeMaxHeight` | `number \| string` | `400` | Higher blocks of code scroll. A number is in pixels. `'none'` for no limit |
+| `tableMaxHeight` | `number \| string` | none | Higher tables scroll. Needs at least one button on tables |
+| `confirmLinks` | `boolean \| ((url: string) => boolean \| Promise<boolean>)` | `true` | Asks before a [link to another site](../ui.mdx#links) opens. With a function, only if it returns `false` or fails |
+| `images` | `boolean \| ((url: string) => boolean)` | `false` | Shows pictures. With a function, only those for which it returns `true` |
+| `labels` | `Partial<Labels>` | English | The words on buttons and in dialogs. [All labels](#labels) |
+| `icons` | `Icons` | built in | Components in place of the icons. [All icons](#icons) |
+| `filename` | `string` | `'download'` | The name of downloaded files, without the ending. A picture keeps the name in its address, if there is one |
+| `dir` | `'ltr' \| 'rtl' \| 'auto'` | none | The direction of the text. `auto` decides for each paragraph, heading, list item and cell |
+| `className` | `string` | none | Added to the outer element, after `deltadown` |
+| `style` | `CSSProperties` | none | For the outer element |
+
+`controls`, `labels`, `icons` and `animated` are compared by their values, so they can be written in place. The components in `icons` have to stay the same function.
+
+A `text` component of your own takes the place of `animated`. With `dir="auto"`, a component of your own for a paragraph, heading, list item or cell has to put `dir="auto"` on its element itself. Line numbers need a `<span className="line">` around each line. [`createHighlight`](../extras.mdx#code) draws it, and a `highlight` component of your own has to do the same.
+
+## AnimationOptions [#animation]
+
+| Name | Type | Default | |
+| --- | --- | --- | --- |
+| `effect` | `'fade' \| 'blur' \| 'slide'` | `'fade'` | How new words appear |
+| `duration` | `number` | `150` | Milliseconds for one word |
+| `stagger` | `number` | `20` | Milliseconds between two words that arrive together. A word waits at most 320 |
+
+## Controls [#controls]
+
+| Name | Type | Buttons |
+| --- | --- | --- |
+| `table` | `boolean \| { copy, download, fullscreen }` | Copy, download as CSV, full screen |
+| `code` | `boolean \| { copy, download }` | Copy, download |
+| `diagram` | `boolean \| { copy, download, fullscreen }` | Copy the source, download as SVG and PNG, full screen with zoom |
+| `image` | `boolean` | Download |
+
+`copy`, `download` and `fullscreen` are optional booleans. What you leave out is on.
+
+## Labels [#labels]
+
+| Name | English | Where |
+| --- | --- | --- |
+| `copy` | Copy | Tables, code, diagrams |
+| `copied` | Copied | In place of `copy` and `copyLink`, for two seconds |
+| `download` | Download | Tables, code, pictures, and diagrams as SVG |
+| `downloadPicture` | Download as picture | Diagrams as PNG |
+| `fullscreen` | Full screen | Tables, diagrams |
+| `close` | Close | Dialogs, full screen |
+| `linkQuestion` | Open this page? | The question before a link opens |
+| `copyLink` | Copy link | The same dialog |
+| `cancel` | Cancel | The same dialog |
+| `open` | Open | The same dialog |
+| `diagramFailed` | This diagram has an error. | Above the source of a diagram |
+| `zoomIn` | Larger | A diagram in full screen |
+| `zoomOut` | Smaller | A diagram in full screen |
+| `resetZoom` | Original size | A diagram in full screen |
+
+## Icons [#icons]
+
+The names are `check`, `close`, `copy`, `download`, `fullscreen`, `picture`, `reset`, `zoomIn` and `zoomOut`. `check` is shown after copying, `picture` downloads a diagram as PNG, and `reset` ends the zoom. The components get no props. The button around them has the label for screen readers.
+
+## CSS variables [#variables]
+
+Set them on `.deltadown` in CSS that comes after `styles.css`, or in `style`. On an element around it they have no effect, because the stylesheet sets them on `.deltadown` itself.
+
+| Name | Default | For |
+| --- | --- | --- |
+| `--md-line` | 16% of the text color | Borders |
+| `--md-fill` | 4% of the text color | The background of code and diagrams |
+| `--md-quiet` | 64% of the text color | Line numbers, icons, quotes, heads of tables |
+| `--md-radius` | `6px` | Corners of frames, pictures and buttons in dialogs. Dialogs add 4px |
+| `--md-mono` | `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace` | The font of code |
+| `--md-surface` | `Canvas` | The background of dialogs, and of the button on a picture |
+
+## Types [#types]
+
+`@deltadown/react/ui` exports `StyledMarkdownProps`, `AnimationOptions`, `Controls`, `Labels`, `Icons` and `IconName`.

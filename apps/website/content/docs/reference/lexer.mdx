@@ -1,6 +1,6 @@
 ---
 title: createIncrementalLexer
-description: One stream for one growing text. Its methods, counters and errors.
+description: Creates a stream for one growing text. Its methods, properties and errors.
 ---
 
 ```ts twoslash
@@ -10,37 +10,51 @@ const stream = createIncrementalLexer({ singleTilde: false });
 //    ^?
 ```
 
-Creates an empty stream. The [options](./options.mdx) are optional and stay the same for as long as the stream exists. Use one stream for each text.
+Returns an empty stream. The [options](./options.mdx) can be left out, and cannot be changed later. Use [one stream for each text](../concepts.mdx#one-stream).
+
+| Member | Returns |
+| --- | --- |
+| [`write(chunk)`](#write) | The tokens of the whole text, after adding `chunk` at the end |
+| [`update(source)`](#update) | The tokens of `source`, which is the whole text |
+| [`end()`](#end) | The last result again |
+| [`reset()`](#reset) | Nothing |
+| [`extension`](#extension) | An extension for `Marked`, for HTML |
+| [`incremental`](#incremental) | Whether the installed version of Marked is a fast one |
+| [`stats`](#stats) | Counters |
+
+Results are of the type [`TokensList`](./tokens.mdx). Do not change them, because later results share their objects.
 
 ## write(chunk) [#write]
 
-Adds text at the end and returns the tokens of the whole text so far.
+Adds `chunk` at the end and returns the tokens of the whole text so far.
 
-A chunk can end anywhere, also in the middle of an emoji or between `\r` and `\n`. An empty chunk returns the last result and does not count as a write.
+A chunk can end anywhere, also in the middle of an emoji or between `\r` and `\n`. An empty string returns the last result and does not count as a write.
 
 ## update(source) [#update]
 
-Takes the whole text and returns its tokens. Use it when something other than the end has changed: [When earlier text changes](../edits.mdx).
+Takes the whole text and returns its tokens. If `source` starts with the text that the stream has, only the rest is added, as with `write`. Otherwise it replaces the text: [When earlier text changes](../concepts.mdx#edits).
+
+`write` and `update` can be mixed. After an `update`, `write` adds to the new text.
 
 ## end() [#end]
 
-Returns the last result again. It does not close the stream, and you can go on writing.
+Returns the last result without reading anything. It does not close the stream, and you can go on writing.
 
 ## reset() [#reset]
 
-Empties the stream and its counters, and keeps the options.
+Empties the stream and sets the counters to zero. The options stay.
 
 ## extension [#extension]
 
-An extension for one `Marked` that is used for this text only. With it, `parse` returns HTML: [HTML](../html.mdx).
+An extension for one `Marked`. Its `parse` then takes the whole text so far, passes it to `update` and returns HTML. [HTML string](../html.mdx) shows how to use it, and what the same `Marked` cannot have besides it.
 
 ## incremental [#incremental]
 
-`true` if the stream knows the rules of the installed Marked. With `false`, every write reads the whole text again: [Versions of Marked](../limits.mdx#marked).
+`true` if the installed version of Marked is one that the stream can continue in. With `false`, every write reads the whole text again. The tokens are the same. See [Versions of Marked](../limits.mdx#marked).
 
 ## stats [#stats]
 
-A copy of the counters since the last `reset`. Read the property again after a write.
+A copy of the counters since the stream was created or reset. An `update` that has to read the whole text again also starts them at zero. Read the property again after a write.
 
 ```ts twoslash
 import { createIncrementalLexer } from 'deltadown';
@@ -52,31 +66,33 @@ const before = stream.stats;
 stream.write('| 53 | DNS |\n');
 const after = stream.stats;
 
-console.log(after.lexCalls - before.lexCalls, after.tables - before.tables, after.full - before.full);
+console.log(after.writes - before.writes, after.lexUnits - before.lexUnits, after.full - before.full);
 ```
 
 ```txt title="Output"
-0 1 0
+1 0 0
 ```
 
-These four say how much was read again:
+These five describe how much was read:
 
 | Counter | Meaning |
 | --- | --- |
+| `writes` | Calls of `write` and `update` that had new text |
 | `lexUnits` | Characters handed to Marked to find blocks, including repeated table headers. As with `length`, an emoji counts as two |
-| `inlineUnits` | Characters handed to Marked to read text inside a block |
+| `inlineUnits` | Characters handed to Marked only to read the text inside a block |
 | `full` | How often the whole text was handed over at once. The first write can be one of them |
 | `fallback` | Writes that contained the definition of a link, or what could become one |
 
-The others are for the tests of the library, and can change with every version.
+The text inside footnotes is not counted. The other counters are for the tests of the library and can change with every version. [Measure the speed](../testing.mdx#speed) shows what to compare.
 
 ## Errors [#errors]
 
-A wrong argument throws a `TypeError`: something other than a string for `write` and `update`, or a [tag name](../tags.mdx#rules) that cannot be used.
+| Error | Thrown by | Cause |
+| --- | --- | --- |
+| `TypeError` | `createIncrementalLexer` | A [name in `tags`](./options.mdx#tags) or an attribute that cannot be used |
+| `TypeError` | `write`, `update` | The argument is not a string. The stream is unchanged |
+| `RangeError` | `write`, `update` | Quotes or lists are nested about a thousand levels deep or more, too deep for Marked |
 
-Marked throws a `RangeError` if quotes or lists are nested thousands of levels deep. The stream has the chunk by then, so **do not send it again**.
+After a `RangeError` the stream already has the text, so **do not send the chunk again**. The next `write` reads everything again, and throws again because the nesting is still there. Call `reset()`, or `update` with a text that does not have it.
 
-- After `write`, `end()` still returns the result from before.
-- After `update`, `end()` returns an empty list.
-
-Go on with the next chunk. The stream reads the text again, and fails again for as long as the nesting is there.
+If the failed call only added text, `end()` still returns the result from before. If it was an `update` that changed earlier text, do not use `end()`: its result does not belong to the new text.

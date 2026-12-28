@@ -1,11 +1,13 @@
 ---
 title: Styles and buttons
-description: A component with a finished look, copy and download buttons, a check before a link opens, and words that fade in.
+description: StyledMarkdown is Markdown with a finished look, copy and download buttons, and a check before a link opens.
 ---
 
-`StyledMarkdown` takes the same text and options as [`Markdown`](./react.mdx), and draws this:
+`StyledMarkdown` draws an answer like this:
 
 <StyledDemo locale="en" />
+
+Import the component and its stylesheet:
 
 ```tsx twoslash
 import { StyledMarkdown } from '@deltadown/react/ui';
@@ -18,48 +20,60 @@ export const Answer = ({ text, streaming }: { text: string; streaming: boolean }
 );
 ```
 
-- Pass the complete text so far with every update, and `streaming={false}` with the last one.
-- The styles are plain CSS. Tailwind is not needed.
-- Colors in code, diagrams and formulas load only [if you add them](./extras.mdx). The demo above has all three.
+- Pass the complete text so far with every update.
+- `streaming` is off by default. Turn it on while text arrives, so that open marks are closed, and pass `false` with the last update. It replaces `parseIncompleteMarkdown` of [`Markdown`](./react.mdx), which is on by default.
+- The stylesheet is plain CSS. You do not need Tailwind.
+- The demo also has code colors, a diagram and a formula. They load only [if you add them](./extras.mdx).
 
-## Props [#props]
+This page covers what you are most likely to change. The reference has [all props](./reference/styled.mdx#props).
 
-All props of [`Markdown`](./reference/react.mdx) except `parseIncompleteMarkdown`, which follows `streaming`, and these:
+## New words and the caret [#arriving]
 
-| Prop | Default | |
-| --- | --- | --- |
-| `streaming` | `false` | True while more text arrives |
-| `animated` | `false` | New words fade in while `streaming`. Or `{ effect: 'fade' \| 'blur' \| 'slide', duration: 150, stagger: 20 }`, in milliseconds |
-| `caret` | `false` | A mark at the end while `streaming` |
-| `controls` | `true` | The buttons. `false` for none, or for some: `{ table: { fullscreen: false }, code: true, diagram: false, image: false }` |
-| `lineNumbers` | `true` | Numbers before the lines of code. ` ```ts startLine=10 ` starts at 10 |
-| `codeMaxHeight` | `400` | Higher blocks of code scroll |
-| `tableMaxHeight` | none | Higher tables scroll |
-| `confirmLinks` | `true` | Asks before a link to another site opens |
-| `images` | `false` | Shows pictures |
-| `labels` | English | The words on buttons and in dialogs |
-| `icons` | | Components in place of the icons, such as `{ copy: MyCopyIcon }` |
-| `filename` | `'download'` | The name of downloaded files, without the ending |
-| `dir` | none | `ltr`, `rtl`, or `auto` to find out for each paragraph |
-| `className`, `style` | none | For the element around everything |
+Both work only while `streaming` is true. `animated` fades new words in, and `caret` shows a mark at the end of the text. To change the effect, pass an object. The times are in milliseconds.
+
+```tsx twoslash
+import { StyledMarkdown } from '@deltadown/react/ui';
+
+export const Answer = ({ text, streaming }: { text: string; streaming: boolean }) => (
+  <StyledMarkdown streaming={streaming} animated={{ effect: 'slide', duration: 200, stagger: 30 }}>
+    {text}
+  </StyledMarkdown>
+);
+```
+
+`blur` and `slide` become a fade for readers who asked their system for less motion.
 
 ## Buttons [#buttons]
 
 | On | Buttons |
 | --- | --- |
-| Tables | Copy, download as CSV, full screen. A copied table is a table in a spreadsheet or a document, and Markdown in plain text |
-| Code | Copy, download |
+| Tables | Copy, download as CSV, full screen |
+| Code | Copy, and download once the block is complete |
 | Diagrams | Copy the source, download as SVG or PNG, full screen with zoom |
 | Pictures | Download |
 
-## Links and pictures [#links]
+A copied table is a table when you paste it into a spreadsheet or a document, and Markdown when you paste it into plain text.
 
-What the model has read can come from anyone, and so can a link in its answer. A link to another site shows its full address first. With a function, only the addresses for which it returns `false` are asked about:
+`controls={false}` removes all buttons. To remove some of them, pass an object. What you leave out stays on.
 
 ```tsx twoslash
 import { StyledMarkdown } from '@deltadown/react/ui';
 
-const known = (url: string) => new URL(url).hostname.endsWith('.example.com');
+export const Answer = ({ text }: { text: string }) => (
+  <StyledMarkdown controls={{ table: { fullscreen: false }, image: false }}>{text}</StyledMarkdown>
+);
+```
+
+## Links and pictures [#links]
+
+A link to another site first shows its full address and asks whether to open it. Pictures are off, and their alternative text is shown. [Security](./security.mdx#links) explains the risk behind both defaults.
+
+If you know some sites, pass functions:
+
+```tsx twoslash
+import { StyledMarkdown } from '@deltadown/react/ui';
+
+const known = (url: string) => URL.canParse(url) && new URL(url).hostname.endsWith('.example.com');
 
 export const Answer = ({ text }: { text: string }) => (
   <StyledMarkdown confirmLinks={known} images={known}>
@@ -68,16 +82,19 @@ export const Answer = ({ text }: { text: string }) => (
 );
 ```
 
-Pictures are off until you allow them, because the address of a picture can carry data to any server without a click. `images` takes `true`, or a function that decides for each address.
+- `confirmLinks` opens a link at once if the function returns `true`, and asks if it returns `false`. The function can be async. If it fails, the reader is asked.
+- `images` shows a picture only if the function returns `true`. The address can be relative, such as `/logo.png`. `new URL` throws for such an address, so the sample checks it with `URL.canParse` first.
+
+The question covers addresses that start with `http:` or `https:`. An address without a protocol, such as `/docs` or `//example.com`, opens like any other link on your page.
 
 ## Your own look [#look]
 
-The lines and backgrounds are mixed from the color of the text, so they fit light and dark pages. These variables change the rest:
+Borders and backgrounds are mixed from the color of the text, so they fit light and dark pages. Change these variables in CSS that comes after the stylesheet:
 
 ```css
 .deltadown {
   --md-line: #ddd; /* borders */
-  --md-fill: #f7f7f7; /* behind code */
+  --md-fill: #f7f7f7; /* behind code and diagrams */
   --md-quiet: #666; /* numbers, icons, quotes */
   --md-radius: 6px;
   --md-mono: 'Geist Mono', monospace;
@@ -85,22 +102,48 @@ The lines and backgrounds are mixed from the color of the text, so they fit ligh
 }
 ```
 
-The rules are weak on purpose: yours win if they come later.
+Dialogs take their background from the `color-scheme` of the page. If your dark mode only sets a class, set `color-scheme: dark` or `--md-surface` for it as well. Otherwise light text can end up on a light dialog.
 
-`components` replaces single elements here, too. If you want none of the look, use [`Markdown`](./react.mdx).
+The rules for elements are weak, so a rule such as `.deltadown h2 { font-size: 1.2em; }` wins.
+
+### Replace single elements [#components]
+
+[`components`](./react.mdx#components) works here, too. Your component takes the place of the whole part, with everything that belongs to it:
+
+| If you replace | You also replace |
+| --- | --- |
+| `a` | The question before a link opens |
+| `img` | The check of `images`, and the button. Your component gets every picture with an [allowed address](./security.mdx#pictures) |
+| `table` | The buttons, the scrolling, and full screen |
+| `codeBlock` | The buttons, line numbers, and `highlight` |
+
+`pre` and `code` have no effect on blocks of code here. Use `codeBlock`.
 
 ## Other languages [#labels]
+
+`labels` has the words on buttons and in dialogs. What you leave out stays English. With the type `Labels`, TypeScript tells you if one is missing.
 
 ```tsx twoslash
 import { type Labels, StyledMarkdown } from '@deltadown/react/ui';
 
-const labels: Partial<Labels> = {
-  copy: 'Kopieren',
+const labels: Labels = {
+  cancel: 'Abbrechen',
+  close: 'Schließen',
   copied: 'Kopiert',
+  copy: 'Kopieren',
+  copyLink: 'Link kopieren',
+  diagramFailed: 'Dieses Diagramm enthält einen Fehler.',
   download: 'Herunterladen',
+  downloadPicture: 'Als Bild herunterladen',
+  fullscreen: 'Vollbild',
+  linkQuestion: 'Diese Seite öffnen?',
+  open: 'Öffnen',
+  resetZoom: 'Originalgröße',
+  zoomIn: 'Größer',
+  zoomOut: 'Kleiner',
 };
 
 export const Answer = ({ text }: { text: string }) => <StyledMarkdown labels={labels}>{text}</StyledMarkdown>;
 ```
 
-What is missing stays English. The type `Labels` lists all of them.
+For text that runs from right to left, set `dir="rtl"`. With `dir="auto"`, the browser finds out the direction of each paragraph, heading, list item and cell. Code always runs from left to right.

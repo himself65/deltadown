@@ -1,0 +1,140 @@
+---
+title: Other frameworks
+description: The settings of the packages for React Native, vanilla JavaScript, Vue, Svelte, Solid and Angular.
+---
+
+Guides: [React Native](../react-native.mdx), [all others](../frameworks.mdx). For React, see [Markdown](./react.mdx).
+
+## Settings [#settings]
+
+These are props in Vue, Svelte and Solid, and inputs in Angular. In vanilla JavaScript they are the second argument of `createMarkdown`, without `text` and `streaming`. React Native has [its own table](#react-native).
+
+| Name | Type | Default | |
+| --- | --- | --- | --- |
+| `text` | `string` | required | The complete text so far |
+| `streaming` | `boolean` | `true` | `false` with the last text: marks that are still open are then shown as they are |
+| `options` | `MarkdownOptions` | none | The [options](./options.mdx) of the grammar |
+| `tags` | by tag name | none | What draws your own tags. Declares them too |
+| `components` | by element name | none | What draws other elements, `codeBlock` and `math` |
+| `html` | `(tokens: Token[]) => Token[]` | none | Pass the `html` function of the same package to draw [HTML in the text](../security.mdx#html) |
+| `id` | `string` | see below | The start of the ids of footnotes |
+
+Pictures are [shown as their text](../security.mdx#pictures) until `components` has an `img`.
+
+The values of `tags` and `components`, and the default of `id`:
+
+| | `tags` | `components` | `id` |
+| --- | --- | --- | --- |
+| Vanilla JavaScript | [Functions](#vanilla-components) | Functions or element names | Empty |
+| Vue | Components | Components or element names | From `useId` |
+| Svelte | Components | Components or element names | From `$props.id` |
+| Solid | Components | Components or element names | From `createUniqueId` |
+| Angular | Components | Element names. `codeBlock` and `math` take components | Empty |
+
+Where the default is empty, set `id` if one page has more than one text with footnotes.
+
+Outside of vanilla JavaScript you can write `options`, `tags` and `components` in place: new objects with the same entries draw nothing again. Define the components themselves outside, because a new function or class is another component.
+
+## What a component gets [#components]
+
+| Component | Values |
+| --- | --- |
+| In `tags` | `name`, `text`, `attributes` (keys in lower case), `done` |
+| `codeBlock` | `code`, `language`, `meta` (what follows the language), `done` |
+| `math`, with the option `math` | `text`, `display`, `done` |
+| Another element | Its attributes, by their names in HTML: `class`, not `className` |
+
+`done` is `false` until the closing tag, fence or mark has arrived. The types `TagProps`, `CodeBlockProps` and `MathProps` are exported by every package. [Markdown](./react.mdx#components) lists the elements. `text` is a name only in React.
+
+A component for another element also gets what is inside:
+
+| | How |
+| --- | --- |
+| Vanilla JavaScript | It is drawn into the element that the function returns |
+| Vue | Default slot |
+| Svelte | Snippet `children`, if the element can contain something |
+| Solid | `props.children` |
+
+A tag without a component is shown as its text, a formula as its source.
+
+## React Native [#react-native]
+
+```tsx
+import { html, Markdown } from '@deltadown/react-native';
+```
+
+| Prop | Type | Default | |
+| --- | --- | --- | --- |
+| `children` | `string` | required | The complete text so far |
+| `streaming` | `boolean` | `true` | `false` with the last text |
+| `options` | `MarkdownOptions` | none | The [options](./options.mdx) of the grammar |
+| `tags` | `Record<string, ComponentType<TagProps>>` | none | Components for your own tags |
+| `components` | `Components` | none | Only `codeBlock`, `math` and `img` |
+| `styles` | `MarkdownStyles` | none | Added to the [styles](#react-native-styles) that are there |
+| `colorScheme` | `'light' \| 'dark'` | the system's | The colors |
+| `onLinkPress` | `(href: string) => void` | `Linking.openURL` | Opens a link. Without it, links without a protocol are text |
+| `selectable` | `boolean` | `false` | Lets readers select text |
+| `html` | `(tokens: Token[]) => Token[]` | none | Pass `html` from this package to draw HTML in the text |
+
+`codeBlock` and `math` get the values [above](#components). `img` gets `ImageProps`: `src`, `alt` and `title`, which can be `undefined`. The package also exports the types `MarkdownProps`, `MarkdownOptions`, `MarkdownStyles`, `Components` and `ImageProps`.
+
+### Styles [#react-native-styles]
+
+| Name | Type | For |
+| --- | --- | --- |
+| `root` | `ViewStyle` | Around the whole answer. `gap` is the space between blocks |
+| `text` | `TextStyle` | All text |
+| `h1` to `h6` | `TextStyle` | Headings |
+| `strong`, `em`, `del`, `a`, `code` | `TextStyle` | Parts of a line. `code` is code inside a line |
+| `pre` | `ViewStyle` | The box around a block of code |
+| `preText` | `TextStyle` | The text in that box |
+| `blockquote`, `hr` | `ViewStyle` | Quotes and lines |
+| `list`, `item`, `itemContent` | `ViewStyle` | A list, an item with its marker, and the item without it |
+| `marker` | `TextStyle` | The bullet or the number |
+| `checkbox` | `ViewStyle` | The box of a task |
+| `table`, `tr` | `ViewStyle` | Tables and rows |
+| `td` | `ViewStyle` | A cell, also in the first row. `width` is the least width of a column, 120 by default |
+| `th` | `TextStyle` | The text of a cell in the first row |
+
+## Vanilla JavaScript [#vanilla]
+
+```ts
+import { createMarkdown, html } from '@deltadown/dom';
+
+const markdown = createMarkdown(root, settings);
+```
+
+`root` is an `Element` and is emptied. `settings` is optional and is read once.
+
+| Method | |
+| --- | --- |
+| `write(chunk)` | Adds the next piece of the text |
+| `update(text, streaming = true)` | Takes the complete text so far, in place of `write`. It can differ from the text before |
+| `end()` | The text is complete: marks that are still open are shown as they are |
+
+All three return nothing. The page has changed when they return.
+
+### Components [#vanilla-components]
+
+```ts
+type Component<T> = (props: T, last?: Element) => Element;
+```
+
+The function is called when a part is new and when its values change. `last` is the element from the call before. Change it and return it, or return a new one. A function for another element sets the attributes itself.
+
+The types are `Markdown`, `MarkdownSettings`, `Components` and `Component`.
+
+## Vue, Svelte, Solid and Angular [#others]
+
+| | Exports |
+| --- | --- |
+| `@deltadown/vue` | `Markdown`, `html` and the type `Components` |
+| `@deltadown/svelte` | `Markdown`, `html` and the types `MarkdownProps`, `Components`, `Tags` |
+| `@deltadown/solid` | `Markdown`, `html` and the types `MarkdownProps`, `Components` |
+| `@deltadown/angular` | `Markdown` (selector `deltadown-markdown`), `html` and the type `Components` |
+
+In Angular, a component for an element other than `codeBlock` and `math` is ignored.
+
+## Styles for the web [#css]
+
+`@deltadown/dom`, `vue`, `svelte`, `solid` and `angular` each have a `styles.css`, the same file as `@deltadown/react/styles.css`. It applies inside an element with the class `deltadown`. The variables are listed at [StyledMarkdown](./styled.mdx).

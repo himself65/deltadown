@@ -1,0 +1,165 @@
+---
+title: 核心概念
+description: 从第一段文字到最后一段，所有包都遵守的几条规则。
+---
+
+## 传全文，还是传新到的文字 [#whole-or-new]
+
+文字有两种传法，每个函数只认其中一种：
+
+| 你用的是 | 传什么 |
+| --- | --- |
+| 组件 | 到目前为止的全文 |
+| stream 的 `write(text)`，或者 `@deltadown/dom` 里 `createMarkdown` 的 `write(text)` | 只传新到的文字 |
+| 这两者的 `update(text)` | 到目前为止的全文 |
+| `new Marked(stream.extension).parse(text)` | 到目前为止的全文 |
+
+不管用哪种传法，拿到的都是到目前为止全文的结果：
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+const stream = createIncrementalLexer();
+stream.write('已经');
+const tokens = stream.write('**写完**了。');
+
+console.log(tokens.map((token) => token.raw).join(''));
+```
+
+```txt title="输出"
+已经**写完**了。
+```
+
+传错了不会报错。把全文传给 `write`，页面上的回答会重复好几遍；把新到的文字传给组件，就只剩这一小段。
+
+一段文字断在哪里都行，词中间、链接中间、表格一行的中间都可以。
+
+## 新结果替换旧结果 [#replaces]
+
+拿到新结果，就用它换掉上一次的，不要接在后面。前面的块它都包含了，而且最后一块还可能变成别的东西：`标题` 现在是一个段落，下一行到了 `---`，它就成了标题。
+
+最后一次 `write` 之后不用收尾，它返回的就是最终的 token。
+
+## 一条消息一个 stream [#one-stream]
+
+stream 记得自己读过的文字。两条消息写进同一个 stream，就连成了一篇，所以每条消息都要有自己的：
+
+```ts twoslash
+import { createIncrementalLexer, type IncrementalLexer } from 'deltadown';
+
+const streams = new Map<string, IncrementalLexer>();
+
+export function receive(message: string, piece: string) {
+  let stream = streams.get(message);
+  if (!stream) {
+    stream = createIncrementalLexer();
+    streams.set(message, stream);
+  }
+  return stream.write(piece);
+}
+```
+
+消息写完后，留下最后的 token，stream 就可以丢掉了。想拿同一个 stream 写另一篇，先调用 `stream.reset()`。
+
+组件里面自带一个 stream。一条消息渲染一个组件，放在列表里时，用消息的 id 当 `key`。
+
+## 还没闭合的标记 [#open-marks]
+
+文字还在到的时候，末尾常常是写了一半的标记。组件会按它写完后大概的样子来显示。下面是 `Markdown` 在 `parseIncompleteMarkdown` 打开和关掉时画出来的结果：
+
+| 到目前为止的文字 | 打开，文字还在到 | 关掉，文字已写完 |
+| --- | --- | --- |
+| `这很 **重` | 这很 **重** | 这很 \*\*重 |
+| `` 运行 `npm i `` | 运行 `npm i` | 运行 \`npm i |
+| `见 [这份文` | 见 这份文 | 见 \[这份文 |
+| `稍等 **` | 稍等 | 稍等 \*\* |
+| 一个列表，新的一行只有 `-` | 已有的列表 | 列表多出一个空项 |
+| `\| 步骤 \| 耗时 \|` | 先不显示，等下一行 `\| --- \| --- \|` 写完 | 这行文字本身 |
+
+这个开关在各处的名字和默认值不一样：
+
+| 在哪里 | 开关 | 默认值 |
+| --- | --- | --- |
+| `@deltadown/react` 的 `Markdown` | `parseIncompleteMarkdown` | `true` |
+| `@deltadown/react/ui` 的 `StyledMarkdown` | `streaming` | `false` |
+| React Native、Vue、Svelte、Solid、Angular | `streaming` | `true` |
+| `createMarkdown` 的 `update(text, streaming)` | 第二个参数 | `true` |
+
+最后一次更新时传 `false`。用 `createMarkdown` 的 `write` 时，改为调用 `end()`。组件不知道后面还有没有文字，会一直把末尾的标记藏着：`合计：5 *` 少了星号，结尾的 `---` 也画不出横线。
+
+token 不做这种猜测。在 stream 返回的结果里，`**重` 就是带两个星号的文字，等闭合的标记到了才变，和 Marked 一样。用 `stream.extension` 得到的 HTML，还有你[自己传给 `Markdown` 的 token](./react.mdx#tokens)，也是这样。
+
+代码块、公式和[自定义标签](./tags.mdx#react)没写完时也会交给你的组件，这时 `done` 为 `false`。
+
+## 没变的部分是同一个对象 [#unchanged]
+
+一个块写完以后，后面每次结果里的 token 都还是原来那个对象：
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+const stream = createIncrementalLexer();
+const before = stream.write('# DNS\n\n它把域');
+const after = stream.write('名换成地址。');
+
+console.log(before[0] === after[0]); // 标题
+console.log(before[2] === after[2]); // 段落
+```
+
+```txt title="输出"
+true
+false
+```
+
+最后一块的内部也一样，列表里写完的项、表格里写完的行都还是原来的对象。所以渲染器用 `===` 比一下，相等的就跳过。现成的组件就是这么做的：写完的段落不会重画，写完的代码不会重新高亮。
+
+由此有两条规则：
+
+- **不要改 token。** 前后几次结果共用这些对象。要改就先复制一份。
+- **自己的组件和函数，定义在负责渲染的组件外面。** 如果每次更新都是新的，[所有内容都会重画](./react.mdx#components)。
+
+对象是新的，内容不一定变了。比如 `[1]: https://example.com` 这样的定义到了，前面的 `[1]` 会变成链接，它附近的块也可能换成新对象。
+
+## 前面的文字变了 [#edits]
+
+`write` 只能往末尾加。如果前面的文字也会变，就把全文传给 `update`，比如格式化工具要处理整个回答，或者读者在改草稿。
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+const stream = createIncrementalLexer();
+
+const before = stream.update('第一段。\n\n见 [1]。');
+const after = stream.update('第一段。\n\n见[来源](https://example.com)。');
+
+console.log(before[0] === after[0]);
+```
+
+```txt title="输出"
+true
+```
+
+- 结果总是对应新的全文。
+- 改的是最后一块，前面的块可以还是原来的对象。改的地方更靠前，全文就要重读，所有对象都是新的。
+- 只在末尾加文字时，`update` 和 `write` 结果一样。`write` 更快，因为它不用比较前后两份全文。
+- 两个可以混着用。`update` 之后，`write` 接着新的全文往下写。
+
+组件收的本来就是全文，哪里变了都行，不用另外设置。
+
+### 回答里的引用来源 [#sources]
+
+文字还在到的时候，不要去替换里面的 `[1]` 这类标记。每替换一次，都等于改了前面的文字，整个回答要重读。让模型写一个[标签](./tags.mdx)，在画它的组件里查来源：
+
+```tsx twoslash
+import { Markdown, type TagProps } from '@deltadown/react';
+
+const sources: Record<string, string> = { dns: 'https://www.rfc-editor.org/rfc/rfc1034' };
+
+const tags = {
+  cite: ({ text, done }: TagProps) => (done && sources[text] ? <a href={sources[text]}>{text}</a> : null),
+};
+
+export const Answer = ({ text }: { text: string }) => <Markdown tags={tags}>{text}</Markdown>;
+```
+
+模型写的是 `<cite>dns</cite>`，收到什么就传什么，不用改。

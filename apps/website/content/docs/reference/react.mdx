@@ -1,67 +1,93 @@
 ---
 title: Markdown
-description: The props of the React component, and the elements it draws.
+description: The props of the React component Markdown, the props of tag components, and the names in components.
 ---
 
 ```tsx
 import { Markdown } from '@deltadown/react';
 ```
 
-[React](../react.mdx) shows how to use it. This page is the list.
+Needs React 18 or later. The [guide](../react.mdx) shows how to use it. [`StyledMarkdown`](./styled.mdx) has its own page.
 
 ## Props [#props]
+
+Pass either `children` or `tokens`.
 
 | Prop | Type | Default | |
 | --- | --- | --- | --- |
 | `children` | `string` | | The complete text so far |
-| `options` | `MarkdownOptions` | none | The [options](./options.mdx) of the grammar |
-| `parseIncompleteMarkdown` | `boolean` | `true` | Shows `**bold` as bold before the closing marks arrive |
-| `tags` | `Record<string, ComponentType<TagProps>>` | none | Components for your own tags, by name. The names are declared for you |
-| `components` | `Components` | none | Components or other elements in place of the plain ones |
+| `options` | `MarkdownOptions` | none | The [options](./options.mdx) of the grammar. Compared by value. A change starts a new stream |
+| `parseIncompleteMarkdown` | `boolean` | `true` | Closes [open marks](../concepts.mdx#open-marks) at the end of the text. `false` with the last update |
+| `tokens` | `Token[]` | | The tokens of a stream that you keep yourself. Replaces `children`, `options` and `parseIncompleteMarkdown` |
+| `components` | `Components` | none | Components or names of elements in place of the plain elements. [All names](#components) |
+| `tags` | `Record<string, ComponentType<TagProps>>` | none | Components for your own tags, by name. With `children`, the names are declared for you |
 | `highlight` | `ComponentType<CodeBlockProps>` | none | Draws the text inside of `<pre><code>`, such as [with colors](../extras.mdx#code) |
-| `languages` | `Record<string, ComponentType<CodeBlockProps>>` | none | Components for blocks of code by language, such as [diagrams](../extras.mdx#diagrams) |
-| `html` | `(tokens: Token[]) => Token[]` | none | How to read [HTML in the text](../extras.mdx#html) |
-| `block` | `(token: Token) => ReactNode` | none | Draws a whole block, such as [with plugins](../extras.mdx#plugins). With `undefined`, the block is drawn as usual |
-| `tokens` | `Token[]` | | The tokens of a stream that you keep yourself, in place of `children`, `options` and `parseIncompleteMarkdown` |
+| `languages` | `Record<string, ComponentType<CodeBlockProps>>` | none | Components for blocks of code by language, such as [diagrams](../extras.mdx#diagrams). The name has to match the text exactly, `ts` is not `TS`. They come before `components.codeBlock` and `highlight` |
+| `html` | `(tokens: Token[]) => Token[]` | none | Reads [HTML in the text](../extras.mdx#html). Without it, HTML is shown as text |
+| `block` | `(token: Token) => ReactNode \| undefined` | none | Draws a whole block, such as [with plugins](../extras.mdx#plugins). For `undefined`, the block is drawn as usual |
+
+`components`, `tags` and `languages` are compared entry by entry, so the objects can be written in place. The components in them, and `highlight`, `html` and `block`, have to stay the same function. A new one draws everything again.
 
 ## TagProps [#tag-props]
 
-What a component in `tags` gets:
+The props of a component in `tags`:
 
 | Prop | Type | |
 | --- | --- | --- |
-| `name` | `string` | As you wrote it in `tags` |
+| `name` | `string` | The name as you wrote it in `tags` |
 | `text` | `string` | The text between the tags. While the tag is open, the part that has arrived |
-| `attributes` | `Record<string, string>` | The ones that `options.tags` lists |
-| `done` | `boolean` | Whether the closing tag has arrived |
+| `attributes` | `Record<string, string>` | The attributes that `options.tags` lists for this tag. Their names are in lower case: `chartId` becomes `chartid` |
+| `done` | `boolean` | True once the closing tag has arrived |
 
-Entities such as `&amp;` are already decoded in `text` and `attributes`.
-
-A tag without a component shows its text.
+Entities such as `&amp;` are decoded in `text` and `attributes`. A declared tag without a component shows its text.
 
 ## Components [#components]
 
-These names can be used in `components`. A component gets the props of the element.
+A component gets the props of its element.
 
 | Name | Comes from | Props besides `children` |
 | --- | --- | --- |
 | `h1` to `h6`, `p`, `blockquote` | Headings, paragraphs, quotes | |
-| `ul`, `ol`, `li` | Lists | `start` for `ol`; `className` in lists with tasks |
+| `ul`, `ol` | Lists | `start` for an `ol` that does not start at 1. `className="contains-task-list"` in lists with tasks |
+| `li` | List items | `className="task-list-item"` for tasks. `id` and `value` for footnotes |
 | `input` | The box of a task | `type`, `checked`, `disabled` |
 | `pre`, `code` | Code | `className="language-…"` for a `code` inside `pre` |
-| `table`, `thead`, `tbody`, `tr`, `th`, `td` | Tables | `style` with the alignment for `th` and `td` |
-| `strong`, `em`, `del`, `br`, `hr` | Marks | |
-| `a` | Links | `href`, `title` |
+| `table`, `thead`, `tbody`, `tr` | Tables | |
+| `th`, `td` | Cells | `style` with `textAlign`, if the column has an alignment |
+| `strong`, `em`, `del` | Bold, italic, strikethrough | |
+| `br`, `hr` | Line breaks, rules | |
+| `a` | Links with an [allowed address](../security.mdx#links), and the numbers of footnotes | `href`, `title` |
 | `img` | Pictures | `src`, `alt`, `title` |
 
-A picture is drawn only if there is a component for `img`. Without one, its alternative text is shown.
+Without a component for `img`, the alternative text is shown. The same happens if the address is not allowed.
 
 Three names are not elements:
 
 | Name | Stands for | Props |
 | --- | --- | --- |
-| `codeBlock` | A block of code, in place of `pre` and `code` | `code`, `language`, `meta` (what follows the language), `done` |
-| `math` | A formula, with the option `math` | `text`, `display`, `done` |
+| `codeBlock` | A block of code, in place of `pre` and `code` | `CodeBlockProps` |
+| `math` | A formula. Needs the option `math` | `MathProps` |
 | `text` | Text without marks | `children`, a string |
 
-`done` is false until the end of the code or the formula has arrived.
+## CodeBlockProps [#code-block-props]
+
+The props of `codeBlock`, `highlight` and the components in `languages`:
+
+| Prop | Type | |
+| --- | --- | --- |
+| `code` | `string` | The code that has arrived, without the last line break |
+| `language` | `string` | The first word after the fence, or an empty string |
+| `meta` | `string` | What follows the language on that line |
+| `done` | `boolean` | False until the closing fence has arrived. Always true for indented code |
+
+## MathProps [#math-props]
+
+| Prop | Type | |
+| --- | --- | --- |
+| `text` | `string` | The formula without its marks, such as `$$` |
+| `display` | `boolean` | True for a formula on lines of its own |
+| `done` | `boolean` | False until the end of the formula has arrived |
+
+## Types [#types]
+
+`@deltadown/react` exports `MarkdownProps`, `TokensProps`, `Components`, `TagProps`, `CodeBlockProps` and `MathProps`. `Looks` has the props that text and tokens share.

@@ -1,6 +1,6 @@
 ---
 title: createMarkdownExtension
-description: The same grammar for a text that is already complete.
+description: An extension that teaches Marked the same options, for a text that is already complete.
 ---
 
 ```ts twoslash
@@ -15,10 +15,47 @@ console.log(marked.parse('Costs 5~8 dollars: <stock>NVDA</stock>'));
 <p>Costs 5~8 dollars: NVDA</p>
 ```
 
-Returns an extension that teaches a `Marked` the rules of your [options](./options.mdx). It has no state, so one `Marked` can read any number of texts. It takes about as long as Marked does.
+Takes the [options](./options.mdx) and returns an extension for `Marked`. Invalid tag names throw a `TypeError`.
 
-Use it for old messages, on the server, for mail, or to compare results in a test. For text that is still arriving, use [`createIncrementalLexer`](./lexer.mdx).
+It keeps no text, so one `Marked` can read any number of texts. Use it for old messages, on the server, for mail, or to [compare results in a test](../testing.mdx#compare). For text that is still arriving, use [`createIncrementalLexer`](./lexer.mdx).
 
-Without a renderer of yours, a tag becomes its escaped text, without its attributes. [With your own renderer](../html.mdx#html-of-your-own) shows how to write one.
+With an empty object, the result is that of Marked alone.
 
-Without options there is nothing to add, and `marked.parse` alone gives the same result.
+## HTML of the additional tokens [#output]
+
+| Token | HTML |
+| --- | --- |
+| Tag | Its escaped text, without the attributes |
+| Formula in a line | `<code class="language-math math-inline">` with the escaped source |
+| Formula on lines of its own | The same with `math-display`, in a `<pre>` |
+| Reference to a footnote | `<sup><a href="#fn-1">1</a></sup>` |
+| Footnote | `<div class="footnote" id="fn-1">`, at its place in the text |
+
+```ts twoslash
+import { createMarkdownExtension } from 'deltadown';
+import { Marked } from 'marked';
+
+const marked = new Marked(createMarkdownExtension({ math: true, footnotes: true }));
+console.log(marked.parse('The area is \\(x^2\\)[^1].\n\n[^1]: For a square.'));
+```
+
+```txt title="Output"
+<p>The area is <code class="language-math math-inline">x^2</code><sup><a href="#fn-1">1</a></sup>.</p>
+<div class="footnote" id="fn-1"><sup>1</sup>
+<p>For a square.</p>
+</div>
+```
+
+Formulas are not typeset. The classes are the ones that `rehype-katex` looks for. Every text numbers its footnotes from 1, so two texts on one page have the same ids.
+
+To write other HTML, add a renderer with the name `tag`, `math`, `footnoteReference` or `footnote`: [With your own renderer](../html.mdx#html-of-your-own).
+
+## With formulas or footnotes [#syntax]
+
+`math` and `footnotes` work differently from the other options. A stream reads the text for this `Marked`, which has three effects:
+
+- **Only `parse` knows them.** `parseInline` and `lexer` leave formulas and footnotes as text. For the tokens, use `createIncrementalLexer(options).write(text)`.
+- **Your own syntax is not read.** Tokenizers, extensions with a tokenizer, and options such as `breaks` have no effect in the same `Marked`.
+- **Your own output works.** You can add renderers, `walkTokens`, and the hooks `preprocess` and `postprocess`.
+
+With the other options, all of these work as in any `Marked`.
