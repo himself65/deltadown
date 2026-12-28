@@ -36,6 +36,7 @@ npm install marked@18 deltadown @deltadown/dom
 | --- | --- |
 | `tags` | Functions that make the elements for your own tags, by tag name |
 | `components` | Other elements in place of the plain ones, by name. Also `codeBlock` and `math` |
+| `part` | A function that draws any part your way. For `undefined`, it is drawn as usual |
 | `options` | The grammar, as for `createIncrementalLexer` |
 | `html` | Pass `html` from this package to draw the HTML in the text, without anything that can run |
 | `id` | The start of the ids of footnotes, if a page has more than one text |
@@ -58,6 +59,25 @@ createMarkdown(element, {
   },
 });
 ```
+
+## Any other part
+
+`part` gets the content itself, at any depth. This draws quotes as notes:
+
+```ts
+import { createMarkdown, type DrawPart } from '@deltadown/dom';
+
+const part: DrawPart = (part, draw, last) => {
+  if (part.kind !== 'element' || part.name !== 'blockquote') return undefined;
+  const note = last ?? document.createElement('aside');
+  draw(note, part.children);
+  return note;
+};
+
+export const start = (root: Element) => createMarkdown(root, { part });
+```
+
+For `undefined` the part is drawn as usual, and for `null` not at all. [More about `part`](https://deltadown.dev/en/docs/frameworks/#part)
 
 ## What it leaves out
 

@@ -13,6 +13,7 @@ const {
   options,
   tags,
   components,
+  part,
   html,
   id = `${uid}-`,
 }: MarkdownProps = $props();
@@ -38,4 +39,4 @@ const stream = $derived.by(() => {
 const views = $derived(stream.update(text, streaming));
 </script>
 
-<Views {views} tags={ownTags} components={ownComponents} />
+<Views {views} tags={ownTags} components={ownComponents} {part} />

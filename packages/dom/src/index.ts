@@ -31,6 +31,18 @@ export interface Components {
   [name: string]: string | Component<never> | undefined;
 }
 
+/** A part of the text: a word, an element, a tag, a formula or a block of code. */
+export type Part = View;
+
+/** Draws parts into an element. Called again with that element, it changes only what differs. */
+export type DrawParts = (into: Element, parts: readonly Part[]) => void;
+
+/**
+ * Makes the element for any part, at any depth. For `undefined` the part is drawn as usual, and for
+ * `null` not at all. `last` is the element from before, as for a component.
+ */
+export type DrawPart = (part: Part, draw: DrawParts, last?: Element) => Element | null | undefined;
+
 export interface MarkdownSettings {
   /** The grammar, as for `createIncrementalLexer`. A name in `tags` needs no rule of its own. */
   options?: MarkdownOptions | undefined;
@@ -38,6 +50,8 @@ export interface MarkdownSettings {
   tags?: Record<string, Component<TagProps>> | undefined;
   /** Your elements in place of the plain ones. Pictures are text until there is an `img`. */
   components?: Components | undefined;
+  /** Draws any part your way. It comes before `tags` and `components`. */
+  part?: DrawPart | undefined;
   /** Draws HTML: pass `html`. Without it, HTML is text. */
   html?: ViewSettings['html'];
   /** The start of the ids of footnotes. Set it if one page has more than one text with footnotes. */
@@ -58,11 +72,13 @@ interface Drawn {
   view: View;
   node: ChildNode;
   children: Drawn[];
+  /** What `part` returned, if it drew this: `null` for nothing. */
+  own?: Element | null;
 }
 
 /** Draws Markdown that is still arriving into an element. What did not change is not touched. */
 export function createMarkdown(root: Element, settings: MarkdownSettings = {}): Markdown {
-  const { options, tags = {}, components = {}, html, id } = settings;
+  const { options, tags = {}, components = {}, part, html, id } = settings;
   const stream = createView({
     options,
     tags: Object.keys(tags),
@@ -72,6 +88,10 @@ export function createMarkdown(root: Element, settings: MarkdownSettings = {}): 
   });
   const page = root.ownerDocument;
   const drawn: Drawn[] = [];
+  /** Views that `part` leaves as they are. */
+  const usual = new WeakSet<View>();
+  /** What `part` has drawn into its elements. */
+  const contents = new WeakMap<Element, Drawn[]>();
   let text = '';
   // Not `replaceChildren` or `append`: the DOM that Angular has on the server lacks them.
   while (root.firstChild) root.firstChild.remove();
@@ -87,12 +107,6 @@ export function createMarkdown(root: Element, settings: MarkdownSettings = {}): 
     const found = view.kind === 'tag' ? own(tags, view.props.name) : own(components, name);
     return typeof found === 'function' ? (found as Component<object>) : undefined;
   };
-
-  /** Parts that no component draws are drawn as their children. */
-  const plain = (views: readonly View[]): readonly View[] =>
-    views.some((view) => isPart(view) && !find(view))
-      ? views.flatMap((view) => (isPart(view) && !find(view) ? view.children : view))
-      : views;
 
   const make = (view: View): Drawn => {
     if (view.kind === 'text') return { view, node: page.createTextNode(view.text), children: [] };
@@ -143,17 +157,54 @@ export function createMarkdown(root: Element, settings: MarkdownSettings = {}): 
     return true;
   };
 
-  const draw = (parent: Element, drawn: Drawn[], views: readonly View[]): void => {
-    const next = plain(views);
-    for (const [i, view] of next.entries()) {
-      const old = drawn[i];
-      if (old && (old.view === view || change(old, view))) continue;
-      const made = make(view);
-      if (old) old.node.replaceWith(made.node);
-      else parent.appendChild(made.node);
-      drawn[i] = made;
+  /** What the application draws for a view, if anything. It is asked once for each object. */
+  const ask = (view: View, old: Drawn | undefined): Drawn | undefined => {
+    if (!part || usual.has(view)) return undefined;
+    // Two texts in a row become a new one with every update.
+    const again = old?.view.kind === 'text' && view.kind === 'text' && old.view.text === view.text;
+    if (again && old.own !== undefined) return { ...old, view };
+    const same = old?.own && old.view.kind === view.kind && nameOf(old.view) === nameOf(view);
+    const node = part(view, drawInto, same ? (old.own ?? undefined) : undefined);
+    if (node === undefined) {
+      usual.add(view);
+      return undefined;
     }
-    for (const { node } of drawn.splice(next.length)) node.remove();
+    // Nothing still has a place, so that the views after it keep theirs.
+    if (!node) return { view, node: page.createTextNode(''), children: [], own: null };
+    return { view, node, children: [], own: node };
+  };
+
+  const drawInto: DrawParts = (parent, parts) => {
+    let drawn = contents.get(parent);
+    if (!drawn) {
+      drawn = [];
+      contents.set(parent, drawn);
+    }
+    draw(parent, drawn, parts);
+  };
+
+  const draw = (parent: Element, drawn: Drawn[], views: readonly View[]): void => {
+    let count = 0;
+    const place = (view: View): void => {
+      const old = drawn[count];
+      if (old?.view !== view) {
+        const asked = ask(view, old);
+        // Parts that no component draws are drawn as their children.
+        if (!asked && isPart(view) && !find(view)) {
+          view.children.forEach(place);
+          return;
+        }
+        if (asked || !old || old.own !== undefined || !change(old, view)) {
+          const made = asked ?? make(view);
+          if (!old) parent.appendChild(made.node);
+          else if (old.node !== made.node) old.node.replaceWith(made.node);
+          drawn[count] = made;
+        }
+      }
+      count++;
+    };
+    views.forEach(place);
+    for (const { node } of drawn.splice(count)) node.remove();
   };
 
   const update = (next: string, streaming = true) => {
@@ -184,7 +235,7 @@ function setText(node: Text, last: string, text: string): void {
 
 const isPart = (view: View): view is PartView => view.kind !== 'text' && view.kind !== 'element';
 
-const nameOf = (view: ElementView | PartView): string =>
+const nameOf = (view: View): string =>
   view.kind === 'element' ? view.name : view.kind === 'tag' ? view.props.name : '';
 
 const own = <T>(object: Record<string, T>, key: string): T | undefined =>

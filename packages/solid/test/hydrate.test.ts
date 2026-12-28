@@ -6,6 +6,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { normal } from '../../deltadown/test/html.js';
 import { page } from '../../deltadown/test/samples.js';
 import { Markdown } from '../src/index.js';
+import { part } from './part.js';
 
 const script = join(import.meta.dirname, 'on-server.ts');
 const onServer = (props: object) =>
@@ -16,15 +17,16 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-test.each([
+test.each<[string, string, object, boolean?]>([
   ['a whole page', page, {}],
   ['footnotes', 'One[^1] and *two*.\n\n[^1]: Note.\n\nEnd', { footnotes: true }],
+  ['your parts', 'a ~~b~~ c\n\n> *d* e', {}, true],
   ['text next to a tag', 'a <x>b</x> c', { tags: { x: {} } }],
-])('takes over the elements of the server: %s', (_, start, options) => {
+])('takes over the elements of the server: %s', (_, start, options, own) => {
   const warn = vi.spyOn(console, 'warn');
   const error = vi.spyOn(console, 'error');
   const root = document.createElement('div');
-  root.innerHTML = onServer({ text: start, options });
+  root.innerHTML = onServer({ text: start, options, own });
   document.body.append(root);
   const html = normal(root.innerHTML);
   const before = [...root.querySelectorAll('*')];
@@ -40,6 +42,7 @@ test.each([
           return text();
         },
         options,
+        ...(own && { part }),
       }),
     root,
   );

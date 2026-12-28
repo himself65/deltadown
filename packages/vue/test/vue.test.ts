@@ -3,6 +3,7 @@ import { type Component, createApp, defineComponent, h, nextTick, reactive, shal
 import { conformance } from '../../deltadown/test/conformance.js';
 import {
   type CodeBlockProps,
+  type DrawPart,
   html,
   Markdown,
   type MathProps,
@@ -45,13 +46,16 @@ function mount(settings: () => Omit<Props, 'text'> = () => ({})) {
 const inside = (element: Element) => element.innerHTML.replace(/<!--.*?-->/g, '');
 
 test.each(
-  conformance((setup) =>
-    mount(() => ({
-      ...(setup.options && { options: { ...setup.options } }),
-      ...(setup.images && { components: { img: 'img' } }),
-      ...(setup.html && { html }),
-      ...(setup.tags && { tags: { ...tags } }),
-    })),
+  [undefined, () => undefined].flatMap((part) =>
+    conformance((setup) =>
+      mount(() => ({
+        ...(part && { part }),
+        ...(setup.options && { options: { ...setup.options } }),
+        ...(setup.images && { components: { img: 'img' } }),
+        ...(setup.html && { html }),
+        ...(setup.tags && { tags: { ...tags } }),
+      })),
+    ),
   ),
 )('%s', (_, run) => run());
 
@@ -164,4 +168,29 @@ test('gives every text its own ids, or the one from `id`', () => {
     ids.map((id) => `#${id}`),
   );
   app.unmount();
+});
+
+test('draws any part your way, and a finished one once', async () => {
+  const asked: string[] = [];
+  const part: DrawPart = (part, draw) => {
+    if (part.kind === 'text') return part.text === '$A' ? h('mark', 'A') : undefined;
+    if (part.kind !== 'element') return undefined;
+    asked.push(part.name);
+    if (part.name === 'del') return null;
+    return part.name === 'blockquote' ? h('aside', draw(part.children)) : undefined;
+  };
+  const markdown = mount(() => ({ part, tags: { ...tags } }));
+  const text = 'a *b* ~~c~~ **$A** <stock>D</stock>\n\n> q *r*';
+  await markdown.update(text);
+  expect(inside(markdown.element)).toBe(
+    '<p>a <em>b</em>  <strong><mark>A</mark></strong> <b data-done="true">D</b></p>' +
+      '<aside><p>q <em>r</em></p></aside>',
+  );
+  const [box, word] = ['aside', 'aside em'].map((name) => markdown.element.querySelector(name));
+  asked.length = 0;
+  await markdown.update(`${text} s`);
+  expect(asked).not.toContain('strong');
+  expect(markdown.element.querySelector('aside')).toBe(box);
+  expect(markdown.element.querySelector('aside em')).toBe(word);
+  expect(box?.textContent).toBe('q r s');
 });

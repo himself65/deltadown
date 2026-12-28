@@ -1,12 +1,13 @@
+/* oxlint-disable @eslint-react/no-array-index-key -- Nothing moves in these lists. */
 import { createIncrementalLexer } from 'deltadown';
-import { Marked } from 'marked';
+import { Marked, type Token, type Tokens } from 'marked';
 import { act, type ReactNode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import { afterEach, expect, test, vi } from 'vitest';
 import { normal } from '../../deltadown/test/html.js';
 import { cjk, cjkOptions, page } from '../../deltadown/test/samples.js';
-import { Markdown, type TagProps } from '../src/index.js';
+import { type DrawToken, Markdown, type TagProps } from '../src/index.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -173,4 +174,67 @@ test.each([
   ['a<br/>b', '<p>a<br/>b</p>'],
 ])('is safe with %s', (text, expected) => {
   expect(html(<Markdown parseIncompleteMarkdown={false}>{text}</Markdown>)).toBe(expected);
+});
+
+test('draws any token your way', () => {
+  const token: DrawToken = (token, draw) => {
+    if (token.type === 'mark') return <mark>{token.text}</mark>;
+    if (token.type === 'em') return draw(token.tokens ?? []);
+    if (token.type === 'del') return null;
+    if (token.type === 'text' && !token.tokens && token.raw === '$A') return <b>A</b>;
+    if (token.type !== 'table') return undefined;
+    const { header, rows } = token as Tokens.Table;
+    return (
+      <dl>
+        {rows.flat().map((cell, i) => (
+          <dd key={i} title={header[i]?.text}>
+            {draw(cell.tokens)}
+          </dd>
+        ))}
+      </dl>
+    );
+  };
+  expect(html(<Markdown token={token}>{'> - a *b* ~~c~~ **$A**'}</Markdown>)).toBe(
+    '<blockquote><ul><li>a b  <strong><b>A</b></strong></li></ul></blockquote>',
+  );
+  expect(html(<Markdown token={token}>{'| x |\n| - |\n| 1 *2* **3** |'}</Markdown>)).toBe(
+    '<dl><dd title="x">1 2 <strong>3</strong></dd></dl>',
+  );
+  // Tokens that you add yourself, such as marked words.
+  const own = { type: 'mark', raw: 'b', text: 'b' };
+  const tokens: Token[] = [{ type: 'paragraph', raw: 'b', text: 'b', tokens: [own] }];
+  expect(html(<Markdown tokens={tokens} token={token} />)).toBe('<p><mark>b</mark></p>');
+  expect(html(<Markdown tokens={tokens} />)).toBe('<p></p>');
+});
+
+test('asks for a finished token once', () => {
+  const asked: string[] = [];
+  const token: DrawToken = (token) => {
+    if (token.type === 'strong') asked.push(token.raw);
+    return undefined;
+  };
+  const stream = mount();
+  for (const text of ['**a**\n\nb', '**a**\n\nb **c**', '**a**\n\nb **c** d'])
+    stream.draw(
+      <Markdown token={token} parseIncompleteMarkdown={false}>
+        {text}
+      </Markdown>,
+    );
+  expect(asked.filter((raw) => raw === '**a**')).toHaveLength(1);
+});
+
+test('asks for the items of a list and for notes too', () => {
+  const token: DrawToken = (token, draw) => {
+    if (token.type === 'list_item')
+      return token.raw.includes('b') ? null : <dd>{draw(token.tokens ?? [])}</dd>;
+    return token.type === 'footnote' ? <dt>{draw(token.tokens ?? [])}</dt> : undefined;
+  };
+  const text = '- a\n- b\n\nc[^1]\n\n[^1]: d';
+  const drawn = html(
+    <Markdown token={token} options={{ footnotes: true }}>
+      {text}
+    </Markdown>,
+  );
+  expect(drawn).toContain('<ul><dd>a</dd></ul>');
+  expect(drawn).toContain('<ol><dt><p>d');
 });

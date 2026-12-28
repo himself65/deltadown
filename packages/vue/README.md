@@ -33,6 +33,7 @@ npm install marked@18 deltadown @deltadown/vue
 | `streaming` | `true` by default. Pass `false` with the last text: a `**` that was never closed is then shown as it is |
 | `tags` | Components for your own tags, by tag name |
 | `components` | Your components or element names in place of the plain elements, by element name. Also `codeBlock` and `math` |
+| `part` | A function that draws any part your way. For `undefined`, it is drawn as usual |
 | `options` | The grammar, as for `createIncrementalLexer` |
 | `html` | Pass `html` from this package to draw the HTML in the text, without anything that can run |
 | `id` | The start of the ids of footnotes. By default it comes from `useId` |
@@ -68,6 +69,23 @@ defineProps(['answer']);
 | Any other in `components` | The attributes by their names in HTML. What the element contains is in the default slot |
 
 `done` is `false` until the closing mark has arrived.
+
+## Any other part
+
+`part` gets the content itself, at any depth. This draws quotes as notes:
+
+```ts
+import type { DrawPart } from '@deltadown/vue';
+import { h } from 'vue';
+
+// <Markdown :text="text" :part="part" />
+export const part: DrawPart = (part, draw) =>
+  part.kind === 'element' && part.name === 'blockquote'
+    ? h('aside', draw(part.children))
+    : undefined;
+```
+
+For `undefined` the part is drawn as usual, and for `null` not at all. [More about `part`](https://deltadown.dev/en/docs/frameworks/#part)
 
 ## On the server
 

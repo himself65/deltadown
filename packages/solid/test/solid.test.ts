@@ -13,9 +13,11 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { conformance } from '../../deltadown/test/conformance.js';
 import {
   type CodeBlockProps,
+  type DrawPart,
   html,
   Markdown,
   type MarkdownProps,
+  type PartProps,
   type TagProps,
 } from '../src/index.js';
 import { element } from './element.js';
@@ -57,6 +59,9 @@ function mount(settings: () => Settings = () => ({})) {
           state();
           return settings().components;
         },
+        get part() {
+          return settings().part;
+        },
         get html() {
           return settings().html;
         },
@@ -95,13 +100,16 @@ const tags: Record<string, Component<TagProps>> = {
 };
 
 test.each(
-  conformance((setup) =>
-    mount(() => ({
-      options: setup.options,
-      components: setup.images ? { img: 'img' } : {},
-      ...(setup.html && { html }),
-      ...(setup.tags && { tags }),
-    })),
+  [undefined, () => undefined].flatMap((part) =>
+    conformance((setup) =>
+      mount(() => ({
+        part,
+        options: setup.options,
+        components: setup.images ? { img: 'img' } : {},
+        ...(setup.html && { html }),
+        ...(setup.tags && { tags }),
+      })),
+    ),
   ),
 )('%s', (_, run) => run());
 
@@ -354,4 +362,40 @@ test('gives two texts other ids for their footnotes', () => {
   );
   expect(new Set(ids).size).toBe(3);
   expect(ids[2]).toBe('x-note-1');
+});
+
+test('draws any part your way, and keeps what is in it', () => {
+  let made = 0;
+  const Box: Component<PartProps> = (props) => {
+    made++;
+    return element('aside', {
+      get children() {
+        return createComponent(props.draw, {
+          get parts() {
+            return props.part.kind === 'text' ? [] : props.part.children;
+          },
+        });
+      },
+    });
+  };
+  const Chip: Component<PartProps> = () => element('mark', { children: 'A' });
+  const part: DrawPart = (part) => {
+    if (part.kind === 'text') return part.text === '$A' ? Chip : undefined;
+    if (part.kind !== 'element') return undefined;
+    if (part.name === 'del') return null;
+    return part.name === 'blockquote' ? Box : undefined;
+  };
+  const markdown = mount(() => ({ part, tags }));
+  const text = 'a *b* ~~c~~ **$A** <stock>D</stock>\n\n> q *r*';
+  markdown.update(text);
+  expect(markdown.element.innerHTML).toBe(
+    '<p>a <em>b</em>  <strong><mark>A</mark></strong> <b data-done="true">D</b></p>' +
+      '<aside><p>q <em>r</em></p></aside>',
+  );
+  const [box, word] = ['aside', 'aside em'].map((name) => markdown.element.querySelector(name));
+  markdown.update(`${text} s`);
+  expect(markdown.element.querySelector('aside')).toBe(box);
+  expect(markdown.element.querySelector('aside em')).toBe(word);
+  expect(box?.textContent).toBe('q r s');
+  expect(made).toBe(1);
 });

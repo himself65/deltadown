@@ -39,6 +39,7 @@ npm install marked@18 deltadown @deltadown/angular
 | `streaming` | `true` by default. Pass `false` with the last text: a `**` that was never closed is shown as it is |
 | `tags` | Angular components for your own tags, by tag name |
 | `components` | Names of other elements in place of the plain ones, by name. Also `codeBlock` and `math`, which are Angular components |
+| `part` | A function that finds a component for any part. For `undefined`, the part is drawn as usual |
 | `options` | The grammar, as for `createIncrementalLexer` |
 | `html` | Pass `html` from this package to draw the HTML in the text, without anything that can run |
 | `id` | The start of the ids of footnotes, if a page has more than one text |
@@ -86,6 +87,34 @@ export class Answer {
 Declare only the inputs that you need. They are set when their value changes. `done` is `false` until the end of the part has arrived. A component can inject what the elements around the text provide, and it is destroyed when its part leaves the page.
 
 Check addresses before you use them: they come from the model.
+
+## Any other part
+
+`part` gets the content itself, at any depth. This draws quotes as notes:
+
+```ts
+import { Component, computed, input } from '@angular/core';
+import { type DrawPart, type Part, Parts } from '@deltadown/angular';
+
+@Component({
+  selector: 'app-note',
+  imports: [Parts],
+  template: `<aside><deltadown-parts [parts]="inside()" /></aside>`,
+})
+export class Note {
+  readonly part = input.required<Part>();
+  protected readonly inside = computed(() => {
+    const part = this.part();
+    return part.kind === 'text' ? [] : part.children;
+  });
+}
+
+// <deltadown-markdown [text]="text()" [part]="part" />
+export const part: DrawPart = (part) =>
+  part.kind === 'element' && part.name === 'blockquote' ? Note : undefined;
+```
+
+For `undefined` the part is drawn as usual, and for `null` not at all. [More about `part`](https://deltadown.dev/en/docs/frameworks/#part)
 
 ## On the server
 

@@ -33,6 +33,7 @@ It needs Svelte 5.20 or later. It also draws on the server, and takes over that 
 | `streaming` | `true` by default. Pass `false` with the last text: a `**` that was never closed is then shown as it is |
 | `tags` | Components for your own tags, by tag name |
 | `components` | Your components or element names in place of the plain elements, by name. Also `codeBlock` and `math` |
+| `part` | A function that finds a component for any part. For `undefined`, the part is drawn as usual |
 | `options` | The grammar, as for `createIncrementalLexer` |
 | `html` | Pass `html` from this package to draw the HTML in the text, without anything that can run |
 | `id` | The start of the ids of footnotes. By default every component has its own |
@@ -71,6 +72,25 @@ You can write the objects in place. New objects with the same entries do not dra
 ```
 
 Check the attributes of a tag before you use them as an address: they come from the model.
+
+## Any other part
+
+`part` gets the content itself, at any depth. This draws quotes as notes:
+
+```svelte
+<script lang="ts">
+  import type { PartProps } from '@deltadown/svelte';
+
+  // Answer.svelte: <Markdown {text} {part} /> with
+  // const part: DrawPart = (part) =>
+  //   part.kind === 'element' && part.name === 'blockquote' ? Note : undefined;
+  let { part, draw }: PartProps = $props();
+</script>
+
+<aside>{@render draw(part.kind === 'text' ? [] : part.children)}</aside>
+```
+
+For `undefined` the part is drawn as usual, and for `null` not at all. [More about `part`](https://deltadown.dev/en/docs/frameworks/#part)
 
 ## What it leaves out
 

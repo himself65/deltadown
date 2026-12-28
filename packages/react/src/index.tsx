@@ -123,7 +123,17 @@ export interface Looks {
   html?: ((tokens: Token[]) => Token[]) | undefined;
   /** Draws a whole block of the document. What it returns `undefined` for is drawn as usual. */
   block?: ((token: Token) => ReactNode | undefined) | undefined;
+  /**
+   * Draws any token at any depth, also those of your own. What it returns `undefined` for is drawn
+   * as usual. `draw` is for the tokens inside of it, such as those of the cells of a table.
+   */
+  token?: DrawToken | undefined;
 }
+
+export type DrawToken = (
+  token: Token,
+  draw: (tokens: Token[]) => ReactNode,
+) => ReactNode | undefined;
 
 export interface MarkdownProps extends Looks {
   /** The complete text so far. */
@@ -157,10 +167,10 @@ export function Markdown(props: MarkdownProps | TokensProps): ReactNode {
   const components = useSame(props.components);
   const tags = useSame(props.tags);
   const languages = useSame(props.languages);
-  const { highlight, html, block } = props;
+  const { highlight, html, block, token } = props;
   const looks = useMemo(
-    () => ({ components, tags, languages, highlight, html, block }),
-    [components, tags, languages, highlight, html, block],
+    () => ({ components, tags, languages, highlight, html, block, token }),
+    [components, tags, languages, highlight, html, block, token],
   );
   return (
     <LooksContext.Provider value={looks}>
@@ -211,24 +221,29 @@ const Blocks = memo(function Blocks({ tokens, open = false }: { tokens: Token[];
 function NoteList({ notes }: { notes: FootnoteToken[] }) {
   const looks = useContext(LooksContext);
   const { id } = useContext(NotesContext);
-  const Li = looks.components?.li ?? 'li';
   const Ol = looks.components?.ol ?? 'ol';
   const sorted = [...notes].sort((a, b) => a.number - b.number);
   return (
     <section data-footnotes="">
       <Ol>
         {sorted.map((note) => (
-          <Li key={note.number} id={`${id}note-${String(note.number)}`} value={note.number}>
-            <Note tokens={note.tokens} />
-          </Li>
+          <Note key={note.number} note={note} id={id} />
         ))}
       </Ol>
     </section>
   );
 }
 
-const Note = memo(function Note({ tokens }: { tokens: Token[] }) {
-  return draw(tokens, useContext(LooksContext));
+const Note = memo(function Note({ note, id }: { note: FootnoteToken; id: string }): ReactNode {
+  const looks = useContext(LooksContext);
+  const own = looks.token?.(note, (inside) => draw(inside, looks));
+  if (own !== undefined) return own;
+  const Li = looks.components?.li ?? 'li';
+  return (
+    <Li id={`${id}note-${String(note.number)}`} value={note.number}>
+      {draw(note.tokens, looks)}
+    </Li>
+  );
 });
 
 function NoteLink({ label, number, raw }: { label: string; number: number; raw: string }) {
@@ -262,12 +277,17 @@ function useSame<T extends object | undefined>(next: T): T {
 // same object for a part that did not change, and `memo` stops there.
 function draw(
   tokens: Token[],
-  { html, components }: Looks,
+  looks: Looks,
   block?: (token: Token) => ReactNode | undefined,
 ): ReactNode {
+  const { html, components, token: ownToken } = looks;
   const Text = components?.text;
   return (html?.(tokens) ?? tokens).map((token, i) => {
     if (token.type === 'text' && !token.tokens) {
+      const own = isPendingTag(token)
+        ? undefined
+        : ownToken?.(token, (inside) => draw(inside, looks));
+      if (own !== undefined) return <Fragment key={i}>{own}</Fragment>;
       const text = isPendingTag(token) ? '' : decode((token as Tokens.Text).text);
       return Text ? <Text key={i}>{text}</Text> : text;
     }
@@ -279,6 +299,8 @@ function draw(
 const Part = memo(function Part({ token }: { token: Token }): ReactNode {
   const looks = useContext(LooksContext);
   const { components, tags, languages, highlight } = looks;
+  const own = looks.token?.(token, (inside) => draw(inside, looks));
+  if (own !== undefined) return own;
   const element = (name: ElementName, props: object | null, ...children: ReactNode[]) =>
     createElement((components?.[name] ?? name) as 'p', props, ...children);
 
@@ -379,8 +401,10 @@ const Part = memo(function Part({ token }: { token: Token }): ReactNode {
   }
 });
 
-const Item = memo(function Item({ item }: { item: Tokens.ListItem }) {
+const Item = memo(function Item({ item }: { item: Tokens.ListItem }): ReactNode {
   const looks = useContext(LooksContext);
+  const own = looks.token?.(item, (inside) => draw(inside, looks));
+  if (own !== undefined) return own;
   const Li = looks.components?.li ?? 'li';
   return <Li className={item.task ? 'task-list-item' : undefined}>{draw(item.tokens, looks)}</Li>;
 });

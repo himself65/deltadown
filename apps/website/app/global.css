@@ -769,6 +769,85 @@ body {
   color: var(--color-fd-foreground);
 }
 
+/* The function `token` on the page for React */
+
+.token-demo {
+  min-height: 24rem;
+  margin-block: 1.5rem 2.5rem;
+  padding: 0.75rem 1.25rem 1.25rem;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 8px;
+}
+
+.token-demo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin-block-end: 1rem;
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.875rem;
+}
+
+.token-demo-bar button {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.token-demo-bar button:hover {
+  color: var(--color-fd-foreground);
+}
+
+.token-demo-bar label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+
+.token-demo .deltadown .source {
+  padding: 0.1em 0.5em;
+  border-radius: 4px;
+  background: var(--color-fd-secondary);
+  font-size: 0.8em;
+  text-decoration: none;
+}
+
+.token-demo .deltadown .source:hover {
+  background: var(--color-mark);
+  color: var(--color-mark-ink);
+}
+
+.token-demo .deltadown .cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.token-demo .deltadown .cards li {
+  margin: 0;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 6px;
+}
+
+.token-demo .deltadown .cards p {
+  margin: 0;
+}
+
+.token-demo .deltadown .cards p + p {
+  margin-block-start: 0.6rem;
+}
+
+.token-demo .deltadown .cards small {
+  display: block;
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.8rem;
+}
+
 /* The first page */
 .home {
   --side: max(1.25rem, calc((100vw - 77.5rem) / 2));

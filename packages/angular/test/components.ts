@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   Injectable,
   inject,
   input,
@@ -8,8 +9,9 @@ import {
   type OnDestroy,
   type SimpleChanges,
   signal,
+  ViewEncapsulation,
 } from '@angular/core';
-import { Markdown } from '@deltadown/angular';
+import { type DrawPart, Markdown, type Part, Parts } from '@deltadown/angular';
 
 const changeDetection = ChangeDetectionStrategy.OnPush;
 
@@ -37,6 +39,9 @@ export class Reference {
 
 /** What happened to the components below. */
 export const log: string[] = [];
+
+/** For the boxes that can be closed. */
+export const opened = signal(false);
 
 @Component({
   selector: 'code-view',
@@ -84,6 +89,95 @@ export class TagView implements OnChanges {
   }
 }
 
+@Component({
+  selector: 'aside',
+  imports: [Parts],
+  template: '<deltadown-parts [parts]="inside()" />',
+  changeDetection,
+})
+export class Box implements OnDestroy {
+  readonly part = input.required<Part>();
+  protected readonly inside = computed(() => {
+    const part = this.part();
+    return part.kind === 'text' ? [] : part.children;
+  });
+
+  ngOnDestroy() {
+    log.push('box destroyed');
+  }
+}
+
+/** Its content is in a shadow root. */
+@Component({
+  selector: 'shadow-box',
+  imports: [Parts],
+  encapsulation: ViewEncapsulation.ShadowDom,
+  template: '<deltadown-parts [parts]="inside()" />',
+  changeDetection,
+})
+export class ShadowBox {
+  readonly part = input.required<Part>();
+  protected readonly inside = computed(() => {
+    const part = this.part();
+    return part.kind === 'text' ? [] : part.children;
+  });
+}
+
+@Component({
+  selector: 'fold-card',
+  template: '@if (open()) { <ng-content /> }',
+  changeDetection,
+})
+export class Fold {
+  readonly open = input.required<boolean>();
+}
+
+/** Its content is always there, but not on the page while it is closed. */
+@Component({
+  selector: 'fold-box',
+  imports: [Parts, Fold],
+  template: '<fold-card [open]="open()"><deltadown-parts [parts]="inside()" /></fold-card>',
+  changeDetection,
+})
+export class FoldBox {
+  readonly open = opened;
+  readonly part = input.required<Part>();
+  protected readonly inside = computed(() => {
+    const part = this.part();
+    return part.kind === 'text' ? [] : part.children;
+  });
+}
+
+/** Has its content only while it is open. */
+@Component({
+  selector: 'if-box',
+  imports: [Parts],
+  template: '@if (open()) { <deltadown-parts [parts]="inside()" /> }',
+  changeDetection,
+})
+export class IfBox {
+  readonly open = opened;
+  readonly part = input.required<Part>();
+  protected readonly inside = computed(() => {
+    const part = this.part();
+    return part.kind === 'text' ? [] : part.children;
+  });
+}
+
+@Component({ selector: 'live-tag', template: '{{ text() }}', changeDetection })
+export class Live implements OnDestroy {
+  readonly text = input.required<string>();
+
+  ngOnDestroy() {
+    log.push('live destroyed');
+  }
+}
+
+@Component({ selector: 'mark', template: '{{ part().kind }}', changeDetection })
+export class Chip {
+  readonly part = input.required<Part>();
+}
+
 @Injectable()
 export class Greeting {
   readonly text = signal('Hello');
@@ -107,6 +201,7 @@ export class Plain {
       [options]="{ tags: { reference: { attributes: ['url'] } }, footnotes: footnotes() }"
       [tags]="{ stock, reference, plain }"
       [components]="{ codeBlock, h1: 'h2' }"
+      [part]="part"
     />
     {{ other() }}
   `,
@@ -114,7 +209,7 @@ export class Plain {
 })
 export class App {
   readonly text = signal(
-    '# Hi\n\nBuy <stock>A&B</stock> <plain>x</plain>\n\n```js\na < b\n```\n\n- <script>alert(1)</script>',
+    '# Hi\n\nBuy <stock>A&B</stock> <plain>x</plain>\n\n```js\na < b\n```\n\n- <script>alert(1)</script>\n\n> *q*',
   );
   readonly footnotes = signal(false);
   readonly other = signal(0);
@@ -123,4 +218,6 @@ export class App {
   protected readonly reference = Reference;
   protected readonly plain = Plain;
   protected readonly codeBlock = CodeView;
+  protected readonly part: DrawPart = (part) =>
+    part.kind === 'element' && part.name === 'blockquote' ? Box : undefined;
 }

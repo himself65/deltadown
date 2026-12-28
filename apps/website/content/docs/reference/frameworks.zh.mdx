@@ -16,6 +16,7 @@ description: React Native、Vanilla JavaScript、Vue、Svelte、Solid 和 Angula
 | `options` | `MarkdownOptions` | 无 | 语法[选项](./options.mdx) |
 | `tags` | 键是标签名 | 无 | 用什么画自定义标签，写上就算声明了 |
 | `components` | 键是元素名 | 无 | 用什么画其他元素，还有 `codeBlock` 和 `math` |
+| `part` | [`DrawPart`](#part) | 无 | 自己画任意部分，优先于 `tags` 和 `components` |
 | `html` | `(tokens: Token[]) => Token[]` | 无 | 传同一个包导出的 `html`，就会画[文字里的 HTML](../security.mdx#html) |
 | `id` | `string` | 见下表 | 脚注 id 的开头 |
 
@@ -33,7 +34,7 @@ description: React Native、Vanilla JavaScript、Vue、Svelte、Solid 和 Angula
 
 默认为空的，一个页面上有多段带脚注的文字时要自己设 `id`。
 
-除了 Vanilla JavaScript，`options`、`tags`、`components` 都可以直接写在用的地方：对象是新的，内容没变，就不会重画。组件本身要定义在外面，因为新的函数或类就是另一个组件。
+除了 Vanilla JavaScript，`options`、`tags`、`components` 都可以直接写在用的地方：对象是新的，内容没变，就不会重画。组件本身要定义在外面，因为新的函数或类就是另一个组件。`part` 里的函数也一样。
 
 ## 组件拿到什么 [#components]
 
@@ -57,6 +58,20 @@ description: React Native、Vanilla JavaScript、Vue、Svelte、Solid 和 Angula
 
 没有对应组件时，标签显示它的文字，公式显示源码。
 
+## DrawPart [#part]
+
+`part` 里的函数会收到一个 `Part`，也就是一个 [View](./view.mdx#view)。返回 `undefined` 照常画，返回 `null` 不画。每个框架的例子见[指南](../frameworks.mdx#part)。
+
+| | 类型 | 怎么画里面的内容 |
+| --- | --- | --- |
+| Vanilla JavaScript | `(part, draw, last?) => Element \| null \| undefined` | `draw(element, part.children)`，`last` 是上次返回的元素 |
+| Vue | `(part, draw) => VNodeChild \| undefined` | `draw(part.children)` 返回节点 |
+| Svelte | `(part) => Component<PartProps> \| null \| undefined` | 组件拿到 `part` 和 snippet `draw` |
+| Solid | `(part) => Component<PartProps> \| null \| undefined` | 组件拿到 `part` 和组件 `draw`，`draw` 接收 `parts` |
+| Angular | `(part) => Type<unknown> \| null \| undefined` | 组件拿到 input `part`，再用 `Parts` 画：`<deltadown-parts [parts]="…" />` |
+
+没变的部分不会每次更新都再问一遍，但也可能再问，比如脚注到达的时候，所以返回什么只应该取决于这个部分。`kind` 是 `text` 的 `Part` 没有 `children`。`components` 里有 `img` 时，图片才会作为一个部分传进来。
+
 ## React Native [#react-native]
 
 ```tsx
@@ -69,14 +84,30 @@ import { html, Markdown } from '@deltadown/react-native';
 | `streaming` | `boolean` | `true` | 最后一次更新时传 `false` |
 | `options` | `MarkdownOptions` | 无 | 语法[选项](./options.mdx) |
 | `tags` | `Record<string, ComponentType<TagProps>>` | 无 | 画自定义标签的组件 |
-| `components` | `Components` | 无 | 只有 `codeBlock`、`math` 和 `img` |
+| `components` | `Components` | 无 | 画链接、表格、文字、代码、公式和图片的[组件](#react-native-components) |
+| `part` | `DrawPart` | 无 | [自己画任意部分](../react-native.mdx#part)。返回 `undefined` 就照常画 |
 | `styles` | `MarkdownStyles` | 无 | 叠加在自带的[样式](#react-native-styles)上 |
 | `colorScheme` | `'light' \| 'dark'` | 跟随系统 | 用哪套颜色 |
 | `onLinkPress` | `(href: string) => void` | `Linking.openURL` | 打开链接。不传时，没有协议的链接只显示文字 |
 | `selectable` | `boolean` | `false` | 文字能不能选中 |
+| `joinText` | `boolean` | `false` | 连续的段落、标题和列表[合成一段文字](../react-native.mdx#select) |
 | `html` | `(tokens: Token[]) => Token[]` | 无 | 传这个包导出的 `html`，就会画文字里的 HTML |
 
-`codeBlock` 和 `math` 拿到的值见[上面](#components)。`img` 拿到的是 `ImageProps`：`src`、`alt` 和 `title`，`title` 可能是 `undefined`。这个包还导出 `MarkdownProps`、`MarkdownOptions`、`MarkdownStyles`、`Components` 和 `ImageProps` 这几个类型。
+`components` 和 `tags` 是逐项比较的。里面的组件，还有 `part`，要一直是同一个函数，换了就会全部重画。
+
+### 组件 [#react-native-components]
+
+| 名字 | 画什么 | Props |
+| --- | --- | --- |
+| `a` | 行内的链接，没有协议的链接也会给它 | `LinkProps`：`href`、`title`、`text`、`children`，还有用来打开链接的 `onPress` |
+| `table` | 整个表格 | `TableProps`：`header` 是一行单元格，`rows` 是很多行。没变的那一行，还是原来的对象 |
+| `text` | 所有文字，用来代替 `Text` | `TextProps`：`children`、`style`、`selectable`、`onPress`、`accessibilityRole` 和 `nested`，套在另一段文字里时 `nested` 是 true |
+| `codeBlock`、`math` | 代码块和公式 | 见[上面](#components) |
+| `img` | 图片 | `ImageProps`：`src`、`alt` 和 `title` |
+
+`title` 可能是 `undefined`。单元格 `TableCell` 里有纯文字 `text`、对齐方式 `align`、占几列 `span`，还有 `children`。`children` 要放进 `Text`，`block` 是 true 时放进 `View`。
+
+这个包还导出 `MarkdownProps`、`MarkdownOptions`、`MarkdownStyles`、`Components`、`DrawPart` 和 `Part` 这几个类型。
 
 ### 样式 [#react-native-styles]
 
@@ -122,18 +153,18 @@ type Component<T> = (props: T, last?: Element) => Element;
 
 一部分内容第一次出现时，以及它的值变了时，会调用这个函数。`last` 是上次返回的元素，可以改完再返回，也可以返回一个新的。画其他元素的函数，要自己设置属性。
 
-导出的类型有 `Markdown`、`MarkdownSettings`、`Components` 和 `Component`。
+导出的类型有 `Markdown`、`MarkdownSettings`、`Components`、`Component`、`DrawPart`、`DrawParts` 和 `Part`。
 
 ## Vue、Svelte、Solid 和 Angular [#others]
 
 | | 导出 |
 | --- | --- |
-| `@deltadown/vue` | `Markdown`、`html`，类型 `Components` |
-| `@deltadown/svelte` | `Markdown`、`html`，类型 `MarkdownProps`、`Components`、`Tags` |
-| `@deltadown/solid` | `Markdown`、`html`，类型 `MarkdownProps`、`Components` |
-| `@deltadown/angular` | `Markdown`（selector 是 `deltadown-markdown`）、`html`，类型 `Components` |
+| `@deltadown/vue` | `Markdown`、`html`，类型 `Components`、`DrawPart`、`Part` |
+| `@deltadown/svelte` | `Markdown`、`html`，类型 `MarkdownProps`、`Components`、`Tags`、`DrawPart`、`Part`、`PartProps` |
+| `@deltadown/solid` | `Markdown`、`html`，类型 `MarkdownProps`、`Components`、`DrawPart`、`Part`、`PartProps` |
+| `@deltadown/angular` | `Markdown`（selector 是 `deltadown-markdown`）、`Parts`（selector 是 `deltadown-parts`）、`html`，类型 `Components`、`DrawPart`、`Part` |
 
-在 Angular 里，除了 `codeBlock` 和 `math`，给其他元素传组件会被忽略。
+在 Angular 里，除了 `codeBlock` 和 `math`，在 `components` 里给其他元素传组件会被忽略，要用 [`part`](#part)。
 
 ## 网页用的样式 [#css]
 

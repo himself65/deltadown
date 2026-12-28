@@ -31,6 +31,22 @@ export interface Components {
   [name: string]: string | Component<never> | undefined;
 }
 
+/** A part of the text: a word, an element, a tag, a formula or a block of code. */
+export type Part = View;
+
+/** What a component from `part` gets. */
+export interface PartProps {
+  part: Part;
+  /** Draws parts as usual: `<props.draw parts={props.part.children} />`. */
+  draw: Component<{ parts: readonly Part[] }>;
+}
+
+/**
+ * Finds the component for any part, at any depth. For `undefined` the part is drawn as usual, and
+ * for `null` not at all. The component stays while the function returns the same one.
+ */
+export type DrawPart = (part: Part) => Component<PartProps> | null | undefined;
+
 export interface MarkdownProps {
   /** The complete text so far. */
   text: string;
@@ -42,6 +58,8 @@ export interface MarkdownProps {
   tags?: Record<string, Component<TagProps>> | undefined;
   /** Your elements in place of the plain ones. Pictures are text until there is an `img`. */
   components?: Components | undefined;
+  /** Draws any part your way. It comes before `tags` and `components`. */
+  part?: DrawPart | undefined;
   /** Draws HTML: pass `html`. Without it, HTML is text. */
   html?: ViewSettings['html'];
   /** The start of the ids of footnotes. By default an id that Solid makes. */
@@ -50,7 +68,11 @@ export interface MarkdownProps {
 
 /** What draws a view: a component, the name of an element, or nothing but its content. */
 type Target = Component<never> | string | undefined;
-type Find = (view: Exclude<View, { kind: 'text' }>) => Target;
+interface Find {
+  (view: Exclude<View, { kind: 'text' }>): Target;
+  own: (view: View) => ReturnType<DrawPart>;
+  draw: PartProps['draw'];
+}
 
 /** Draws Markdown that is still arriving. What did not change does not run again. */
 export function Markdown(props: MarkdownProps): Element {
@@ -70,11 +92,19 @@ export function Markdown(props: MarkdownProps): Element {
   );
   const views = createMemo(() => stream().update(props.text, props.streaming ?? true));
 
-  const find: Find = (view) => {
-    if (view.kind === 'tag') return own(tags(), view.props.name);
-    if (view.kind === 'element') return own(components(), view.name) ?? view.name;
-    return own(components(), view.kind === 'code' ? 'codeBlock' : 'math');
-  };
+  const part = createMemo(() => ({ find: props.part }));
+
+  const find: Find = Object.assign(
+    (view: Exclude<View, { kind: 'text' }>): Target => {
+      if (view.kind === 'tag') return own(tags(), view.props.name);
+      if (view.kind === 'element') return own(components(), view.name) ?? view.name;
+      return own(components(), view.kind === 'code' ? 'codeBlock' : 'math');
+    },
+    {
+      own: (view: View) => part().find?.(view),
+      draw: (props: { parts: readonly Part[] }) => list(() => props.parts, find),
+    },
+  );
   return list(views, find);
 }
 
@@ -90,16 +120,28 @@ function draw(view: Accessor<View>, find: Find): Element {
   const what = createMemo(
     () => {
       const now = view();
-      return { kind: now.kind, target: now.kind === 'text' ? undefined : find(now) };
+      const own = find.own(now);
+      const target = own !== undefined || now.kind === 'text' ? undefined : find(now);
+      return { kind: now.kind, own, target };
     },
-    { equals: (a, b) => a.kind === b.kind && a.target === b.target },
+    { equals: (a, b) => a.kind === b.kind && a.own === b.own && a.target === b.target },
   );
   const children = () => {
     const now = view();
     return now.kind === 'text' ? [] : now.children;
   };
   const drawn = createMemo((): Element => {
-    const { kind, target } = what();
+    const { kind, own, target } = what();
+    if (own === null) return null;
+    if (own)
+      return untrack(() =>
+        createComponent(own, {
+          get part() {
+            return view();
+          },
+          draw: find.draw,
+        }),
+      );
     if (kind === 'text') return textOf(view());
     if (!target) return list(children, find);
     return untrack(() => make(target, view, () => list(children, find)));

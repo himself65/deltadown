@@ -10,28 +10,46 @@ import {
   type ViewSettings,
 } from 'deltadown/view';
 import {
+  Children,
   type ComponentType,
   createContext,
+  Fragment,
+  isValidElement,
   memo,
   type ReactNode,
   use,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
 } from 'react';
 import {
   Linking,
+  type TextProps as NativeTextProps,
   ScrollView,
   type StyleProp,
   Text,
   type TextStyle,
   useColorScheme,
   View,
+  type ViewStyle,
 } from 'react-native';
+import { createJoin, type JoinedLine, joinLimit, sameEntries } from './join.js';
+import {
+  belongTo,
+  blank,
+  group,
+  inLine,
+  isElement,
+  label,
+  plain,
+  readItem,
+  readList,
+} from './parts.js';
 import { type Look, look, type MarkdownStyles } from './styles.js';
 
 export { html } from 'deltadown/view';
-export type { CodeBlockProps, MarkdownOptions, MarkdownStyles, MathProps, TagProps };
+export type { CodeBlockProps, MarkdownOptions, MarkdownStyles, MathProps, Part, TagProps };
 
 /** What a component for pictures gets. The address is checked. */
 export interface ImageProps {
@@ -40,8 +58,53 @@ export interface ImageProps {
   title: string | undefined;
 }
 
+/** What a component for links gets. The address has a safe protocol, or none. */
+export interface LinkProps {
+  href: string;
+  title: string | undefined;
+  /** The text of the link without its format. */
+  text: string;
+  children: ReactNode;
+  /** Opens the link, with `onLinkPress` if it is there. */
+  onPress: () => void;
+}
+
+export interface TableCell {
+  /** The text of the cell without its format. */
+  text: string;
+  align: 'left' | 'center' | 'right' | 'justify' | undefined;
+  /** How many columns the cell takes. More than one only in HTML. */
+  span: number;
+  /** What to draw: the content of a `Text`, or views if `block`. */
+  children: ReactNode;
+  block: boolean;
+}
+
+/** What a component for tables gets. A row that did not change is the same object as before. */
+export interface TableProps {
+  /** Empty for a table in HTML without one. */
+  header: readonly TableCell[];
+  rows: readonly (readonly TableCell[])[];
+}
+
+/** What a component for text gets. */
+export interface TextProps
+  extends Pick<
+    NativeTextProps,
+    'accessibilityRole' | 'children' | 'onPress' | 'selectable' | 'style'
+  > {
+  /** Whether it is a part of another text. */
+  nested: boolean;
+}
+
 /** Your components in place of the ones that are there. */
 export interface Components {
+  /** A link. It stands in a line, so use `Text`. */
+  a?: ComponentType<LinkProps>;
+  /** A whole table. */
+  table?: ComponentType<TableProps>;
+  /** All text, in place of `Text`. Such as one with native handles for a selection. */
+  text?: ComponentType<TextProps>;
   /** A whole block of code. */
   codeBlock?: ComponentType<CodeBlockProps>;
   /** A formula. Needs `options.math`. */
@@ -71,9 +134,24 @@ export interface MarkdownProps {
   onLinkPress?: ((href: string) => void) | undefined;
   /** Lets readers select text. */
   selectable?: boolean | undefined;
+  /**
+   * Puts paragraphs, headings and lists that follow each other in one text, so that a selection
+   * can go across them.
+   */
+  joinText?: boolean | undefined;
+  /**
+   * Draws any block, item of a list or part of a line. What it returns `undefined` for is drawn as
+   * usual. `draw` is for the children of the part.
+   */
+  part?: DrawPart | undefined;
   /** Pass `html` from this package to draw the HTML in the text. Without it, HTML is text. */
   html?: ViewSettings['html'];
 }
+
+export type DrawPart = (
+  part: Part,
+  draw: (parts: readonly Part[]) => ReactNode,
+) => ReactNode | undefined;
 
 interface Settings {
   look: Look;
@@ -83,6 +161,13 @@ interface Settings {
   /** Links without a protocol can be opened too. */
   opensAll: boolean;
   open: (href: string) => void;
+  Words: ComponentType<TextProps>;
+  /** What the application draws for a part. */
+  own: (part: Part) => ReactNode | undefined;
+  /** The cells of a row, for a table of the application. */
+  cells: (row: ElementView) => TableCell[];
+  /** The lines of blocks that can share a text. */
+  join: ((part: Part | Part[]) => JoinedLine[] | null) | undefined;
 }
 
 const SettingsContext = createContext<Settings | null>(null);
@@ -96,6 +181,7 @@ function useSettings(): Settings {
 /** Draws Markdown that is still arriving. What did not change is not drawn again. */
 export function Markdown(props: MarkdownProps): ReactNode {
   const { children, streaming = true, options, onLinkPress, selectable = false, html } = props;
+  const { joinText = false, part } = props;
   const system = useColorScheme();
   const dark = (props.colorScheme ?? system) === 'dark';
   const tags = useSame(props.tags);
@@ -115,18 +201,59 @@ export function Markdown(props: MarkdownProps): ReactNode {
   useEffect(() => {
     openRef.current = onLinkPress;
   });
+  const open = useCallback((href: string) => {
+    if (openRef.current) openRef.current(href);
+    // There may be no app for the address, such as a phone number on a tablet.
+    else Linking.openURL(href).catch(() => undefined);
+  }, []);
   const opensAll = Boolean(onLinkPress);
+  // oxlint-disable-next-line react/refs -- Only a press reads the ref, not the drawing.
   const settings = useMemo<Settings>(() => {
     const styles = look(dark) as unknown as Record<string, object>;
     for (const [name, style] of Object.entries(JSON.parse(own) as Record<string, object>))
       styles[name] = { ...styles[name], ...style };
-    const open = (href: string) => {
-      if (openRef.current) openRef.current(href);
-      // There may be no app for the address, such as a phone number on a tablet.
-      else Linking.openURL(href).catch(() => undefined);
+    const drawn = new WeakMap<Part, { node: ReactNode | undefined }>();
+    const rows = new WeakMap<ElementView, TableCell[]>();
+    const ownPart = (one: Part) => {
+      if (!part) return undefined;
+      let known = drawn.get(one);
+      if (!known) {
+        known = { node: part(one, (parts) => drawInside(one, parts, settings)) };
+        drawn.set(one, known);
+      }
+      return known.node;
     };
-    return { look: styles as unknown as Look, tags, components, selectable, opensAll, open };
-  }, [dark, own, tags, components, selectable, opensAll]);
+    const settings: Settings = {
+      look: styles as unknown as Look,
+      tags,
+      components,
+      selectable,
+      opensAll,
+      open,
+      // The native side leaves out `nested`, which it does not know.
+      Words: components?.text ?? (Text as ComponentType<TextProps>),
+      own: ownPart,
+      cells: (row) => {
+        const known = rows.get(row);
+        if (known) return known;
+        const cells = row.children.filter(isElement).map((cell) => ({
+          ...readCell(cell),
+          text: label(cell.children),
+          children: draw(cell.children, settings),
+          block: !cell.children.every(inLine),
+        }));
+        rows.set(row, cells);
+        return cells;
+      },
+      join: joinText
+        ? createJoin(
+            (one) => ownPart(one) !== undefined,
+            (one) => isAlone(one, tags, components),
+          )
+        : undefined,
+    };
+    return settings;
+  }, [dark, own, tags, components, selectable, opensAll, open, joinText, part]);
 
   return (
     <SettingsContext value={settings}>
@@ -149,36 +276,154 @@ function useSame<T extends object | undefined>(next: T): T {
 }
 /* oxlint-enable react/refs */
 
-const blocks = new Set(
-  (
-    'blockquote caption dd details div dl dt figcaption figure h1 h2 h3 h4 h5 h6 hr li ol p pre ' +
-    'section summary table ul'
-  ).split(' '),
-);
+/** A card can be as wide as the answer, but only outside of text. */
+const isAlone = (part: Part, tags: Settings['tags'], components: Settings['components']) =>
+  part.kind === 'tag'
+    ? Boolean(tags?.[part.props.name])
+    : part.kind === 'element' && part.name === 'img' && Boolean(components?.img);
 
-/** Whether a part can stand in a line. Native text can only have text and small views inside. */
-function inLine(part: Part): boolean {
-  if (part.kind === 'text' || part.kind === 'tag') return true;
-  if (part.kind === 'code') return false;
-  if (part.kind === 'math') return !part.props.display;
-  return !blocks.has(part.name) && part.children.every(inLine);
+interface BlocksProps {
+  parts: readonly Part[];
+  /** The space between them, if it is not that of the answer. */
+  gap?: ViewStyle['gap'];
 }
-
-const blank = (part: Part) => part.kind === 'text' && !part.text.trim();
 
 /** Blocks one below the other. Parts between them that can stand in a line share one. */
-function Blocks({ parts }: { parts: readonly Part[] }): ReactNode {
-  const groups: (Part | Part[])[] = [];
-  for (const part of parts) {
-    const last = groups.at(-1);
-    if (!inLine(part)) groups.push(part);
-    else if (Array.isArray(last)) last.push(part);
-    else groups.push([part]);
+function Blocks({ parts, gap }: BlocksProps): ReactNode {
+  const settings = useSettings();
+  const { own, join } = settings;
+  const drawn: (Part | Part[] | { lines: JoinedLine[]; length: number })[] = [];
+  for (const one of group(parts)) {
+    const lines = join?.(one);
+    if (!lines) drawn.push(one);
+    for (const line of lines ?? []) {
+      const last = drawn.at(-1);
+      if (last && 'lines' in last && last.length + line.length <= joinLimit) {
+        last.lines.push(line);
+        last.length += line.length;
+      } else {
+        drawn.push({ lines: [line], length: line.length });
+      }
+    }
   }
-  return groups.map((group, i) =>
-    Array.isArray(group) ? <Line key={i} parts={group} /> : <Block key={i} part={group} />,
+  return drawn.map((one, i) => {
+    if (Array.isArray(one)) return <Line key={i} parts={one} />;
+    if ('lines' in one) return <Lines key={i} lines={one.lines} gap={gap} />;
+    const node = own(one);
+    return node === undefined ? (
+      <Block key={i} part={one} />
+    ) : (
+      <Fragment key={i}>{inPlace(node, settings)}</Fragment>
+    );
+  });
+}
+
+interface LinesProps {
+  lines: readonly JoinedLine[];
+  gap: ViewStyle['gap'];
+}
+
+/** Several blocks in one text. */
+const Lines = memo(
+  function Lines({ lines, gap }: LinesProps): ReactNode {
+    const { look, selectable, Words } = useSettings();
+    // Screen readers may not look for headings inside of a text.
+    const title = lines.length === 1 && Boolean(lines[0]?.heading);
+    return (
+      <Words
+        style={look.text}
+        selectable={selectable}
+        nested={false}
+        {...(title && { accessibilityRole: 'header' })}
+      >
+        {lines.map((line, i) => (
+          <OneLine key={i} {...line} first={i === 0} title={title} gap={gap} />
+        ))}
+      </Words>
+    );
+  },
+  (last, next) => last.gap === next.gap && sameEntries(last.lines, next.lines),
+);
+
+interface OneLineProps extends JoinedLine {
+  first: boolean;
+  /** The text around it is already a heading. */
+  title: boolean;
+  gap: ViewStyle['gap'];
+}
+
+const OneLine = memo(function OneLine({
+  parts,
+  heading,
+  marker,
+  depth,
+  close,
+  first,
+  title,
+  gap,
+}: OneLineProps): ReactNode {
+  const settings = useSettings();
+  const { look, Words } = settings;
+  const space = close ? look.list.gap : (gap ?? look.root.gap);
+  // A text has no space between its paragraphs, but an empty line is as high as its text asks.
+  const empty = { fontSize: 1, lineHeight: typeof space === 'number' ? space : 0 };
+  const indent = '   '.repeat(Math.max(0, depth - (marker === undefined ? 0 : 1)));
+  return (
+    <>
+      {!first && <Words nested>{'\n'}</Words>}
+      {!first && empty.lineHeight > 0 && (
+        <Words style={empty} nested>
+          {'\n'}
+        </Words>
+      )}
+      {depth > 0 && (
+        <Words style={look.marker} nested>
+          {marker === undefined ? indent : `${indent}${marker} `}
+        </Words>
+      )}
+      <Words
+        style={heading && look[heading]}
+        nested
+        {...(heading && !title && { accessibilityRole: 'header' as const })}
+      >
+        {inline(parts, settings)}
+      </Words>
+    </>
+  );
+});
+
+/** What an application draws with the children of a part. */
+function drawInside(one: Part, parts: readonly Part[], settings: Settings): ReactNode {
+  if (!parts.length || !belongTo(one, parts)) return draw(parts, settings);
+  // Items need their markers, and cells their rows.
+  const whole = { ...one, children: [...parts] };
+  return one.name === 'table' ? <Table table={whole} /> : <List list={whole} />;
+}
+
+/** Whether a native view could not hold this, because it is a part of a line. */
+const isWords = (node: ReactNode, settings: Settings): boolean =>
+  // oxlint-disable-next-line @eslint-react/no-children-to-array -- It only looks at them.
+  Children.toArray(node).some((child) => {
+    if (!isValidElement<{ children?: ReactNode; part: Part }>(child)) return true;
+    if (child.type === Inside)
+      return !isAlone(child.props.part, settings.tags, settings.components);
+    return child.type === Fragment && isWords(child.props.children, settings);
+  });
+
+/** What the application drew for a part between blocks. */
+function inPlace(node: ReactNode, settings: Settings): ReactNode {
+  if (!isWords(node, settings)) return node;
+  const { look, selectable, Words } = settings;
+  return (
+    <Words style={look.text} selectable={selectable} nested={false}>
+      {node}
+    </Words>
   );
 }
+
+/** The children of a part that can be anywhere. */
+const draw = (parts: readonly Part[], settings: Settings): ReactNode =>
+  parts.every(inLine) ? inline(parts, settings) : <Blocks parts={parts} />;
 
 interface LineProps {
   parts: readonly Part[];
@@ -188,24 +433,24 @@ interface LineProps {
 
 /** A paragraph, or other text that wraps. */
 function Line({ parts, style, heading = false }: LineProps): ReactNode {
-  const { look, selectable, tags, components } = useSettings();
+  const settings = useSettings();
+  const { look, selectable, tags, components, Words } = settings;
   const shown = parts.filter((part) => !blank(part));
   const [only] = shown;
   if (!only) return null;
-  // A card can be as wide as the answer only outside of text.
-  const alone =
-    only.kind === 'tag'
-      ? tags?.[only.props.name]
-      : only.kind === 'element' && only.name === 'img' && components?.img;
-  if (alone && shown.length === 1) return <Inside part={only} />;
+  if (shown.length === 1 && isAlone(only, tags, components)) {
+    const alone = inline(shown, settings);
+    if (!isWords(alone, settings)) return alone;
+  }
   return (
-    <Text
+    <Words
       style={[look.text, style]}
       selectable={selectable}
+      nested={false}
       {...(heading && { accessibilityRole: 'header' })}
     >
-      <Inline parts={parts} />
-    </Text>
+      {inline(parts, settings)}
+    </Words>
   );
 }
 
@@ -244,7 +489,7 @@ const Block = memo(function Block({ part }: { part: Part }): ReactNode {
     case 'blockquote':
       return (
         <View style={look.blockquote}>
-          <Blocks parts={children} />
+          <Blocks parts={children} gap={look.blockquote.gap} />
         </View>
       );
     default:
@@ -256,56 +501,63 @@ const Block = memo(function Block({ part }: { part: Part }): ReactNode {
   }
 });
 
-const plain = (parts: readonly Part[]): string =>
-  parts.map((part) => (part.kind === 'text' ? part.text : plain(part.children))).join('');
-
 /** Code keeps its lines, so it scrolls to the side. */
 function Pre({ children }: { children: string }): ReactNode {
-  const { look, selectable } = useSettings();
+  const { look, selectable, Words } = useSettings();
   return (
     <View style={look.pre}>
       <ScrollView horizontal>
-        <Text style={[look.text, look.preText]} selectable={selectable}>
+        <Words style={[look.text, look.preText]} selectable={selectable} nested={false}>
           {children}
-        </Text>
+        </Words>
       </ScrollView>
     </View>
   );
 }
 
 function List({ list }: { list: ElementView }): ReactNode {
-  const { look } = useSettings();
-  const start = Number(list.props.start ?? 1);
-  const items = list.children.filter((part) => !blank(part));
+  const settings = useSettings();
+  const { look, own } = settings;
   return (
     <View style={look.list}>
-      {items.map((item, i) => (
-        <Item key={i} item={item} marker={list.name === 'ol' ? `${String(start + i)}.` : '•'} />
-      ))}
+      {readList(list).map(({ item, marker }, i) => {
+        const node = own(item);
+        return node === undefined ? (
+          <Item key={i} item={item} marker={marker} />
+        ) : (
+          <Fragment key={i}>{inPlace(node, settings)}</Fragment>
+        );
+      })}
     </View>
   );
 }
 
 const Item = memo(function Item({ item, marker }: { item: Part; marker: string }): ReactNode {
-  const { look } = useSettings();
-  const parts = item.kind === 'text' ? [item] : item.children;
-  const task = readTask(parts);
+  const { look, selectable, Words } = useSettings();
+  const { checked, parts } = readItem(item);
   return (
     <View style={look.item}>
-      {task ? (
+      {checked === undefined ? (
+        // Native text views leave text that is not selectable to `Text`, which places it higher.
+        <Words style={[look.text, look.marker]} selectable={selectable} nested={false}>
+          {marker}
+        </Words>
+      ) : (
         <View
           style={look.checkbox}
           accessible
           accessibilityRole="checkbox"
-          accessibilityState={{ checked: task.checked, disabled: true }}
+          accessibilityState={{ checked, disabled: true }}
         >
-          {task.checked && <Text style={[look.text, tick]}>✓</Text>}
+          {checked && (
+            <Words style={[look.text, tick]} nested={false}>
+              ✓
+            </Words>
+          )}
         </View>
-      ) : (
-        <Text style={[look.text, look.marker]}>{marker}</Text>
       )}
       <View style={look.itemContent}>
-        <Blocks parts={task?.parts ?? parts} />
+        <Blocks parts={parts} gap={look.itemContent.gap} />
       </View>
     </View>
   );
@@ -313,41 +565,33 @@ const Item = memo(function Item({ item, marker }: { item: Part; marker: string }
 
 const tick: TextStyle = { fontSize: 11, lineHeight: 13, fontWeight: '700' };
 
-/** The checkbox of a task is its first part, or the first one of its first paragraph. */
-function readTask(parts: readonly Part[]): { checked: boolean; parts: Part[] } | undefined {
-  const [first, ...rest] = parts;
-  if (first?.kind !== 'element') return undefined;
-  if (first.name === 'input') {
-    const [next, ...others] = rest;
-    const text = next?.kind === 'text' ? { ...next, text: next.text.trimStart() } : next;
-    return { checked: first.props.checked === true, parts: text ? [text, ...others] : [] };
-  }
-  const inside = first.name === 'p' && readTask(first.children);
-  return inside
-    ? { checked: inside.checked, parts: [{ ...first, children: inside.parts }, ...rest] }
-    : undefined;
-}
-
-const isElement = (part: Part): part is ElementView => part.kind === 'element';
-
 /** Wide tables scroll to the side. All columns have the same width, so new rows move nothing. */
 function Table({ table }: { table: ElementView }): ReactNode {
-  const { look } = useSettings();
+  const { look, components, cells } = useSettings();
   const sections = table.children.filter(isElement);
   const caption = sections.find(({ name }) => name === 'caption');
   const rows = sections.flatMap(({ children }) =>
     children.filter(isElement).filter(({ name }) => name === 'tr'),
   );
+  const Own = components?.table;
+  const heads = rows[0]?.children.filter(isElement).every(({ name }) => name === 'th') ? 1 : 0;
   return (
     <>
       {caption && <Blocks parts={caption.children} />}
-      <ScrollView horizontal contentContainerStyle={grow}>
-        <View style={look.table}>
-          {rows.map((row, i) => (
-            <Row key={i} row={row} />
-          ))}
-        </View>
-      </ScrollView>
+      {Own ? (
+        <Own
+          header={rows.slice(0, heads).flatMap((row) => cells(row))}
+          rows={rows.slice(heads).map((row) => cells(row))}
+        />
+      ) : (
+        <ScrollView horizontal contentContainerStyle={grow}>
+          <View style={look.table}>
+            {rows.map((row, i) => (
+              <Row key={i} row={row} />
+            ))}
+          </View>
+        </ScrollView>
+      )}
     </>
   );
 }
@@ -367,20 +611,17 @@ const Row = memo(function Row({ row }: { row: ElementView }): ReactNode {
 
 const Cell = memo(function Cell({ cell }: { cell: ElementView }): ReactNode {
   const { look } = useSettings();
-  const { name, props, children } = cell;
-  const span = Number(props.colspan ?? 1);
+  const { name, children } = cell;
+  const { span, align } = readCell(cell);
   const { width } = look.td;
   const wide = span > 1 && {
     flexGrow: span,
     width: typeof width === 'number' ? width * span : width,
   };
-  const textAlign = /^text-align:(left|right|center|justify)$/.exec(String(props.style))?.[1] as
-    | TextStyle['textAlign']
-    | undefined;
   return (
     <View style={[look.td, wide]}>
       {children.every(inLine) ? (
-        <Line parts={children} style={[name === 'th' && look.th, textAlign && { textAlign }]} />
+        <Line parts={children} style={[name === 'th' && look.th, align && { textAlign: align }]} />
       ) : (
         <Blocks parts={children} />
       )}
@@ -388,97 +629,137 @@ const Cell = memo(function Cell({ cell }: { cell: ElementView }): ReactNode {
   );
 });
 
-/** Parts of a line. A line break in the source is a space, as in HTML. */
-function Inline({ parts }: { parts: readonly Part[] }): ReactNode {
-  return parts.map((part, i) =>
-    part.kind === 'text' ? (
-      part.text.replace(/[ \t]*\n[ \t]*/g, ' ')
-    ) : (
-      <Inside key={i} part={part} />
-    ),
-  );
+function readCell({ props }: ElementView): Pick<TableCell, 'align' | 'span'> {
+  const align = /^text-align:(left|right|center|justify)$/.exec(String(props.style))?.[1];
+  return { span: Number(props.colspan ?? 1), align: align as TableCell['align'] };
+}
+
+/**
+ * Parts of a line. Words are strings, never components that return strings: a native text other
+ * than `Text` may only find those that it gets itself.
+ */
+function inline(parts: readonly Part[], settings: Settings): ReactNode[] {
+  return parts.flatMap((part, i) => {
+    const own = settings.own(part);
+    const nodes = own === undefined ? words(part, settings) : own;
+    if (nodes === undefined) return [<Inside key={i} part={part} />];
+    // oxlint-disable-next-line @eslint-react/no-children-to-array -- Strings have to stay apart.
+    return Children.toArray(nodes).map((child, j) =>
+      isValidElement(child) ? (
+        <Fragment key={`${String(i)}.${String(j)}`}>{child}</Fragment>
+      ) : (
+        child
+      ),
+    );
+  });
 }
 
 const digits = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 
-const Inside = memo(function Inside({ part }: { part: Part }): ReactNode {
-  const { look, tags, components, opensAll, open } = useSettings();
-  if (part.kind === 'text') return part.text;
-  if (part.kind === 'tag') {
-    const Tag = tags?.[part.props.name];
-    return Tag ? <Tag {...part.props} /> : <Inline parts={part.children} />;
-  }
-  if (part.kind === 'math') {
-    const Formula = components?.math;
-    return Formula ? <Formula {...part.props} /> : <Inline parts={part.children} />;
-  }
+/** A part that is only words, or adds nothing to those inside of it. `undefined` for all others. */
+function words(part: Part, settings: Settings): string | ReactNode[] | undefined {
+  const { tags, components, opensAll } = settings;
+  // A line break in the source is a space, as in HTML.
+  if (part.kind === 'text') return part.text.replace(/[ \t]*\n[ \t]*/g, ' ');
   const { children } = part;
-  if (part.kind === 'code') return <Inline parts={children} />;
-
+  if (part.kind === 'tag') return tags?.[part.props.name] ? undefined : inline(children, settings);
+  if (part.kind === 'math') return components?.math ? undefined : inline(children, settings);
+  if (part.kind === 'code') return inline(children, settings);
   const { name, props } = part;
-  const styled = (style: TextStyle) => (
-    <Text style={style}>
-      <Inline parts={children} />
-    </Text>
-  );
   switch (name) {
     case 'br':
       return '\n';
     case 'input':
       return props.checked ? '☑' : '☐';
-    case 'img': {
-      const { src, alt = '', title } = props;
-      const Picture = components?.img;
-      if (!Picture) return String(alt);
-      return (
-        <Picture src={String(src)} alt={String(alt)} title={title ? String(title) : undefined} />
-      );
-    }
-    case 'a': {
-      const href = String(props.href);
-      if (!opensAll && !/^[a-z][a-z\d+.-]*:/i.test(href)) return <Inline parts={children} />;
-      return (
-        <Text
-          style={look.a}
-          accessibilityRole="link"
-          onPress={() => {
-            open(href);
-          }}
-        >
-          <Inline parts={children} />
-        </Text>
-      );
-    }
+    case 'img':
+      return components?.img ? undefined : String(props.alt ?? '');
+    case 'a':
+      return components?.a || opensAll || /^[a-z][a-z\d+.-]*:/i.test(String(props.href))
+        ? undefined
+        : inline(children, settings);
     case 'sup': {
       // Native text cannot raise a part of a line. The number of a note has digits for that. It
       // is no link: there is no page to jump in.
       const text = plain(children);
-      if (!/^\d+$/.test(text)) return styled({ fontSize: 12 });
-      return text.replace(/\d/g, (digit) => digits.charAt(Number(digit)));
+      return /^\d+$/.test(text)
+        ? text.replace(/\d/g, (digit) => digits.charAt(Number(digit)))
+        : undefined;
     }
+    default:
+      return styleOf(name, settings.look) ? undefined : inline(children, settings);
+  }
+}
+
+function styleOf(name: string, look: Look): TextStyle | undefined {
+  switch (name) {
     case 'strong':
     case 'b':
-      return styled(look.strong);
+      return look.strong;
     case 'em':
     case 'i':
     case 'cite':
     case 'dfn':
     case 'var':
-      return styled(look.em);
+      return look.em;
     case 'del':
     case 's':
-      return styled(look.del);
+      return look.del;
     case 'code':
     case 'kbd':
     case 'samp':
-      return styled(look.code);
+      return look.code;
     case 'u':
     case 'ins':
-      return styled({ textDecorationLine: 'underline' });
+      return { textDecorationLine: 'underline' };
     case 'sub':
     case 'small':
-      return styled({ fontSize: 12 });
+    case 'sup':
+      return { fontSize: 12 };
     default:
-      return <Inline parts={children} />;
+      return undefined;
   }
+}
+
+/** A part of a line that is more than words. */
+const Inside = memo(function Inside({ part }: { part: Part }): ReactNode {
+  const settings = useSettings();
+  const { look, tags, components, open, Words } = settings;
+  if (part.kind === 'text' || part.kind === 'code') return null;
+  if (part.kind === 'tag') {
+    const Tag = tags?.[part.props.name];
+    return Tag && <Tag {...part.props} />;
+  }
+  if (part.kind === 'math') {
+    const Formula = components?.math;
+    return Formula && <Formula {...part.props} />;
+  }
+  const { name, props, children } = part;
+  const title = props.title ? String(props.title) : undefined;
+  const Picture = components?.img;
+  if (name === 'img')
+    return (
+      Picture && <Picture src={String(props.src)} alt={String(props.alt ?? '')} title={title} />
+    );
+  if (name !== 'a')
+    return (
+      <Words style={styleOf(name, look)} nested>
+        {inline(children, settings)}
+      </Words>
+    );
+  const href = String(props.href);
+  const press = () => {
+    open(href);
+  };
+  const Own = components?.a;
+  if (Own)
+    return (
+      <Own href={href} title={title} text={label(children)} onPress={press}>
+        {inline(children, settings)}
+      </Own>
+    );
+  return (
+    <Words style={look.a} accessibilityRole="link" onPress={press} nested>
+      {inline(children, settings)}
+    </Words>
+  );
 });

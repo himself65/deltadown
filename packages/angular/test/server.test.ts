@@ -16,7 +16,8 @@ test('draws on the server, and again in the browser', async () => {
   expect(drawn).toBe(
     '<h2>Hi</h2><p>Buy <b data-done="true">A&amp;B</b> <plain-view>Hello</plain-view></p>' +
       '<code-view>js||a &lt; b|true</code-view>' +
-      '<ul><li><p>&lt;script&gt;alert(1)&lt;/script&gt;</p></li></ul>',
+      '<ul><li><p>&lt;script&gt;alert(1)&lt;/script&gt;</p></li></ul>' +
+      '<aside><deltadown-parts ngskiphydration="true"><p><em>q</em></p></deltadown-parts></aside>',
   );
 
   const error = vi.spyOn(console, 'error');

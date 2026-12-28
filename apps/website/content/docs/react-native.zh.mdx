@@ -134,6 +134,30 @@ export const Answer = ({ text, streaming }: { text: string; streaming: boolean }
 
 `javascript:` 这类其他协议的链接始终只是文字，规则见[安全](./security.mdx#links)。
 
+想自己画链接，传一个 `a` 组件。下面把 `[1](https://…)` 这样的来源画成带网站名的标签：
+
+```tsx
+import { type LinkProps, Markdown } from '@deltadown/react-native';
+import { Text } from 'react-native';
+
+const Link = ({ href, text, children, onPress }: LinkProps) =>
+  /^\d+$/.test(text) ? (
+    <Text style={{ fontSize: 12, backgroundColor: '#e4e4e7' }} onPress={onPress}>
+      {` ${href.split('/')[2] ?? text} `}
+    </Text>
+  ) : (
+    <Text style={{ color: '#2563eb' }} onPress={onPress}>{children}</Text>
+  );
+
+const components = { a: Link };
+
+export const Answer = ({ text, streaming }: { text: string; streaming: boolean }) => (
+  <Markdown streaming={streaming} components={components}>{text}</Markdown>
+);
+```
+
+链接是一行文字的一部分，要用 `<Text>` 画。`onPress` 用来打开链接，有 `onLinkPress` 就用它，没有就交给系统。没有协议的链接也会交给这个组件，系统打不开这种链接。
+
 ## 显示图片 [#pictures]
 
 不传 `img` 组件，图片只显示替代文字，因为[图片地址可以把数据带到任何服务器](./security.mdx#pictures)。只从你信任的域名加载。
@@ -156,12 +180,44 @@ export const Answer = ({ text, streaming }: { text: string; streaming: boolean }
 );
 ```
 
+## 跨段选择文字 [#select]
+
+默认每个段落是单独的一段文字，选择到段尾就停了。打开 `joinText`，连续的段落、标题和列表会合成一段：
+
+```tsx
+<Markdown streaming={streaming} selectable joinText>{text}</Markdown>
+```
+
+- 引用、表格、代码、图片和单独成段的标签还是各占一块，选择到这里会停。很长的回答大约每 10,000 个字符也会断开一次。
+- 读屏软件可能找不到合并文字里的标题和任务，任务在这里显示成 `☑` 或 `☐`。
+- 列表项变成带标记的一行，太长换行时，会从标记下面开始，不再和文字对齐。
+- 在 iOS 上，`Text` 只能整段复制。想要能拖动的选择手柄，传一个用原生文字视图的 `text` 组件。`Text` 会拿到的它都会拿到，套在另一段文字里时 `nested` 是 true。
+
+## 自己画任意部分 [#part]
+
+[链接、表格和文字](./reference/frameworks.mdx#react-native-components)在 `components` 里有名字，其他的用 `part`。这个函数会收到每一块、每个列表项和行内的每个部分，返回什么就画什么。返回 `undefined` 照常画，返回 `null` 不画。
+
+```tsx
+import { type DrawPart, Markdown } from '@deltadown/react-native';
+import { View } from 'react-native';
+
+const part: DrawPart = (part, draw) =>
+  part.kind === 'element' && part.name === 'blockquote' ? (
+    <View style={{ padding: 12, borderRadius: 12, backgroundColor: '#fde68a' }}>{draw(part.children)}</View>
+  ) : undefined;
+
+export const Answer = ({ text, streaming }: { text: string; streaming: boolean }) => (
+  <Markdown streaming={streaming} part={part}>{text}</Markdown>
+);
+```
+
+`draw` 用来画里面的内容。要在结果外面再包一层时，里面的内容都能放在一行里就用 `Text`，否则用 `View`。列表会带上标记，表格会保留行列。自己画的列表项（`li`）没有标记。函数要定义在外面。这里拿到的地址[已经检查过](./security.mdx#links)。
+
 ## 目前没有的 [#missing]
 
 - **代码高亮和复制按钮。** 代码就是方框里的纯文字。想自己画，传一个 `codeBlock` 组件。
 - **公式。** 打开 `options={{ math: true }}` 后能认出公式，但显示的是源码。传一个 `math` 组件来画。
 - **图表。** `codeBlock` 组件会拿到 `language`，可以自己画 `mermaid` 代码块。
-- **替换段落、标题、列表的组件。** 这些用 `styles` 改样式。
 - **脚注跳转。** 打开 `options={{ footnotes: true }}` 后，脚注显示在最后，编号是上标，但点了不会跳。
 - **HTML。** 要传这个包导出的 `html` 函数才会画，画出来的 `<details>` 总是展开的。
 

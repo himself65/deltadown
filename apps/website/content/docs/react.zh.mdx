@@ -78,6 +78,56 @@ export const Answer = ({ text }: { text: string }) => <Markdown components={comp
 
 参考页里有[所有名字和对应的 props](./reference/react.mdx#components)。
 
+### 其他任意部分 [#token]
+
+组件拿到的是已经画好的内容。需要内容本身时，用 `token`。这个函数会收到每一层的每个 token，也包括列表项（`list_item`）和脚注（`footnote`），返回什么就画什么，返回 `undefined` 就照常画。
+
+下面这段回答里，模型用 `[1](https://…)` 标来源，用表格对比两种做法。这个函数把来源画成标签，把表格的每一行画成卡片。取消勾选，可以看到同一段文字原来的样子：
+
+<TokenDemo locale="zh" />
+
+这个函数是这样写的：
+
+```tsx twoslash
+import { type DrawToken, Markdown } from '@deltadown/react';
+import { decode } from 'deltadown/view';
+import type { Tokens } from 'marked';
+
+const token: DrawToken = (token, draw) => {
+  if (token.type === 'link') {
+    const { text } = token as Tokens.Link;
+    const href = decode((token as Tokens.Link).href);
+    // Only links such as [1](https://…) are sources.
+    if (!/^\d+$/.test(text) || !href.startsWith('https://')) return undefined;
+    return <a className="source" href={href}>{href.split('/')[2]}</a>;
+  }
+  if (token.type === 'table') {
+    const { header, rows } = token as Tokens.Table;
+    return (
+      <ul className="cards">
+        {rows.map((cells, i) => (
+          <li key={i}>
+            {cells.map((cell, j) => (
+              <p key={j}><small>{draw(header[j]?.tokens ?? [])}</small> {draw(cell.tokens)}</p>
+            ))}
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  return undefined;
+};
+
+export const Answer = ({ text }: { text: string }) => <Markdown token={token}>{text}</Markdown>;
+```
+
+- `draw` 用来画这个 token 里面的内容。不要把收到的 token 本身传给它，否则会无限循环。
+- 返回 `null` 就什么都不画。
+- 和上面的组件一样，函数要定义在外面。
+- 你[自己加进去](./renderer.mdx)、再通过 `tokens` 传入的 token，它也会收到。不传 `token` 时，不认识的类型不会画出来。
+
+token 里是模型写的原文。直接用里面的文字或地址时，先用 `deltadown/view` 的 `decode` 把 `&amp;` 还原成 `&`。在这里画链接或图片，还要先[检查地址](./security.mdx#links)。
+
 ### 链接和图片 [#safety]
 
 你的 `a` 组件只会拿到通过了[链接检查](./security.mdx#links)的地址。图片默认只显示替代文字，加了 `img` 组件才会画出来。加之前先看看[图片会泄露什么](./security.mdx#pictures)。

@@ -29,6 +29,7 @@ npm install marked@18 deltadown @deltadown/solid
 | `streaming` | `true` by default. Pass `false` with the last text: a `**` that was never closed is shown as it is |
 | `tags` | Components for your own tags, by tag name |
 | `components` | Your components or element names in place of the plain elements, by element name. Also `codeBlock` and `math` |
+| `part` | A function that finds a component for any part. For `undefined`, the part is drawn as usual |
 | `options` | The grammar, as for `createIncrementalLexer`. Compared by value |
 | `html` | Pass `html` from this package to draw the HTML in the text, without anything that can run |
 | `id` | The start of the ids of footnotes. By default an id that Solid makes |
@@ -57,6 +58,26 @@ const Code = (props) => <Editor code={props.code} language={props.language} />;
 | For an element | Its attributes by their names in HTML, and `children` |
 
 The props are reactive. A component is made once and stays while its text grows, so read `props.text` where you use it and do not destructure the props. Check addresses in `attributes` before you use them: they come from the model.
+
+## Any other part
+
+`part` gets the content itself, at any depth. This draws quotes as notes:
+
+```tsx
+import type { DrawPart, PartProps } from '@deltadown/solid';
+
+const Note = (props: PartProps) => (
+  <aside>
+    <props.draw parts={props.part.kind === 'text' ? [] : props.part.children} />
+  </aside>
+);
+
+// <Markdown text={props.text} part={part} />
+export const part: DrawPart = (part) =>
+  part.kind === 'element' && part.name === 'blockquote' ? Note : undefined;
+```
+
+For `undefined` the part is drawn as usual, and for `null` not at all. [More about `part`](https://deltadown.dev/en/docs/frameworks/#part)
 
 ## On the server
 
