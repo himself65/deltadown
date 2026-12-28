@@ -9,11 +9,11 @@
       }
     },
     "deltadown-styled": {
-      "minified": 127062,
-      "gzip": 43364,
+      "minified": 127144,
+      "gzip": 43401,
       "later": {
         "minified": 36098,
-        "gzip": 13094
+        "gzip": 13095
       }
     },
     "streamdown": {
@@ -44,10 +44,10 @@
   "parsers": {
     "deltadown": {
       "minified": 104246,
-      "gzip": 34684,
+      "gzip": 34676,
       "later": {
         "minified": 36098,
-        "gzip": 13096
+        "gzip": 13095
       }
     },
     "marked": {

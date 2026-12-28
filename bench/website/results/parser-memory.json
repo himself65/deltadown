@@ -4,13 +4,13 @@
     "machine": "Apple M5 Max",
     "node": "v26.15.1",
     "versions": {
-      "@deltadown/react": "file:../../packages/react",
+      "@deltadown/react": "link:../../packages/react",
       "@incremark/core": "1.0.2",
       "@lezer/common": "1.5.7",
       "@lezer/markdown": "1.8.3",
       "@streamdown/code": "2.0.2",
       "decode-named-character-reference": "1.3.0",
-      "deltadown": "file:../../packages/deltadown",
+      "deltadown": "link:../../packages/deltadown",
       "markdown-it": "15.2.2",
       "markdown-to-jsx": "9.12.1",
       "marked": "18.4.4",
@@ -34,40 +34,40 @@
   },
   "results": {
     "deltadown": {
-      "created": 8150784,
-      "kept": 1147840
+      "created": 7815184,
+      "kept": 1139352
     },
     "marked": {
-      "created": 879818256,
-      "kept": 3692760
+      "created": 882504296,
+      "kept": 3697344
     },
     "markdown-it": {
-      "created": 1301791816,
-      "kept": 5363560
+      "created": 1302963616,
+      "kept": 5327528
     },
     "remark": {
-      "created": 37721127400,
-      "kept": 119899304
+      "created": 37721754528,
+      "kept": 119716072
     },
     "satteri": {
-      "created": 32234888,
-      "kept": 201984
+      "created": 32577472,
+      "kept": 204264
     },
     "stream-markdown-parser": {
-      "created": 433207728,
-      "kept": 3965592
+      "created": 435089048,
+      "kept": 5124128
     },
     "@incremark/core": {
-      "created": 54375952,
-      "kept": 1025352
+      "created": 54421168,
+      "kept": 1028544
     },
     "@lezer/markdown": {
-      "created": 136376760,
-      "kept": 1378984
+      "created": 134177464,
+      "kept": 1366856
     },
     "streaming-markdown": {
-      "created": 3733896,
-      "kept": 794880
+      "created": 3826392,
+      "kept": 791704
     }
   }
 }
