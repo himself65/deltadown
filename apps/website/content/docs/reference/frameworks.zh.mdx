@@ -69,14 +69,30 @@ import { html, Markdown } from '@deltadown/react-native';
 | `streaming` | `boolean` | `true` | 最后一次更新时传 `false` |
 | `options` | `MarkdownOptions` | 无 | 语法[选项](./options.mdx) |
 | `tags` | `Record<string, ComponentType<TagProps>>` | 无 | 画自定义标签的组件 |
-| `components` | `Components` | 无 | 只有 `codeBlock`、`math` 和 `img` |
+| `components` | `Components` | 无 | 画链接、表格、文字、代码、公式和图片的[组件](#react-native-components) |
+| `part` | `DrawPart` | 无 | [自己画任意部分](../react-native.mdx#part)。返回 `undefined` 就照常画 |
 | `styles` | `MarkdownStyles` | 无 | 叠加在自带的[样式](#react-native-styles)上 |
 | `colorScheme` | `'light' \| 'dark'` | 跟随系统 | 用哪套颜色 |
 | `onLinkPress` | `(href: string) => void` | `Linking.openURL` | 打开链接。不传时，没有协议的链接只显示文字 |
 | `selectable` | `boolean` | `false` | 文字能不能选中 |
+| `joinText` | `boolean` | `false` | 连续的段落、标题和列表[合成一段文字](../react-native.mdx#select) |
 | `html` | `(tokens: Token[]) => Token[]` | 无 | 传这个包导出的 `html`，就会画文字里的 HTML |
 
-`codeBlock` 和 `math` 拿到的值见[上面](#components)。`img` 拿到的是 `ImageProps`：`src`、`alt` 和 `title`，`title` 可能是 `undefined`。这个包还导出 `MarkdownProps`、`MarkdownOptions`、`MarkdownStyles`、`Components` 和 `ImageProps` 这几个类型。
+`components` 和 `tags` 是逐项比较的。里面的组件，还有 `part`，要一直是同一个函数，换了就会全部重画。
+
+### 组件 [#react-native-components]
+
+| 名字 | 画什么 | Props |
+| --- | --- | --- |
+| `a` | 行内的链接，没有协议的链接也会给它 | `LinkProps`：`href`、`title`、`text` 和 `children` |
+| `table` | 整个表格 | `TableProps`：`header` 是一行单元格，`rows` 是很多行。没变的那一行，还是原来的对象 |
+| `text` | 所有文字，用来代替 `Text` | `TextProps`：`children`、`style`、`selectable`、`onPress`、`accessibilityRole` 和 `nested`，套在另一段文字里时 `nested` 是 true |
+| `codeBlock`、`math` | 代码块和公式 | 见[上面](#components) |
+| `img` | 图片 | `ImageProps`：`src`、`alt` 和 `title` |
+
+`title` 可能是 `undefined`。单元格 `TableCell` 里有纯文字 `text`、对齐方式 `align`、占几列 `span`，还有 `children`。`children` 要放进 `Text`，`block` 是 true 时放进 `View`。
+
+这个包还导出 `MarkdownProps`、`MarkdownOptions`、`MarkdownStyles`、`Components`、`DrawPart` 和 `Part` 这几个类型。
 
 ### 样式 [#react-native-styles]
 

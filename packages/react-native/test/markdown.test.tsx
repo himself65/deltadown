@@ -1,8 +1,18 @@
-import { act, memo, type ReactNode } from 'react';
+/* oxlint-disable @eslint-react/no-array-index-key -- Nothing moves in these lists. */
+import { act, Children, isValidElement, memo, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cjk, cjkOptions, page } from '../../deltadown/test/samples.js';
-import { html, Markdown, type MarkdownProps, type TagProps } from '../src/index.js';
+import {
+  type DrawPart,
+  html,
+  type LinkProps,
+  Markdown,
+  type MarkdownProps,
+  type TableProps,
+  type TagProps,
+  type TextProps,
+} from '../src/index.js';
 import { system, Text, View } from './native.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -98,10 +108,41 @@ $$
 [^1]: The *note*.
 `;
 
+/** Like a native text that finds only the strings that it gets itself. */
+function Strict({ children, nested, ...props }: TextProps): ReactNode {
+  // oxlint-disable-next-line @eslint-react/no-children-to-array -- As such a component does it.
+  const words = Children.toArray(children).map((child, i) =>
+    isValidElement(child) ? child : <span key={i}>{child}</span>,
+  );
+  return <Text {...props}>{nested ? words : [<i key="top" />, ...words]}</Text>;
+}
+
+/** Every word is in a string that `Strict` has seen, and every text knows whether it is nested. */
+function checkStrict(element: Element, at: string) {
+  const walk = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode())
+    expect(walk.currentNode.parentElement?.tagName, `${at}: lost words`).toBe('SPAN');
+  for (const text of element.querySelectorAll('rn-text'))
+    expect(text.firstElementChild?.tagName === 'I', at).toBe(
+      !text.parentElement?.closest('rn-text'),
+    );
+}
+
 test.each<[string, string, Omit<MarkdownProps, 'children'>]>([
   ['the page', page, {}],
   ['Chinese text', cjk, { options: cjkOptions }],
   ['HTML, notes and formulas', mixed, { html, options: { footnotes: true, math: true } }],
+  ['the page in joined text', page, { joinText: true, components: { text: Strict } }],
+  [
+    'HTML, notes and formulas in joined text',
+    mixed,
+    {
+      html,
+      joinText: true,
+      components: { text: Strict },
+      options: { footnotes: true, math: true },
+    },
+  ],
 ])('draws every prefix of %s like a new component would', (_, text, props) => {
   const stream = mount(props);
   for (let end = 1; end <= text.length + 2; end += 3) {
@@ -110,6 +151,7 @@ test.each<[string, string, Omit<MarkdownProps, 'children'>]>([
       stream.draw(part, { streaming });
       const at = JSON.stringify(part.slice(-30));
       check(stream.element, at);
+      if (props.components?.text) checkStrict(stream.element, at);
       same(stream.element, once(part, { ...props, streaming }), at);
     }
   }
@@ -303,4 +345,143 @@ test('follows text that is replaced', () => {
     stream.draw(text);
     same(stream.element, once(text, { streaming: true }), text);
   }
+});
+
+test('joins text, so that a selection can go across blocks', () => {
+  const text =
+    '# Title\n\nOne **b**\n\n3. x\n\n   more\n   - y\n4. z\n\n- [x] done\n- [ ] open\n\n> q\n\nA\n\nB';
+  const drawn = once(text, { joinText: true, selectable: true });
+  expect(lines(drawn)).toEqual([
+    'Title\n\nOne b\n\n3. x\n\n   more\n\n   • y\n\n4. z\n\n☑ done\n\n☐ open',
+    'q',
+    'A\n\nB',
+  ]);
+  expect(drawn.querySelectorAll('[data-selectable]')).toHaveLength(3);
+  expect(drawn.querySelector('[role=header]')?.textContent).toBe('Title');
+  expect(styleOf(find(drawn, 'Title'))).toMatchObject({ fontSize: 24 });
+});
+
+test('keeps the space between joined blocks', () => {
+  const styles = { root: { gap: 14 }, list: { gap: 0 } };
+  const drawn = once('a\n\n- b\n- c', { joinText: true, styles });
+  expect(lines(drawn)).toEqual(['a\n\n• b\n• c']);
+  const gaps = [...drawn.querySelectorAll('rn-text')].filter((text) => text.textContent === '\n');
+  expect(gaps.map((gap) => styleOf(gap).lineHeight)).toEqual([undefined, 14, undefined]);
+});
+
+test('does not join what is no text', () => {
+  const props = {
+    joinText: true,
+    tags: { card: Card },
+    components: { img: ({ alt }: { alt: string }) => <View>{<Text>{alt}</Text>}</View> },
+  };
+  const text =
+    'a\n\n<card>1</card>\n\nb\n\n![c](https://example.com/c.png)\n\n- d\n\n  ```\n  e\n  ```\n\nf';
+  const drawn = once(text, props);
+  check(drawn, text);
+  expect(lines(drawn)).toEqual(['a', ' 1', 'b', 'c', '•', 'd', 'e', 'f']);
+});
+
+test('begins another text in a long answer, and keeps those before it', () => {
+  const paragraph = `${'word '.repeat(700)}end`;
+  const stream = mount({ joinText: true });
+  stream.draw([paragraph, paragraph, paragraph].join('\n\n'));
+  const [first, ...others] = stream.element.querySelectorAll(':scope > rn-view > rn-text');
+  expect(others).toHaveLength(1);
+  stream.draw([paragraph, paragraph, paragraph, 'more'].join('\n\n'));
+  expect(stream.element.querySelector('rn-text')).toBe(first);
+  expect(lines(stream.element)[1]).toBe(`${paragraph}\n\nmore`);
+});
+
+test('draws your links', () => {
+  const A = ({ href, title, text, children }: LinkProps) => (
+    <Text>
+      {`${href}|${title ?? ''}|${text}|`}
+      {children}
+    </Text>
+  );
+  const drawn = once('See [a *b*](/c "d"), [e](javascript:f) and <https://example.com>.', {
+    components: { a: A },
+  });
+  expect(drawn.textContent).toBe(
+    'See /c|d|a b|a b, e and https://example.com||https://example.com|https://example.com.',
+  );
+  check(drawn, 'links');
+});
+
+test('draws your tables, with the same row while it does not change', () => {
+  const seen: TableProps[] = [];
+  const Own = (props: TableProps) => {
+    seen.push(props);
+    return (
+      <View>
+        {[props.header, ...props.rows].flat().map((cell, i) => (
+          <Text key={i}>{cell.children}</Text>
+        ))}
+      </View>
+    );
+  };
+  const stream = mount({ components: { table: Own }, html });
+  stream.draw('| a | b |\n| - | -: |\n| 1 | **2** |\n');
+  const drawn = stream.draw('| a | b |\n| - | -: |\n| 1 | **2** |\n| 3 | 4 |\n');
+  expect(lines(drawn)).toEqual(['a', 'b', '1', '2', '3', '4']);
+  const [before, now] = [seen[0], seen.at(-1)];
+  expect(now?.header.map(({ text, align }) => [text, align])).toEqual([
+    ['a', undefined],
+    ['b', 'right'],
+  ]);
+  expect(now?.rows).toHaveLength(2);
+  expect(now?.rows[0]).toBe(before?.rows[0]);
+  once('<table><tr><td colspan="2"><p>w</p></td></tr></table>', {
+    components: { table: Own },
+    html,
+  });
+  expect(seen.at(-1)).toMatchObject({ header: [], rows: [[{ text: 'w', span: 2, block: true }]] });
+});
+
+test.each([false, true])('draws any part your way, joined: %s', (joinText) => {
+  const part: DrawPart = (part, draw) => {
+    if (part.kind === 'text') return part.text.includes('$A') ? <Text>[A]</Text> : undefined;
+    if (part.kind !== 'element') return undefined;
+    if (part.name === 'blockquote') return <View>{draw(part.children)}</View>;
+    if (part.name === 'li' && part.children.length > 1) return <Text>{'own item'}</Text>;
+    if (part.name === 'em') return draw(part.children);
+    if (part.name === 'del') return null;
+    return undefined;
+  };
+  const drawn = once('a *b* ~~c~~ **$A**\n\n> q\n\n- d\n- e\n  - f', {
+    part,
+    joinText,
+    components: { text: Strict },
+  });
+  check(drawn, 'parts');
+  expect(lines(drawn)).toEqual(['a b  [A]', 'q', '•', 'd', 'own item']);
+});
+
+test('asks for a part once, and again only when it changes', () => {
+  const asked: string[] = [];
+  const part: DrawPart = (part) => {
+    if (part.kind === 'element' && part.name === 'p') asked.push(JSON.stringify(part.children));
+    return undefined;
+  };
+  const stream = mount({ part, joinText: true });
+  for (const text of ['one\n\ntwo', 'one\n\ntwo\n\nthree', 'one\n\ntwo\n\nthree.'])
+    stream.draw(text, { streaming: false });
+  expect(asked.filter((text) => text.includes('one'))).toHaveLength(1);
+});
+
+test('draws only the last line of joined text again', () => {
+  const drawn: string[] = [];
+  const Seen = ({ text }: TagProps): ReactNode => {
+    drawn.push(text);
+    return <Text>{text}</Text>;
+  };
+  const stream = mount({ joinText: true, tags: { seen: Seen } });
+  let text =
+    'x <seen>one</seen>\n\n- y <seen>two</seen>\n- z\n\n  <b>\n\n1. [ ] <seen>three</seen> a\n\n';
+  stream.draw(text);
+  const before = drawn.length;
+  for (const chunk of ['The', ' end', ' of **it', '**']) stream.draw((text += chunk));
+  expect(before).toBe(3);
+  expect(drawn).toHaveLength(3);
 });

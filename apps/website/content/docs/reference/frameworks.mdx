@@ -69,14 +69,30 @@ import { html, Markdown } from '@deltadown/react-native';
 | `streaming` | `boolean` | `true` | `false` with the last text |
 | `options` | `MarkdownOptions` | none | The [options](./options.mdx) of the grammar |
 | `tags` | `Record<string, ComponentType<TagProps>>` | none | Components for your own tags |
-| `components` | `Components` | none | Only `codeBlock`, `math` and `img` |
+| `components` | `Components` | none | [Your components](#react-native-components) for links, tables, text, code, formulas and pictures |
+| `part` | `DrawPart` | none | [Draws any part](../react-native.mdx#part). For `undefined`, the part is drawn as usual |
 | `styles` | `MarkdownStyles` | none | Added to the [styles](#react-native-styles) that are there |
 | `colorScheme` | `'light' \| 'dark'` | the system's | The colors |
 | `onLinkPress` | `(href: string) => void` | `Linking.openURL` | Opens a link. Without it, links without a protocol are text |
 | `selectable` | `boolean` | `false` | Lets readers select text |
+| `joinText` | `boolean` | `false` | [One text](../react-native.mdx#select) for paragraphs, headings and lists that follow each other |
 | `html` | `(tokens: Token[]) => Token[]` | none | Pass `html` from this package to draw HTML in the text |
 
-`codeBlock` and `math` get the values [above](#components). `img` gets `ImageProps`: `src`, `alt` and `title`, which can be `undefined`. The package also exports the types `MarkdownProps`, `MarkdownOptions`, `MarkdownStyles`, `Components` and `ImageProps`.
+`components` and `tags` are compared entry by entry. The components in them, and `part`, have to stay the same function. A new one draws everything again.
+
+### Components [#react-native-components]
+
+| Name | Draws | Props |
+| --- | --- | --- |
+| `a` | A link, inside of a line. It also gets links without a protocol | `LinkProps`: `href`, `title`, `text` and `children` |
+| `table` | A whole table | `TableProps`: `header`, a list of cells, and `rows`, a list of such lists. The list of a row that did not change is the same object as before |
+| `text` | All text, in place of `Text` | `TextProps`: `children`, `style`, `selectable`, `onPress`, `accessibilityRole`, and `nested`, which is true inside of another text |
+| `codeBlock`, `math` | Blocks of code and formulas | The values [above](#components) |
+| `img` | A picture | `ImageProps`: `src`, `alt` and `title` |
+
+`title` can be `undefined`. A `TableCell` has the plain `text`, `align`, `span` for the columns that it takes, and `children`. They belong in a `Text`, or in a `View` if `block` is true.
+
+The package also exports the types `MarkdownProps`, `MarkdownOptions`, `MarkdownStyles`, `Components`, `DrawPart` and `Part`.
 
 ### Styles [#react-native-styles]
 

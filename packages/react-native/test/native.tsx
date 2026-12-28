@@ -13,8 +13,8 @@ function flatten(style: Styles): Style {
 
 interface Props {
   children?: ReactNode;
-  style?: Styles;
-  onPress?: () => void;
+  style?: unknown;
+  onPress?: ((event: never) => unknown) | undefined;
   accessibilityRole?: string;
   accessibilityState?: { checked?: boolean };
   selectable?: boolean;
@@ -25,9 +25,10 @@ const host = (name: string) =>
     return createElement(
       name,
       {
-        role: props.accessibilityRole,
+        // Without a default, an element that loses its role gets the role "undefined".
+        role: props.accessibilityRole ?? '',
         'aria-checked': props.accessibilityState && String(props.accessibilityState.checked),
-        'data-style': JSON.stringify(flatten(style)),
+        'data-style': JSON.stringify(flatten(style as Styles)),
         'data-selectable': props.selectable && 'true',
         onClick: onPress,
       },

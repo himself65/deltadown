@@ -28,8 +28,10 @@ It needs React 19 and React Native 0.79 or newer.
 | `colorScheme` | `light` or `dark`. By default the setting of the system |
 | `onLinkPress` | Opens a link. By default the system does, and links without a protocol are text |
 | `selectable` | Lets readers select text |
+| `joinText` | Puts paragraphs, headings and lists that follow each other in one text, so that a selection can go across them |
 | `tags` | Components for your own tags, by tag name |
-| `components` | Your components for `codeBlock`, `math` and `img` |
+| `components` | Your components for `a`, `table`, `text`, `codeBlock`, `math` and `img` |
+| `part` | A function that draws any part your way. For `undefined`, it is drawn as usual |
 | `options` | The grammar, as for `createIncrementalLexer`. Compared by value |
 | `html` | Pass `html` from this package to draw the HTML in the text, without anything that can run |
 
@@ -74,6 +76,9 @@ const tags = { weather: Weather };
 | `codeBlock` | `code`, `language`, `meta`, `done` |
 | `math`, with `options={{ math: true }}` | `text`, `display`, `done` |
 | `img` | `src`, `alt`, `title` |
+| `a` | `href`, `title`, `text`, `children` |
+| `table` | `header` and `rows` with cells: `text`, `align`, `span`, `children`, `block` |
+| `text`, in place of `Text` | `children`, `style`, `selectable`, `onPress`, `accessibilityRole`, `nested` |
 
 A tag that is alone in its paragraph can be as wide as the answer. A tag inside a sentence is part of the text: use `<Text>` there. Check `attributes` before you use them: they come from the model.
 
