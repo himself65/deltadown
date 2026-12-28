@@ -39,7 +39,7 @@ export default async function Page({ params }: PageProps<'/[lang]'>) {
             {released && (
               <Install
                 label={t('Framework', '框架')}
-                items={frameworks.map(({ short, id }) => ({ name: short, package: `@deltadown/${id}` }))}
+                items={frameworks.map(({ short, id }) => ({ name: short, package: id && `@deltadown/${id}` }))}
                 copy={t('Copy', '复制')}
                 copied={t('Copied', '已复制')}
               />
@@ -96,20 +96,21 @@ export default async function Page({ params }: PageProps<'/[lang]'>) {
         </section>
 
         <section className="home-part">
-          <Lead title={t('Use it with your framework', '支持你正在用的框架')}>
+          <Lead title={t('For React and React Native', '支持 React 和 React Native')}>
             {t(
-              'One small package for each. They share the same parser and only draw what changed.',
-              '每个框架都有自己的包，底层是同一个解析器，只更新有变化的部分。',
+              'React has ready-made styles and buttons. In React Native, the same parser runs in your app and your native components draw the answer. Other frameworks have packages too, some of them still in beta.',
+              'React 有现成的样式和按钮。在 React Native 里，同一个解析器直接跑在 App 中，回答由你的原生组件画出来。其他框架也有各自的包，部分还在 Beta 阶段。',
             )}
           </Lead>
           <Frameworks
             label={t('Framework', '框架')}
-            items={frameworks.map(({ name, file, title, language }) => ({
+            items={frameworks.map(({ name, file, title, language, beta }) => ({
               name,
+              beta,
               code: <Code lang={language} title={title} code={readFileSync(join(process.cwd(), 'samples/frameworks', file), 'utf8').trimEnd()} />,
             }))}
           />
-          <p className="mt-6"><More href={`/${lang}/docs/frameworks`}>{t('All frameworks, and Preact', '查看所有框架，包括 Preact')}</More></p>
+          <p className="mt-6"><More href={`/${lang}/docs/frameworks`}>{t('React Native and all frameworks', 'React Native 和所有框架的用法')}</More></p>
         </section>
 
         <section className="home-part pt-0!">
@@ -141,13 +142,15 @@ export default async function Page({ params }: PageProps<'/[lang]'>) {
   );
 }
 
-const frameworks = [
+const frameworks: { name: string; short: string; id: string; file: string; title: string; language: string; beta?: boolean }[] = [
   { name: 'React', short: 'React', id: 'react', file: 'react.tsx', title: 'Answer.tsx', language: 'tsx' },
-  { name: 'Vue', short: 'Vue', id: 'vue', file: 'vue.vue', title: 'Answer.vue', language: 'vue' },
-  { name: 'Svelte', short: 'Svelte', id: 'svelte', file: 'svelte.svelte', title: 'Answer.svelte', language: 'svelte' },
-  { name: 'Solid', short: 'Solid', id: 'solid', file: 'solid.tsx', title: 'Answer.tsx', language: 'tsx' },
-  { name: 'Angular', short: 'Angular', id: 'angular', file: 'angular.ts', title: 'answer.ts', language: 'ts' },
+  // `deltadown` alone: the app draws the tokens.
+  { name: 'React Native', short: 'React Native', id: '', file: 'react-native.tsx', title: 'Answer.tsx', language: 'tsx' },
   { name: 'Vanilla JavaScript', short: 'JavaScript', id: 'dom', file: 'vanilla.ts', title: 'answer.ts', language: 'ts' },
+  { name: 'Vue', short: 'Vue', id: 'vue', file: 'vue.vue', title: 'Answer.vue', language: 'vue', beta: true },
+  { name: 'Svelte', short: 'Svelte', id: 'svelte', file: 'svelte.svelte', title: 'Answer.svelte', language: 'svelte', beta: true },
+  { name: 'Solid', short: 'Solid', id: 'solid', file: 'solid.tsx', title: 'Answer.tsx', language: 'tsx', beta: true },
+  { name: 'Angular', short: 'Angular', id: 'angular', file: 'angular.ts', title: 'answer.ts', language: 'ts', beta: true },
 ];
 
 /** Says why, names each tag and gives an example, as the prompting guide of Claude suggests. */

@@ -1,9 +1,147 @@
 ---
-title: Vanilla JavaScript and other frameworks
-description: A package for vanilla JavaScript, Vue, Svelte, Solid and Angular, and how to use the React one with Preact.
+title: React Native and other frameworks
+description: Draw answers in React Native, vanilla JavaScript, Vue, Svelte, Solid, Angular and Preact.
 ---
 
-All packages read the text with the same code as `@deltadown/react`. They draw the same elements, check links the same way and leave finished parts of the page alone. Buttons, code colors and diagrams exist for [React](./ui.mdx) only.
+All of them read the text with the same code as `@deltadown/react`. The packages for the web also draw the same elements, check links the same way and leave finished parts of the page alone. Buttons, code colors and diagrams exist for [React](./ui.mdx) only.
+
+The packages for Vue, Svelte, Solid and Angular are in beta: their API can still change.
+
+## React Native [#react-native]
+
+The parser runs in the app, and your native components draw the tokens. `@deltadown/react` draws HTML elements, so it does not work here.
+
+```npm
+npm install marked@18 deltadown
+```
+
+```tsx title="Answer.tsx"
+import { createIncrementalLexer } from 'deltadown';
+import { closeOpen } from 'deltadown/view';
+import { useMemo, useState } from 'react';
+import { View } from 'react-native';
+import { Block } from './Block';
+
+export function Answer({ text }: { text: string }) {
+  const [stream] = useState(() => createIncrementalLexer());
+  const tokens = useMemo(
+    () => closeOpen(stream.update(text)),
+    [stream, text],
+  );
+  return (
+    <View style={{ gap: 12 }}>
+      {tokens.map((token, i) => <Block key={i} token={token} />)}
+    </View>
+  );
+}
+```
+
+`closeOpen` shows `**bold` as bold before the closing marks arrive. Copy `Block.tsx` into your project and change it as you like:
+
+```tsx title="Block.tsx"
+import { decode, safe } from 'deltadown/view';
+import type { MarkedToken, Token, Tokens } from 'marked';
+import { memo } from 'react';
+import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+/** One block. An unchanged token is the same object, so `memo` skips it. */
+export const Block = memo(function Block({ token }: { token: Token }) {
+  const t = token as MarkedToken;
+  switch (t.type) {
+    case 'heading':
+      return <Text accessibilityRole="header" style={t.depth < 3 ? styles.title : styles.heading}><Inline tokens={t.tokens} /></Text>;
+    case 'paragraph':
+      return <Text style={styles.text}><Inline tokens={t.tokens} /></Text>;
+    case 'text':
+      return <Text style={styles.text}>{t.tokens ? <Inline tokens={t.tokens} /> : decode(t.text)}</Text>;
+    case 'list':
+      return <View style={styles.list}>{t.items.map((item, i) => <Item key={i} item={item} mark={t.ordered ? `${Number(t.start) + i}.` : '•'} />)}</View>;
+    case 'blockquote':
+      return <View style={styles.quote}>{t.tokens.map((token, i) => <Block key={i} token={token} />)}</View>;
+    case 'code':
+      return <ScrollView horizontal style={styles.code}><Text style={styles.mono}>{t.text}</Text></ScrollView>;
+    case 'table':
+      return <ScrollView horizontal><View>{[t.header, ...t.rows].map((cells, i) => <Row key={i} cells={cells} />)}</View></ScrollView>;
+    case 'hr':
+      return <View style={styles.line} />;
+    case 'html':
+      return <Text style={styles.text}>{t.raw.trimEnd()}</Text>;
+    default:
+      return null; // blank lines and link definitions
+  }
+});
+
+const Item = memo(function Item({ item, mark }: { item: Tokens.ListItem; mark: string }) {
+  return (
+    <View style={styles.item}>
+      <Text style={styles.text}>{item.task ? (item.checked ? '☑' : '☐') : mark}</Text>
+      <View style={styles.body}>{item.tokens.map((token, i) => <Block key={i} token={token} />)}</View>
+    </View>
+  );
+});
+
+const Row = memo(function Row({ cells }: { cells: Tokens.TableCell[] }) {
+  return (
+    <View style={styles.row}>
+      {cells.map((cell, i) => (
+        <Text key={i} style={[styles.cell, cell.header && styles.strong, { textAlign: cell.align ?? 'left' }]}><Inline tokens={cell.tokens} /></Text>
+      ))}
+    </View>
+  );
+});
+
+function Inline({ tokens }: { tokens: Token[] }) {
+  return tokens.map((token, i) => {
+    const t = token as MarkedToken;
+    switch (t.type) {
+      case 'strong':
+      case 'em':
+      case 'del':
+        return <Text key={i} style={styles[t.type]}><Inline tokens={t.tokens} /></Text>;
+      case 'codespan':
+        return <Text key={i} style={styles.mono}>{t.text}</Text>;
+      case 'link': {
+        const href = decode(t.href);
+        if (!safe.test(href)) return <Inline key={i} tokens={t.tokens} />;
+        return <Text key={i} accessibilityRole="link" style={styles.link} onPress={() => void Linking.openURL(href)}><Inline tokens={t.tokens} /></Text>;
+      }
+      case 'text':
+        return t.tokens ? <Inline key={i} tokens={t.tokens} /> : decode(t.text);
+      case 'escape':
+        return t.text;
+      case 'image':
+        return decode(t.text);
+      case 'br':
+        return '\n';
+      case 'checkbox':
+        return null; // the item draws it
+      default:
+        return t.raw;
+    }
+  });
+}
+
+const styles = StyleSheet.create({
+  text: { fontSize: 16, lineHeight: 24 },
+  title: { fontSize: 22, fontWeight: '700' },
+  heading: { fontSize: 18, fontWeight: '600' },
+  strong: { fontWeight: '700' },
+  em: { fontStyle: 'italic' },
+  del: { textDecorationLine: 'line-through' },
+  link: { textDecorationLine: 'underline' },
+  mono: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 14 },
+  code: { padding: 12, borderRadius: 8, backgroundColor: '#f2f2f3' },
+  list: { gap: 6 },
+  item: { flexDirection: 'row', gap: 8 },
+  body: { flex: 1, gap: 6 },
+  quote: { gap: 8, paddingLeft: 12, borderLeftWidth: 3, borderColor: '#d4d4d8' },
+  row: { flexDirection: 'row', borderBottomWidth: 1, borderColor: '#d4d4d8' },
+  cell: { width: 120, padding: 8, fontSize: 15 },
+  line: { height: 1, backgroundColor: '#d4d4d8' },
+});
+```
+
+It opens only web, mail and phone links, and shows a picture as its text. Tables scroll sideways. Code colors, copy buttons and your own tags are up to you: see [Your own renderer](./renderer.mdx).
 
 ## Vanilla JavaScript [#vanilla]
 
@@ -25,7 +163,7 @@ export async function show(root: HTMLElement, stream: AsyncIterable<string>) {
 
 `write` takes the new piece. If you have the complete text so far, call `answer.update(text, streaming)` in place of it.
 
-## Vue [#vue]
+## Vue (beta) [#vue]
 
 Vue 3.5 and newer.
 
@@ -48,7 +186,7 @@ defineProps<{ text: string; streaming: boolean }>();
 </template>
 ```
 
-## Svelte [#svelte]
+## Svelte (beta) [#svelte]
 
 Svelte 5.
 
@@ -69,7 +207,7 @@ npm install marked@18 deltadown @deltadown/svelte
 </div>
 ```
 
-## Solid [#solid]
+## Solid (beta) [#solid]
 
 Solid 2. Solid 1 is not supported.
 
@@ -90,7 +228,7 @@ export function Answer(props: { text: string; streaming: boolean }) {
 }
 ```
 
-## Angular [#angular]
+## Angular (beta) [#angular]
 
 Angular 22.
 
@@ -132,7 +270,7 @@ export default defineConfig({
 
 ## Settings [#settings]
 
-The names are the same everywhere. In vanilla JavaScript they are the second argument of `createMarkdown`, everywhere else they are props or inputs.
+These are for the packages that draw, not for React Native. The names are the same everywhere. In vanilla JavaScript they are the second argument of `createMarkdown`, everywhere else they are props or inputs.
 
 | Name | What it does |
 | --- | --- |

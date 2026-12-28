@@ -19,8 +19,9 @@ export function Install({ label, items, copy, copied }: {
 }) {
   const { picked, setPicked } = use(PickedContext);
   const id = useId();
-  const command = 'npm i marked@18 deltadown ';
-  const chosen = items[picked]?.package ?? '';
+  const command = 'npm i marked@18 deltadown';
+  const name = items[picked]?.package;
+  const chosen = name ? ` ${name}` : '';
   return (
     <div className="install">
       <fieldset>
@@ -41,7 +42,7 @@ export function Install({ label, items, copy, copied }: {
 }
 
 /** The code for one framework at a time. */
-export function Frameworks({ label, items }: { label: string; items: { name: string; code: ReactNode }[] }) {
+export function Frameworks({ label, items }: { label: string; items: { name: string; beta?: boolean | undefined; code: ReactNode }[] }) {
   const { picked, setPicked } = use(PickedContext);
   const id = useId();
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -55,10 +56,10 @@ export function Frameworks({ label, items }: { label: string; items: { name: str
   return (
     <div className="frameworks">
       <div role="tablist" aria-label={label} onKeyDown={onKeyDown}>
-        {items.map(({ name }, i) => (
+        {items.map(({ name, beta }, i) => (
           <button key={name} id={`${id}-${String(i)}`} type="button" role="tab" aria-selected={i === picked}
             aria-controls={`${id}-code`} tabIndex={i === picked ? 0 : -1} onClick={() => { setPicked(i); }}>
-            {name}
+            {name}{beta && <> <small>Beta</small></>}
           </button>
         ))}
       </div>

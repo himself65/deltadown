@@ -19,6 +19,7 @@ const tokens = stream.write(newText); // everything else
 | Color code, draw diagrams and formulas | One import for each | [Code colors, diagrams, formulas](./extras.mdx) |
 | Have a coding agent do it | A prompt and rules for the project | [For coding agents](./agents.mdx) |
 | Replace Streamdown | A list of all its props | [Coming from Streamdown](./streamdown.mdx) |
+| Show an answer in React Native | `deltadown` and your native components | [React Native](./frameworks.mdx#react-native) |
 | Use vanilla JavaScript, Vue, Svelte, Solid, Angular or Preact | A package for each | [Other frameworks](./frameworks.mdx) |
 | Draw the tokens yourself | `createIncrementalLexer` | [Your own renderer](./renderer.mdx) |
 | Get an HTML string | `new Marked(stream.extension)` | [HTML](./html.mdx) |
@@ -32,7 +33,7 @@ const tokens = stream.write(newText); // everything else
 | `deltadown` | Browsers, Node.js, React Native | Text in, Marked tokens out |
 | `@deltadown/react` | React 18 and newer, in browsers and on the server | Draws the answer as HTML elements |
 | `@deltadown/dom` | Browsers | The same without a framework |
-| `@deltadown/vue`, `/svelte`, `/solid`, `/angular` | [Each framework](./frameworks.mdx) | The same as a component |
+| `@deltadown/vue`, `/svelte`, `/solid`, `/angular` | [Each framework](./frameworks.mdx) | The same as a component. In beta |
 
 ## When to use something else [#not]
 

@@ -1,9 +1,147 @@
 ---
-title: Vanilla JavaScript 和其他框架
-description: Vanilla JavaScript、Vue、Svelte、Solid、Angular 各有一个包，Preact 可以用 React 的包。
+title: React Native 和其他框架
+description: 在 React Native、Vanilla JavaScript、Vue、Svelte、Solid、Angular 和 Preact 里显示回答。
 ---
 
-这些包读文字的代码和 `@deltadown/react` 是同一份。画出来的元素一样，链接的检查方式一样，已经画好的部分也都不会再动。按钮、代码高亮和图表目前只有 [React](./ui.mdx) 有。
+读文字的代码都和 `@deltadown/react` 是同一份。网页用的几个包，画出来的元素、检查链接的方式也一样，已经画好的部分不会再动。按钮、代码高亮和图表目前只有 [React](./ui.mdx) 有。
+
+Vue、Svelte、Solid、Angular 的包还在 Beta 阶段，API 可能会变。
+
+## React Native [#react-native]
+
+解析器直接跑在 App 里，token 由你的原生组件画出来。`@deltadown/react` 画的是 HTML 元素，这里用不了。
+
+```npm
+npm install marked@18 deltadown
+```
+
+```tsx title="Answer.tsx"
+import { createIncrementalLexer } from 'deltadown';
+import { closeOpen } from 'deltadown/view';
+import { useMemo, useState } from 'react';
+import { View } from 'react-native';
+import { Block } from './Block';
+
+export function Answer({ text }: { text: string }) {
+  const [stream] = useState(() => createIncrementalLexer());
+  const tokens = useMemo(
+    () => closeOpen(stream.update(text)),
+    [stream, text],
+  );
+  return (
+    <View style={{ gap: 12 }}>
+      {tokens.map((token, i) => <Block key={i} token={token} />)}
+    </View>
+  );
+}
+```
+
+`closeOpen` 让还没写完的 `**加粗` 先显示成粗体。把 `Block.tsx` 复制到项目里，样式随意改：
+
+```tsx title="Block.tsx"
+import { decode, safe } from 'deltadown/view';
+import type { MarkedToken, Token, Tokens } from 'marked';
+import { memo } from 'react';
+import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+/** One block. An unchanged token is the same object, so `memo` skips it. */
+export const Block = memo(function Block({ token }: { token: Token }) {
+  const t = token as MarkedToken;
+  switch (t.type) {
+    case 'heading':
+      return <Text accessibilityRole="header" style={t.depth < 3 ? styles.title : styles.heading}><Inline tokens={t.tokens} /></Text>;
+    case 'paragraph':
+      return <Text style={styles.text}><Inline tokens={t.tokens} /></Text>;
+    case 'text':
+      return <Text style={styles.text}>{t.tokens ? <Inline tokens={t.tokens} /> : decode(t.text)}</Text>;
+    case 'list':
+      return <View style={styles.list}>{t.items.map((item, i) => <Item key={i} item={item} mark={t.ordered ? `${Number(t.start) + i}.` : '•'} />)}</View>;
+    case 'blockquote':
+      return <View style={styles.quote}>{t.tokens.map((token, i) => <Block key={i} token={token} />)}</View>;
+    case 'code':
+      return <ScrollView horizontal style={styles.code}><Text style={styles.mono}>{t.text}</Text></ScrollView>;
+    case 'table':
+      return <ScrollView horizontal><View>{[t.header, ...t.rows].map((cells, i) => <Row key={i} cells={cells} />)}</View></ScrollView>;
+    case 'hr':
+      return <View style={styles.line} />;
+    case 'html':
+      return <Text style={styles.text}>{t.raw.trimEnd()}</Text>;
+    default:
+      return null; // blank lines and link definitions
+  }
+});
+
+const Item = memo(function Item({ item, mark }: { item: Tokens.ListItem; mark: string }) {
+  return (
+    <View style={styles.item}>
+      <Text style={styles.text}>{item.task ? (item.checked ? '☑' : '☐') : mark}</Text>
+      <View style={styles.body}>{item.tokens.map((token, i) => <Block key={i} token={token} />)}</View>
+    </View>
+  );
+});
+
+const Row = memo(function Row({ cells }: { cells: Tokens.TableCell[] }) {
+  return (
+    <View style={styles.row}>
+      {cells.map((cell, i) => (
+        <Text key={i} style={[styles.cell, cell.header && styles.strong, { textAlign: cell.align ?? 'left' }]}><Inline tokens={cell.tokens} /></Text>
+      ))}
+    </View>
+  );
+});
+
+function Inline({ tokens }: { tokens: Token[] }) {
+  return tokens.map((token, i) => {
+    const t = token as MarkedToken;
+    switch (t.type) {
+      case 'strong':
+      case 'em':
+      case 'del':
+        return <Text key={i} style={styles[t.type]}><Inline tokens={t.tokens} /></Text>;
+      case 'codespan':
+        return <Text key={i} style={styles.mono}>{t.text}</Text>;
+      case 'link': {
+        const href = decode(t.href);
+        if (!safe.test(href)) return <Inline key={i} tokens={t.tokens} />;
+        return <Text key={i} accessibilityRole="link" style={styles.link} onPress={() => void Linking.openURL(href)}><Inline tokens={t.tokens} /></Text>;
+      }
+      case 'text':
+        return t.tokens ? <Inline key={i} tokens={t.tokens} /> : decode(t.text);
+      case 'escape':
+        return t.text;
+      case 'image':
+        return decode(t.text);
+      case 'br':
+        return '\n';
+      case 'checkbox':
+        return null; // the item draws it
+      default:
+        return t.raw;
+    }
+  });
+}
+
+const styles = StyleSheet.create({
+  text: { fontSize: 16, lineHeight: 24 },
+  title: { fontSize: 22, fontWeight: '700' },
+  heading: { fontSize: 18, fontWeight: '600' },
+  strong: { fontWeight: '700' },
+  em: { fontStyle: 'italic' },
+  del: { textDecorationLine: 'line-through' },
+  link: { textDecorationLine: 'underline' },
+  mono: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 14 },
+  code: { padding: 12, borderRadius: 8, backgroundColor: '#f2f2f3' },
+  list: { gap: 6 },
+  item: { flexDirection: 'row', gap: 8 },
+  body: { flex: 1, gap: 6 },
+  quote: { gap: 8, paddingLeft: 12, borderLeftWidth: 3, borderColor: '#d4d4d8' },
+  row: { flexDirection: 'row', borderBottomWidth: 1, borderColor: '#d4d4d8' },
+  cell: { width: 120, padding: 8, fontSize: 15 },
+  line: { height: 1, backgroundColor: '#d4d4d8' },
+});
+```
+
+链接只会打开网页、邮件和电话，图片只显示文字，表格可以横向滚动。代码高亮、复制按钮和自定义标签要自己加，见[自己写渲染器](./renderer.mdx)。
 
 ## Vanilla JavaScript [#vanilla]
 
@@ -25,7 +163,7 @@ export async function show(root: HTMLElement, stream: AsyncIterable<string>) {
 
 `write` 传新到的那一段。手里是到目前为止的全文，就改用 `answer.update(text, streaming)`。
 
-## Vue [#vue]
+## Vue（Beta） [#vue]
 
 Vue 3.5 以上。
 
@@ -48,7 +186,7 @@ defineProps<{ text: string; streaming: boolean }>();
 </template>
 ```
 
-## Svelte [#svelte]
+## Svelte（Beta） [#svelte]
 
 Svelte 5。
 
@@ -69,7 +207,7 @@ npm install marked@18 deltadown @deltadown/svelte
 </div>
 ```
 
-## Solid [#solid]
+## Solid（Beta） [#solid]
 
 Solid 2，不支持 Solid 1。
 
@@ -90,7 +228,7 @@ export function Answer(props: { text: string; streaming: boolean }) {
 }
 ```
 
-## Angular [#angular]
+## Angular（Beta） [#angular]
 
 Angular 22。
 
@@ -132,7 +270,7 @@ export default defineConfig({
 
 ## 设置 [#settings]
 
-名字在哪里都一样。Vanilla JavaScript 里是 `createMarkdown` 的第二个参数，其他框架里是 prop 或 input。
+这些设置用于会画元素的包，React Native 不适用。名字在哪里都一样。Vanilla JavaScript 里是 `createMarkdown` 的第二个参数，其他框架里是 prop 或 input。
 
 | 名字 | 作用 |
 | --- | --- |
