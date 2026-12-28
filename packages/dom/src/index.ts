@@ -48,6 +48,11 @@ export interface MarkdownSettings {
   options?: MarkdownOptions | undefined;
   /** Components for your own tags, by name. */
   tags?: Record<string, Component<TagProps>> | undefined;
+  /**
+   * Draws the component of a tag from the end of its name on, with `pending` and the attributes
+   * that are complete. Without it, nothing is drawn until the opening tag is complete.
+   */
+  pendingTags?: boolean | undefined;
   /** Your elements in place of the plain ones. Pictures are text until there is an `img`. */
   components?: Components | undefined;
   /** Draws any part your way. It comes before `tags` and `components`. */
@@ -78,10 +83,11 @@ interface Drawn {
 
 /** Draws Markdown that is still arriving into an element. What did not change is not touched. */
 export function createMarkdown(root: Element, settings: MarkdownSettings = {}): Markdown {
-  const { options, tags = {}, components = {}, part, html, id } = settings;
+  const { options, tags = {}, pendingTags, components = {}, part, html, id } = settings;
   const stream = createView({
     options,
     tags: Object.keys(tags),
+    pendingTags,
     images: !!components.img,
     html,
     id,

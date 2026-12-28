@@ -45,6 +45,7 @@ test('Marked is a version that deltadown reads incrementally', () => {
 | Setting | What it does |
 | --- | --- |
 | `tags` | Functions that make the elements for your own tags, by tag name |
+| `pendingTags` | Draws a tag while its opening tag is still arriving, with `pending`. Off by default |
 | `components` | Other elements in place of the plain ones, by name. Also `codeBlock` and `math` |
 | `part` | A function that draws any part your way. For `undefined`, it is drawn as usual |
 | `options` | The grammar, as for `createIncrementalLexer` |

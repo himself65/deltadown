@@ -56,6 +56,11 @@ export interface MarkdownProps {
   options?: MarkdownOptions | undefined;
   /** Components for your own tags, by name. */
   tags?: Record<string, Component<TagProps>> | undefined;
+  /**
+   * Draws the component of a tag from the end of its name on, with `pending` and the attributes
+   * that are complete. Without it, nothing is drawn until the opening tag is complete.
+   */
+  pendingTags?: boolean | undefined;
   /** Your elements in place of the plain ones. Pictures are text until there is an `img`. */
   components?: Components | undefined;
   /** Draws any part your way. It comes before `tags` and `components`. */
@@ -85,7 +90,8 @@ export function Markdown(props: MarkdownProps): Element {
   const key = createMemo(() => {
     const images = !!own(components(), 'img');
     const id = props.id ?? unique;
-    return JSON.stringify({ options: props.options, tags: Object.keys(tags()), images, id });
+    const { options, pendingTags } = props;
+    return JSON.stringify({ options, tags: Object.keys(tags()), pendingTags, images, id });
   });
   const stream = createMemo(() =>
     createView({ ...(JSON.parse(key()) as ViewSettings), html: props.html }),

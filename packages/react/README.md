@@ -43,6 +43,7 @@ test('Marked is a version that deltadown reads incrementally', () => {
 | `tokens` | Instead of `children`: the tokens of a stream that you keep yourself |
 | `components` | Your components or element names in place of the plain elements, by element name |
 | `tags` | Components for your own tags, by tag name |
+| `pendingTags` | Draws a tag while its opening tag is still arriving, with `pending`. Off by default |
 | `options` | The grammar, as for `createIncrementalLexer` |
 | `highlight`, `languages`, `html`, `block` | See the next section |
 | `token` | A function that draws any token at any depth your way. For `undefined`, it is drawn as usual |
@@ -79,7 +80,7 @@ Footnotes need only `options={{ footnotes: true }}`.
 </Markdown>
 ```
 
-A component gets `name`, `text`, `attributes` and `done`. An opening tag that is only half there is not shown. Check addresses before you use them: they come from the model.
+A component gets `name`, `text`, `attributes` and `done`. An opening tag that is only half there is not shown. With `pendingTags`, the component is drawn from the end of the name on, with `pending` and the attributes that are complete. Check addresses before you use them: they come from the model.
 
 ## Any other part
 

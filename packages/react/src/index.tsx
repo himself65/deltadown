@@ -11,6 +11,7 @@ import {
 } from 'deltadown';
 import {
   closeOpen,
+  createPendingReader,
   decode,
   type ElementToken,
   ends,
@@ -109,6 +110,8 @@ export interface TagProps {
   attributes: Record<string, string>;
   /** False until the closing tag has arrived. */
   done: boolean;
+  /** True while the opening tag is still arriving, only with `pendingTags`. */
+  pending?: true;
 }
 
 export interface Looks {
@@ -142,6 +145,11 @@ export interface MarkdownProps extends Looks {
   options?: MarkdownOptions | undefined;
   /** Shows `**bold` as bold before the closing marks arrive. True by default. */
   parseIncompleteMarkdown?: boolean | undefined;
+  /**
+   * Draws the component of a tag from the end of its name on, with `pending` and the attributes
+   * that are complete. Without it, nothing is drawn until the opening tag is complete.
+   */
+  pendingTags?: boolean | undefined;
 }
 
 export interface TokensProps extends Looks {
@@ -179,14 +187,15 @@ export function Markdown(props: MarkdownProps | TokensProps): ReactNode {
   );
 }
 
-function Stream({ children, options, tags, parseIncompleteMarkdown = true }: MarkdownProps) {
+function Stream(props: MarkdownProps) {
+  const { children, options, tags, parseIncompleteMarkdown = true, pendingTags = false } = props;
   // Options are small and often written in place, so they are compared by value.
   const key = JSON.stringify([options ?? {}, Object.keys(tags ?? {})]);
-  const [stream, settings] = useMemo(() => {
+  const [stream, settings, reader] = useMemo(() => {
     const [options, names] = JSON.parse(key) as [MarkdownOptions, string[]];
     const rules = Object.fromEntries(names.map((name) => [name, {}]));
-    const stream = createIncrementalLexer({ ...options, tags: { ...rules, ...options.tags } });
-    return [stream, options];
+    const grammar = { ...options, tags: { ...rules, ...options.tags } };
+    return [createIncrementalLexer(grammar), options, createPendingReader(grammar)];
   }, [key]);
   const tokens = useMemo(() => {
     if (!parseIncompleteMarkdown) return stream.update(children);
@@ -194,8 +203,8 @@ function Stream({ children, options, tags, parseIncompleteMarkdown = true }: Mar
     const tokens = stream.update(children.slice(0, end));
     // The end of a block of code is shown at once: its diagram should not wait for the next word.
     if (end < children.length && ends(tokens, children.slice(end))) return stream.update(children);
-    return closeOpen(tokens, settings.cjkEmphasis);
-  }, [stream, settings, children, parseIncompleteMarkdown]);
+    return closeOpen(tokens, settings.cjkEmphasis, pendingTags ? reader : undefined);
+  }, [stream, settings, reader, children, parseIncompleteMarkdown, pendingTags]);
   return <Blocks tokens={tokens} open={parseIncompleteMarkdown} />;
 }
 
@@ -310,7 +319,8 @@ const Part = memo(function Part({ token }: { token: Token }): ReactNode {
     const text = decode(token.text);
     if (!Tag) return text;
     const values = Object.entries(attributes).map(([key, value]) => [key, decode(value)] as const);
-    return <Tag name={name} text={text} attributes={Object.fromEntries(values)} done={done} />;
+    const props = { name, text, attributes: Object.fromEntries(values), done };
+    return 'pending' in token ? <Tag {...props} pending /> : <Tag {...props} />;
   }
 
   if (isMath(token)) {

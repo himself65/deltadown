@@ -250,6 +250,21 @@ test('draws tags, and gives a card the whole width', () => {
   );
 });
 
+test('draws a card that is still arriving if you want it', () => {
+  const seen: object[] = [];
+  const card = (props: TagProps) => {
+    seen.push(props);
+    return <Card {...props} />;
+  };
+  const props = { options: { tags: { card: { attributes: ['day'] } } }, tags: { card } };
+  const text = 'Hi\n\n<card day="Sat" from="https://exa';
+  expect(once(text, props).textContent).toBe('Hi');
+  expect(seen).toEqual([]);
+  check(once(text, { ...props, streaming: true, pendingTags: true }), 'card');
+  const attributes = { day: 'Sat' };
+  expect(seen).toEqual([{ name: 'card', text: '', attributes, done: false, pending: true }]);
+});
+
 test('draws your components', () => {
   const Code = memo(function Code({
     code,

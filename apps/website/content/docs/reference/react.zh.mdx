@@ -21,6 +21,7 @@ import { Markdown } from '@deltadown/react';
 | `tokens` | `Token[]` | | 你自己管理的 stream 的 token，代替 `children`、`options` 和 `parseIncompleteMarkdown` |
 | `components` | `Components` | 无 | 代替普通元素的组件，或者别的元素名。[所有名字](#components) |
 | `tags` | `Record<string, ComponentType<TagProps>>` | 无 | 画标签的组件，键是标签名。传 `children` 时会自动声明 |
+| `pendingTags` | `boolean` | `false` | [开始标签还没到齐](../tags.mdx#pending)就画这个标签，并带上 `pending` |
 | `highlight` | `ComponentType<CodeBlockProps>` | 无 | 画 `<pre><code>` 里面的文字，比如[加上颜色](../extras.mdx#code) |
 | `languages` | `Record<string, ComponentType<CodeBlockProps>>` | 无 | 按语言指定画代码块的组件，比如[图表](../extras.mdx#diagrams)。名字要和文字里写的完全一样，`ts` 和 `TS` 不算同一个。优先于 `components.codeBlock` 和 `highlight` |
 | `html` | `(tokens: Token[]) => Token[]` | 无 | 读[文字里的 HTML](../extras.mdx#html)。不传时，HTML 显示成文字 |
@@ -39,6 +40,7 @@ import { Markdown } from '@deltadown/react';
 | `text` | `string` | 标签之间的文字。标签没写完时，是已经到达的部分 |
 | `attributes` | `Record<string, string>` | `options.tags` 里给这个标签列出的属性。属性名都是小写，`chartId` 会变成 `chartid` |
 | `done` | `boolean` | 结束标签到了就是 true |
+| `pending` | `true` | 只在打开 `pendingTags`、并且开始标签还没到齐时才有。这时 `attributes` 里只有已经写完的属性 |
 
 `text` 和 `attributes` 里的 `&amp;` 这类实体已经还原成字符。声明了但没有组件的标签，显示它的文字。
 

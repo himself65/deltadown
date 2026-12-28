@@ -21,6 +21,7 @@ Pass either `children` or `tokens`.
 | `tokens` | `Token[]` | | The tokens of a stream that you keep yourself. Replaces `children`, `options` and `parseIncompleteMarkdown` |
 | `components` | `Components` | none | Components or names of elements in place of the plain elements. [All names](#components) |
 | `tags` | `Record<string, ComponentType<TagProps>>` | none | Components for your own tags, by name. With `children`, the names are declared for you |
+| `pendingTags` | `boolean` | `false` | Draws a tag [while its opening tag is still arriving](../tags.mdx#pending), with `pending` |
 | `highlight` | `ComponentType<CodeBlockProps>` | none | Draws the text inside of `<pre><code>`, such as [with colors](../extras.mdx#code) |
 | `languages` | `Record<string, ComponentType<CodeBlockProps>>` | none | Components for blocks of code by language, such as [diagrams](../extras.mdx#diagrams). The name has to match the text exactly, `ts` is not `TS`. They come before `components.codeBlock` and `highlight` |
 | `html` | `(tokens: Token[]) => Token[]` | none | Reads [HTML in the text](../extras.mdx#html). Without it, HTML is shown as text |
@@ -39,6 +40,7 @@ The props of a component in `tags`:
 | `text` | `string` | The text between the tags. While the tag is open, the part that has arrived |
 | `attributes` | `Record<string, string>` | The attributes that `options.tags` lists for this tag. Their names are in lower case: `chartId` becomes `chartid` |
 | `done` | `boolean` | True once the closing tag has arrived |
+| `pending` | `true` | Only with `pendingTags`, and only while the opening tag is still arriving. `attributes` then has those that are complete |
 
 Entities such as `&amp;` are decoded in `text` and `attributes`. A declared tag without a component shows its text.
 

@@ -1,6 +1,7 @@
 import type { MarkedToken, Token, Tokens } from 'marked';
 import { isFootnote, isMath, isPendingTag, type MarkdownOptions } from '../index.js';
 import { openHeader, raw, text } from './header.js';
+import type { ReadPending } from './pending.js';
 
 // The end of an unfinished text is shown the way it will look when the rest has arrived.
 //
@@ -57,38 +58,41 @@ const onlyMarks = /^(?:[\s>#*+_=|:~`-]|\d{1,9}[.)])*(?:\[(?:[ x]\]?\s*)?)?$/i;
 // The language of a code block is known at the end of the line.
 const openFence = /^[\s>*+\d.)-]*(?:`{3,}|~{3,})[^`]*$/;
 
-/** Closes what is open in the last block. All other tokens stay the same objects. */
-export function closeOpen(tokens: Token[], cjk = false): Token[] {
+/**
+ * Closes what is open in the last block. All other tokens stay the same objects. With `pending`, a
+ * tag that is still arriving becomes the token that it returns. Without it, the tag is hidden.
+ */
+export function closeOpen(tokens: Token[], cjk = false, pending?: ReadPending): Token[] {
   const end = tokens.at(-1);
   if (!end) return tokens;
   if (isFootnote(end)) {
-    const next = withTokens(end, closeOpen(end.tokens, cjk));
+    const next = withTokens(end, closeOpen(end.tokens, cjk, pending));
     return next === end ? tokens : [...tokens.slice(0, -1), next];
   }
   const last = end as MarkedToken;
   let shown: Token = last;
   switch (last.type) {
     case 'paragraph': {
-      const table = openTable(last, cjk);
+      const table = openTable(last, cjk, pending);
       if (table) return [...tokens.slice(0, -1), ...table];
-      shown = withTokens(last, closeInline(last.tokens, cjk));
+      shown = withTokens(last, closeInline(last.tokens, cjk, pending));
       break;
     }
     case 'heading':
-      shown = withTokens(last, closeInline(last.tokens, cjk));
+      shown = withTokens(last, closeInline(last.tokens, cjk, pending));
       break;
     case 'text': {
-      const table = openTable(last, cjk);
+      const table = openTable(last, cjk, pending);
       if (table) return [...tokens.slice(0, -1), ...table];
-      if (last.tokens) shown = { ...last, tokens: closeInline(last.tokens, cjk) };
+      if (last.tokens) shown = { ...last, tokens: closeInline(last.tokens, cjk, pending) };
       break;
     }
     case 'blockquote':
-      shown = withTokens(last, closeOpen(last.tokens, cjk));
+      shown = withTokens(last, closeOpen(last.tokens, cjk, pending));
       break;
     case 'list': {
       const item = last.items.at(-1);
-      const next = item && withTokens(item, closeOpen(item.tokens, cjk));
+      const next = item && withTokens(item, closeOpen(item.tokens, cjk, pending));
       if (next && next !== item) shown = { ...last, items: [...last.items.slice(0, -1), next] };
       break;
     }
@@ -99,7 +103,7 @@ export function closeOpen(tokens: Token[], cjk = false): Token[] {
       const at = row?.findLastIndex((cell) => cell.text) ?? -1;
       const cell = row?.[at];
       if (!row || !cell) break;
-      const next = withTokens(cell, closeInline(cell.tokens, cjk));
+      const next = withTokens(cell, closeInline(cell.tokens, cjk, pending));
       if (next === cell) break;
       const cells = row.map((cell, i) => (i === at ? next : cell));
       shown = { ...last, rows: [...last.rows.slice(0, -1), cells] };
@@ -110,7 +114,11 @@ export function closeOpen(tokens: Token[], cjk = false): Token[] {
 }
 
 /** A line that starts with a pipe is the header of a table until the next line says otherwise. */
-function openTable(block: Tokens.Paragraph | Tokens.Text, cjk: boolean): Token[] | undefined {
+function openTable(
+  block: Tokens.Paragraph | Tokens.Text,
+  cjk: boolean,
+  pending?: ReadPending,
+): Token[] | undefined {
   const header = openHeader(block);
   if (!header) return;
   const { before, cells, open } = header;
@@ -119,7 +127,7 @@ function openTable(block: Tokens.Paragraph | Tokens.Text, cjk: boolean): Token[]
     raw: block.raw.slice(block.raw.replace(/\n$/, '').lastIndexOf('\n') + 1),
     align: cells.map(() => null),
     header: cells.map((cell, i) => {
-      const tokens = open && i === cells.length - 1 ? closeInline(cell, cjk) : cell;
+      const tokens = open && i === cells.length - 1 ? closeInline(cell, cjk, pending) : cell;
       return { text: raw(cell), tokens, header: true, align: null };
     }),
     rows: [],
@@ -146,9 +154,13 @@ const partialDeclaration =
 const partialAddress = /^\]\(\S*(?:\s+(?:"[^"]*"?|'[^']*'?)?)?$/;
 
 /** Finds the first open mark and closes it at the end. */
-function closeInline(tokens: Token[], cjk: boolean): Token[] {
+function closeInline(tokens: Token[], cjk: boolean, pending?: ReadPending): Token[] {
   for (const [i, token] of tokens.entries()) {
-    if (token.type !== 'text' || isPendingTag(token)) continue;
+    if (isPendingTag(token)) {
+      const tag = pending?.(token);
+      return tag ? [...tokens.slice(0, i), tag] : tokens;
+    }
+    if (token.type !== 'text') continue;
     const source = (token as Tokens.Text).text;
     for (const { 0: mark, 1: tick, index } of source.matchAll(marks)) {
       const end = index + mark.length;
@@ -167,7 +179,7 @@ function closeInline(tokens: Token[], cjk: boolean): Token[] {
       } else if (mark.endsWith('[')) {
         const label = openLabel(rest());
         if (!label || /\w/.test(before)) continue;
-        const tokens = closeInline(label, cjk);
+        const tokens = closeInline(label, cjk, pending);
         if (mark === '[') return [...head(), ...tokens];
         const alt = raw(label);
         return [...head(), { type: 'image', raw: alt, href: '', title: null, text: alt, tokens }];
@@ -177,7 +189,7 @@ function closeInline(tokens: Token[], cjk: boolean): Token[] {
         const code = raw(rest());
         return [...head(), { type: 'codespan', raw: mark + code, text: code }];
       } else if (canOpen(mark, before, after, cjk)) {
-        return [...head(), emphasis(mark, rest(), cjk)];
+        return [...head(), emphasis(mark, rest(), cjk, pending)];
       }
     }
   }
@@ -192,9 +204,9 @@ function canOpen(mark: string, before: string, after: string, cjk: boolean): boo
   return word.test(after) || (cjk && han.test(before + after));
 }
 
-function emphasis(mark: string, rest: Token[], cjk: boolean): Token {
+function emphasis(mark: string, rest: Token[], cjk: boolean, pending?: ReadPending): Token {
   const source = { raw: mark + raw(rest), text: raw(rest) };
-  let tokens = closeInline(rest, cjk);
+  let tokens = closeInline(rest, cjk, pending);
   if (mark === '~~') return { type: 'del', ...source, tokens };
   if (mark.length === 1) return { type: 'em', ...source, tokens };
   if (mark.length === 3) tokens = [{ type: 'strong', ...source, tokens }];
@@ -204,7 +216,8 @@ function emphasis(mark: string, rest: Token[], cjk: boolean): Token {
 /** The text of a link that has no complete address yet. Undefined if the brackets are only text. */
 function openLabel(rest: Token[]): Token[] | undefined {
   const i = rest.findIndex(
-    (token) => token.type === 'text' && (token as Tokens.Text).text.includes(']'),
+    (token) =>
+      token.type === 'text' && !isPendingTag(token) && (token as Tokens.Text).text.includes(']'),
   );
   if (i < 0) return rest;
   const { text: source } = rest[i] as Tokens.Text;
