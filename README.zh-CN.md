@@ -112,7 +112,7 @@ const html = parser.parse('今天的**观察**记录');
 
 ### 流式解析
 
-在六组模拟 AI 回答中，优化后的解析耗时合计比基线下降了 **19.4%–32.6%**。测试覆盖 JavaScriptCore、Hermes、V8、WebKit 和 Firefox，统一使用 Marked 18.4.4，计时到生成 token 为止。[分引擎报告](packages/deltadown/results/streaming-engines.zh-CN.md)列出了单次写入变慢的场景、分配量和复现方法。
+在六组模拟 AI 回答中，优化后的解析耗时合计比基线下降了 **19.4%–32.6%**。测试覆盖 JavaScriptCore、Hermes、V8、WebKit 和 Firefox，统一使用 Marked 18.4.4，计时到生成 token 为止。[分引擎报告（英文）](packages/deltadown/results/streaming-engines.md)列出了单次写入变慢的场景、分配量和复现方法。
 
 ### React 和 DOM 更新
 

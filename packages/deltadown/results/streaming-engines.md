@@ -1,6 +1,6 @@
 # Streaming an AI answer across JavaScript engines
 
-[简体中文](streaming-engines.zh-CN.md) · [Paired samples](streaming-engines.json) · [Runner](../bench/engines/README.md) · [CI run](https://github.com/himself65/deltadown/actions/runs/52191064039)
+[Paired samples](streaming-engines.json) · [Runner](../bench/engines/README.md) · [CI run](https://github.com/himself65/deltadown/actions/runs/52191064039)
 
 **The parser took 19.4–32.6% less time across six synthetic answer replays.** The largest gains came when a snapshot replaced provisional text in a list or a citation. Short updates can still get slower. For example, V8 took 5.8% longer at p95 when appending chunks to the repair example.
 
