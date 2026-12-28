@@ -22,6 +22,8 @@ run_cmd do
     ``Incremental.Whole.rawHtml_sound,
     ``Incremental.Whole.htmlGap_sound,
     ``Incremental.Whole.plain_sound,
+    ``Incremental.Whole.ascii_sound,
+    ``Incremental.Whole.open_ascii,
     ``Incremental.Whole.heading_sound,
     ``Incremental.Whole.open_heading,
     ``Incremental.Heading.shown,

@@ -82,14 +82,12 @@ function checkLaw({ law, first, bodies }: Law) {
         // For fences the model is exact: a closing line always changes the token.
         assert.ok(!whole, JSON.stringify(before + source));
       }
-      // Tildes and underscores can also belong to the `ascii` path, which is not connected.
-      const ascii = law === 'paragraph' && /[~_&]/.test(source);
       // The other way round: an open block of the runtime has to meet the premises of a law.
       const stream = createIncrementalLexer();
       stream.write(before + source);
       const { literals } = stream.stats;
       stream.write('z');
-      if (last?.type === law && stream.stats.literals > literals && whole && !ascii) {
+      if (last?.type === law && stream.stats.literals > literals && whole) {
         assert.ok(isOpen, JSON.stringify(before + source));
         entered++;
       }
@@ -173,9 +171,9 @@ for (const kind of kinds)
 
 assert.deepStrictEqual(
   [rows.length, inputs, openInputs, entered, prefixes, declined, indented],
-  [70836, 462332, 162079, 141125, 1033081, 119780, 13672],
+  [78159, 665921, 245503, 225050, 1146736, 138665, 13672],
 );
 console.log(
-  'Lean / bundled JS / Marked agree on 1033081 prefixes of open fences, HTML blocks, plain lines and headings in the whole stream, ' +
-    'and Marked follows the grammar laws on 462332 inputs.',
+  'Lean / bundled JS / Marked agree on 1146736 prefixes of open fences, HTML blocks, lines of text and headings in the whole stream, ' +
+    'and Marked follows the grammar laws on 665921 inputs.',
 );
