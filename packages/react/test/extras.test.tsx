@@ -393,6 +393,91 @@ describe('the styled component', () => {
     ]);
   });
 
+  // Browsers read a backslash as a slash, and skip tabs, line breaks and what is before the address.
+  // The protocol is the one of the page.
+  test.each([
+    ['https://example.com/a', 'https://example.com/a'],
+    ['https://example.com', 'https://example.com'],
+    ['//example.com', 'http://example.com/'],
+    ['//example.com/a?b#c', 'http://example.com/a?b#c'],
+    ['///example.com', 'http://example.com/'],
+    [String.raw`/\\example.com`, 'http://example.com/'],
+    [String.raw`\\/example.com`, 'http://example.com/'],
+    [String.raw`\\\\example.com`, 'http://example.com/'],
+    ['/&#9;/example.com', 'http://example.com/'],
+    ['/&#10;&#13;/example.com', 'http://example.com/'],
+    ['&#1;//example.com', 'http://example.com/'],
+    ['&#32;//example.com', 'http://example.com/'],
+  ])('asks before %s opens', async (address, url) => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const known = vi.fn((url: string) => new URL(url).hostname === 'known.example');
+    const { element, draw } = mount();
+    draw(<StyledMarkdown confirmLinks={known}>{`[a](${address})`}</StyledMarkdown>);
+    const link = element.querySelector('a');
+    expect(link?.target).toBe('_blank');
+    expect(link?.rel).toBe('noopener noreferrer');
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    await act(() => {
+      link?.dispatchEvent(click);
+      return Promise.resolve();
+    });
+    expect(click.defaultPrevented).toBe(true);
+    expect(known.mock.calls).toEqual([[url]]);
+    expect(open).not.toHaveBeenCalled();
+    expect(element.querySelector('[data-md=address]')?.textContent).toBe(url);
+  });
+
+  test('opens a known site at once, also without a protocol', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const { element, draw } = mount();
+    draw(
+      <StyledMarkdown confirmLinks={(url) => new URL(url).hostname === 'example.com'}>
+        {'[a](//example.com/b)'}
+      </StyledMarkdown>,
+    );
+    await act(() => {
+      element.querySelector('a')?.click();
+      return Promise.resolve();
+    });
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open.mock.calls[0]?.[0]).toBe('http://example.com/b');
+    expect(element.querySelector('[data-md=address]')).toBeNull();
+  });
+
+  test('does not ask about the same site, however it is written', () => {
+    const { element, draw } = mount();
+    const known = vi.fn(() => false);
+    const prevented: boolean[] = [];
+    // Runs after React, and keeps the test from loading the page.
+    element.addEventListener('click', (event) => {
+      prevented.push(event.defaultPrevented);
+      event.preventDefault();
+    });
+    for (const address of [window.location.href, `//${window.location.host}/a`]) {
+      draw(<StyledMarkdown confirmLinks={known}>{`[a](${address})`}</StyledMarkdown>);
+      act(() => {
+        element.querySelector('a')?.click();
+      });
+    }
+    expect(prevented).toEqual([false, false]);
+    expect(known).not.toHaveBeenCalled();
+  });
+
+  test('leaves links to the same site as they are', () => {
+    for (const address of [
+      '/logout',
+      '#id',
+      '?a=//b',
+      'a//b',
+      './a',
+      '/a//b',
+      'mailto:a@b.example',
+    ])
+      expect(draw(<StyledMarkdown>{`[a](${address})`}</StyledMarkdown>)).toBe(
+        `<div class="deltadown"><p><a href="${address}">a</a></p></div>`,
+      );
+  });
+
   test('draws nothing again for props written in place', () => {
     let count = 0;
     const p = (props: { children?: ReactNode }) => {
