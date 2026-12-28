@@ -1,0 +1,207 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createIncrementalLexer } from 'deltadown';
+import { Lexer, marked, type Token, type Tokens } from 'marked';
+import { tokenAt } from './tokens.ts';
+
+type Rests = [text: string, visible: boolean][];
+type Law =
+  | { law: 'fence'; header: string; run: string; inners: [string, string][]; rests: Rests }
+  | {
+      law: 'prose';
+      lines: [line: string, [text: string, gap: boolean]][];
+      other: string[];
+      rests: Rests;
+    }
+  | {
+      law: 'table';
+      header: string;
+      bodies: [body: string, [rows: string[], [known: boolean, gap: boolean]]][];
+      rests: Rests;
+    };
+
+const vectors = execFileSync(
+  'lake',
+  ['env', 'lean', '-DwarningAsError=true', '--run', 'QuickVectors.lean'],
+  {
+    cwd: new URL('../proofs/', import.meta.url),
+    encoding: 'utf8',
+    maxBuffer: 32 * 1024 * 1024,
+  },
+);
+
+const inputs = { fence: 0, prose: 0, table: 0, gaps: 0, other: 0, splits: 0 };
+const rule = Lexer.rules.block.gfm.table;
+const space: Token = { type: 'space', raw: '\n\n' };
+
+function check(source: string, expected: Token[]) {
+  const actual = marked.lexer(source);
+  assert.deepStrictEqual([...actual], expected, JSON.stringify(source));
+  assert.equal(Object.keys(actual.links).length, 0);
+}
+
+/** After a gap Marked goes on as in a new input. */
+function checkGaps(source: string, first: Token, rests: Rests) {
+  for (const [rest, visible] of rests) {
+    if (!visible) continue;
+    check(`${source}\n\n${rest}`, [first, space, ...marked.lexer(rest)]);
+    inputs.gaps++;
+  }
+}
+
+for (const line of vectors.trim().split('\n')) {
+  const row = JSON.parse(line) as Law;
+  if (row.law === 'fence') {
+    const open = tokenAt(marked.lexer(row.header), 0, 'code');
+    for (const [inner, text] of row.inners) {
+      const raw = row.header + inner + row.run;
+      const code = { ...open, raw, text };
+      check(raw, [code]);
+      check(`${raw}\n`, [{ ...code, raw: `${raw}\n` }]);
+      checkGaps(raw, code, row.rests);
+      inputs.fence++;
+    }
+  } else if (row.law === 'prose') {
+    for (const [raw, [text, gap]] of row.lines) {
+      const block = { type: 'paragraph', raw, text, tokens: Lexer.lexInline(text) };
+      check(raw, [block]);
+      // Every rest after some lines, and one rest after every line.
+      const { rests } = row;
+      const some = inputs.prose % 16 ? [rests[inputs.prose % rests.length] ?? ['', false]] : rests;
+      if (gap)
+        checkGaps(
+          raw,
+          block,
+          some.filter(([rest]) => rest),
+        );
+      inputs.prose++;
+    }
+    // The bundled lexer keeps no other paragraph open for more text. One that starts like a
+    // definition is an exception. The model leaves all of those out.
+    for (const text of row.other) {
+      const [first, second] = marked.lexer(text);
+      if (first?.type !== 'paragraph' || second || /^ *\[[^]*\]:/.test(text)) continue;
+      const stream = createIncrementalLexer();
+      stream.write(text);
+      const before = stream.stats.lexCalls;
+      stream.write('x');
+      assert.ok(stream.stats.lexCalls > before, JSON.stringify(text));
+      inputs.other++;
+    }
+  } else {
+    const empty = tokenAt(marked.lexer(row.header), 0, 'table');
+    const cells = new Map<string, (typeof empty.rows)[number]>();
+    for (const [body, [lines, [pipes, gap]]] of row.bodies) {
+      if (!pipes && (/\n\n|^[^\S\n]+$/m.test(body) || rule.exec(`x\n:-\n${body}`)?.[3] !== body))
+        continue;
+      const rows = lines.map((text) => {
+        // The cells of a line depend on the header and on this line only.
+        const known =
+          cells.get(text) ??
+          tokenAt(marked.lexer(`${row.header}|p|\n${text}\n|q|`), 0, 'table').rows[1];
+        assert.ok(known, JSON.stringify([row.header, body, text]));
+        cells.set(text, known);
+        return known;
+      });
+      const raw = row.header + body;
+      const table = { ...empty, raw, rows };
+      check(raw, [table]);
+      if (gap)
+        checkGaps(
+          raw,
+          table,
+          row.rests.filter(([rest]) => rest),
+        );
+      inputs.table++;
+    }
+  }
+}
+
+// Complete rows change nothing in the text after them, and it changes nothing in them.
+const lines = [
+  '|x|',
+  'y',
+  '**z**|w',
+  ' q',
+  '`|`',
+  '|',
+  '\\|r',
+  '&amp;|',
+  '[k]|',
+  ' | ',
+  '\u2028|',
+  '-',
+  '\t|a',
+];
+const ends = [
+  ...[
+    '',
+    '\n',
+    '\n\n',
+    '\nx',
+    '|',
+    '|x',
+    '|x|\n',
+    'y\n',
+    'y\n\nz',
+    '# h',
+    '> q\n|x|',
+    '- a\n\n  b',
+    '---\n',
+  ],
+  ...[
+    '```\nx',
+    '    code',
+    '|x|\n\n|y|\n|-|\n',
+    '\n    code',
+    ' \n|x|',
+    '|x|\n***\n',
+    '1. a',
+    '2. a',
+  ],
+  ...[
+    '|a|\n|-|\n|x|',
+    '===',
+    'x\n===',
+    '\u00a0',
+    '\u2028x',
+    '|\u2028|\nx',
+    '**b\nc**',
+    '\t\nx',
+    '+ a\n+ b',
+  ],
+];
+for (const header of ['|a|b|\n|-|-|\n', 'a\n:-:|\n', 'a | *b*\n--|:--\n', '  |a|\n|-|\n']) {
+  for (const one of lines)
+    for (const two of ['', ...lines])
+      for (const three of two ? ['', ...lines] : ['']) {
+        const done = [one, two, three].filter(Boolean).join('\n') + '\n';
+        const [before, more] = marked.lexer(header + done);
+        if (before?.type !== 'table' || more || before.raw !== header + done) continue;
+        const all = before as Tokens.Table;
+        for (const tail of ends) {
+          const [first, ...rest] = marked.lexer(header + tail);
+          if (first?.type !== 'table') continue;
+          const table = first as Tokens.Table;
+          const raw = table.raw.startsWith(header)
+            ? header + done + table.raw.slice(header.length)
+            : (header + done).slice(0, -1);
+          check(header + done + tail, [
+            { ...all, raw, rows: [...all.rows, ...table.rows] },
+            ...rest,
+          ]);
+          inputs.splits++;
+        }
+      }
+}
+assert.deepStrictEqual(inputs, {
+  fence: 936,
+  prose: 129651,
+  table: 15057,
+  gaps: 162492,
+  other: 53945,
+  splits: 133200,
+});
+console.log(
+  'Marked follows the laws of fences, paragraphs and tables on 145644 inputs, 162492 gaps and 133200 splits of rows.',
+);

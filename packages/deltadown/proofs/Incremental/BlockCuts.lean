@@ -95,6 +95,14 @@ private theorem earlier (front later : Text) (ne : front ≠ []) :
     exact fun h => h.imp (Or.imp_right (And.imp_right (earlier_boundary us later)))
       (And.imp_right (earlier_digits us later 8))
 
+/-- Text that arrives later cannot undo the cut. -/
+theorem afterList_append (tail more : Text) (cut : afterList tail = true) :
+    afterList (tail ++ more) = true := by
+  simp [afterList] at cut ⊢
+  refine ⟨fun h => (cut.1 h).elim, Bool.eq_false_iff.mpr fun later => ?_⟩
+  rw [List.take_append] at later
+  exact Bool.false_ne_true (cut.2.symm.trans (earlier _ _ (by simp [cut.1]) later))
+
 /-- No completion, even one longer than the bounded lookahead, can
 produce a list opener once the guard accepts the cut. -/
 theorem no_extension (tail more : Text) (cut : afterList tail = true) :

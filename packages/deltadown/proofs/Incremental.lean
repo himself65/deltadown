@@ -27,6 +27,7 @@ import Incremental.Anchor
 import Incremental.MarkerOwnership
 import Incremental.Siblings
 import Incremental.BlockCuts
+import Incremental.Cut
 import Incremental.LabelEnd
 import Incremental.ItemTail
 import Incremental.ItemReopen
@@ -64,3 +65,8 @@ import Incremental.HtmlOpener
 import Incremental.Plain
 import Incremental.Heading
 import Incremental.Whole
+import Incremental.Quick
+import Incremental.Lists
+import Incremental.Blocks
+import Incremental.Edits
+import Incremental.Complete

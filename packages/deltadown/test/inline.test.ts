@@ -152,6 +152,22 @@ test('dense prose advances over closed spans but keeps emphasis before an email 
   check(['Text <a href="x">sample ', 'https://example.org', '</a> end']);
 });
 
+test('an underscore before a star stays open for a later underscore', () => {
+  check(['a_*"* b', '_']);
+  check(['see x_*"q"* now', ' or_ later']);
+  check(['a__**.b** c', '__']);
+  check(['a_*.e*![i](/i) ', 'b _u_ c']);
+  check(['one\ntwo_*"* b ', 'c_ d']);
+  check(['- a_*"* b ', 'c_ d']);
+});
+
+test('an indented line drops the space after a line separator', () => {
+  check([' *q* a\u2028', ' b']);
+  check([' *q* a', '\u2028', ' b ', 'c']);
+  check(['x\n\n  *q* a \u2029 ', ' b', '\n\nc']);
+  check(['*q* a\u2028', ' b']);
+});
+
 test('close a paragraph at a verified blank line and lex only the unsettled text', () => {
   const stream = createIncrementalLexer();
   const stable = 'First **visit** and [notes](/a)';

@@ -35,8 +35,10 @@ const opener = /[\\`[*_~<]/;
 // pair of brackets is literal unless a destination or another label follows it.
 // Marked reads a single UTF-16 unit before an underscore, so a letter that
 // takes two of them does not count.
+// How Marked reads a star after such an underscore depends on whether another
+// underscore follows anywhere later. The end of the text can hide that star.
 const live =
-  /(?<=[\p{L}\p{N}])(?<![\u{10000}-\u{10ffff}])_+|(?:\*+|_+|~+)(?=\s)|\\(?=[\p{L}\p{N} ])|<(?= )|\[(?:[^[\]\\\x60*_~<]|(?<=[\p{L}\p{N}])(?<![\u{10000}-\u{10ffff}])_)*\](?=[^([])|([\\\x60[*_~<])/gu;
+  /(?<=[\p{L}\p{N}])(?<![\u{10000}-\u{10ffff}])_+(?![_*]|$)|(?:\*+|_+|~+)(?=\s)|\\(?=[\p{L}\p{N} ])|<(?= )|\[(?:[^[\]\\\x60*_~<]|(?<=[\p{L}\p{N}])(?<![\u{10000}-\u{10ffff}])_)*\](?=[^([])|([\\\x60[*_~<])/gu;
 
 /** Position of the first character that could still open a span, or the length. */
 function firstOpener(raw: string, cjk?: boolean): number {
@@ -267,6 +269,11 @@ function settleLines(state: OpenInline): OpenInline {
   return { ...next, lines: true, held: state.held, proseTail };
 }
 
+// Marked also drops the white space after a line separator, if it drops that of the first line.
+function separated(token: Prose, text: string): boolean {
+  return /[\u2028\u2029]/.test(text) && token.raw.startsWith(' ');
+}
+
 export function classifyInline(token: Token, grammar?: Grammar): OpenInline | undefined {
   if (!isProse(token)) return;
   const lines = token.raw.includes('\n');
@@ -293,7 +300,7 @@ export function classifyInline(token: Token, grammar?: Grammar): OpenInline | un
       cjk: grammar?.cjk,
     });
   }
-  if (token.raw.includes('\r')) return;
+  if (token.raw.includes('\r') || separated(token, token.raw)) return;
   return advance(token, 0, token.text, undefined, grammar?.cjk);
 }
 
@@ -406,7 +413,7 @@ export function extendInline(
   chunk: string,
   lexInline: (source: string) => Token[],
 ): OpenInline | undefined {
-  if (/[\r\n]/.test(chunk)) return;
+  if (/[\r\n]/.test(chunk) || separated(state.token, chunk)) return;
   if (state.literal) {
     const next = appendTag(state, state.literal, chunk);
     if (next) return next;
