@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
-import { basePath, packageName } from '@/lib/shared';
+import { homeTitle, seo, summary } from '@/lib/seo';
+import { basePath } from '@/lib/shared';
 
-export const metadata: Metadata = { title: packageName };
+// Whoever shares the bare domain gets the preview of the English page.
+const title = homeTitle('en');
+export const metadata: Metadata = { title, ...seo('en', { title, description: summary.en }) };
 
 // A static site has no server that could pick the language.
 const choose = `location.replace(${JSON.stringify(basePath)} + (/^zh/i.test(

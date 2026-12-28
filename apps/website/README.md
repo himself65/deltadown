@@ -14,6 +14,7 @@ pnpm run start      # serves out/
 | A page | `content/docs/<name>.mdx` and `<name>.zh.mdx`. The order is in `meta.json` and `meta.zh.json` |
 | The first page | `app/[lang]/(home)/page.tsx` |
 | Colors and type | `app/global.css` |
+| Titles, link previews, search engines | `lib/seo.ts`. The preview images are drawn by `lib/og.tsx` during the build, as `/og/<language>/<page>.png` |
 | The answers in the demos | `samples/` |
 
 Pages are for developers and coding agents: code to copy first, then rules. Measurements belong on the benchmark page only.

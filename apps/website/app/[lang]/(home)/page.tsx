@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Metadata } from 'next';
 import { ServerCodeBlock } from 'fumadocs-ui/components/codeblock.rsc';
 import Link from 'next/link';
 import { Copy } from '@/components/copy';
@@ -13,9 +14,16 @@ import { LastWord } from '@/components/word';
 import { home } from '@/lib/code-theme';
 import { pick } from '@/lib/i18n';
 import { sample } from '@/lib/samples';
+import { homeTitle, seo, summary, tagline } from '@/lib/seo';
 import { packageName, released, repository, site } from '@/lib/shared';
 
 const guide = 'https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices';
+
+export async function generateMetadata({ params }: PageProps<'/[lang]'>): Promise<Metadata> {
+  const { lang } = await params;
+  const title = homeTitle(lang);
+  return { title: { absolute: title }, ...seo(lang, { title, description: pick(lang, summary) }) };
+}
 
 export default async function Page({ params }: PageProps<'/[lang]'>) {
   const { lang } = await params;
@@ -28,8 +36,8 @@ export default async function Page({ params }: PageProps<'/[lang]'>) {
             <h1>
               {lang === 'zh'
                 // A line must not break inside a word.
-                ? <><span className="inline-block">为 AI 对话打造的</span><span className="inline-block">流式 Markdown 渲染库</span></>
-                : 'Fast streaming Markdown for AI chat'}
+                ? tagline.zh.map((text) => <span key={text} className="inline-block">{text}</span>)
+                : tagline.en.join(' ')}
             </h1>
             <p>
               {t(
