@@ -709,6 +709,15 @@ body {
   font-weight: 500;
 }
 
+.results .results-group th {
+  padding-block: 1.75rem 0.625rem !important;
+  font-weight: 600;
+}
+
+.results tbody:first-of-type .results-group th {
+  padding-block-start: 1rem !important;
+}
+
 .results small {
   display: block;
   color: var(--color-fd-muted-foreground);

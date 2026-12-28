@@ -7,7 +7,7 @@ import { Ms, Size } from '@/components/figures/tables';
 import { i18n } from './i18n';
 import { range } from './results';
 import { released } from './shared';
-import { engineTable, parserTable, reactTable, sizeTable, staysTable, toMarkdown, type Value } from './tables';
+import { engineTable, memoryTable, parserTable, reactTable, sizeTable, staysTable, toMarkdown, type Value } from './tables';
 
 const docs = defineDocs({
   dir: 'content/docs',
@@ -29,6 +29,7 @@ function figures(markdown: string): string {
     Race: ({ locale }) => toMarkdown(reactTable(must(locale), 'total')),
     ReactTable: ({ locale, value }) => toMarkdown(reactTable(must(locale), value as Value)),
     SizeTable: ({ locale }) => toMarkdown(sizeTable(must(locale))),
+    MemoryTable: ({ locale }) => toMarkdown(memoryTable(must(locale))),
     StaysTable: ({ locale }) => toMarkdown(staysTable(must(locale))),
     ParserTable: ({ locale }) => toMarkdown(parserTable(must(locale))),
     Engines: ({ locale }) => toMarkdown(engineTable(must(locale))),

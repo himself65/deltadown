@@ -22,7 +22,7 @@ A screen at 120 Hz shows a frame every 8.3 ms. Near the end of the 100-row table
 <Tab value="All updates"><ReactTable locale="en" value="total" /></Tab>
 </Tabs>
 
-In all tables, yellow marks the best result. The first two columns draw the same: frames with buttons around tables and code, line numbers, HTML. The others draw plain elements, and Streamdown does so as `streamdown/core` with its buttons and line numbers turned off.
+In all tables, yellow marks the best result, or the best of each group. The first two columns draw the same: frames with buttons around tables and code, line numbers, HTML. The others draw plain elements, and Streamdown does so as `streamdown/core` with its buttons and line numbers turned off.
 
 With colors, all updates of the 200-line block together take <ColorTime library="deltadown-code" /> with [`createHighlight`](./extras.mdx#code), and <ColorTime library="streamdown-code" /> with `@streamdown/code`. Both use Shiki 4.8.2. This includes the work that Streamdown does after an update.
 
@@ -46,7 +46,17 @@ The time for one write, for texts of different lengths. 95th percentile:
 
 <ParserTable locale="en" />
 
-The results are not the same kind of thing: tokens, syntax trees, positions in the text, or HTML.
+The results are not the same kind of thing: tokens, syntax trees, positions in the text, or HTML. Two groups are compared separately. In the first, the parser itself knows whether a link is defined further down, and how a table column is aligned. The second leaves one or both to the application, which saves work: `@incremark/core` turns `arr[i][j]` into a link, and `@lezer/markdown` and `streaming-markdown` report neither. `grammar.mjs` checks this.
+
+Memory is for all writes of the text of 33,200 characters. "Allocated" is everything created on the way, and most of it is freed again. "Kept" is what stays afterwards with the last result.
+
+## Memory in the page [#memory]
+
+The plan for a café from the first page, from the first to the last character, with React:
+
+<MemoryTable locale="en" />
+
+What is allocated has to be cleaned up again, and that takes time while the answer is written. What stays afterwards is close for all four, and there deltadown is not the smallest.
 
 ## Size [#size]
 
@@ -63,7 +73,7 @@ While `**bold` is half written, a library has to guess what to show. If it guess
 ## Where others are faster [#others]
 
 - **`markdown-to-jsx` in a block of code, and with complete text.** In code it needs <Ms text="code" library="markdown-to-jsx" /> for an update (95th percentile).
-- **`streaming-markdown` everywhere, without React.** It leaves out parts of the grammar, such as links that are defined later, bare addresses and the alignment of columns, and it writes to the page by itself.
+- **`streaming-markdown` everywhere, without React.** It reads each character once and never changes its mind. So it leaves out links that are defined later, headings underlined with `===` and the alignment of columns, and it writes to the page by itself.
 - **`satteri` with short texts.** It is written in Rust and runs in Node.js as native code. Long texts take longer.
 - **Marked with complete text.** Reading a text once takes about as long in both.
 
@@ -77,7 +87,7 @@ The time to draw the complete text once:
 - Each one runs in a page of its own and is warm before the first measurement. They take turns, and every update counts with the median of five rounds.
 - The time is from the call to React until the elements are in the page. Styles, layout, paint and phones were not measured.
 - The chart on the first page has a script of its own, `story.mjs`: a plan for a café with long tables, written from the first to the last character, median of five rounds. The numbers next to the chart are the sum of all updates. Chromium slows the processor down to half its speed there, because most computers are slower than this one. The café is made up.
-- Memory is measured for the same plan with `memory.mjs`, median of three rounds. The first page shows what is allocated while the plan is written, as the sampling profiler of Chromium estimates it at 40 points of the plan. Nearly all of it is freed again. What stays afterwards is close for all four, 1 to 3 MB, and there deltadown is not the smallest: it keeps a little more than markdown-to-jsx and react-markdown.
+- Memory in the page is measured for the same plan with `memory.mjs`, and memory of the parsers in Node.js with `parser-memory.mjs`, each as the median of three rounds. What is allocated is an estimate of V8's sampling profiler. What stays is the size of the heap after a garbage collection, compared with before. Native code is not on this heap, so `satteri` has no value.
 - Colors in code have a script of their own, `colors.mjs`: seven rounds, all work of the page from the first update until everything is colored.
 - React in its production version, Chromium without a window, one computer, an Apple M5 Max on mains power in High Power mode, on December 28, 2026. The clock of the browser moves in steps of 0.005 ms, so the smallest numbers are rough.
 - `markstream-react` is missing, because it spreads its work over later frames and this measurement would not see it.
@@ -91,6 +101,7 @@ npm ci && npm run build
 cd bench/website && npm ci
 npx playwright install chromium
 node build.mjs && node react.mjs && node story.mjs && node memory.mjs && node colors.mjs
+node parsers.mjs && node parser-memory.mjs && node grammar.mjs
 ```
 
 If a library is used wrongly here, please open an issue.

@@ -7,7 +7,7 @@ import { Growth } from './figures/growth';
 import { Lab } from './figures/lab';
 import { Race } from './figures/race';
 import { StyledDemo } from './figures/styled-demo';
-import { ColorTime, Ms, ParserTable, ReactTable, Size, SizeTable, StaysTable } from './figures/tables';
+import { ColorTime, MemoryTable, Ms, ParserTable, ReactTable, Size, SizeTable, StaysTable } from './figures/tables';
 import { Callout } from './note';
 import { Released, Unreleased } from './release';
 
@@ -20,6 +20,7 @@ export function getMDXComponents(components?: MDXComponents) {
     Engines,
     Growth,
     Lab,
+    MemoryTable,
     Ms,
     ParserTable,
     Race,

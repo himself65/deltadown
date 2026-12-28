@@ -1,6 +1,8 @@
 import colorResults from '@/data/colors.json';
 import engineResults from '@/data/engines.json';
+import grammarResults from '@/data/grammar.json';
 import memoryResults from '@/data/memory.json';
+import parserMemoryResults from '@/data/parser-memory.json';
 import parserResults from '@/data/parsers.json';
 import reactResults from '@/data/react.json';
 import stayResults from '@/data/stays.json';
@@ -22,7 +24,9 @@ export const libraryNames: Record<Library, string> = {
 export const react = reactResults;
 export const colors = colorResults;
 export const engines = engineResults;
+export const grammar = grammarResults;
 export const memory = memoryResults;
+export const parserMemory = parserMemoryResults;
 export const parsers = parserResults;
 export const stays = stayResults;
 export const story = storyResults;

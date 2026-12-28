@@ -13,10 +13,13 @@ node memory.mjs                # memory for the same plan
 node colors.mjs                # the same for code with colors
 node stays.mjs                 # how often text on screen is taken back
 node parsers.mjs               # one write, without drawing
+node parser-memory.mjs         # memory for the same, without drawing
+node grammar.mjs               # which parsers leave links and columns to the application
 node engines.mjs               # the library alone, in each JavaScript engine on this machine
 ```
 
-Each takes about a minute or less, and `story.mjs` about two. Close other programs first: all but `stays.mjs` and `memory.mjs` measure time.
+Each takes about a minute or less, and `story.mjs` about two. Close other programs first: all but `stays.mjs`, `grammar.mjs` and the two for
+memory measure time.
 Turn off Low Power Mode, which makes everything about 50% slower. Run a script twice before you record its
 numbers: here the totals of two runs differed by 6% at most, except for one of about 1 ms.
 

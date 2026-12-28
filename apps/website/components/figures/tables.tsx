@@ -1,5 +1,5 @@
 import { colors, type Library, react, result, type TextName } from '@/lib/results';
-import { parserTable, reactTable, type Results, sizeTable, staysTable, time, type Value } from '@/lib/tables';
+import { memoryTable, parserTable, reactTable, type Results, sizeTable, staysTable, time, type Value } from '@/lib/tables';
 
 /** The lowest values are marked. */
 function Table({ head, rows }: Results) {
@@ -9,14 +9,17 @@ function Table({ head, rows }: Results) {
         <thead>
           <tr>{head.map((text) => <th key={text} scope="col">{text}</th>)}</tr>
         </thead>
-        <tbody>
-          {rows.map(({ name, note, cells, best }) => (
-            <tr key={name}>
-              <th scope="row">{name}{note && <small>{note}</small>}</th>
-              {cells.map((text, i) => <td key={head[i + 1]}>{best[i] ? <strong>{text}</strong> : text}</td>)}
-            </tr>
-          ))}
-        </tbody>
+        {[...Map.groupBy(rows, ({ group }) => group)].map(([group, rows]) => (
+          <tbody key={group ?? ''}>
+            {group && <tr className="results-group"><th scope="rowgroup" colSpan={head.length}>{group}</th></tr>}
+            {rows.map(({ name, note, cells, best }) => (
+              <tr key={name}>
+                <th scope="row">{name}{note && <small>{note}</small>}</th>
+                {cells.map((text, i) => <td key={head[i + 1]}>{best[i] ? <strong>{text}</strong> : text}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        ))}
       </table>
     </div>
   );
@@ -24,6 +27,7 @@ function Table({ head, rows }: Results) {
 
 export const ReactTable = ({ locale, value }: { locale: string; value: Value }) => <Table {...reactTable(locale, value)} />;
 export const SizeTable = ({ locale }: { locale: string }) => <Table {...sizeTable(locale)} />;
+export const MemoryTable = ({ locale }: { locale: string }) => <Table {...memoryTable(locale)} />;
 export const StaysTable = ({ locale }: { locale: string }) => <Table {...staysTable(locale)} />;
 export const ParserTable = ({ locale }: { locale: string }) => <Table {...parserTable(locale)} />;
 

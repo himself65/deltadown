@@ -22,7 +22,7 @@ Streamdown 会保留写完的块。在这些样例里，每次更新时，它都
 <Tab value="全部加起来"><ReactTable locale="zh" value="total" /></Tab>
 </Tabs>
 
-这一页的表格里，黄底的是最好成绩。前两列画的东西一样：表格和代码外面有带按钮的框，代码有行号，HTML 也画出来。其他几列画的是普通元素，其中 `streamdown/core` 关掉了按钮和行号。
+这一页的表格里，黄底的是最好成绩；分了组的，每组各标各的。前两列画的东西一样：表格和代码外面有带按钮的框，代码有行号，HTML 也画出来。其他几列画的是普通元素，其中 `streamdown/core` 关掉了按钮和行号。
 
 加上代码高亮，200 行的代码块所有更新加起来，用 [`createHighlight`](./extras.mdx#code) 是 <ColorTime library="deltadown-code" />，用 `@streamdown/code` 是 <ColorTime library="streamdown-code" />。两边都用 Shiki 4.8.2。Streamdown 在更新之后才做的那部分也算在内。
 
@@ -46,7 +46,17 @@ Streamdown 会保留写完的块。在这些样例里，每次更新时，它都
 
 <ParserTable locale="zh" />
 
-各家给出的东西不一样：有的是 token，有的是语法树，有的是文字里的位置，有的是 HTML。
+各家给出的东西不一样：有的是 token，有的是语法树，有的是文字里的位置，有的是 HTML。所以分成两组，各比各的。第一组自己就能判断链接在后文有没有定义、表格每一列怎么对齐。第二组把其中一项或两项留给应用，要做的事就少一些：`@incremark/core` 会把 `arr[i][j]` 当成链接，`@lezer/markdown` 和 `streaming-markdown` 两项都不给。这是用 `grammar.mjs` 测出来的。
+
+内存算的是把 33,200 字符那份文字从头写到尾。“内存分配”是过程中一共用过多少，大部分随后会被回收；“写完留存”是最后连同结果还占着多少。
+
+## 页面内存 [#memory]
+
+首页那份咖啡馆计划，用 React 从第一个字写到最后一个字：
+
+<MemoryTable locale="zh" />
+
+分配过的内存都要回收，回收也要花时间，而且就发生在回答还在写的时候。写完后还占着的，四个库相差不大，deltadown 并不是最少的。
 
 ## 体积 [#size]
 
@@ -63,7 +73,7 @@ Streamdown 会保留写完的块。在这些样例里，每次更新时，它都
 ## 别人更快的地方 [#others]
 
 - **`markdown-to-jsx`：代码块，以及文字已经完整的时候。** 在代码块里更新一次只要 <Ms text="code" library="markdown-to-jsx" />（第 95 百分位）。
-- **`streaming-markdown`：不用 React 时，全都更快。** 代价是少了一部分语法，比如后面才定义的链接、裸网址、表格的对齐方式；内容也由它自己写进页面。
+- **`streaming-markdown`：不用 React 时，全都更快。** 它每个字只读一次，读过就不再改判。代价是少了一部分语法：后面才定义的链接、用 `===` 画线的标题、表格的对齐方式；内容也由它自己写进页面。
 - **`satteri`：短文字。** 它用 Rust 写成，在 Node.js 里以原生代码运行。文字长了就慢。
 - **Marked：文字已经完整的时候。** 把一段文字读一遍，两边花的时间差不多。
 
@@ -77,7 +87,7 @@ Streamdown 会保留写完的块。在这些样例里，每次更新时，它都
 - 每个库单独一个页面，预热之后才开始计时。几个库轮流测，每次更新取五轮的中位数。
 - 时间从调用 React 开始，到元素写进页面为止。没有测样式、布局、绘制和手机。
 - 首页的曲线单独用 `story.mjs` 测：一份带长表格的咖啡馆开店计划，从第一个字写到最后一个字，每次更新取五轮的中位数，图旁的数字是所有更新的总和。多数人的电脑没有这台快，所以这里让 Chromium 把 CPU 降到一半速度。咖啡馆是虚构的。
-- 内存用 `memory.mjs` 测，同一份计划，取三轮的中位数。首页显示的是写作过程中一共分配了多少内存，由 Chromium 的采样分析器在写作过程中取 40 个点估算，其中绝大部分随后会被回收。写完后留在内存里的，四个库相差不大，都在 1 到 3 MB，deltadown 并不是最少的，比 markdown-to-jsx 和 react-markdown 略多。
+- 页面内存用 `memory.mjs` 测，同一份计划；解析器的内存用 `parser-memory.mjs` 在 Node.js 里测，都取三轮的中位数。分配量由 V8 的采样分析器估算；留存是回收垃圾之后，内存比开始前多出来的部分。原生代码用的内存不在这里面，所以 `satteri` 没有数字。
 - 代码高亮单独用 `colors.mjs` 测：七轮，从第一次更新到全部上完色，页面做的事都算。
 - React 用生产版，Chromium 不开窗口，同一台电脑（Apple M5 Max，接电源，高性能模式），2026 年 12 月 28 日。浏览器时钟的最小刻度是 0.005 ms，所以最小的几个数字只是大概。
 - `markstream-react` 不在里面，因为它把工作分摊到后面几帧，这种测法看不到。
@@ -91,6 +101,7 @@ npm ci && npm run build
 cd bench/website && npm ci
 npx playwright install chromium
 node build.mjs && node react.mjs && node story.mjs && node memory.mjs && node colors.mjs
+node parsers.mjs && node parser-memory.mjs && node grammar.mjs
 ```
 
 如果哪个库在这里用得不对，请提 issue。
