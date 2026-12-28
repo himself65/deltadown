@@ -35,11 +35,11 @@ export function result(text: TextName, library: Library) {
 
 /**
  * How many times faster than Streamdown, over all texts, when both draw buttons, line numbers and
- * HTML. Rounded down, so that another run gives the same.
+ * HTML. Rounded down with 5% to spare, because two runs differ by up to that much.
  */
 export function range() {
   const times = Object.keys(react.about.texts).map(
-    (text) => result(text as TextName, 'streamdown').total / result(text as TextName, 'deltadown-styled').total,
+    (text) => (0.95 * result(text as TextName, 'streamdown').total) / result(text as TextName, 'deltadown-styled').total,
   );
   const round = (n: number) => (n < 10 ? Math.floor(n) : n < 100 ? Math.floor(n / 5) * 5 : Math.floor(n / 50) * 50);
   return { least: String(round(Math.min(...times))), most: String(round(Math.max(...times))) };

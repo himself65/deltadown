@@ -38,7 +38,7 @@ Streamdown 会保留写完的块。在这些样例里，每次更新时，它都
 
 回答只在末尾追加时，用 `write(chunk)` 传入新片段。发送方可能改写前文时，例如要替换临时补上的闭合标签，用 `update(fullText)` 传入当前全文。计时前，回放程序会在每一步重新解析全文，核对 token 和 HTML。
 
-每个运行环境的总耗时是各组回放耗时中位数之和。即使总耗时下降，部分更新也可能变慢。例如在 Node.js 上，`write-fixed` 的单次写入耗时第 95 百分位有所上升。早先的库间对比使用 Marked 18.1.2。搭配这个版本时，当前的 deltadown 会在每次内容变化时重新解析全文。
+每个运行环境的总耗时是各组回放耗时中位数之和。即使总耗时下降，部分更新也可能变慢。例如在 Node.js 上，`write-fixed` 的单次写入耗时第 95 百分位有所上升。这一页和其他库的对比，用的也是 Marked 18.4.4。
 
 ## 不带 React 的解析器 [#parsers]
 
@@ -79,10 +79,10 @@ Streamdown 会保留写完的块。在这些样例里，每次更新时，它都
 - 首页的曲线单独用 `story.mjs` 测：一份带长表格的咖啡馆开店计划，从第一个字写到最后一个字，每次更新取五轮的中位数，图旁的数字是所有更新的总和。多数人的电脑没有这台快，所以这里让 Chromium 把 CPU 降到一半速度。咖啡馆是虚构的。
 - 内存用 `memory.mjs` 测，同一份计划，取三轮的中位数。首页显示的是写作过程中一共分配了多少内存，由 Chromium 的采样分析器在写作过程中取 40 个点估算，其中绝大部分随后会被回收。写完后留在内存里的，四个库相差不大，都在 1 到 3 MB，deltadown 并不是最少的，比 markdown-to-jsx 和 react-markdown 略多。
 - 代码高亮单独用 `colors.mjs` 测：七轮，从第一次更新到全部上完色，页面做的事都算。
-- React 用生产版，Chromium 不开窗口，同一台电脑，2026 年 12 月 27 日。浏览器时钟的最小刻度是 0.005 ms，所以最小的几个数字只是大概。
+- React 用生产版，Chromium 不开窗口，同一台电脑（Apple M5 Max，接电源，高性能模式），2026 年 12 月 28 日。浏览器时钟的最小刻度是 0.005 ms，所以最小的几个数字只是大概。
 - `markstream-react` 不在里面，因为它把工作分摊到后面几帧，这种测法看不到。
 
-版本：Streamdown 2.8.4 加 @streamdown/code 2.0.2，react-markdown 10.1.0 加 remark-gfm 4.0.1，markdown-to-jsx 9.12.1，Marked 18.1.2，markdown-it 15.2.2，mdast-util-from-markdown 2.1.0（remark），satteri 0.12.0，stream-markdown-parser 1.2.40，@incremark/core 1.0.2，@lezer/markdown 1.8.3，streaming-markdown 0.2.15。
+版本：Streamdown 2.8.4 加 @streamdown/code 2.0.2，react-markdown 10.1.0 加 remark-gfm 4.0.1，markdown-to-jsx 9.12.1，Marked 18.4.4，markdown-it 15.2.2，mdast-util-from-markdown 2.1.0（remark），satteri 0.12.0，stream-markdown-parser 1.2.40，@incremark/core 1.0.2，@lezer/markdown 1.8.3，streaming-markdown 0.2.15。
 
 脚本、文本和结果都在仓库的 [`bench/website`](https://github.com/himself65/deltadown/tree/main/bench/website) 里，每个脚本大约一分钟，`story.mjs` 大约两分钟：
 

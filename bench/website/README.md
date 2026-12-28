@@ -17,6 +17,8 @@ node engines.mjs               # the library alone, in each JavaScript engine on
 ```
 
 Each takes about a minute or less, and `story.mjs` about two. Close other programs first: all but `stays.mjs` and `memory.mjs` measure time.
+Turn off Low Power Mode, which makes everything about 50% slower. Run a script twice before you record its
+numbers: here the totals of two runs differed by 6% at most, except for one of about 1 ms.
 
 - The versions in `package.json` are exact, and `package-lock.json` is part of the repository.
 - All libraries get the same text (`texts.mjs`) in the same steps of 24 characters.
