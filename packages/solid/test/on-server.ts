@@ -2,6 +2,9 @@
 import { renderToString } from '@solidjs/web';
 import { createComponent } from 'solid-js';
 import { Markdown, type MarkdownProps } from '../src/index.ts';
+import { part } from './part.ts';
 
-const props = JSON.parse(process.argv[2] ?? '') as MarkdownProps;
-process.stdout.write(renderToString(() => createComponent(Markdown, props)));
+const { own, ...props } = JSON.parse(process.argv[2] ?? '') as MarkdownProps & { own?: boolean };
+process.stdout.write(
+  renderToString(() => createComponent(Markdown, own ? { ...props, part } : props)),
+);

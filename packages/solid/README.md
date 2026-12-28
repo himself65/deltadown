@@ -29,6 +29,7 @@ npm install marked@18 deltadown @deltadown/solid
 | `streaming` | `true` by default. Pass `false` with the last text: a `**` that was never closed is shown as it is |
 | `tags` | Components for your own tags, by tag name |
 | `components` | Your components or element names in place of the plain elements, by element name. Also `codeBlock` and `math` |
+| `part` | A function that finds a component for any part. For `undefined`, the part is drawn as usual |
 | `options` | The grammar, as for `createIncrementalLexer`. Compared by value |
 | `html` | Pass `html` from this package to draw the HTML in the text, without anything that can run |
 | `id` | The start of the ids of footnotes. By default an id that Solid makes |

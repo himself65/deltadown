@@ -10,7 +10,7 @@ import Formula from './Formula.svelte';
 import Link from './Link.svelte';
 import Paragraph from './Paragraph.svelte';
 import { runs } from './runs.js';
-import { samples, tags } from './samples.js';
+import { part, samples, tags } from './samples.js';
 
 /** Draws with props that can be changed. Every change passes new objects, as an application does. */
 function draw(first: MarkdownProps) {
@@ -33,6 +33,9 @@ function draw(first: MarkdownProps) {
       },
       get components() {
         return props.components && { ...props.components };
+      },
+      get part() {
+        return props.part;
       },
       get html() {
         return props.html;
@@ -63,22 +66,25 @@ beforeEach(() => {
 });
 
 test.each(
-  conformance((setup) => {
-    const { element, set, unmount } = draw({
-      text: '',
-      options: setup.options,
-      ...(setup.images && { components: { img: 'img' } }),
-      ...(setup.html && { html }),
-      ...(setup.tags && { tags }),
-    });
-    return {
-      element,
-      update: (text, streaming) => {
-        set({ text, streaming });
-      },
-      unmount,
-    };
-  }),
+  [undefined, () => undefined].flatMap((part) =>
+    conformance((setup) => {
+      const { element, set, unmount } = draw({
+        text: '',
+        part,
+        options: setup.options,
+        ...(setup.images && { components: { img: 'img' } }),
+        ...(setup.html && { html }),
+        ...(setup.tags && { tags }),
+      });
+      return {
+        element,
+        update: (text, streaming) => {
+          set({ text, streaming });
+        },
+        unmount,
+      };
+    }),
+  ),
 )('%s', (_, run) => run());
 
 test('adds no spaces', () => {
@@ -192,4 +198,19 @@ test.each(Object.entries(samples))('takes over the page from the server: %s', (n
   const fresh = draw(props).html();
   expect(normal(fresh.replace(ids, ''))).toBe(normal(shown.replace(ids, '')));
   void unmount(app);
+});
+
+test('draws any part your way, and keeps what is in it', () => {
+  const text = samples.parts?.text ?? '';
+  const view = draw({ text, part, tags });
+  expect(view.html()).toBe(
+    '<p>a <em>b</em>  <strong><mark>A</mark></strong> <b data-done="true">D</b></p>' +
+      '<aside><p>q <em>r</em></p></aside>',
+  );
+  const [box, word] = ['aside', 'aside em'].map((name) => view.element.querySelector(name));
+  view.set({ text: `${text} s` });
+  expect(view.element.querySelector('aside')).toBe(box);
+  expect(view.element.querySelector('aside em')).toBe(word);
+  expect(box?.textContent).toBe('q r s');
+  expect(runs).toEqual([['box']]);
 });

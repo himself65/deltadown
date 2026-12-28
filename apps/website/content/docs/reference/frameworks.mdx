@@ -16,6 +16,7 @@ These are props in Vue, Svelte and Solid, and inputs in Angular. In vanilla Java
 | `options` | `MarkdownOptions` | none | The [options](./options.mdx) of the grammar |
 | `tags` | by tag name | none | What draws your own tags. Declares them too |
 | `components` | by element name | none | What draws other elements, `codeBlock` and `math` |
+| `part` | [`DrawPart`](#part) | none | Draws any part. It comes before `tags` and `components` |
 | `html` | `(tokens: Token[]) => Token[]` | none | Pass the `html` function of the same package to draw [HTML in the text](../security.mdx#html) |
 | `id` | `string` | see below | The start of the ids of footnotes |
 
@@ -33,7 +34,7 @@ The values of `tags` and `components`, and the default of `id`:
 
 Where the default is empty, set `id` if one page has more than one text with footnotes.
 
-Outside of vanilla JavaScript you can write `options`, `tags` and `components` in place: new objects with the same entries draw nothing again. Define the components themselves outside, because a new function or class is another component.
+Outside of vanilla JavaScript you can write `options`, `tags` and `components` in place: new objects with the same entries draw nothing again. Define the components themselves outside, because a new function or class is another component. The same is true for the function in `part`.
 
 ## What a component gets [#components]
 
@@ -56,6 +57,20 @@ A component for another element also gets what is inside:
 | Solid | `props.children` |
 
 A tag without a component is shown as its text, a formula as its source.
+
+## DrawPart [#part]
+
+The function in `part` gets a `Part`, which is a [view](./view.mdx#view). For `undefined` the part is drawn as usual, and for `null` not at all. The [guide](../frameworks.mdx#part) has a sample for each framework.
+
+| | Type | How to draw what is inside |
+| --- | --- | --- |
+| Vanilla JavaScript | `(part, draw, last?) => Element \| null \| undefined` | `draw(element, part.children)`. `last` is the element from before |
+| Vue | `(part, draw) => VNodeChild \| undefined` | `draw(part.children)` returns nodes |
+| Svelte | `(part) => Component<PartProps> \| null \| undefined` | The component gets `part` and the snippet `draw` |
+| Solid | `(part) => Component<PartProps> \| null \| undefined` | The component gets `part` and the component `draw`, which takes `parts` |
+| Angular | `(part) => Type<unknown> \| null \| undefined` | The component gets the input `part`, and uses `Parts`: `<deltadown-parts [parts]="…" />` |
+
+A part that did not change is not asked for again. A `Part` of the kind `text` has no `children`.
 
 ## React Native [#react-native]
 
@@ -138,18 +153,18 @@ type Component<T> = (props: T, last?: Element) => Element;
 
 The function is called when a part is new and when its values change. `last` is the element from the call before. Change it and return it, or return a new one. A function for another element sets the attributes itself.
 
-The types are `Markdown`, `MarkdownSettings`, `Components` and `Component`.
+The types are `Markdown`, `MarkdownSettings`, `Components`, `Component`, `DrawPart`, `DrawParts` and `Part`.
 
 ## Vue, Svelte, Solid and Angular [#others]
 
 | | Exports |
 | --- | --- |
-| `@deltadown/vue` | `Markdown`, `html` and the type `Components` |
-| `@deltadown/svelte` | `Markdown`, `html` and the types `MarkdownProps`, `Components`, `Tags` |
-| `@deltadown/solid` | `Markdown`, `html` and the types `MarkdownProps`, `Components` |
-| `@deltadown/angular` | `Markdown` (selector `deltadown-markdown`), `html` and the type `Components` |
+| `@deltadown/vue` | `Markdown`, `html` and the types `Components`, `DrawPart`, `Part` |
+| `@deltadown/svelte` | `Markdown`, `html` and the types `MarkdownProps`, `Components`, `Tags`, `DrawPart`, `Part`, `PartProps` |
+| `@deltadown/solid` | `Markdown`, `html` and the types `MarkdownProps`, `Components`, `DrawPart`, `Part`, `PartProps` |
+| `@deltadown/angular` | `Markdown` (selector `deltadown-markdown`), `Parts` (selector `deltadown-parts`), `html` and the types `Components`, `DrawPart`, `Part` |
 
-In Angular, a component for an element other than `codeBlock` and `math` is ignored.
+In Angular, a component in `components` for an element other than `codeBlock` and `math` is ignored. Use [`part`](#part) for it.
 
 ## Styles for the web [#css]
 

@@ -1,9 +1,20 @@
 import { type ApplicationRef, createComponent, type Type } from '@angular/core';
 import { createApplication } from '@angular/platform-browser';
-import { html, Markdown } from '@deltadown/angular';
+import { type DrawPart, html, Markdown } from '@deltadown/angular';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { conformance } from '../../deltadown/test/conformance.js';
-import { App, CodeView, log, MathView, Plain, Reference, Stock, TagView } from './components.js';
+import {
+  App,
+  Box,
+  Chip,
+  CodeView,
+  log,
+  MathView,
+  Plain,
+  Reference,
+  Stock,
+  TagView,
+} from './components.js';
 
 let app: ApplicationRef;
 
@@ -39,26 +50,29 @@ function mount<T>(type: Type<T>, inputs: Record<string, unknown> = {}) {
 }
 
 test.each(
-  conformance((setup) => {
-    const { ref, element } = mount(Markdown, {
-      text: '',
-      options: setup.options,
-      ...(setup.images && { components: { img: 'img' } }),
-      ...(setup.html && { html }),
-      ...(setup.tags && { tags: { stock: Stock, reference: Reference } }),
-    });
-    return {
-      element,
-      update: (text, streaming) => {
-        ref.setInput('text', text);
-        ref.setInput('streaming', streaming);
-        app.tick();
-      },
-      unmount: () => {
-        ref.destroy();
-      },
-    };
-  }),
+  [undefined, () => undefined].flatMap((part) =>
+    conformance((setup) => {
+      const { ref, element } = mount(Markdown, {
+        text: '',
+        part,
+        options: setup.options,
+        ...(setup.images && { components: { img: 'img' } }),
+        ...(setup.html && { html }),
+        ...(setup.tags && { tags: { stock: Stock, reference: Reference } }),
+      });
+      return {
+        element,
+        update: (text, streaming) => {
+          ref.setInput('text', text);
+          ref.setInput('streaming', streaming);
+          app.tick();
+        },
+        unmount: () => {
+          ref.destroy();
+        },
+      };
+    }),
+  ),
 )('%s', (_, run) => run());
 
 test('gives components their inputs, without a call for change detection', async () => {
@@ -132,7 +146,7 @@ test('draws again only if the settings have other values', async () => {
   ref.instance.footnotes.set(true);
   await app.whenStable();
   expect(element.querySelector('h2')).not.toBe(heading);
-  expect(app.viewCount).toBe(4);
+  expect(app.viewCount).toBe(5);
 });
 
 test('a component can inject from around the text, and updates itself', async () => {
@@ -148,4 +162,32 @@ test('a component in place of a plain element is left out', async () => {
   const { element, update } = mount(Markdown, { components: { p: Plain } });
   await update('a');
   expect(element.innerHTML).toBe('<p>a</p>');
+});
+
+test('draws any part your way, keeps what is in it, and destroys it at the end', async () => {
+  const part: DrawPart = (part) => {
+    if (part.kind === 'text') return part.text === '$A' ? Chip : undefined;
+    if (part.kind !== 'element') return undefined;
+    if (part.name === 'del') return null;
+    return part.name === 'blockquote' ? Box : undefined;
+  };
+  const { ref, element, update } = mount(Markdown, { part, tags: { stock: Stock } });
+  const text = 'a *b* ~~c~~ **$A** d\n\n> q *r* <stock>D</stock>';
+  await update(text);
+  expect(element.innerHTML).toBe(
+    '<p>a <em>b</em>  <strong><mark>text</mark></strong> d</p>' +
+      '<aside><deltadown-parts ngskiphydration="true"><p>q <em>r</em> <b data-done="true">D</b></p>' +
+      '</deltadown-parts></aside>',
+  );
+  expect(app.viewCount).toBe(4);
+  const [box, word] = ['aside', 'aside em'].map((name) => element.querySelector(name));
+  await update(`${text} s`);
+  expect(element.querySelector('aside')).toBe(box);
+  expect(element.querySelector('aside em')).toBe(word);
+  expect(box?.textContent).toBe('q r D s');
+  await update('> q', false);
+  expect(app.viewCount).toBe(2);
+  expect(log).toEqual(['box destroyed']);
+  ref.destroy();
+  expect(app.viewCount).toBe(0);
 });

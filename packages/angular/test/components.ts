@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   Injectable,
   inject,
   input,
@@ -9,7 +10,7 @@ import {
   type SimpleChanges,
   signal,
 } from '@angular/core';
-import { Markdown } from '@deltadown/angular';
+import { type DrawPart, Markdown, type Part, Parts } from '@deltadown/angular';
 
 const changeDetection = ChangeDetectionStrategy.OnPush;
 
@@ -84,6 +85,29 @@ export class TagView implements OnChanges {
   }
 }
 
+@Component({
+  selector: 'aside',
+  imports: [Parts],
+  template: '<deltadown-parts [parts]="inside()" />',
+  changeDetection,
+})
+export class Box implements OnDestroy {
+  readonly part = input.required<Part>();
+  protected readonly inside = computed(() => {
+    const part = this.part();
+    return part.kind === 'text' ? [] : part.children;
+  });
+
+  ngOnDestroy() {
+    log.push('box destroyed');
+  }
+}
+
+@Component({ selector: 'mark', template: '{{ part().kind }}', changeDetection })
+export class Chip {
+  readonly part = input.required<Part>();
+}
+
 @Injectable()
 export class Greeting {
   readonly text = signal('Hello');
@@ -107,6 +131,7 @@ export class Plain {
       [options]="{ tags: { reference: { attributes: ['url'] } }, footnotes: footnotes() }"
       [tags]="{ stock, reference, plain }"
       [components]="{ codeBlock, h1: 'h2' }"
+      [part]="part"
     />
     {{ other() }}
   `,
@@ -114,7 +139,7 @@ export class Plain {
 })
 export class App {
   readonly text = signal(
-    '# Hi\n\nBuy <stock>A&B</stock> <plain>x</plain>\n\n```js\na < b\n```\n\n- <script>alert(1)</script>',
+    '# Hi\n\nBuy <stock>A&B</stock> <plain>x</plain>\n\n```js\na < b\n```\n\n- <script>alert(1)</script>\n\n> *q*',
   );
   readonly footnotes = signal(false);
   readonly other = signal(0);
@@ -123,4 +148,6 @@ export class App {
   protected readonly reference = Reference;
   protected readonly plain = Plain;
   protected readonly codeBlock = CodeView;
+  protected readonly part: DrawPart = (part) =>
+    part.kind === 'element' && part.name === 'blockquote' ? Box : undefined;
 }

@@ -10,6 +10,7 @@ import {
   Text,
   useId,
   type VNode,
+  type VNodeChild,
 } from 'vue';
 
 export { type CodeBlockProps, html, type MathProps, type TagProps } from 'deltadown/view';
@@ -26,10 +27,23 @@ export interface Components {
   [name: string]: string | Component | undefined;
 }
 
+/** A part of the text: a word, an element, a tag, a formula or a block of code. */
+export type Part = View;
+
+/**
+ * Draws any part, at any depth. For `undefined` the part is drawn as usual, and for `null` not at
+ * all. `draw` is for the children of the part.
+ */
+export type DrawPart = (
+  part: Part,
+  draw: (parts: readonly Part[]) => VNode[],
+) => VNodeChild | undefined;
+
 /** What the application draws itself. The same object until an entry changes. */
 interface Own {
   tags: Record<string, Component>;
   components: Components;
+  part: DrawPart | undefined;
 }
 
 /** Draws Markdown that is still arriving. What did not change is not drawn again. */
@@ -46,6 +60,8 @@ export const Markdown = defineComponent({
     tags: Object as PropType<Record<string, Component>>,
     /** Your elements in place of the plain ones. Pictures are text until there is an `img`. */
     components: Object as PropType<Components>,
+    /** Draws any part your way. It comes before `tags` and `components`. */
+    part: Function as PropType<DrawPart>,
     /** Draws HTML: pass `html`. Without it, HTML is text. */
     html: Function as PropType<NonNullable<ViewSettings['html']>>,
     /** The start of the ids of footnotes. By default it comes from `useId`. */
@@ -55,9 +71,13 @@ export const Markdown = defineComponent({
     const id = `${useId()}-`;
     // People write these objects in the template, so every render brings new ones. They are
     // compared by what is in them.
-    const own = computed<Own>((last) => {
-      const now = { tags: { ...props.tags }, components: { ...props.components } };
-      return last && isSame(last.tags, now.tags) && isSame(last.components, now.components)
+    const own = computed((last?: Own): Own => {
+      const { part } = props;
+      const now = { tags: { ...props.tags }, components: { ...props.components }, part };
+      return last &&
+        last.part === part &&
+        isSame(last.tags, now.tags) &&
+        isSame(last.components, now.components)
         ? last
         : now;
     });
@@ -74,14 +94,17 @@ export const Markdown = defineComponent({
 });
 
 /** One view. Vue skips it while `view` and `own` are the same objects. */
-const Part: Component = defineComponent({
+const One: Component = defineComponent({
   name: 'DeltadownPart',
   props: {
-    view: { type: Object as PropType<Exclude<View, { kind: 'text' }>>, required: true },
+    view: { type: Object as PropType<View>, required: true },
     own: { type: Object as PropType<Own>, required: true },
   },
   setup: (props) => () => {
     const { view, own } = props;
+    const node = own.part?.(view, (parts) => draw(parts, own));
+    if (node !== undefined) return node;
+    if (view.kind === 'text') return view.text;
     if (view.kind !== 'element') {
       const component = find(view, own);
       return component ? h(component, view.props) : draw(view.children, own);
@@ -97,9 +120,11 @@ const Part: Component = defineComponent({
 /** Parts that no component draws are drawn as their children. */
 const draw = (views: readonly View[], own: Own): VNode[] =>
   views
-    .flatMap((view) => (isPart(view) && !find(view, own) ? view.children : view))
+    .flatMap((view) => (!own.part && isPart(view) && !find(view, own) ? view.children : view))
     .map((view, key) =>
-      view.kind === 'text' ? createVNode(Text, { key }, view.text) : h(Part, { key, view, own }),
+      view.kind === 'text' && !own.part
+        ? createVNode(Text, { key }, view.text)
+        : h(One, { key, view, own }),
     );
 
 const isPart = (view: View): view is PartView => view.kind !== 'text' && view.kind !== 'element';

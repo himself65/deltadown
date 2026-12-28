@@ -36,6 +36,7 @@ npm install marked@18 deltadown @deltadown/dom
 | --- | --- |
 | `tags` | Functions that make the elements for your own tags, by tag name |
 | `components` | Other elements in place of the plain ones, by name. Also `codeBlock` and `math` |
+| `part` | A function that draws any part your way. For `undefined`, it is drawn as usual |
 | `options` | The grammar, as for `createIncrementalLexer` |
 | `html` | Pass `html` from this package to draw the HTML in the text, without anything that can run |
 | `id` | The start of the ids of footnotes, if a page has more than one text |

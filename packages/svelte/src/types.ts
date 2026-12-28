@@ -1,6 +1,6 @@
 import type { MarkdownOptions } from 'deltadown';
-import type { CodeBlockProps, MathProps, TagProps, ViewSettings } from 'deltadown/view';
-import type { Component } from 'svelte';
+import type { CodeBlockProps, MathProps, TagProps, View, ViewSettings } from 'deltadown/view';
+import type { Component, Snippet } from 'svelte';
 
 export interface Components {
   /** A whole block of code, in place of `pre` and `code`. */
@@ -16,10 +16,27 @@ export interface Components {
 
 export type Tags = Record<string, Component<TagProps>>;
 
+/** A part of the text: a word, an element, a tag, a formula or a block of code. */
+export type Part = View;
+
+/** What a component from `part` gets. */
+export interface PartProps {
+  part: Part;
+  /** Draws parts as usual, such as `part.children`. */
+  draw: Snippet<[parts: readonly Part[]]>;
+}
+
+/**
+ * Finds the component for any part, at any depth. For `undefined` the part is drawn as usual, and
+ * for `null` not at all.
+ */
+export type DrawPart = (part: Part) => Component<PartProps> | null | undefined;
+
 /** What the application gives to draw with. */
 export interface Looks {
   tags: Tags;
   components: Components;
+  part: DrawPart | undefined;
 }
 
 export interface MarkdownProps {
@@ -36,6 +53,8 @@ export interface MarkdownProps {
   tags?: Tags | undefined;
   /** Your elements in place of the plain ones. Pictures are text until there is an `img`. */
   components?: Components | undefined;
+  /** Draws any part your way. It comes before `tags` and `components`. */
+  part?: DrawPart | undefined;
   /** Draws HTML: pass `html`. Without it, HTML is text. */
   html?: ViewSettings['html'];
   /** The start of the ids of footnotes. By default it is different for every component. */

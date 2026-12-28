@@ -200,9 +200,93 @@ export class Answer {
 }
 ```
 
-`Stock` 画的是[自定义标签](./tags.mdx) `<stock>`，只声明用得到的 input 就行。能用 Angular 组件画的只有标签、`codeBlock` 和 `math`。其他元素只能换成另一个元素名，比如 `[components]="{ h1: 'h2' }"`。
+`Stock` 画的是[自定义标签](./tags.mdx) `<stock>`，只声明用得到的 input 就行。在 `tags` 和 `components` 里，能用 Angular 组件画的只有标签、`codeBlock` 和 `math`。其他元素可以换成另一个元素名，比如 `[components]="{ h1: 'h2' }"`，也可以通过 [`part`](#part) 用组件画。
 
 服务端也会画出文字。用了 hydration 的话，应用启动时浏览器会重新画一遍，文字里的组件也会重新创建。
+
+## 自己画任意部分 [#part]
+
+`components` 里的组件拿到的是属性和已经画好的内容。需要内容本身，或者要按情况决定怎么画，就用 `part`。这个函数会收到每一层的每个[部分](./reference/view.mdx#view)：文字、元素、标签、代码和公式。下面把引用画成提示框：
+
+```ts twoslash tab="Vanilla JavaScript"
+import { createMarkdown, type DrawPart } from '@deltadown/dom';
+
+const part: DrawPart = (part, draw, last) => {
+  if (part.kind !== 'element' || part.name !== 'blockquote') return undefined;
+  const note = last ?? document.createElement('aside');
+  draw(note, part.children);
+  return note;
+};
+
+export const start = (root: Element) => createMarkdown(root, { part });
+```
+
+```ts tab="Vue"
+import type { DrawPart } from '@deltadown/vue';
+import { h } from 'vue';
+
+// <Markdown :text="text" :part="part" />
+export const part: DrawPart = (part, draw) =>
+  part.kind === 'element' && part.name === 'blockquote'
+    ? h('aside', draw(part.children))
+    : undefined;
+```
+
+```svelte tab="Svelte" title="Note.svelte"
+<script lang="ts">
+  import type { PartProps } from '@deltadown/svelte';
+
+  // Answer.svelte: <Markdown {text} {part} /> with
+  // const part: DrawPart = (part) =>
+  //   part.kind === 'element' && part.name === 'blockquote' ? Note : undefined;
+  let { part, draw }: PartProps = $props();
+</script>
+
+<aside>{@render draw(part.kind === 'text' ? [] : part.children)}</aside>
+```
+
+```tsx tab="Solid"
+import type { DrawPart, PartProps } from '@deltadown/solid';
+
+const Note = (props: PartProps) => (
+  <aside>
+    <props.draw parts={props.part.kind === 'text' ? [] : props.part.children} />
+  </aside>
+);
+
+// <Markdown text={props.text} part={part} />
+export const part: DrawPart = (part) =>
+  part.kind === 'element' && part.name === 'blockquote' ? Note : undefined;
+```
+
+```ts tab="Angular"
+import { Component, computed, input } from '@angular/core';
+import { type DrawPart, type Part, Parts } from '@deltadown/angular';
+
+@Component({
+  selector: 'app-note',
+  imports: [Parts],
+  template: `<aside><deltadown-parts [parts]="inside()" /></aside>`,
+})
+export class Note {
+  readonly part = input.required<Part>();
+  protected readonly inside = computed(() => {
+    const part = this.part();
+    return part.kind === 'text' ? [] : part.children;
+  });
+}
+
+// <deltadown-markdown [text]="text()" [part]="part" />
+export const part: DrawPart = (part) =>
+  part.kind === 'element' && part.name === 'blockquote' ? Note : undefined;
+```
+
+- 返回 `undefined` 照常画，返回 `null` 不画。
+- Vanilla JavaScript 和 Vue 返回画好的内容。在 Svelte、Solid 和 Angular 里返回一个组件，内容变长时组件不会重建。
+- `draw` 用来画里面的内容。在 Vanilla JavaScript 里，传给它的元素不要再由别的代码改动。
+- `part` 优先于 `tags` 和 `components`。函数要定义在组件外面。
+
+这里拿到的地址[已经检查过](./security.mdx#links)。React 里对应的是 [`token`](./react.mdx#token)，React Native 有[自己的 `part`](./react-native.mdx#part)。
 
 ## Preact [#preact]
 

@@ -200,9 +200,93 @@ export class Answer {
 }
 ```
 
-`Stock` draws [your own tag](./tags.mdx) `<stock>`. Declare only the inputs that you need. Only tags, `codeBlock` and `math` can be Angular components. For other elements you can give another element name, such as `[components]="{ h1: 'h2' }"`.
+`Stock` draws [your own tag](./tags.mdx) `<stock>`. Declare only the inputs that you need. In `tags` and `components`, only tags, `codeBlock` and `math` can be Angular components. For other elements you can give another element name, such as `[components]="{ h1: 'h2' }"`, or a component with [`part`](#part).
 
 On the server the text is drawn too. With hydration, the browser draws it again when the application starts, and the components inside the text start again too.
+
+## Draw any part [#part]
+
+A component in `components` gets the attributes and what is already drawn. If you need the content itself, or want to decide case by case, use `part`. The function gets every [part](./reference/view.mdx#view) at every depth: words, elements, tags, code and formulas. These samples draw quotes as notes:
+
+```ts twoslash tab="Vanilla JavaScript"
+import { createMarkdown, type DrawPart } from '@deltadown/dom';
+
+const part: DrawPart = (part, draw, last) => {
+  if (part.kind !== 'element' || part.name !== 'blockquote') return undefined;
+  const note = last ?? document.createElement('aside');
+  draw(note, part.children);
+  return note;
+};
+
+export const start = (root: Element) => createMarkdown(root, { part });
+```
+
+```ts tab="Vue"
+import type { DrawPart } from '@deltadown/vue';
+import { h } from 'vue';
+
+// <Markdown :text="text" :part="part" />
+export const part: DrawPart = (part, draw) =>
+  part.kind === 'element' && part.name === 'blockquote'
+    ? h('aside', draw(part.children))
+    : undefined;
+```
+
+```svelte tab="Svelte" title="Note.svelte"
+<script lang="ts">
+  import type { PartProps } from '@deltadown/svelte';
+
+  // Answer.svelte: <Markdown {text} {part} /> with
+  // const part: DrawPart = (part) =>
+  //   part.kind === 'element' && part.name === 'blockquote' ? Note : undefined;
+  let { part, draw }: PartProps = $props();
+</script>
+
+<aside>{@render draw(part.kind === 'text' ? [] : part.children)}</aside>
+```
+
+```tsx tab="Solid"
+import type { DrawPart, PartProps } from '@deltadown/solid';
+
+const Note = (props: PartProps) => (
+  <aside>
+    <props.draw parts={props.part.kind === 'text' ? [] : props.part.children} />
+  </aside>
+);
+
+// <Markdown text={props.text} part={part} />
+export const part: DrawPart = (part) =>
+  part.kind === 'element' && part.name === 'blockquote' ? Note : undefined;
+```
+
+```ts tab="Angular"
+import { Component, computed, input } from '@angular/core';
+import { type DrawPart, type Part, Parts } from '@deltadown/angular';
+
+@Component({
+  selector: 'app-note',
+  imports: [Parts],
+  template: `<aside><deltadown-parts [parts]="inside()" /></aside>`,
+})
+export class Note {
+  readonly part = input.required<Part>();
+  protected readonly inside = computed(() => {
+    const part = this.part();
+    return part.kind === 'text' ? [] : part.children;
+  });
+}
+
+// <deltadown-markdown [text]="text()" [part]="part" />
+export const part: DrawPart = (part) =>
+  part.kind === 'element' && part.name === 'blockquote' ? Note : undefined;
+```
+
+- For `undefined` the part is drawn as usual, and for `null` not at all.
+- Vanilla JavaScript and Vue return what they drew. In Svelte, Solid and Angular the function returns a component, which stays while its part grows.
+- `draw` is for what is inside of the part. In vanilla JavaScript, give it an element that nothing else changes.
+- `part` comes before `tags` and `components`. Define the function outside of the component.
+
+Addresses in a part are [already checked](./security.mdx#links). In React, the prop is [`token`](./react.mdx#token), and React Native has [its own `part`](./react-native.mdx#part).
 
 ## Preact [#preact]
 

@@ -1,6 +1,12 @@
 import { expect, test, vi } from 'vitest';
 import { conformance } from '../../deltadown/test/conformance.js';
-import { type CodeBlockProps, createMarkdown, html, type TagProps } from '../src/index.js';
+import {
+  type CodeBlockProps,
+  createMarkdown,
+  type DrawPart,
+  html,
+  type TagProps,
+} from '../src/index.js';
 
 const element = (name: string, text: string, attributes: Record<string, string> = {}) => {
   const node = document.createElement(name);
@@ -16,16 +22,19 @@ const tags = {
 };
 
 test.each(
-  conformance((setup) => {
-    const root = document.createElement('div');
-    const markdown = createMarkdown(root, {
-      options: setup.options,
-      ...(setup.images && { components: { img: 'img' } }),
-      ...(setup.html && { html }),
-      ...(setup.tags && { tags }),
-    });
-    return { element: root, update: markdown.update };
-  }),
+  [undefined, () => undefined].flatMap((part) =>
+    conformance((setup) => {
+      const root = document.createElement('div');
+      const markdown = createMarkdown(root, {
+        part,
+        options: setup.options,
+        ...(setup.images && { components: { img: 'img' } }),
+        ...(setup.html && { html }),
+        ...(setup.tags && { tags }),
+      });
+      return { element: root, update: markdown.update };
+    }),
+  ),
 )('%s', (_, run) => run());
 
 test('takes chunks, and shows open marks as they are at the end', () => {
@@ -90,4 +99,61 @@ test('draws another element in place of one, with what is in it', () => {
   markdown.update('# A [*b*](/d)', false);
   expect(root.innerHTML).toBe('<h2>A <a href="/d" target="_blank"><em>b</em></a></h2>');
   expect(root.querySelector('em')).toBe(strong);
+});
+
+/** Draws a quote as a box, a word as a chip, and leaves out what is deleted. */
+const part: DrawPart = (part, draw, last) => {
+  if (part.kind === 'text') return part.text === '$A' ? element('mark', 'A') : undefined;
+  if (part.kind !== 'element') return undefined;
+  if (part.name === 'del') return null;
+  if (part.name !== 'blockquote') return undefined;
+  const box = last ?? element('aside', '');
+  const inside = box.firstElementChild ?? box.appendChild(element('div', ''));
+  draw(inside, part.children);
+  return box;
+};
+
+test('draws any part your way', () => {
+  const root = document.createElement('div');
+  const markdown = createMarkdown(root, { part, tags });
+  markdown.update('a *b* ~~c~~ **$A** <stock>D</stock>\n\n> q *r*', false);
+  expect(root.innerHTML).toBe(
+    '<p>a <em>b</em>  <strong><mark>A</mark></strong> <b data-done="true">D</b></p>' +
+      '<aside><div><p>q <em>r</em></p></div></aside>',
+  );
+  markdown.update('a ~~c~~', false);
+  expect(root.innerHTML).toBe('<p>a </p>');
+});
+
+test('draws every prefix with your parts like new', () => {
+  const text =
+    'a *b* ~~c~~ **$A**\n\n> q *r* ~~s~~\n>\n> - $A\n\n~~x~~\n\n> y\n\n<stock>D</stock> z';
+  const root = document.createElement('div');
+  const markdown = createMarkdown(root, { part });
+  for (let i = 1; i <= text.length; i++) {
+    markdown.update(text.slice(0, i));
+    const fresh = document.createElement('div');
+    createMarkdown(fresh, { part }).update(text.slice(0, i));
+    expect(root.innerHTML, text.slice(0, i)).toBe(fresh.innerHTML);
+  }
+});
+
+test('keeps what is in your part, and asks for a finished one once', () => {
+  const root = document.createElement('div');
+  const asked: string[] = [];
+  const markdown = createMarkdown(root, {
+    part: (view, draw, last) => {
+      if (view.kind === 'element') asked.push(view.name);
+      return part(view, draw, last);
+    },
+  });
+  markdown.write('# A\n\n> *q* r');
+  const [box, word] = [root.querySelector('aside'), root.querySelector('em')];
+  markdown.write(' s');
+  expect(root.querySelector('aside')).toBe(box);
+  expect(root.querySelector('em')).toBe(word);
+  expect(box?.textContent).toBe('q r s');
+  markdown.write('\n\nText');
+  markdown.write(' more');
+  expect(asked.filter((name) => name === 'h1')).toHaveLength(1);
 });
