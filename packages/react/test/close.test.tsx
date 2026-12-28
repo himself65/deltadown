@@ -62,8 +62,29 @@ test.each([
   ['9. a\n1', '<ol start="9"><li>a</li></ol>'],
   ['```j', ''],
   ['```\na\n``', '<pre><code>a\n</code></pre>'],
-  ['| a | b', ''],
-  ['| a | b |\n| -', ''],
+  // The header of a table, before the line below it
+  ['|', ''],
+  ['| a', table('a')],
+  ['|a', table('a')],
+  ['| a | ', table('a')],
+  ['| a | b', table('a', 'b')],
+  ['|a|b', table('a', 'b')],
+  ['| a | b |\n| -', table('a', 'b')],
+  ['| a | b |\n| - | - |', table('a', 'b')],
+  ['|  | a', table('', 'a')],
+  ['| **a** | b **c', table('<strong>a</strong>', 'b <strong>c</strong>')],
+  ['| **a | b** |', table('**a', 'b**')],
+  ['| `a | b` |', table('`a', 'b`')],
+  ['| `a \\| b` | c \\| d', table('<code>a | b</code>', 'c | d')],
+  ['Here **is\nit**.\n| a | b', `<p>Here <strong>is\nit</strong>.</p>${table('a', 'b')}`],
+  ['- a\n  | b | c', `<ul><li>a${table('b', 'c')}</li></ul>`],
+  ['- | b | c |\n  | -', `<ul><li>${table('b', 'c')}</li></ul>`],
+  ['> | b | c |\n> | -', `<blockquote>${table('b', 'c')}</blockquote>`],
+  // Lines with a pipe that are no header
+  ['| a | b |\nc', '<p>| a | b |\nc</p>'],
+  ['| a | b |\n| c', '<p>| a | b |\n| c</p>'],
+  ['|a| is a size.\n\nb', '<p>|a| is a size.</p><p>b</p>'],
+  ['a | b', '<p>a | b</p>'],
   // Text that ends here
   ['42', '<p>42</p>'],
   ['Total:\n42', '<p>Total:\n42</p>'],
@@ -76,6 +97,50 @@ test.each([
 function cell(content: string) {
   return `<table><thead><tr><th>a</th></tr></thead><tbody><tr><td>${content}</td></tr></tbody></table>`;
 }
+
+function table(...cells: string[]) {
+  const row = cells.map((cell) => `<th>${cell}</th>`).join('');
+  return `<table><thead><tr>${row}</tr></thead></table>`;
+}
+
+const header =
+  '| Company | Growth **in the year** | [Source](https://example.com/a) | `a \\| b` | 5*6 |';
+test.each([
+  ['at the top', '', ''],
+  ['after a line of text', 'Here it is.\n', ''],
+  ['in a list item', '- One\n  ', '  '],
+  ['in a quote', '> ', '> '],
+])('draws the header of a table %s as it arrives', (_, before, indent) => {
+  for (const head of [header, header.replaceAll(' | ', '|').replace('| ', '|')]) {
+    const heads = (text: string) => html(text).match(/<th>.*?<\/th>/g) ?? [];
+    const all = `${before}${head}\n${indent}${'| - '.repeat(5)}|\n`;
+    const final = heads(all);
+    expect(final).toHaveLength(5);
+    let cells = 0;
+    for (let end = before.length + 3; end < all.length; end++) {
+      const now = heads(all.slice(0, end));
+      // Only the last cell can still change, and no cell goes away.
+      expect(now.slice(0, -1)).toEqual(final.slice(0, now.length - 1));
+      expect(now.length).toBeGreaterThanOrEqual(Math.max(cells, 1));
+      cells = now.length;
+    }
+    expect(html(all.slice(0, -1))).toBe(html(all));
+  }
+});
+
+test('a line with pipes that is no table ends as text', () => {
+  const text = '| a | **b** |';
+  expect(html(text)).toBe(table('a', '<strong>b</strong>'));
+  const last = renderToStaticMarkup(<Markdown parseIncompleteMarkdown={false}>{text}</Markdown>);
+  expect(last).toBe('<p>| a | <strong>b</strong> |</p>');
+});
+
+test('keeps tags and formulas with a pipe in one cell of a header', () => {
+  const options = { math: { singleDollar: true }, tags: { stock: {} } };
+  expect(html('| <stock>A|B</stock> | $x|y$ | <stock>C|', options)).toBe(
+    table('A|B', '<code>$x|y$</code>', 'C|'),
+  );
+});
 
 test.each([
   ['a paragraph', 'Use '],

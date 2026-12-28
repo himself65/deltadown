@@ -74,7 +74,9 @@ While text arrives, its end is often half a mark. Components show it the way it 
 | `See [the do` | See the do | See \[the do |
 | `Wait **` | Wait | Wait \*\* |
 | A list, then a lone `-` on a new line | The list so far | The list with an empty item |
-| `\| Step \| Time \|` | Nothing until the line below it (`\| --- \| --- \|`) is complete | The line as text |
+| `\| Step \| Ti` | A table with the header cells Step and Ti | The line as text |
+
+A line that starts with a pipe is drawn as the header of a table before the line below it (`| --- | --- |`) is there. If another line follows, it turns into text.
 
 The setting has different names and defaults:
 
