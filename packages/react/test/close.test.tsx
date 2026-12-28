@@ -29,6 +29,13 @@ test.each([
   ['![a](https://exa', '<p>a</p>'],
   ['a <https://exa', '<p>a </p>'],
   ['a <b class="x', '<p>a </p>'],
+  ['a <!', '<p>a </p>'],
+  ['a <!-', '<p>a </p>'],
+  ['a <!-- b > *c*', '<p>a </p>'],
+  ['a <!DOCTYPE', '<p>a </p>'],
+  ['a <!DOCTYPE html "x', '<p>a </p>'],
+  ['a <![CDA', '<p>a </p>'],
+  ['a <![CDATA[ b > c', '<p>a </p>'],
   // Marks that are signs
   ['2 * 3', '<p>2 * 3</p>'],
   ['2*3', '<p>2*3</p>'],
@@ -37,6 +44,10 @@ test.each([
   ['[1] a', '<p>[1] a</p>'],
   ['a <b and c', '<p>a &lt;b and c</p>'],
   ['x < y', '<p>x &lt; y</p>'],
+  ['a <! b', '<p>a &lt;! b</p>'],
+  ['a <!, **b', '<p>a &lt;!, <strong>b</strong></p>'],
+  ['a <!-b', '<p>a &lt;!-b</p>'],
+  ['a <!b-c', '<p>a &lt;!b-c</p>'],
   ['| a |\n| - |\n| **b |', cell('**b')],
   ['**a\n\nb', '<p>**a</p><p>b</p>'],
   ['Name: ____', '<p>Name: ____</p>'],
@@ -65,6 +76,26 @@ test.each([
 function cell(content: string) {
   return `<table><thead><tr><th>a</th></tr></thead><tbody><tr><td>${content}</td></tr></tbody></table>`;
 }
+
+test.each([
+  ['a paragraph', 'Use '],
+  ['a list item', '- Use '],
+  ['a table cell', '| a |\n| - |\n| Use '],
+])('hides `<!` in %s only while it can become HTML', (_, before) => {
+  const hidden = html(before);
+  /** What is shown after each character. Spaces at the end of an item or a cell come later. */
+  const steps = (rest: string) =>
+    Array.from(rest, (character, i) => [character, html(before + rest.slice(0, i + 1))] as const)
+      .filter(([character]) => character !== ' ')
+      .map(([, shown]) => shown.replace(/Use (?=<)/, 'Use'));
+  const nothing = hidden.replace(/Use (?=<)/, 'Use');
+  const text = '<! to **negate** it.';
+  const shown = steps(text);
+  expect(shown.slice(0, 2)).toEqual([nothing, nothing]);
+  for (const step of shown.slice(2)) expect(step).toContain('Use &lt;! t');
+  for (const open of ['<!-- a comment', '<!DOCTYPE html', '<![CDATA[ data'])
+    expect(new Set(steps(open))).toEqual(new Set([nothing]));
+});
 
 test('opens emphasis next to Chinese text when the grammar does', () => {
   expect(html('这是**“引号', cjkOptions)).toBe('<p>这是<strong>“引号</strong></p>');
