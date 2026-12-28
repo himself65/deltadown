@@ -1,25 +1,42 @@
-name: Stage reviewed npm packages
+name: Release
+# A merge that raises a version starts it. The button is for a release that stopped halfway.
 on:
+  push:
+    branches: [main]
+    paths: ["packages/*/package.json"]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: The release tag again, such as v1.0.0 or @deltadown/react@1.0.1
-        required: true
-        type: string
 
 permissions:
   contents: read
 
-concurrency: npm-stage
+# The next run waits, then finds only what npm still does not have.
+concurrency: npm-publish
 
 jobs:
+  plan:
+    if: github.repository == 'himself65/deltadown' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      packages: ${{ steps.unpublished.outputs.packages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      # The summary shows what an approval publishes.
+      - id: unpublished
+        run: |
+          packages=$(node scripts/unpublished.mjs)
+          echo "packages=${packages//$'\n'/ }" >> "$GITHUB_OUTPUT"
+          printf '### To publish\n\n%s\n' "${packages:-Nothing}" >> "$GITHUB_STEP_SUMMARY"
+
   verify:
-    if: >-
-      github.repository == 'himself65/deltadown' &&
-      github.event.repository.private == false &&
-      vars.NPM_STAGING_ENABLED == 'true' &&
-      github.ref_type == 'tag' &&
-      github.ref_name == inputs.tag
+    needs: plan
+    if: needs.plan.outputs.packages != ''
     uses: ./.github/workflows/ci.yml
 
   prepare:
@@ -33,8 +50,8 @@ jobs:
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           require-lockfile: true
-      # Checks the tag and the versions, and keeps only what npm does not have yet.
-      - run: pnpm run test:package "$RUNNER_TEMP/checked" --tag "$GITHUB_REF_NAME"
+      # Keeps only what npm does not have yet.
+      - run: pnpm run test:package "$RUNNER_TEMP/checked" --release
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: checked
@@ -42,7 +59,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  stage:
+  publish:
     needs: prepare
     runs-on: ubuntu-latest
     environment: npm
@@ -62,5 +79,5 @@ jobs:
       - run: |
           shopt -s nullglob
           for file in latest/*.tgz next/*.tgz; do
-            pnpm stage publish "./$file" --no-git-checks --access public --tag "${file%%/*}"
+            pnpm publish "./$file" --no-git-checks --access public --tag "${file%%/*}"
           done
