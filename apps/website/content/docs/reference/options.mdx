@@ -23,7 +23,7 @@ const options: MarkdownOptions = {
 | `tags` | `Record<string, { attributes?: string[] }>` | none | Names that are read as [tags](#tags) |
 | `singleTilde` | `boolean` | `true` | With `false`, only `~~two tildes~~` strike text out, and `5~8` keeps its tilde |
 | `cjkEmphasis` | `boolean` | `false` | Recognizes `**bold**` when Chinese, Japanese or Korean punctuation stands next to the marks |
-| `cjkUrlBoundary` | `boolean` | `false` | Ends a bare address at full-width punctuation such as `，` and `。`. Addresses in `[…](…)` and `<…>` stay as they are |
+| `cjkUrlBoundary` | `boolean` | `false` | Ends a bare address at full-width punctuation such as `，` and `。`, and links a `www.` address directly after a CJK character or such punctuation. Addresses in `[…](…)` and `<…>` stay as they are |
 | `math` | `boolean \| { singleDollar?: boolean }` | `false` | Reads [formulas](#math) |
 | `footnotes` | `boolean` | `false` | Reads [footnotes](#footnotes) |
 

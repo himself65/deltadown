@@ -46,6 +46,73 @@ test('the three switches change independent parts of the grammar', () => {
   }
 });
 
+test('a www. address can follow a CJK character or full-width punctuation', () => {
+  const reader = new Marked(createMarkdownExtension({ cjkUrlBoundary: true }));
+  const link = (href: string, text = href) => `<a href="${href}">${text}</a>`;
+  const www = link('http://www.example.com', 'www.example.com');
+  for (const [text, html] of [
+    ['见https://example.com（官网）', `见${link('https://example.com')}（官网）`],
+    ['见 www.example.com（官网）', `见 ${www}（官网）`],
+    ['见www.example.com（官网）', `见${www}（官网）`],
+    ['（www.example.com）', `（${www}）`],
+    ['𠀀www.example.com', `𠀀${www}`],
+    ['ひwww.example.com', `ひ${www}`],
+    ['サーwww.example.com', `サー${www}`],
+    ['한www.example.com', `한${www}`],
+    ['awww.example.com', 'awww.example.com'],
+    ['见awww.example.com', '见awww.example.com'],
+    ['awww.example.com/a@b.com', `awww.example.com/${link('mailto:a@b.com', 'a@b.com')}`],
+    ['見éwww.example.com', '見éwww.example.com'],
+    ['见www.', '见www.'],
+    ['[见www.example.com](/u)', link('/u', '见www.example.com')],
+    ['`见www.example.com`', '<code>见www.example.com</code>'],
+  ] as const)
+    assert.equal(reader.parseInline(text), html, text);
+  for (const mark of '。．，、？！：；（）【】「」『』〈〉《》“”‘’［］～…—')
+    assert.equal(reader.parseInline(`${mark}www.example.com`), mark + www);
+  for (const text of ['见www.example.com（官网）', '（www.example.com）'])
+    for (const options of [{}, { cjkEmphasis: true, singleTilde: false }])
+      assert.equal(new Marked(createMarkdownExtension(options)).parseInline(text), text);
+});
+
+test('every split of a www. address gives the tokens of a full parse', () => {
+  const address = 'www.a.io';
+  for (const options of [
+    { cjkUrlBoundary: true },
+    { cjkUrlBoundary: true, cjkEmphasis: true, singleTilde: false, tags: { stock: {} } },
+    {},
+  ]) {
+    for (const [before, after] of [
+      ['见', '（官网）'],
+      ['中文（', '）中文'],
+      ['中文，', '。\n'],
+      ['中文 **重**', '，中'],
+      ['中文 `code`，', '，中'],
+      ['一行\n见', '，中\n二行'],
+      ['- 甲\n- 见', '，中\n- 乙'],
+      ['> 见', '，中\n> 乙'],
+      ['# 见', '，中\n'],
+      ['| 甲 |\n| - |\n| 见', '，中 |\n'],
+      ['中<stock>', '</stock>，中'],
+      ['中<stock>甲</stock>（', '）中'],
+      ['中a', '，中'],
+    ] as const) {
+      const text = before + address + after;
+      const from = before.length;
+      for (let i = from; i <= from + 4; i++)
+        for (let j = i; j <= from + 4; j++)
+          replay(
+            options,
+            [text.slice(0, i), text.slice(i, j), text.slice(j)].filter((chunk) => chunk),
+          );
+      replay(options, text.split(''));
+    }
+    // A later address must not change how the word before it was read.
+    replay(options, ['awww.x**b**', '/a_b', '@b.com']);
+    replay(options, 'awww.x**b**/a_b@b.com，见www.a.io'.split(''));
+  }
+});
+
 test('a CJK delimiter can look behind the stock word boundary', () => {
   for (const chunks of [
     ['x_：a', '_'],
@@ -73,7 +140,7 @@ test('each combination shares the one-shot grammar across nested blocks and tabl
           tags: { stock: {}, reference: { attributes: ['url'] } },
         };
         for (const sample of [
-          '中**提示：**后 5~6，7~8，~~旧~~。https://example.org/a，继续',
+          '中**提示：**后 5~6，7~8，~~旧~~。https://example.org/a，继续，见www.x.test（文）',
           '> x_：a_\n> 甲**例：**乙\n\n- ~x~ **提示：**后\n- https://example.org/a，文',
           '|甲|乙|\n|-|-|\n|~x~|https://x.test/a，文|\n|**是：**中|<stock>EXM</stock>|',
           '见 <reference url="https://x.test">**例：**</reference>。\n\n[x]中\n\n[x]: /doc',

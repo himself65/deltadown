@@ -23,7 +23,7 @@ const options: MarkdownOptions = {
 | `tags` | `Record<string, { attributes?: string[] }>` | 无 | 哪些名字当作[标签](#tags)来读 |
 | `singleTilde` | `boolean` | `true` | 设成 `false` 后，只有 `~~两个波浪线~~` 是删除线，`5~8` 保持原样 |
 | `cjkEmphasis` | `boolean` | `false` | 星号旁边是中日韩标点时，`**粗体**` 也能识别 |
-| `cjkUrlBoundary` | `boolean` | `false` | 裸网址遇到 `，`、`。` 这样的全角标点就结束。`[…](…)` 和 `<…>` 里的网址不受影响 |
+| `cjkUrlBoundary` | `boolean` | `false` | 裸网址遇到 `，`、`。` 这样的全角标点就结束；`www.` 网址直接跟在中日韩文字或全角标点后面时也变成链接。`[…](…)` 和 `<…>` 里的网址不受影响 |
 | `math` | `boolean \| { singleDollar?: boolean }` | `false` | 识别[公式](#math) |
 | `footnotes` | `boolean` | `false` | 识别[脚注](#footnotes) |
 
