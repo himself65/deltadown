@@ -25,8 +25,9 @@ Pass either `children` or `tokens`.
 | `languages` | `Record<string, ComponentType<CodeBlockProps>>` | none | Components for blocks of code by language, such as [diagrams](../extras.mdx#diagrams). The name has to match the text exactly, `ts` is not `TS`. They come before `components.codeBlock` and `highlight` |
 | `html` | `(tokens: Token[]) => Token[]` | none | Reads [HTML in the text](../extras.mdx#html). Without it, HTML is shown as text |
 | `block` | `(token: Token) => ReactNode \| undefined` | none | Draws a whole block, such as [with plugins](../extras.mdx#plugins). For `undefined`, the block is drawn as usual |
+| `token` | `DrawToken` | none | [Draws any token](../react.mdx#token) at any depth. For `undefined`, the token is drawn as usual |
 
-`components`, `tags` and `languages` are compared entry by entry, so the objects can be written in place. The components in them, and `highlight`, `html` and `block`, have to stay the same function. A new one draws everything again.
+`components`, `tags` and `languages` are compared entry by entry, so the objects can be written in place. The components in them, and `highlight`, `html`, `block` and `token`, have to stay the same function. A new one draws everything again.
 
 ## TagProps [#tag-props]
 
@@ -110,4 +111,4 @@ What `createPlugins` from `@deltadown/react/plugins` takes. It returns a functio
 
 ## Types [#types]
 
-`@deltadown/react` exports `MarkdownProps`, `TokensProps`, `Components`, `TagProps`, `CodeBlockProps` and `MathProps`. `Looks` has the props that text and tokens share. `HighlightOptions` comes from `@deltadown/react/code`, and `PluginOptions` from `@deltadown/react/plugins`.
+`@deltadown/react` exports `MarkdownProps`, `TokensProps`, `Components`, `TagProps`, `CodeBlockProps`, `MathProps` and `DrawToken`. `Looks` has the props that text and tokens share. `HighlightOptions` comes from `@deltadown/react/code`, and `PluginOptions` from `@deltadown/react/plugins`.

@@ -78,6 +78,42 @@ export const Answer = ({ text }: { text: string }) => <Markdown components={comp
 
 The reference lists [all names and their props](./reference/react.mdx#components).
 
+### Any other part [#token]
+
+A component gets what is already drawn. If you need the content itself, use `token`. The function gets every token at every depth, and what it returns replaces that part. For `undefined`, the part is drawn as usual. This one shows each row of a table as a card:
+
+```tsx twoslash
+import { type DrawToken, Markdown } from '@deltadown/react';
+import type { Tokens } from 'marked';
+
+const token: DrawToken = (token, draw) => {
+  if (token.type !== 'table') return undefined;
+  const { header, rows } = token as Tokens.Table;
+  return (
+    <ul>
+      {rows.map((cells, i) => (
+        <li key={i}>
+          {cells.map((cell, j) => (
+            <p key={j}>
+              <b>{header[j]?.text}</b> {draw(cell.tokens)}
+            </p>
+          ))}
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+export const Answer = ({ text }: { text: string }) => <Markdown token={token}>{text}</Markdown>;
+```
+
+- `draw` is for the tokens inside of the one you got. Do not call it with that token itself, or it never ends.
+- `null` draws nothing.
+- Define the function outside of the component, like the components above.
+- It also gets tokens that you [added yourself](./renderer.mdx) and pass as `tokens`. Without `token`, a type that is not known is not drawn.
+
+The addresses in a token are what the model wrote. If you draw links or pictures here, [check them](./security.mdx#links) first.
+
 ### Links and pictures [#safety]
 
 Your `a` component only gets addresses that passed the [check for links](./security.mdx#links). Pictures are shown as their alternative text until you add an `img` component. Read [what a picture can give away](./security.mdx#pictures) before you add one.

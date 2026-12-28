@@ -35,6 +35,7 @@ npm install marked@18 deltadown @deltadown/react
 | `tags` | Components for your own tags, by tag name |
 | `options` | The grammar, as for `createIncrementalLexer` |
 | `highlight`, `languages`, `html`, `block` | See the next section |
+| `token` | A function that draws any token at any depth your way. For `undefined`, it is drawn as usual |
 | `parseIncompleteMarkdown` | Shows `**bold` as bold before the closing marks arrive. `true` by default |
 
 All of them can be written in place. New objects with the same entries do not draw anything again.

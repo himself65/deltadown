@@ -123,7 +123,17 @@ export interface Looks {
   html?: ((tokens: Token[]) => Token[]) | undefined;
   /** Draws a whole block of the document. What it returns `undefined` for is drawn as usual. */
   block?: ((token: Token) => ReactNode | undefined) | undefined;
+  /**
+   * Draws any token at any depth, also those of your own. What it returns `undefined` for is drawn
+   * as usual. `draw` is for the tokens inside of it, such as those of the cells of a table.
+   */
+  token?: DrawToken | undefined;
 }
+
+export type DrawToken = (
+  token: Token,
+  draw: (tokens: Token[]) => ReactNode,
+) => ReactNode | undefined;
 
 export interface MarkdownProps extends Looks {
   /** The complete text so far. */
@@ -157,10 +167,10 @@ export function Markdown(props: MarkdownProps | TokensProps): ReactNode {
   const components = useSame(props.components);
   const tags = useSame(props.tags);
   const languages = useSame(props.languages);
-  const { highlight, html, block } = props;
+  const { highlight, html, block, token } = props;
   const looks = useMemo(
-    () => ({ components, tags, languages, highlight, html, block }),
-    [components, tags, languages, highlight, html, block],
+    () => ({ components, tags, languages, highlight, html, block, token }),
+    [components, tags, languages, highlight, html, block, token],
   );
   return (
     <LooksContext.Provider value={looks}>
@@ -262,12 +272,17 @@ function useSame<T extends object | undefined>(next: T): T {
 // same object for a part that did not change, and `memo` stops there.
 function draw(
   tokens: Token[],
-  { html, components }: Looks,
+  looks: Looks,
   block?: (token: Token) => ReactNode | undefined,
 ): ReactNode {
+  const { html, components, token: ownToken } = looks;
   const Text = components?.text;
   return (html?.(tokens) ?? tokens).map((token, i) => {
     if (token.type === 'text' && !token.tokens) {
+      const own = isPendingTag(token)
+        ? undefined
+        : ownToken?.(token, (inside) => draw(inside, looks));
+      if (own !== undefined) return <Fragment key={i}>{own}</Fragment>;
       const text = isPendingTag(token) ? '' : decode((token as Tokens.Text).text);
       return Text ? <Text key={i}>{text}</Text> : text;
     }
@@ -279,6 +294,8 @@ function draw(
 const Part = memo(function Part({ token }: { token: Token }): ReactNode {
   const looks = useContext(LooksContext);
   const { components, tags, languages, highlight } = looks;
+  const own = looks.token?.(token, (inside) => draw(inside, looks));
+  if (own !== undefined) return own;
   const element = (name: ElementName, props: object | null, ...children: ReactNode[]) =>
     createElement((components?.[name] ?? name) as 'p', props, ...children);
 
