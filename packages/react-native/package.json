@@ -1,0 +1,60 @@
+{
+  "name": "@deltadown/react-native",
+  "version": "0.0.0",
+  "description": "Draws streaming Markdown with native components. Only what changed is drawn again.",
+  "license": "MIT",
+  "author": "Alex Yang (himself65)",
+  "homepage": "https://deltadown.dev",
+  "bugs": "https://github.com/himself65/deltadown/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/himself65/deltadown.git",
+    "directory": "packages/react-native"
+  },
+  "keywords": [
+    "react-native",
+    "expo",
+    "markdown",
+    "streaming",
+    "ai",
+    "llm"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsrs --noEmit --fast",
+    "test": "npm run build && vitest run",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "deltadown": "0.0.0",
+    "marked": "^18.0.0",
+    "react": ">=19",
+    "react-native": ">=0.79"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "deltadown": "*",
+    "happy-dom": "21.0.4",
+    "marked": "18.4.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-native": "0.88.2",
+    "tsdown": "0.23.13",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

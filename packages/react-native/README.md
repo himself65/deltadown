@@ -1,0 +1,87 @@
+# @deltadown/react-native
+
+Draws Markdown that is still arriving with native components. What did not change is not drawn again. It has no native code of its own.
+
+```tsx
+import { Markdown } from '@deltadown/react-native';
+
+<Markdown streaming={streaming}>{answer}</Markdown>
+```
+
+Give it the complete text so far with every update. It finds the new part itself. Put it in your own `ScrollView` or list, with one `<Markdown>` for each message.
+
+Install it with `deltadown` and Marked 18:
+
+```sh
+npm install marked@18 deltadown @deltadown/react-native
+```
+
+It needs React 19 and React Native 0.79 or newer.
+
+## Props
+
+| Prop | What it does |
+| --- | --- |
+| `children` | The complete text so far |
+| `streaming` | `true` by default. Pass `false` with the last text: a `**` that was never closed is shown as it is |
+| `styles` | Your styles, added to the ones that are there |
+| `colorScheme` | `light` or `dark`. By default the setting of the system |
+| `onLinkPress` | Opens a link. By default the system does, and links without a protocol are text |
+| `selectable` | Lets readers select text |
+| `tags` | Components for your own tags, by tag name |
+| `components` | Your components for `codeBlock`, `math` and `img` |
+| `options` | The grammar, as for `createIncrementalLexer`. Compared by value |
+| `html` | Pass `html` from this package to draw the HTML in the text, without anything that can run |
+
+Define your components outside of the component that draws `<Markdown>`. One that is written in place is a new one with every update, and then everything is drawn again.
+
+## Styles
+
+```tsx
+<Markdown styles={{ text: { fontSize: 17, lineHeight: 26 }, a: { color: '#2563eb' }, root: { gap: 16 } }}>
+  {answer}
+</Markdown>
+```
+
+| Styles | For |
+| --- | --- |
+| `root`, `text` | The whole answer, and all of its text |
+| `h1` to `h6`, `strong`, `em`, `del`, `a`, `code` | Text |
+| `pre`, `preText` | The box of a block of code, and its text |
+| `list`, `item`, `marker`, `itemContent`, `checkbox` | Lists and tasks |
+| `table`, `tr`, `td`, `th` | Tables. All columns have the same width, 120 or more: set `td: { width }` |
+| `blockquote`, `hr` | Quotes and lines |
+
+## Components
+
+```tsx
+const Weather = ({ text, attributes }: TagProps) => (
+  <View style={styles.card}>
+    <Text>{attributes.day}</Text>
+    <Text>{text}</Text>
+  </View>
+);
+
+const options = { tags: { weather: { attributes: ['day'] } } };
+const tags = { weather: Weather };
+
+<Markdown options={options} tags={tags}>{answer}</Markdown>
+```
+
+| Component | Its props |
+| --- | --- |
+| In `tags` | `name`, `text`, `attributes`, `done` |
+| `codeBlock` | `code`, `language`, `meta`, `done` |
+| `math`, with `options={{ math: true }}` | `text`, `display`, `done` |
+| `img` | `src`, `alt`, `title` |
+
+A tag that is alone in its paragraph can be as wide as the answer. A tag inside a sentence is part of the text: use `<Text>` there. Check `attributes` before you use them: they come from the model.
+
+## What it leaves out
+
+- Links with a protocol other than `http`, `https`, `mailto` and `tel` are shown as text.
+- Pictures are shown as their text until you pass `components={{ img }}`. The address of a picture can carry what the model knows to any server.
+- HTML in the text is shown as text, except for `<br>`, until you pass `html`.
+- Colors for code, copy buttons and formulas are up to your components.
+
+[MIT](LICENSE)

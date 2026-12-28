@@ -233,7 +233,11 @@
       "plugins": ["typescript"]
     },
     {
-      "files": ["packages/react/**/*.{ts,tsx}", "apps/**/*.{ts,tsx}"],
+      "files": [
+        "packages/react/**/*.{ts,tsx}",
+        "packages/react-native/**/*.{ts,tsx}",
+        "apps/**/*.{ts,tsx}"
+      ],
       "rules": {
         "@eslint-react/no-access-state-in-setstate": "error",
         "@eslint-react/no-array-index-key": "warn",

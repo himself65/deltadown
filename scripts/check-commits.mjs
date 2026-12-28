@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 
 const scopes =
-  'angular bench build ci demo doc dom lexer meta package packages react release repo solid svelte syntax tags test view vue website'.split(
+  'angular bench build ci demo doc dom lexer meta native package packages react release repo solid svelte syntax tags test view vue website'.split(
     ' ',
   );
 

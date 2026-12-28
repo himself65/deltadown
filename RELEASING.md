@@ -35,7 +35,7 @@ The [manual workflow](.github/workflows/release.yml) verifies the selected versi
 
 ## The framework packages
 
-All packages are npm workspaces with versions of their own. `npm run version:packages` also raises `@deltadown/react`, `dom`, `vue`, `svelte`, `solid` and `angular` when `deltadown` gets a new version, because their peer dependency names one exact version. A package comes after those it needs: `deltadown`, `dom`, then the others. `scripts/pack.mjs` has the order.
+All packages are npm workspaces with versions of their own. `npm run version:packages` also raises `@deltadown/react`, `react-native`, `dom`, `vue`, `svelte`, `solid` and `angular` when `deltadown` gets a new version, because their peer dependency names one exact version. A package comes after those it needs: `deltadown`, `dom`, then the others. `scripts/pack.mjs` has the order.
 
 ## Native consumers after 1.0
 
