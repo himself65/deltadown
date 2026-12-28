@@ -11,7 +11,10 @@ export interface MarkdownOptions {
   cjkEmphasis?: boolean;
   /** Set to false to require a double tilde for strikethrough. */
   singleTilde?: boolean;
-  /** End bare URLs at full-width punctuation. */
+  /**
+   * End bare URLs at full-width punctuation, and let one that starts with `www.` follow a CJK
+   * character or full-width punctuation without a space.
+   */
   cjkUrlBoundary?: boolean;
   /**
    * Formulas: `$$…$$`, `\\(…\\)` and `\\[…\\]`. `$…$` is a formula with `singleDollar` only, because
@@ -22,7 +25,12 @@ export interface MarkdownOptions {
   footnotes?: boolean;
 }
 
-const punctuation = /[。．，、？！：；（）【】「」『』〈〉《》“”‘’［］～…—]/;
+const marks = '。．，、？！：；（）【】「」『』〈〉《》“”‘’［］～…—';
+const punctuation = new RegExp(`[${marks}]`);
+const letters = '\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}ー';
+const wwwAfterCjk = new RegExp(`(?<=[${letters}${marks}])www\\.`, 'u');
+const wwwInWord = new RegExp(`[^\\s*_~(${letters}${marks}]$`, 'u');
+const wwwUrl = /^www\.(?![A-Za-z0-9._+-]*@)/;
 
 // Only the stock bare-URL rule is affected. Explicit link destinations
 // and angle autolinks keep punctuation that belongs to their URL.
@@ -32,6 +40,25 @@ const url: TokenizerObject['url'] = function (src) {
   const end = text.search(punctuation);
   if (end < 1 || /[\s<]/.test(text.slice(0, end))) return false;
   return this.url(text.slice(0, end));
+};
+
+// GFM allows "www." only after white space and a few marks, so the text before it runs on. End the
+// text there, and the rule for bare URLs reads what follows. No cut of the incremental paths is
+// directly before a "w" within a text, so they always see the character before it.
+// Before an address with "@", Marked reads the text in steps of one character if a rule is replaced.
+// A step can end before the "www." of a word such as "awww.", which is not the start of a URL.
+const inlineText: TokenizerObject['inlineText'] = function (src) {
+  const text = this.rules.inline.text.exec(src)?.[0];
+  if (!text) return false;
+  if (
+    src.startsWith('www.', text.length) &&
+    wwwInWord.test(text) &&
+    wwwUrl.test(src.slice(text.length))
+  )
+    return this.inlineText(src.slice(0, text.length + 4));
+  if (!text.includes('www.')) return false;
+  const at = text.search(wwwAfterCjk);
+  return at > 0 && this.inlineText(text.slice(0, at));
 };
 
 export interface Grammar {
@@ -52,7 +79,7 @@ export function compileGrammar(options: MarkdownOptions): Grammar {
       return underlying ? underlying.call(this, src, masked, before) : false;
     };
   }
-  if (cjkUrlBoundary) tokenizer.url = url;
+  if (cjkUrlBoundary) Object.assign(tokenizer, { url, inlineText });
   if (options.tags) {
     const tags = new TagGrammar(options.tags);
     if (tags.names.size) {

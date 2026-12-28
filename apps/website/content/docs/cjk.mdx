@@ -45,10 +45,11 @@ None of them is set by default, because with them the result differs from Marked
 | `cjkEmphasis: true` | `**“重点”**是这个` | The asterisks stay on the page | <strong>“重点”</strong> is bold |
 | `singleTilde: false` | `5~8 度，明天 6~9 度` | The middle is struck out | The text stays as it is |
 | `cjkUrlBoundary: true` | `https://example.com/a，然后继续。` | The whole sentence is a link | The link ends before `，` |
+| `cjkUrlBoundary: true` | `见www.example.com（官网）` | The address stays text | `www.example.com` is a link |
 
 - **`cjkEmphasis`** matters where punctuation stands next to the marks. `**重点**是这个` is bold without it. It also covers italic and strikethrough.
 - **`singleTilde: false`** helps in every language that writes ranges with a tilde. `~~text~~` still strikes out, `~text~` no longer does.
-- **`cjkUrlBoundary`** ends a bare address at full-width punctuation. If a word follows without any punctuation, as in `https://example.com/a到`, it still becomes part of the link. Addresses in `[text](address)` and `<address>` stay whole.
+- **`cjkUrlBoundary`** ends a bare address at full-width punctuation. If a word follows without any punctuation, as in `https://example.com/a到`, it still becomes part of the link. It also links an address that starts with `www.` directly after a CJK character or full-width punctuation. Marked wants a space there. Addresses in `[text](address)` and `<address>` stay whole.
 
 ## Use them for finished answers too [#complete]
 

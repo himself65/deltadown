@@ -45,10 +45,11 @@ export const stream = createIncrementalLexer(options);
 | `cjkEmphasis: true` | `**“重点”**是这个` | 星号留在页面上 | <strong>“重点”</strong>加粗 |
 | `singleTilde: false` | `5~8 度，明天 6~9 度` | 中间被划掉 | 保持原样 |
 | `cjkUrlBoundary: true` | `https://example.com/a，然后继续。` | 整句话都变成链接 | 链接到 `，` 之前为止 |
+| `cjkUrlBoundary: true` | `见www.example.com（官网）` | 网址只是普通文字 | `www.example.com` 变成链接 |
 
 - **`cjkEmphasis`** 管的是星号挨着标点的情况。`**重点**是这个` 不设置也能加粗。斜体和删除线也按同样的方式处理。
 - **`singleTilde: false`** 对所有习惯用波浪号写范围的语言都有用。`~~文字~~` 还是删除线，`~文字~` 就不再是了。
-- **`cjkUrlBoundary`** 让直接写出来的网址到全角标点为止。网址后面没有标点、直接跟着字，比如 `https://example.com/a到`，这个字还是会算进链接。`[文字](网址)` 和 `<网址>` 里的网址保持完整。
+- **`cjkUrlBoundary`** 让直接写出来的网址到全角标点为止。网址后面没有标点、直接跟着字，比如 `https://example.com/a到`，这个字还是会算进链接。`www.` 开头的网址直接跟在中日韩文字或全角标点后面时，也会变成链接；Marked 要求前面有空格。`[文字](网址)` 和 `<网址>` 里的网址保持完整。
 
 ## 写完的回答也用同样的选项 [#complete]
 

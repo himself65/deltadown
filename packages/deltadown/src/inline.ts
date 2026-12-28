@@ -54,8 +54,8 @@ function firstOpener(raw: string, cjk?: boolean): number {
 // No URL, address or hard break crosses the start of a word. Marked also
 // looks at the character before a delimiter run: white space there is the same
 // as the start of its input, but full-width punctuation is not. The CJK rules
-// look past a variation selector as well. After punctuation "www." is text, but
-// at the start of an input it is a URL.
+// look past a variation selector as well. After punctuation "www." is text without
+// cjkUrlBoundary, but at the start of an input it is a URL.
 // The sticky match reads exactly two UTF-16 units. Always set the
 // cursor here so consecutive streams cannot inherit a previous match.
 const word = /(?:[ \n]\S|[，。、：；！？（）《》“”](?![\ufe00-\ufe0fwW])[^\s\\\x60[*_~<])/y;

@@ -8,7 +8,9 @@ import Incremental.Lookback
 token: it starts with a letter and has only letters, marks, numbers and the
 punctuation of `specials` in literals.ts. One opening `*`, `**`, `~~` or
 backtick can occur after a space, because nothing in the rest can close it.
-Text with `www.` can be a link, so it is excluded.
+Text with `www.` can be a link, so it is excluded. The unit before it does not
+matter here, so this also covers `cjkUrlBoundary`, where a link can follow a CJK
+character without a space.
 
 A write needs the new text and the last three units of the old. Which code
 points are letters, marks and numbers is a parameter. Surrogates count only in
