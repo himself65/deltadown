@@ -73,6 +73,25 @@ You can write the objects in place. New objects with the same entries do not dra
 
 Check the attributes of a tag before you use them as an address: they come from the model.
 
+## Any other part
+
+`part` gets the content itself, at any depth. This draws quotes as notes:
+
+```svelte
+<script lang="ts">
+  import type { PartProps } from '@deltadown/svelte';
+
+  // Answer.svelte: <Markdown {text} {part} /> with
+  // const part: DrawPart = (part) =>
+  //   part.kind === 'element' && part.name === 'blockquote' ? Note : undefined;
+  let { part, draw }: PartProps = $props();
+</script>
+
+<aside>{@render draw(part.kind === 'text' ? [] : part.children)}</aside>
+```
+
+For `undefined` the part is drawn as usual, and for `null` not at all. [More about `part`](https://deltadown.dev/en/docs/frameworks/#part)
+
 ## What it leaves out
 
 - Links with a protocol other than `http`, `https`, `mailto` and `tel` are shown as text.

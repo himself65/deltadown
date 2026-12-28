@@ -80,28 +80,40 @@ export const Answer = ({ text }: { text: string }) => <Markdown components={comp
 
 ### 其他任意部分 [#token]
 
-组件拿到的是已经画好的内容。需要内容本身时，用 `token`。这个函数会收到每一层的每个 token，返回什么就画什么，返回 `undefined` 就照常画。下面把表格的每一行画成一张卡片：
+组件拿到的是已经画好的内容。需要内容本身时，用 `token`。这个函数会收到每一层的每个 token，返回什么就画什么，返回 `undefined` 就照常画。
+
+下面这段回答里，模型用 `[1](https://…)` 标来源，用表格对比两种做法。这个函数把来源画成标签，把表格的每一行画成卡片。取消勾选，可以看到同一段文字原来的样子：
+
+<TokenDemo locale="zh" />
+
+这个函数是这样写的：
 
 ```tsx twoslash
 import { type DrawToken, Markdown } from '@deltadown/react';
 import type { Tokens } from 'marked';
 
 const token: DrawToken = (token, draw) => {
-  if (token.type !== 'table') return undefined;
-  const { header, rows } = token as Tokens.Table;
-  return (
-    <ul>
-      {rows.map((cells, i) => (
-        <li key={i}>
-          {cells.map((cell, j) => (
-            <p key={j}>
-              <b>{header[j]?.text}</b> {draw(cell.tokens)}
-            </p>
-          ))}
-        </li>
-      ))}
-    </ul>
-  );
+  if (token.type === 'link') {
+    const { href, text } = token as Tokens.Link;
+    // Only links such as [1](https://…) are sources.
+    if (!/^\d+$/.test(text) || !href.startsWith('https://')) return undefined;
+    return <a className="source" href={href}>{href.split('/')[2]}</a>;
+  }
+  if (token.type === 'table') {
+    const { header, rows } = token as Tokens.Table;
+    return (
+      <ul className="cards">
+        {rows.map((cells, i) => (
+          <li key={i}>
+            {cells.map((cell, j) => (
+              <p key={j}><small>{header[j]?.text}</small> {draw(cell.tokens)}</p>
+            ))}
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  return undefined;
 };
 
 export const Answer = ({ text }: { text: string }) => <Markdown token={token}>{text}</Markdown>;

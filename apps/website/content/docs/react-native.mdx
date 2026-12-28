@@ -134,6 +134,30 @@ export const Answer = ({ text, streaming }: { text: string; streaming: boolean }
 
 Links with other protocols, such as `javascript:`, are always text. [Security](./security.mdx#links) has the rule.
 
+To draw links yourself, pass an `a` component. This one shows sources such as `[1](https://…)` as a label with the name of the site:
+
+```tsx
+import { type LinkProps, Markdown } from '@deltadown/react-native';
+import { Linking, Text } from 'react-native';
+
+const Link = ({ href, text, children }: LinkProps) =>
+  /^\d+$/.test(text) ? (
+    <Text style={{ fontSize: 12, backgroundColor: '#e4e4e7' }} onPress={() => void Linking.openURL(href)}>
+      {` ${href.split('/')[2] ?? text} `}
+    </Text>
+  ) : (
+    <Text style={{ color: '#2563eb' }} onPress={() => void Linking.openURL(href)}>{children}</Text>
+  );
+
+const components = { a: Link };
+
+export const Answer = ({ text, streaming }: { text: string; streaming: boolean }) => (
+  <Markdown streaming={streaming} components={components}>{text}</Markdown>
+);
+```
+
+It is part of a line, so draw it with `<Text>`. It also gets links without a protocol, which the system cannot open.
+
 ## Show pictures [#pictures]
 
 A picture is shown as its text until you pass a component for `img`, because [its address can carry data to any server](./security.mdx#pictures). Load only from hosts that you trust.

@@ -71,6 +71,23 @@ Footnotes need only `options={{ footnotes: true }}`.
 
 A component gets `name`, `text`, `attributes` and `done`. An opening tag that is only half there is not shown. Check addresses before you use them: they come from the model.
 
+## Any other part
+
+A component gets what is already drawn. `token` gets the content itself, at any depth. This turns links such as `[1](https://…)` into labels with the name of the site:
+
+```tsx
+const token: DrawToken = (token, draw) => {
+  if (token.type !== 'link') return undefined; // drawn as usual
+  const { href, text } = token as Tokens.Link;
+  if (!/^\d+$/.test(text) || !href.startsWith('https://')) return undefined;
+  return <a className="source" href={href}>{href.split('/')[2]}</a>;
+};
+
+<Markdown token={token}>{answer}</Markdown>
+```
+
+`draw(tokens)` draws the tokens inside, such as those of the cells of a table. `null` draws nothing. Addresses in a token are not checked yet, so check them. The [documentation](https://deltadown.dev/en/docs/react/#token) has an example that you can play.
+
 ## The end of the text
 
 While `parseIncompleteMarkdown` is on, marks that can still become something else wait for the next character, and what is open is closed: bold, italic, strikethrough, code, links. Set it to `false` with the last update, so that an answer that really ends in `*` or `---` shows it.

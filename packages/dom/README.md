@@ -60,6 +60,25 @@ createMarkdown(element, {
 });
 ```
 
+## Any other part
+
+`part` gets the content itself, at any depth. This draws quotes as notes:
+
+```ts
+import { createMarkdown, type DrawPart } from '@deltadown/dom';
+
+const part: DrawPart = (part, draw, last) => {
+  if (part.kind !== 'element' || part.name !== 'blockquote') return undefined;
+  const note = last ?? document.createElement('aside');
+  draw(note, part.children);
+  return note;
+};
+
+export const start = (root: Element) => createMarkdown(root, { part });
+```
+
+For `undefined` the part is drawn as usual, and for `null` not at all. [More about `part`](https://deltadown.dev/en/docs/frameworks/#part)
+
 ## What it leaves out
 
 - Links with a protocol other than `http`, `https`, `mailto` and `tel` are shown as text.

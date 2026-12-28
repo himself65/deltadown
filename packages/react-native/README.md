@@ -82,6 +82,21 @@ const tags = { weather: Weather };
 
 A tag that is alone in its paragraph can be as wide as the answer. A tag inside a sentence is part of the text: use `<Text>` there. Check `attributes` before you use them: they come from the model.
 
+## Any other part
+
+`part` gets the content itself, at any depth. This draws quotes as notes:
+
+```tsx
+const part: DrawPart = (part, draw) =>
+  part.kind === 'element' && part.name === 'blockquote' ? (
+    <View style={styles.note}>{draw(part.children)}</View>
+  ) : undefined;
+
+<Markdown part={part}>{answer}</Markdown>
+```
+
+For `undefined` the part is drawn as usual, and for `null` not at all. [More about `part`](https://deltadown.dev/en/docs/react-native/#part)
+
 ## What it leaves out
 
 - Links with a protocol other than `http`, `https`, `mailto` and `tel` are shown as text.

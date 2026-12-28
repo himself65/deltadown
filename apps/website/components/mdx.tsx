@@ -8,6 +8,7 @@ import { Lab } from './figures/lab';
 import { Race } from './figures/race';
 import { StyledDemo } from './figures/styled-demo';
 import { ColorTime, MemoryTable, Ms, ParserTable, ReactTable, Size, SizeTable, StaysTable } from './figures/tables';
+import { TokenDemo } from './figures/token-demo';
 import { Callout } from './note';
 
 export function getMDXComponents(components?: MDXComponents) {
@@ -30,6 +31,7 @@ export function getMDXComponents(components?: MDXComponents) {
     StyledDemo,
     Tab,
     Tabs,
+    TokenDemo,
     ...components,
   } satisfies MDXComponents;
 }

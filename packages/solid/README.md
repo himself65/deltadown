@@ -59,6 +59,26 @@ const Code = (props) => <Editor code={props.code} language={props.language} />;
 
 The props are reactive. A component is made once and stays while its text grows, so read `props.text` where you use it and do not destructure the props. Check addresses in `attributes` before you use them: they come from the model.
 
+## Any other part
+
+`part` gets the content itself, at any depth. This draws quotes as notes:
+
+```tsx
+import type { DrawPart, PartProps } from '@deltadown/solid';
+
+const Note = (props: PartProps) => (
+  <aside>
+    <props.draw parts={props.part.kind === 'text' ? [] : props.part.children} />
+  </aside>
+);
+
+// <Markdown text={props.text} part={part} />
+export const part: DrawPart = (part) =>
+  part.kind === 'element' && part.name === 'blockquote' ? Note : undefined;
+```
+
+For `undefined` the part is drawn as usual, and for `null` not at all. [More about `part`](https://deltadown.dev/en/docs/frameworks/#part)
+
 ## On the server
 
 `renderToString` works, and `hydrate` takes over the elements. The tests do both without the Solid compiler. The package has no JSX inside, so one build is for the server and the browser.

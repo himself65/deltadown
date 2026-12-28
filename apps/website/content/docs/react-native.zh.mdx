@@ -134,6 +134,30 @@ export const Answer = ({ text, streaming }: { text: string; streaming: boolean }
 
 `javascript:` 这类其他协议的链接始终只是文字，规则见[安全](./security.mdx#links)。
 
+想自己画链接，传一个 `a` 组件。下面把 `[1](https://…)` 这样的来源画成带网站名的标签：
+
+```tsx
+import { type LinkProps, Markdown } from '@deltadown/react-native';
+import { Linking, Text } from 'react-native';
+
+const Link = ({ href, text, children }: LinkProps) =>
+  /^\d+$/.test(text) ? (
+    <Text style={{ fontSize: 12, backgroundColor: '#e4e4e7' }} onPress={() => void Linking.openURL(href)}>
+      {` ${href.split('/')[2] ?? text} `}
+    </Text>
+  ) : (
+    <Text style={{ color: '#2563eb' }} onPress={() => void Linking.openURL(href)}>{children}</Text>
+  );
+
+const components = { a: Link };
+
+export const Answer = ({ text, streaming }: { text: string; streaming: boolean }) => (
+  <Markdown streaming={streaming} components={components}>{text}</Markdown>
+);
+```
+
+链接是一行文字的一部分，要用 `<Text>` 画。没有协议的链接也会交给它，系统打不开这种链接。
+
 ## 显示图片 [#pictures]
 
 不传 `img` 组件，图片只显示替代文字，因为[图片地址可以把数据带到任何服务器](./security.mdx#pictures)。只从你信任的域名加载。

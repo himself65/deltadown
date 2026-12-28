@@ -88,6 +88,34 @@ Declare only the inputs that you need. They are set when their value changes. `d
 
 Check addresses before you use them: they come from the model.
 
+## Any other part
+
+`part` gets the content itself, at any depth. This draws quotes as notes:
+
+```ts
+import { Component, computed, input } from '@angular/core';
+import { type DrawPart, type Part, Parts } from '@deltadown/angular';
+
+@Component({
+  selector: 'app-note',
+  imports: [Parts],
+  template: `<aside><deltadown-parts [parts]="inside()" /></aside>`,
+})
+export class Note {
+  readonly part = input.required<Part>();
+  protected readonly inside = computed(() => {
+    const part = this.part();
+    return part.kind === 'text' ? [] : part.children;
+  });
+}
+
+// <deltadown-markdown [text]="text()" [part]="part" />
+export const part: DrawPart = (part) =>
+  part.kind === 'element' && part.name === 'blockquote' ? Note : undefined;
+```
+
+For `undefined` the part is drawn as usual, and for `null` not at all. [More about `part`](https://deltadown.dev/en/docs/frameworks/#part)
+
 ## On the server
 
 The text and your components are also drawn by `@angular/platform-server`. With hydration, Angular does not reuse what is inside `deltadown-markdown`: the component sets `ngSkipHydration` itself, and the browser draws the text again when the application starts. Your components in the text start again too.

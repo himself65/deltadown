@@ -70,6 +70,23 @@ defineProps(['answer']);
 
 `done` is `false` until the closing mark has arrived.
 
+## Any other part
+
+`part` gets the content itself, at any depth. This draws quotes as notes:
+
+```ts
+import type { DrawPart } from '@deltadown/vue';
+import { h } from 'vue';
+
+// <Markdown :text="text" :part="part" />
+export const part: DrawPart = (part, draw) =>
+  part.kind === 'element' && part.name === 'blockquote'
+    ? h('aside', draw(part.children))
+    : undefined;
+```
+
+For `undefined` the part is drawn as usual, and for `null` not at all. [More about `part`](https://deltadown.dev/en/docs/frameworks/#part)
+
 ## On the server
 
 It works with `@vue/server-renderer`, and the browser takes over the elements that are there. If a page has more than one Vue application, set `app.config.idPrefix` or `id`, so that footnotes do not get the same ids.
