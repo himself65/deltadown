@@ -2,7 +2,7 @@ import Std
 
 /-!
 The URL guard in src/literals.ts tests /www\./i in the last three units
-followed by the new chunk. Likewise src/index.ts only needs one old unit
+followed by the new chunk. Likewise src/fast.ts only needs one old unit
 to catch a new ]:. Here the alphabet is arbitrary. For the URL test use
 UTF-16 units with ASCII W folded to w before matching.
 -/

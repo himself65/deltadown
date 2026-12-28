@@ -1,5 +1,6 @@
 import { Lexer } from 'marked';
-import { createIncrementalLexer, type MarkdownOptions } from 'deltadown';
+// The figures show what the fast paths read, so do not wait for them.
+import { createIncrementalLexer, type MarkdownOptions } from 'deltadown/eager';
 
 /** What one write read. Offsets count the UTF-16 units of the text so far. */
 export interface Write {

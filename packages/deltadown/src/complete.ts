@@ -1,26 +1,8 @@
 import { getDefaults, Lexer, Marked, type MarkedExtension, type TokensList } from 'marked';
+import { noStats } from './engine.js';
 import { extensionFor } from './hook.js';
 import { retain } from './snapshot.js';
 import type { IncrementalLexer, LexerStats } from './types.js';
-
-export function noStats(): LexerStats {
-  return {
-    writes: 0,
-    lexCalls: 0,
-    lexUnits: 0,
-    plainJobs: 0,
-    spanJobs: 0,
-    inlineCalls: 0,
-    inlineUnits: 0,
-    paragraphs: 0,
-    full: 0,
-    fallback: 0,
-    rebindings: 0,
-    tables: 0,
-    tableUnits: 0,
-    literals: 0,
-  };
-}
 
 /**
  * A stream for a version of Marked that the fast paths do not know. It gives the complete text to

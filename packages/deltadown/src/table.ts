@@ -1,6 +1,7 @@
 import { Lexer, type Links, type Token, type Tokens, type TokensList } from 'marked';
+import { plainSpans } from './blocks.js';
 import { equal, isToken, withLinks } from './snapshot.js';
-import { plainSpans, simpleSpans } from './spans.js';
+import { simpleSpans } from './spans.js';
 import type { LexerStats } from './types.js';
 
 export interface OpenTable {

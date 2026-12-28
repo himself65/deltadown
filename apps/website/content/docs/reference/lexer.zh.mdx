@@ -52,6 +52,18 @@ const stream = createIncrementalLexer({ singleTilde: false });
 
 装的 Marked 版本 stream 认识，能接着往下读，就是 `true`。是 `false` 的话，每次写入都重读全文，得到的 token 一样。见 [Marked 的版本](../limits.mdx#marked)。
 
+## 加载 [#loading]
+
+在浏览器里，页面先拿到一个小体积的解析器。第一个 stream 创建时，会在后台加载其余部分，大约 13 kB；加载好之后，stream 直接接着用。前后的 token 完全一样。加载好之前，长列表和长表格每次写入都会重读一遍。
+
+想一开始就全部加载，比如要打包成单个文件，就从 `deltadown/eager` 引入。它导出的内容和 `deltadown` 相同，页面上的其他 stream 也会一起用上，包括 `@deltadown/react` 里的：
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown/eager';
+```
+
+Node.js 和 React Native 一开始就有全部代码。加载失败时，stream 会继续用小体积的版本，下一个新 stream 会再试一次。
+
 ## stats [#stats]
 
 创建或上次 `reset` 以来的计数，是一份副本。`update` 要重读全文时，计数也会归零。写入之后要重新读这个属性。

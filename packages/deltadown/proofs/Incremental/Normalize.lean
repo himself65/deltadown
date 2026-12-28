@@ -3,7 +3,7 @@ import Std
 /-!
 # Chunk-independent newline normalization
 
-This models just the newline preprocessing in `src/index.ts`. Text is a list
+This models just the newline preprocessing in `src/fast.ts`. Text is a list
 of UTF-16 code units, so cuts between surrogate halves are also permitted.
 No assumptions about Markdown syntax or the placement of chunk boundaries.
 -/

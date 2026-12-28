@@ -47,7 +47,7 @@ private def saved (held : Bool) : Text := if held then [lf] else []
 def parseOpen (header body : Text) : State :=
   ⟨header ++ body, trimLF body, atLine body, holds body⟩
 
-/-- The empty write in src/index.ts and the append arithmetic in src/literals.ts. -/
+/-- The empty write in src/fast.ts and the append arithmetic in src/literals.ts. -/
 def write (s : State) (chunk : Text) : State :=
   if chunk = [] then s else
     let blank := if chunk.dropLast = [] then s.afterLF else endsLF chunk.dropLast

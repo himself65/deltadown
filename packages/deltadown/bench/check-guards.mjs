@@ -30,18 +30,18 @@ const guards = [
   ['hook', 'o.hooks.emStrongMask !== Hooks.prototype.emStrongMask', 'false', 'custom emStrongMask uses stock Marked'],
 ];
 const narrow = [
-  ['boundaries', 'if (!Object.hasOwn(links, tag)) links[tag]', 'links[tag]', 'the first normalized tag wins across successive cuts'],
-  ['index', 'links = run.links;', 'links = snapshot.links;', 'an open destination can still become a table'],
-  ['index', "if (local[0]?.type === 'def' && local.length > 1)", 'if (false)', 'only the final definition remains live'],
+  ['resume', 'if (!Object.hasOwn(links, tag)) links[tag]', 'links[tag]', 'the first normalized tag wins across successive cuts'],
+  ['fast', 'links = run.links;', 'links = snapshot.links;', 'an open destination can still become a table'],
+  ['fast', "if (local[0]?.type === 'def' && local.length > 1)", 'if (false)', 'only the final definition remains live'],
   ['references', 'if (/<a/i.test(block.raw)) return;', '', 'a late definition can hide the closing anchor in a reference link'],
-  ['index', 'firstBracket >= start + at || ', '', 'a marker can cross a gap or follow an unrelated marker in the same write'],
-  ['index', 'if (local >= 0 && local < at) return true;', '', 'a marker can cross a gap or follow an unrelated marker in the same write'],
-  ['index', 'closed ??= labelsClosed(snapshot, count);', 'closed = false;', 'a previously closed label rules out recovery on a split marker'],
+  ['fast', 'firstBracket >= start + at || ', '', 'a marker can cross a gap or follow an unrelated marker in the same write'],
+  ['fast', 'if (local >= 0 && local < at) return true;', '', 'a marker can cross a gap or follow an unrelated marker in the same write'],
+  ['fast', 'closed ??= labelsClosed(snapshot, count);', 'closed = false;', 'a previously closed label rules out recovery on a split marker'],
   ['boundaries', "if (isToken(node, 'link') || isToken(node, 'image')) return false;", '', 'a closing tag in a link label restores the outer state'],
   ['boundaries', "if (isToken(node, 'blockquote')) return true;", '', 'a replaced blockquote can leave earlier inline jobs in the queue'],
   ['boundaries', 'node.rows.some((row) => row.some(uncertain))', 'false', 'a link or a second tag decides the state a block leaves behind'],
   ['references', 'if (/<a/i.test(block.raw)) return;', '', 'it can open in one list item and close in another before a late definition'],
-  ['index', 'bracket && chunk.startsWith(', 'false && chunk.startsWith(', 'with escapes, a blank line in the label or a split marker'],
+  ['fast', 'bracket && chunk.startsWith(', 'false && chunk.startsWith(', 'with escapes, a blank line in the label or a split marker'],
   ['boundaries', String.raw`src[i - 1] === '\\' || `, '', 'with escapes, a blank line in the label or a split marker'],
   ['boundaries', String.raw`[\s>*+\-\d.)]`, String.raw`[\s*+\-\d.)]`, 'in every container that can hold one'],
   ['boundaries', String.raw`\d{1,9}(?:$|`, String.raw`\d{1,9}(?:`, JSON.stringify('10. b')],
@@ -68,7 +68,7 @@ function test(name: string, run: () => void) {
 }
 function describe(name: string, run: () => void) { run(); }
 ${assertBodies}
-assert.equal(import.meta.resolve('deltadown'), new URL('./dist/index.js', import.meta.url).href);
+assert.equal(import.meta.resolve('deltadown'), new URL('./dist/eager.js', import.meta.url).href);
 const names = ${JSON.stringify(names)};
 for (const key of names) assert.ok(cases.has(key), key);
 const selected = process.argv[2];

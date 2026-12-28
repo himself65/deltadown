@@ -35,7 +35,8 @@ export default defineConfig({
   define: { __MARKED_VERSION__: JSON.stringify(pkg.peerDependencies.marked) },
   resolve: {
     alias: {
-      deltadown: fileURLToPath(new URL('../../packages/deltadown/src/index.ts', import.meta.url)),
+      // The demo measures the fast paths, so it has them from the start.
+      deltadown: fileURLToPath(new URL('../../packages/deltadown/src/eager.ts', import.meta.url)),
     },
   },
   worker: { format: 'es' },

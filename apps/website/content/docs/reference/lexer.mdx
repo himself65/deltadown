@@ -52,6 +52,18 @@ An extension for one `Marked`. Its `parse` then takes the whole text so far, pas
 
 `true` if the installed version of Marked is one that the stream can continue in. With `false`, every write reads the whole text again. The tokens are the same. See [Versions of Marked](../limits.mdx#marked).
 
+## Loading [#loading]
+
+In a browser, a page first gets a small version of the parser. The first stream starts to load the rest, about 13 kB, in the background, and streams go on with it as soon as it is there. The tokens are the same before and after. Until then, a long list or table is read again with every write.
+
+To have all of it at once, for example if you build one single file, import the stream from `deltadown/eager`. It exports the same as `deltadown`, and all other streams on the page use it too, also those of `@deltadown/react`:
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown/eager';
+```
+
+Node.js and React Native always have everything from the start. If loading fails, streams go on with the small version, and the next new stream tries again.
+
 ## stats [#stats]
 
 A copy of the counters since the stream was created or reset. An `update` that has to read the whole text again also starts them at zero. Read the property again after a write.
