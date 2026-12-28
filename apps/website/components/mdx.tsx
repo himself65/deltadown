@@ -9,7 +9,6 @@ import { Race } from './figures/race';
 import { StyledDemo } from './figures/styled-demo';
 import { ColorTime, MemoryTable, Ms, ParserTable, ReactTable, Size, SizeTable, StaysTable } from './figures/tables';
 import { Callout } from './note';
-import { Released, Unreleased } from './release';
 
 export function getMDXComponents(components?: MDXComponents) {
   return {
@@ -25,14 +24,12 @@ export function getMDXComponents(components?: MDXComponents) {
     ParserTable,
     Race,
     ReactTable,
-    Released,
     Size,
     SizeTable,
     StaysTable,
     StyledDemo,
     Tab,
     Tabs,
-    Unreleased,
     ...components,
   } satisfies MDXComponents;
 }

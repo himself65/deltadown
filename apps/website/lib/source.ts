@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { ColorTime, Ms, Size } from '@/components/figures/tables';
 import { i18n } from './i18n';
 import { range } from './results';
-import { released, site } from './shared';
+import { site } from './shared';
 import { engineTable, memoryTable, parserTable, reactTable, sizeTable, staysTable, toMarkdown, type Value } from './tables';
 
 const docs = defineDocs({
@@ -43,8 +43,7 @@ function figures(markdown: string): string {
   return markdown
     .replace(/<(\w+)((?:\s+\w+=(?:"[^"]*"|\{[^\n]*?\}))*)\s*\/>/g, (all, name: string, props: string) =>
       tables[name]?.(Object.fromEntries([...props.matchAll(/(\w+)="([^"]*)"/g)].map(([, key = '', value = '']) => [key, value] as const))) ?? all,
-    )
-    .replace(/^<(Un)?[Rr]eleased>\n([\s\S]*?)^<\/\1[Rr]eleased>\n/gm, (_, un: string | undefined, text: string) => (released === !un ? text : ''));
+    );
 }
 
 /** The samples carry checks that the page hides. Leave them out of the Markdown version too. */

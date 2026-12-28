@@ -5,39 +5,11 @@ description: Install the packages and show an answer in React while it is still 
 
 ## Install [#install]
 
-<Released>
-
 ```npm
 npm install marked@18 deltadown @deltadown/react
 ```
 
 Not React? There are packages for [React Native](./react-native.mdx) and for [vanilla JavaScript, Vue, Svelte, Solid and Angular](./frameworks.mdx).
-
-</Released>
-<Unreleased>
-
-The packages are not on npm yet, and the repository is private for now. With access to it and Node.js 26 or newer, build both archives:
-
-```sh
-git clone https://github.com/himself65/deltadown.git
-cd deltadown
-pnpm install
-pnpm run build
-mkdir artifacts
-pnpm --filter deltadown --filter @deltadown/react pack --pack-destination "$PWD/artifacts"
-```
-
-Then install them in your project, with the path to your copy of the repository:
-
-```sh
-npm install marked@18 \
-  ../deltadown/artifacts/deltadown-1.0.0.tgz \
-  ../deltadown/artifacts/deltadown-react-1.0.0.tgz
-```
-
-Not React? Pack the package for [your framework](./frameworks.mdx) or for [React Native](./react-native.mdx) in place of `@deltadown/react`. `@deltadown/angular` also needs `@deltadown/dom`, so pack and install both.
-
-</Unreleased>
 
 Every version of Marked 18 works, but [only some are fast](./limits.mdx#marked).
 

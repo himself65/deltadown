@@ -1,6 +1,6 @@
 # Releases
 
-Use [Changesets](https://github.com/changesets/changesets) for reviewed versions and changelogs. The repository is private and npm only has placeholders. The first release is 1.0.0 for all eight packages. No push, tag or merged PR uploads to npm.
+Use [Changesets](https://github.com/changesets/changesets) for reviewed versions and changelogs. No push, tag or merged PR uploads to npm.
 
 ## Prepare and review
 
@@ -11,18 +11,10 @@ Use [Changesets](https://github.com/changesets/changesets) for reviewed versions
 
 ## Trusted publishing
 
-GitHub Actions uploads to npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers/), so there is no npm token to store. It may only [stage](https://docs.npmjs.com/staged-publishing/) a version: a maintainer approves each one on npm with 2FA. The first release takes the same way.
+GitHub Actions uploads to npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers/), so there is no npm token to store. It may only [stage](https://docs.npmjs.com/staged-publishing/) a version: a maintainer approves each one on npm with 2FA.
 
 - **npm:** each of the eight packages trusts the repository `himself65/deltadown`, the workflow `release.yml` and the environment `npm`, for staging only. npm needs a package to exist before it accepts this, so version 0.0.1 is a placeholder without code. For a new package do the same: publish a placeholder, then run `npm trust github <package> --file release.yml --repo himself65/deltadown --env npm --allow-stage-publish`.
-- **GitHub:** the environment `npm` accepts only the tags `v*` and `@deltadown/*`, and only admins can create, move or delete these tags. The workflow does not run while the repository is private or the variable `NPM_STAGING_ENABLED` is not `true`.
-
-## First public release
-
-1. Make the repository public. The archives and the website link to it. Then add a required reviewer to the environment `npm`, which GitHub does not offer for this repository while it is private.
-2. Set the variable `NPM_STAGING_ENABLED` to `true`.
-3. Merge the version PR, tag it as `v1.0.0`, push the tag and run the workflow for it.
-4. Inspect and approve the eight packages on npm in the order of the workflow.
-5. Set `released` in `apps/website/lib/shared.ts` to `true` and merge that, which deploys the website. The quick start then shows `npm install`.
+- **GitHub:** the environment `npm` accepts only the tags `v*` and `@deltadown/*`, and only admins can create, move or delete these tags. A maintainer approves the job on GitHub. The workflow does not run while the variable `NPM_STAGING_ENABLED` is not `true`.
 
 ## The workflow
 
