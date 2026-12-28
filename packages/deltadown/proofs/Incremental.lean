@@ -66,3 +66,4 @@ import Incremental.Plain
 import Incremental.Heading
 import Incremental.Whole
 import Incremental.Quick
+import Incremental.Lists
