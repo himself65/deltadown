@@ -1248,7 +1248,8 @@ body {
 }
 
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  :is(.curve, .paper):not([data-ready]) {
+  :is(.curve, .paper):not([data-ready]),
+  .curve:not([data-ready]) + .curve-legend tbody td {
     visibility: hidden;
   }
 }
