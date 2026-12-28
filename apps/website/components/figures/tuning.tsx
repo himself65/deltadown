@@ -1,34 +1,26 @@
 import { pick } from '@/lib/i18n';
 
-const cells = 12;
-
-/** What the library does for the engine. Each strip is the text, or the blocks, of one answer. */
+/** What the library does for the engine: `appendPrefix` and `detach` in snapshot.ts, `update` in index.ts. */
 const items = [
   {
-    id: 'copy',
-    // `detach` in snapshot.ts
-    title: { en: 'Small pieces do not hold the whole answer', zh: '旧文本及时释放' },
+    title: { en: 'Finished parts are kept', zh: '写完的部分不重做' },
     text: {
-      en: 'In V8, a short slice can keep the full text in memory. deltadown copies the new piece out, so the old text can be freed.',
-      zh: '在 V8 里，哪怕只截取一小段文字，也可能让整段原文一直占着内存。deltadown 会单独复制新增的部分，让原文可以被回收。',
+      en: 'A paragraph that is complete stays as it is. Only the last one changes.',
+      zh: '已经写完的段落直接沿用，只更新正在写的那一段。',
     },
   },
   {
-    id: 'join',
-    // `update` in index.ts
-    title: { en: 'Long text is not joined twice', zh: '长文本不重复拼接' },
+    title: { en: 'Old text is let go', zh: '用完的文字及时释放' },
     text: {
-      en: 'Engines put off joining strings until the text is read, and then copy all of it. When you pass the full answer, deltadown keeps your string and does not build its own.',
-      zh: '引擎拼接字符串时不会马上合并，等到读取时才整段复制。传入完整回答时，deltadown 直接使用你的字符串，不再另外拼一份。',
+      en: 'A short piece of text can keep a whole old answer in memory. deltadown makes sure that it does not.',
+      zh: '有时只留下一小段文字，整篇旧回答也会跟着占内存。deltadown 避免了这种情况。',
     },
   },
   {
-    id: 'keep',
-    // `appendPrefix` in snapshot.ts
-    title: { en: 'Finished blocks stay the same objects', zh: '已完成的内容不重建' },
+    title: { en: 'Your text is not copied', zh: '不多存一份全文' },
     text: {
-      en: 'An update replaces the last block and reuses the ones before it. There are fewer new objects, so there is less to clean up.',
-      zh: '每次更新只替换最后一块，前面的对象直接复用。临时对象更少，垃圾回收的负担也更轻。',
+      en: 'If your app already holds the full answer, deltadown uses it and does not build a second one.',
+      zh: '如果你的应用已经有完整回答，deltadown 直接用它，不会再拼一份。',
     },
   },
 ];
@@ -36,11 +28,8 @@ const items = [
 export function Tuning({ locale }: { locale: string }) {
   return (
     <ul className="tuning">
-      {items.map(({ id, title, text }) => (
-        <li key={id}>
-          <div aria-hidden data-kind={id}>
-            {Array.from({ length: cells }, (_, i) => <i key={i} />)}
-          </div>
+      {items.map(({ title, text }) => (
+        <li key={title.en}>
           <h3>{pick(locale, title)}</h3>
           <p>{pick(locale, text)}</p>
         </li>

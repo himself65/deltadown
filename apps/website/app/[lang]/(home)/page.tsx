@@ -7,6 +7,7 @@ import { Curve } from '@/components/figures/curve';
 import { EngineTimes } from '@/components/figures/engine-times';
 import { Example, Tagged } from '@/components/figures/example';
 import { FrameworkChoice, Frameworks, Install } from '@/components/figures/frameworks';
+import { Garbage } from '@/components/figures/garbage';
 import { Tuning } from '@/components/figures/tuning';
 import { home } from '@/lib/code-theme';
 import { pick } from '@/lib/i18n';
@@ -23,17 +24,22 @@ export default async function Page({ params }: PageProps<'/[lang]'>) {
       <FrameworkChoice>
         <section className="hero">
           <div className="hero-text">
-            <h1>{t('Fast streaming Markdown for AI chat', 'AI 回答再长，渲染也不卡')}</h1>
+            <h1>
+              {lang === 'zh'
+                // A line must not break inside a word.
+                ? <><span className="inline-block">为 AI 对话打造的</span><span className="inline-block">流式 Markdown 渲染库</span></>
+                : 'Fast streaming Markdown for AI chat'}
+            </h1>
             <p>
               {t(
                 'Long reports, large tables and code stay smooth from the first word to the last, because each update handles only the new text.',
-                'deltadown 是为 AI 聊天打造的流式 Markdown 渲染库。每次只处理新增的内容，长报告、大表格，从第一个字到最后一个字都流畅。',
+                '每次只处理新增的内容，所以速度快。长报告、大表格、整段代码，从第一个字到最后一个字都流畅。',
               )}
             </p>
             {released && (
               <Install
                 label={t('Framework', '框架')}
-                items={frameworks.map(({ short, id }) => ({ name: short, package: `@deltadown/${id}` }))}
+                items={frameworks.map(({ short, id }) => ({ name: short, package: id && `@deltadown/${id}` }))}
                 copy={t('Copy', '复制')}
                 copied={t('Copied', '已复制')}
               />
@@ -90,30 +96,33 @@ export default async function Page({ params }: PageProps<'/[lang]'>) {
         </section>
 
         <section className="home-part">
-          <Lead title={t('Use it with your framework', '支持你正在用的框架')}>
+          <Lead title={t('For React and React Native', '支持 React 和 React Native')}>
             {t(
-              'One small package for each. They share the same parser and only draw what changed.',
-              '每个框架都有自己的包，底层是同一个解析器，只更新有变化的部分。',
+              'React has ready-made styles and buttons. In React Native, the same parser runs in your app and your native components draw the answer. Other frameworks have packages too, some of them still in beta.',
+              'React 有现成的样式和按钮。在 React Native 里，同一个解析器直接跑在 App 中，回答由你的原生组件画出来。其他框架也有各自的包，部分还在 Beta 阶段。',
             )}
           </Lead>
           <Frameworks
             label={t('Framework', '框架')}
-            items={frameworks.map(({ name, file, title, language }) => ({
+            items={frameworks.map(({ name, file, title, language, beta }) => ({
               name,
+              beta,
               code: <Code lang={language} title={title} code={readFileSync(join(process.cwd(), 'samples/frameworks', file), 'utf8').trimEnd()} />,
             }))}
           />
-          <p className="mt-6"><More href={`/${lang}/docs/frameworks`}>{t('All frameworks, and Preact', '查看所有框架，包括 Preact')}</More></p>
+          <p className="mt-6"><More href={`/${lang}/docs/frameworks`}>{t('React Native and all frameworks', 'React Native 和所有框架的用法')}</More></p>
         </section>
 
         <section className="home-part pt-0!">
           <Lead title={t('Tuned for JavaScript engines', '为 JavaScript 引擎专门优化')}>
             {t(
-              'Long strings and short-lived objects cost an engine more than they seem to. deltadown is written to avoid both.',
-              '长字符串和大量临时对象，都会拖慢 JavaScript 引擎。deltadown 在内存和字符串上做了针对性处理。',
+              'Many parsers read the whole answer again for every few new words. The memory they use and throw away has to be cleaned up, and that can make the page stutter. deltadown leaves almost nothing to clean up.',
+              '回答每多几个字，很多解析器就把全文重读一遍，留下一堆用完就扔的内存。浏览器得停下来清理，页面就可能卡一下。deltadown 几乎不留要清理的东西。',
             )}
           </Lead>
+          <Garbage locale={lang} more={<Link href={`/${lang}/docs/benchmarks#parsers`}>{t('Compare more parsers', '查看更多解析器')}</Link>} />
           <Tuning locale={lang} />
+          <h3 className="home-setup-title">{t('One update, in the browser and in an app', '同一次更新，在各个平台上快多少')}</h3>
           <EngineTimes locale={lang} />
         </section>
       </FrameworkChoice>
@@ -133,13 +142,15 @@ export default async function Page({ params }: PageProps<'/[lang]'>) {
   );
 }
 
-const frameworks = [
+const frameworks: { name: string; short: string; id: string; file: string; title: string; language: string; beta?: boolean }[] = [
   { name: 'React', short: 'React', id: 'react', file: 'react.tsx', title: 'Answer.tsx', language: 'tsx' },
-  { name: 'Vue', short: 'Vue', id: 'vue', file: 'vue.vue', title: 'Answer.vue', language: 'vue' },
-  { name: 'Svelte', short: 'Svelte', id: 'svelte', file: 'svelte.svelte', title: 'Answer.svelte', language: 'svelte' },
-  { name: 'Solid', short: 'Solid', id: 'solid', file: 'solid.tsx', title: 'Answer.tsx', language: 'tsx' },
-  { name: 'Angular', short: 'Angular', id: 'angular', file: 'angular.ts', title: 'answer.ts', language: 'ts' },
+  // `deltadown` alone: the app draws the tokens.
+  { name: 'React Native', short: 'React Native', id: '', file: 'react-native.tsx', title: 'Answer.tsx', language: 'tsx' },
   { name: 'Vanilla JavaScript', short: 'JavaScript', id: 'dom', file: 'vanilla.ts', title: 'answer.ts', language: 'ts' },
+  { name: 'Vue', short: 'Vue', id: 'vue', file: 'vue.vue', title: 'Answer.vue', language: 'vue', beta: true },
+  { name: 'Svelte', short: 'Svelte', id: 'svelte', file: 'svelte.svelte', title: 'Answer.svelte', language: 'svelte', beta: true },
+  { name: 'Solid', short: 'Solid', id: 'solid', file: 'solid.tsx', title: 'Answer.tsx', language: 'tsx', beta: true },
+  { name: 'Angular', short: 'Angular', id: 'angular', file: 'angular.ts', title: 'answer.ts', language: 'ts', beta: true },
 ];
 
 /** Says why, names each tag and gives an example, as the prompting guide of Claude suggests. */
