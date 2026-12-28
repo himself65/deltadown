@@ -39,7 +39,7 @@ export default async function Page({ params }: PageProps<'/[lang]'>) {
             {released && (
               <Install
                 label={t('Framework', '框架')}
-                items={frameworks.map(({ short, id }) => ({ name: short, package: id && `@deltadown/${id}` }))}
+                items={frameworks.map(({ short, id }) => ({ name: short, package: `@deltadown/${id}` }))}
                 copy={t('Copy', '复制')}
                 copied={t('Copied', '已复制')}
               />
@@ -98,8 +98,8 @@ export default async function Page({ params }: PageProps<'/[lang]'>) {
         <section className="home-part">
           <Lead title={t('For React and React Native', '支持 React 和 React Native')}>
             {t(
-              'React has ready-made styles and buttons. In React Native, the same parser runs in your app and your native components draw the answer. Other frameworks have packages too, some of them still in beta.',
-              'React 有现成的样式和按钮。在 React Native 里，同一个解析器直接跑在 App 中，回答由你的原生组件画出来。其他框架也有各自的包，部分还在 Beta 阶段。',
+              'React has ready-made styles and buttons. React Native draws the answer with native components, in light and dark. Other frameworks have packages too, some of them still in beta.',
+              'React 有现成的样式和按钮。React Native 用原生组件显示回答，深色浅色都支持。其他框架也有各自的包，部分还在 Beta 阶段。',
             )}
           </Lead>
           <Frameworks
@@ -144,8 +144,7 @@ export default async function Page({ params }: PageProps<'/[lang]'>) {
 
 const frameworks: { name: string; short: string; id: string; file: string; title: string; language: string; beta?: boolean }[] = [
   { name: 'React', short: 'React', id: 'react', file: 'react.tsx', title: 'Answer.tsx', language: 'tsx' },
-  // `deltadown` alone: the app draws the tokens.
-  { name: 'React Native', short: 'React Native', id: '', file: 'react-native.tsx', title: 'Answer.tsx', language: 'tsx' },
+  { name: 'React Native', short: 'React Native', id: 'react-native', file: 'react-native.tsx', title: 'Answer.tsx', language: 'tsx' },
   { name: 'Vanilla JavaScript', short: 'JavaScript', id: 'dom', file: 'vanilla.ts', title: 'answer.ts', language: 'ts' },
   { name: 'Vue', short: 'Vue', id: 'vue', file: 'vue.vue', title: 'Answer.vue', language: 'vue', beta: true },
   { name: 'Svelte', short: 'Svelte', id: 'svelte', file: 'svelte.svelte', title: 'Answer.svelte', language: 'svelte', beta: true },

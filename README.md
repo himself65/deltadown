@@ -21,7 +21,7 @@ Each update handles what is new, not the whole text again.
 - **Fast to the last word.** 8 to 150 times faster than Streamdown in [our benchmarks](#benchmarks). Long tables and lists gain the most.
 - **The same result as Marked.** After every write, the tokens equal those of [Marked](https://marked.js.org) for the whole text so far.
 - **Ready for React.** Use plain elements with your own styles, or a finished look with copy buttons, line numbers and link checks.
-- **Works without React too.** There are packages for vanilla JavaScript, Vue, Svelte, Solid and Angular. Or get tokens or an HTML string.
+- **Works without React too.** There are packages for React Native, vanilla JavaScript, Vue, Svelte, Solid and Angular. Or get tokens or an HTML string.
 - **Made for model output.** Unfinished `**bold` already shows as bold. Tags from your prompt, such as `<stock>`, become your components.
 
 ## Install
@@ -36,7 +36,7 @@ For another framework, replace `@deltadown/react`:
 
 | Framework | Package |
 | --- | --- |
-| React Native | `deltadown` alone, [drawn by your native components](https://deltadown.dev/en/docs/frameworks/#react-native) |
+| React Native | `@deltadown/react-native` |
 | Vanilla JavaScript | `@deltadown/dom` |
 | Vue 3.5 (beta) | `@deltadown/vue` |
 | Svelte 5 (beta) | `@deltadown/svelte` |

@@ -21,7 +21,7 @@
 - **从头快到尾。** 在[我们的测试](#性能)里比 Streamdown 快 8 到 150 倍，长表格和长列表提升最大。
 - **结果和 Marked 一样。** 每次写入后，拿到的 token 都和 [Marked](https://marked.js.org) 解析目前全文的结果相同。
 - **React 直接能用。** 可以只要普通元素、自己写样式，也可以用现成的外观，自带复制按钮、行号和链接确认。
-- **不用 React 也行。** Vanilla JavaScript、Vue、Svelte、Solid、Angular 都有包，也可以只拿 token 或 HTML 字符串。
+- **不用 React 也行。** React Native、Vanilla JavaScript、Vue、Svelte、Solid、Angular 都有包，也可以只拿 token 或 HTML 字符串。
 - **适合模型的输出。** 没写完的 `**加粗` 会直接显示成加粗。提示词里约定的标签，比如 `<stock>`，可以换成你的组件。
 
 ## 安装
@@ -36,7 +36,7 @@ npm install marked@18 deltadown @deltadown/react
 
 | 框架 | 包 |
 | --- | --- |
-| React Native | 只要 `deltadown`，[由你的原生组件来画](https://deltadown.dev/zh/docs/frameworks/#react-native) |
+| React Native | `@deltadown/react-native` |
 | Vanilla JavaScript | `@deltadown/dom` |
 | Vue 3.5（Beta） | `@deltadown/vue` |
 | Svelte 5（Beta） | `@deltadown/svelte` |

@@ -9,139 +9,56 @@ The packages for Vue, Svelte, Solid and Angular are in beta: their API can still
 
 ## React Native [#react-native]
 
-The parser runs in the app, and your native components draw the tokens. `@deltadown/react` draws HTML elements, so it does not work here.
+React Native 0.79 or newer, with Expo or without. There is no native code to install.
 
 ```npm
-npm install marked@18 deltadown
+npm install marked@18 deltadown @deltadown/react-native
 ```
 
-```tsx title="Answer.tsx"
-import { createIncrementalLexer } from 'deltadown';
-import { closeOpen } from 'deltadown/view';
-import { useMemo, useState } from 'react';
-import { View } from 'react-native';
-import { Block } from './Block';
+```tsx
+import { Markdown } from '@deltadown/react-native';
 
-export function Answer({ text }: { text: string }) {
-  const [stream] = useState(() => createIncrementalLexer());
-  const tokens = useMemo(
-    () => closeOpen(stream.update(text)),
-    [stream, text],
-  );
-  return (
-    <View style={{ gap: 12 }}>
-      {tokens.map((token, i) => <Block key={i} token={token} />)}
-    </View>
-  );
+export function Answer({ text, streaming }: { text: string; streaming: boolean }) {
+  return <Markdown streaming={streaming}>{text}</Markdown>;
 }
 ```
 
-`closeOpen` shows `**bold` as bold before the closing marks arrive. Copy `Block.tsx` into your project and change it as you like:
+It draws with `Text` and `View`, in the light or dark colors of the system. Wide tables and code scroll to the side. Links open in the browser, in the mail app or as a call.
 
-```tsx title="Block.tsx"
-import { decode, safe } from 'deltadown/view';
-import type { MarkedToken, Token, Tokens } from 'marked';
-import { memo } from 'react';
-import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+Your own tags and styles:
 
-/** One block. An unchanged token is the same object, so `memo` skips it. */
-export const Block = memo(function Block({ token }: { token: Token }) {
-  const t = token as MarkedToken;
-  switch (t.type) {
-    case 'heading':
-      return <Text accessibilityRole="header" style={t.depth < 3 ? styles.title : styles.heading}><Inline tokens={t.tokens} /></Text>;
-    case 'paragraph':
-      return <Text style={styles.text}><Inline tokens={t.tokens} /></Text>;
-    case 'text':
-      return <Text style={styles.text}>{t.tokens ? <Inline tokens={t.tokens} /> : decode(t.text)}</Text>;
-    case 'list':
-      return <View style={styles.list}>{t.items.map((item, i) => <Item key={i} item={item} mark={t.ordered ? `${Number(t.start) + i}.` : '•'} />)}</View>;
-    case 'blockquote':
-      return <View style={styles.quote}>{t.tokens.map((token, i) => <Block key={i} token={token} />)}</View>;
-    case 'code':
-      return <ScrollView horizontal style={styles.code}><Text style={styles.mono}>{t.text}</Text></ScrollView>;
-    case 'table':
-      return <ScrollView horizontal><View>{[t.header, ...t.rows].map((cells, i) => <Row key={i} cells={cells} />)}</View></ScrollView>;
-    case 'hr':
-      return <View style={styles.line} />;
-    case 'html':
-      return <Text style={styles.text}>{t.raw.trimEnd()}</Text>;
-    default:
-      return null; // blank lines and link definitions
-  }
-});
+```tsx
+import { Markdown, type TagProps } from '@deltadown/react-native';
+import { Text, View } from 'react-native';
 
-const Item = memo(function Item({ item, mark }: { item: Tokens.ListItem; mark: string }) {
-  return (
-    <View style={styles.item}>
-      <Text style={styles.text}>{item.task ? (item.checked ? '☑' : '☐') : mark}</Text>
-      <View style={styles.body}>{item.tokens.map((token, i) => <Block key={i} token={token} />)}</View>
-    </View>
-  );
-});
+const Weather = ({ text, attributes }: TagProps) => (
+  <View style={{ padding: 16, borderRadius: 12, backgroundColor: '#fde68a' }}>
+    <Text>{attributes.day}</Text>
+    <Text style={{ fontSize: 28 }}>{text}</Text>
+  </View>
+);
 
-const Row = memo(function Row({ cells }: { cells: Tokens.TableCell[] }) {
-  return (
-    <View style={styles.row}>
-      {cells.map((cell, i) => (
-        <Text key={i} style={[styles.cell, cell.header && styles.strong, { textAlign: cell.align ?? 'left' }]}><Inline tokens={cell.tokens} /></Text>
-      ))}
-    </View>
-  );
-});
+const options = { tags: { weather: { attributes: ['day'] } } };
+const tags = { weather: Weather };
+const styles = { text: { fontSize: 17, lineHeight: 26 }, a: { color: '#2563eb' } };
 
-function Inline({ tokens }: { tokens: Token[] }) {
-  return tokens.map((token, i) => {
-    const t = token as MarkedToken;
-    switch (t.type) {
-      case 'strong':
-      case 'em':
-      case 'del':
-        return <Text key={i} style={styles[t.type]}><Inline tokens={t.tokens} /></Text>;
-      case 'codespan':
-        return <Text key={i} style={styles.mono}>{t.text}</Text>;
-      case 'link': {
-        const href = decode(t.href);
-        if (!safe.test(href)) return <Inline key={i} tokens={t.tokens} />;
-        return <Text key={i} accessibilityRole="link" style={styles.link} onPress={() => void Linking.openURL(href)}><Inline tokens={t.tokens} /></Text>;
-      }
-      case 'text':
-        return t.tokens ? <Inline key={i} tokens={t.tokens} /> : decode(t.text);
-      case 'escape':
-        return t.text;
-      case 'image':
-        return decode(t.text);
-      case 'br':
-        return '\n';
-      case 'checkbox':
-        return null; // the item draws it
-      default:
-        return t.raw;
-    }
-  });
-}
-
-const styles = StyleSheet.create({
-  text: { fontSize: 16, lineHeight: 24 },
-  title: { fontSize: 22, fontWeight: '700' },
-  heading: { fontSize: 18, fontWeight: '600' },
-  strong: { fontWeight: '700' },
-  em: { fontStyle: 'italic' },
-  del: { textDecorationLine: 'line-through' },
-  link: { textDecorationLine: 'underline' },
-  mono: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 14 },
-  code: { padding: 12, borderRadius: 8, backgroundColor: '#f2f2f3' },
-  list: { gap: 6 },
-  item: { flexDirection: 'row', gap: 8 },
-  body: { flex: 1, gap: 6 },
-  quote: { gap: 8, paddingLeft: 12, borderLeftWidth: 3, borderColor: '#d4d4d8' },
-  row: { flexDirection: 'row', borderBottomWidth: 1, borderColor: '#d4d4d8' },
-  cell: { width: 120, padding: 8, fontSize: 15 },
-  line: { height: 1, backgroundColor: '#d4d4d8' },
-});
+export const Answer = ({ text }: { text: string }) => (
+  <Markdown options={options} tags={tags} styles={styles}>{text}</Markdown>
+);
 ```
 
-It opens only web, mail and phone links, and shows a picture as its text. Tables scroll sideways. Code colors, copy buttons and your own tags are up to you: see [Your own renderer](./renderer.mdx).
+A tag that is alone in its paragraph can be as wide as the answer. A tag inside a sentence is part of the text, so draw it with `<Text>`.
+
+| Prop | What it does |
+| --- | --- |
+| `children` | The complete text so far |
+| `styles` | Added to the styles that are there: `root`, `text`, `h1` to `h6`, `strong`, `em`, `del`, `a`, `code`, `pre`, `preText`, `blockquote`, `list`, `item`, `marker`, `itemContent`, `checkbox`, `hr`, `table`, `tr`, `td`, `th` |
+| `colorScheme` | `light` or `dark`. By default the setting of the system |
+| `onLinkPress` | Opens a link in your own way |
+| `selectable` | Lets readers select text |
+| `components` | Your components for `codeBlock`, `math` and `img` |
+
+`streaming`, `options`, `tags` and `html` are as [below](#settings).
 
 ## Vanilla JavaScript [#vanilla]
 
@@ -270,7 +187,7 @@ export default defineConfig({
 
 ## Settings [#settings]
 
-These are for the packages that draw, not for React Native. The names are the same everywhere. In vanilla JavaScript they are the second argument of `createMarkdown`, everywhere else they are props or inputs.
+The names are the same everywhere. In vanilla JavaScript they are the second argument of `createMarkdown`, everywhere else they are props or inputs. React Native takes the text as `children` and has [its own `components`](#react-native).
 
 | Name | What it does |
 | --- | --- |
@@ -280,7 +197,7 @@ These are for the packages that draw, not for React Native. The names are the sa
 | `components` | Other elements in place of the plain ones, by name. Also `codeBlock` and `math` |
 | `options` | The [options](./reference/options.mdx) of the grammar |
 | `html` | Pass `html` from the same package to draw HTML in the text, without anything that can run |
-| `id` | The start of the ids of footnotes |
+| `id` | The start of the ids of footnotes. Not in React Native |
 
 Pictures are shown as their text until `components` has an `img`. The address of a picture can carry what the model knows to any server.
 
