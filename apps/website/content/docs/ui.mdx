@@ -85,7 +85,7 @@ export const Answer = ({ text }: { text: string }) => (
 - `confirmLinks` opens a link at once if the function returns `true`, and asks if it returns `false`. The function can be async. If it fails, the reader is asked.
 - `images` shows a picture only if the function returns `true`. The address can be relative, such as `/logo.png`. `new URL` throws for such an address, so the sample checks it with `URL.canParse` first.
 
-The question covers addresses that start with `http:` or `https:`. An address without a protocol, such as `/docs` or `//example.com`, opens like any other link on your page.
+The question covers every link that leads to another site, also without a protocol, such as `//example.com`. The function then gets the address with the protocol of your page: `https://example.com/`. A link within your site, such as `/docs`, opens like any other link on your page.
 
 ## Your own look [#look]
 

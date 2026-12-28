@@ -22,7 +22,7 @@ A link is drawn if its address begins with `http:`, `https:`, `mailto:` or `tel:
 Two risks remain:
 
 - **The text of a link can lie.** `[your bank](https://example.com)` is a valid link. `StyledMarkdown` shows the full address before it opens a link to another site. `Markdown` and the other packages open it at once.
-- **An address without a protocol passes.** `/logout` is a link to your own site, so a visit to an address must not change anything there. `//example.com` has no protocol either, but leads to another site, and `StyledMarkdown` does not ask about it.
+- **An address without a protocol passes.** `/logout` is a link to your own site, so a visit to an address must not change anything there. `//example.com` has no protocol either, but leads to another site. `StyledMarkdown` asks about it, and `Markdown` and the other packages for the browser open it at once.
 
 To be stricter, draw links with your own component. This one accepts only `https:` and the links of footnotes:
 
