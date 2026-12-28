@@ -1,4 +1,4 @@
-import { packageName } from '@/lib/shared';
+import { Word } from './word';
 
 /** A delta that points down. Its right side is a slash of its own: the text that has just arrived. */
 export function Mark({ className }: { className?: string }) {
@@ -14,7 +14,7 @@ export function Logo() {
   return (
     <>
       <Mark className="size-[1.1875rem]" />
-      <span className="text-[0.9375rem] font-semibold tracking-tight">{packageName}</span>
+      <span className="text-[0.9375rem] font-semibold tracking-tight"><Word /></span>
     </>
   );
 }
