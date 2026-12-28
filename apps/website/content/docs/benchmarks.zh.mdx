@@ -81,7 +81,7 @@ Streamdown 会保留写完的块，但在这些样例里，还没写完的表格
 
 ## deltadown 两个版本的对比 [#ai-replay]
 
-这里比的是 deltadown 自己的两个提交 `87242ab` 和 `a7ce955`，都用 Marked 18.4.4，回放的是模拟的 AI 回答。[各运行环境的结果和复现步骤](https://github.com/himself65/deltadown/blob/fac06d785494304030eae5e0d9156b3d48b21c7c/packages/deltadown/results/streaming-engines.zh-CN.md)在仓库里。
+这里比的是 deltadown 自己的两个提交 `87242ab` 和 `a7ce955`，都用 Marked 18.4.4，回放的是模拟的 AI 回答。[各运行环境的结果和复现步骤](https://github.com/himself65/deltadown/blob/main/packages/deltadown/results/streaming-engines.md)在仓库里。
 
 每个运行环境的总耗时是各组回放耗时中位数之和。即使总耗时下降，部分更新也可能变慢。例如在 Node.js 上，`write-fixed` 的单次写入耗时第 95 百分位有所上升。
 

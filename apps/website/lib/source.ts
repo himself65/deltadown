@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { ColorTime, Ms, Size } from '@/components/figures/tables';
 import { i18n } from './i18n';
 import { range } from './results';
-import { released } from './shared';
+import { released, site } from './shared';
 import { engineTable, memoryTable, parserTable, reactTable, sizeTable, staysTable, toMarkdown, type Value } from './tables';
 
 const docs = defineDocs({
@@ -36,6 +36,7 @@ function figures(markdown: string): string {
     Ms: (props) => Ms(props as unknown as Parameters<typeof Ms>[0]),
     Size: (props) => Size(props as unknown as Parameters<typeof Size>[0]),
     ColorTime: (props) => ColorTime(props as unknown as Parameters<typeof ColorTime>[0]),
+    StyledDemo: () => '',
     Growth: () => '',
     Lab: () => '',
   };
@@ -54,8 +55,16 @@ function visible(markdown: string): string {
     .replace(/^\/\/ ---cut-after---\n(?:(?!```)[^\n]*\n)*/gm, '');
 }
 
+/** The pages link to files of the repository. A reader of the Markdown version needs the address of that version. */
+function links(markdown: string, url: string): string {
+  // The introduction is the file `index` in the folder, and `docs.md` on the site.
+  const base = `${site}/llms.mdx${url.replace(/\/docs$/, '/docs/index')}`;
+  return markdown.replace(/\]\((\.\.?\/[^)#\s]*)\.mdx(#[^)\s]*)?\)/g, (_, path: string, hash = '') =>
+    `](${new URL(path, base).href.replace(/\/index$/, '')}.md${String(hash)})`);
+}
+
 export const docsLlms = llms(source, {
   renderPage: async (page) =>
-    `# ${headline(page.data)}\n\n${page.data.description ?? ''}\n\n${figures(visible(await page.data.getText('processed')))}`,
+    `# ${headline(page.data)}\n\n${page.data.description ?? ''}\n\n${links(figures(visible(await page.data.getText('processed'))), page.url)}`,
   renderUrl: (item) => (/^\/.*\.(md|txt)$/.test(item.url) ? `/llms.mdx${item.url}` : item.url),
 });

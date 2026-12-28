@@ -29,6 +29,18 @@ for (const [page, text] of html) {
       wrong.add(`${page}: ${href} is in the other language`);
   }
 }
+// The Markdown version of the pages, which agents read.
+const texts = readdirSync(join(out, 'llms.mdx'), { recursive: true }).filter((file) => file.endsWith('.md'));
+for (const page of texts) {
+  const url = new URL(`llms.mdx/${page}`, 'https://deltadown.dev/');
+  for (const [, href] of readFileSync(join(out, 'llms.mdx', page), 'utf8').matchAll(/\]\(([^)\s]+)\)/g)) {
+    if (!URL.canParse(href, url)) continue;
+    const to = new URL(href, url);
+    if (to.origin !== url.origin || !/^(\.|https:)/.test(href)) continue;
+    checked++;
+    if (!existsSync(join(out, decodeURIComponent(to.pathname)))) wrong.add(`llms.mdx/${page}: ${href} does not exist`);
+  }
+}
 for (const line of wrong) console.log(line);
 console.log(`${pages.length} pages, ${checked} links, ${wrong.size} wrong`);
 if (wrong.size) process.exit(1);

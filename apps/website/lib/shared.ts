@@ -2,7 +2,13 @@
 export const packageName = 'deltadown';
 export const repository = `https://github.com/himself65/${packageName}`;
 
-/** Set to true with the first npm release. Until then, the pages explain how to build the archive. */
+/** Where the site is public. Agents and search engines need complete addresses. */
+export const site = 'https://deltadown.dev';
+
+/**
+ * Set to true with the first npm release, when the repository is public as well. Until then, the pages
+ * explain how to build the archive, and nothing on the first page leads to the repository.
+ */
 export const released = false as boolean;
 
 /** For a site that does not live at the root of its domain, such as `/markdown`. */
