@@ -30,7 +30,7 @@ const parser = new Marked(stream.extension);
 const html = parser.parse('Read **carefully**.');
 ```
 
-As with Marked itself, sanitize the HTML before you show it. To draw an answer, use [`@deltadown/react`](https://www.npmjs.com/package/@deltadown/react), [`@deltadown/dom`](https://www.npmjs.com/package/@deltadown/dom) for vanilla JavaScript, or the packages for Vue, Svelte, Solid and Angular.
+As with Marked itself, sanitize the HTML before you show it. To draw an answer, use [`@deltadown/react`](https://www.npmjs.com/package/@deltadown/react), [`@deltadown/react-native`](https://www.npmjs.com/package/@deltadown/react-native), [`@deltadown/dom`](https://www.npmjs.com/package/@deltadown/dom) for vanilla JavaScript, or the packages for Vue, Svelte, Solid and Angular.
 
 [Documentation](https://deltadown.dev/en/docs/) · [Benchmarks](https://deltadown.dev/en/docs/benchmarks/) · [简体中文](https://deltadown.dev/zh/)
 

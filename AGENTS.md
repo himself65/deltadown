@@ -19,6 +19,7 @@
 | `src/hook.ts`, `render.ts` | Marked integration, delegation and HTML fragment reuse |
 | `src/view/` | `deltadown/view`: what to draw, shared by all framework packages. Keep it free of frameworks and of the DOM |
 | `packages/react/` | `@deltadown/react` |
+| `packages/react-native/` | `@deltadown/react-native`, on top of `deltadown/view`. Its tests draw a stand-in for React Native |
 | `packages/dom/` | `@deltadown/dom`, for vanilla JavaScript |
 | `packages/{vue,svelte,solid,angular}/` | Thin packages on top of `deltadown/view`. All run `test/conformance.ts` |
 | `fixtures/` | Shared deterministic inputs for Node and browser |

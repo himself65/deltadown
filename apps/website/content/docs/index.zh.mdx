@@ -19,7 +19,7 @@ const tokens = stream.write(newText); // 其他情况
 | 代码高亮、图表、公式 | 每样引入一次 | [高亮、图表、公式](./extras.mdx) |
 | 让编程 agent 来接入 | 一段提示词，和写进项目的规则 | [给 agent 用](./agents.mdx) |
 | 替换 Streamdown | 每个 prop 的对应写法 | [从 Streamdown 迁移](./streamdown.mdx) |
-| 在 React Native 里显示回答 | `deltadown` 加你的原生组件 | [React Native](./frameworks.mdx#react-native) |
+| 在 React Native 里显示回答 | `@deltadown/react-native` 的 `<Markdown>` | [React Native](./frameworks.mdx#react-native) |
 | 用 Vanilla JavaScript、Vue、Svelte、Solid、Angular 或 Preact | 每个框架一个包 | [其他框架](./frameworks.mdx) |
 | 自己画 token | `createIncrementalLexer` | [自己写渲染器](./renderer.mdx) |
 | 拿 HTML 字符串 | `new Marked(stream.extension)` | [HTML](./html.mdx) |
@@ -32,6 +32,7 @@ const tokens = stream.write(newText); // 其他情况
 | --- | --- | --- |
 | `deltadown` | 浏览器、Node.js、React Native | 写入文字，拿到 Marked token |
 | `@deltadown/react` | React 18 以上，浏览器和服务器都行 | 把回答画成 HTML 元素 |
+| `@deltadown/react-native` | React Native 0.79 以上，用不用 Expo 都行 | 用原生组件画出回答 |
 | `@deltadown/dom` | 浏览器 | 一样的事，不用框架 |
 | `@deltadown/vue`、`/svelte`、`/solid`、`/angular` | [各自的框架](./frameworks.mdx) | 一样的事，做成组件，还在 Beta 阶段 |
 

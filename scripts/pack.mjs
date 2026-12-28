@@ -27,10 +27,20 @@ const [output, ...extra] = positionals;
 assert(!extra.length, 'Usage: node scripts/pack.mjs [output-directory] [--tag <release tag>]');
 
 // In the order of a release: a package comes after those it needs.
-const packages = ['deltadown', 'dom', 'react', 'vue', 'svelte', 'solid', 'angular'].map((name) => ({
+const packages = [
+  'deltadown',
+  'dom',
+  'react',
+  'react-native',
+  'vue',
+  'svelte',
+  'solid',
+  'angular',
+].map((name) => ({
   directory: join(root, 'packages', name),
   manifest: JSON.parse(readFileSync(join(root, 'packages', name, 'package.json'), 'utf8')),
 }));
+const bundled = new Set(['@deltadown/svelte', '@deltadown/react-native']);
 const versions = new Map(packages.map(({ manifest }) => [manifest.name, manifest.version]));
 
 /** The version is on npm already. Any answer but "not found" stops the release. */
@@ -119,9 +129,10 @@ try {
   );
   writeFileSync(
     join(temp, 'run.js'),
-    // Angular's published format needs its compiler. Only a bundler can read a `.svelte` file.
+    // Angular's published format needs its compiler. Only a bundler can read a `.svelte` file, or
+    // React Native itself.
     `import '@angular/compiler';\n${entries
-      .filter(({ name, css }) => !css && name !== '@deltadown/svelte')
+      .filter(({ name, css }) => !css && !bundled.has(name))
       .map(
         ({ path }) => `if (!Object.keys(await import('${path}')).length) throw Error('${path}');`,
       )
