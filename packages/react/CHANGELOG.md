@@ -1,5 +1,11 @@
 # @deltadown/react
 
+## 1.1.0
+
+### Minor Changes
+
+- 3c12d43: Add `token` to `Markdown`: a function that draws any token at any depth, also those that you add to the `tokens` yourself. What it returns `undefined` for is drawn as usual.
+
 ## 1.0.0
 
 ### Major Changes

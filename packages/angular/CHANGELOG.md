@@ -1,5 +1,16 @@
 # @deltadown/angular
 
+## 1.1.0
+
+### Minor Changes
+
+- 3c12d43: Add `part`: a function that draws any part of the answer at any depth your way, or finds the component for it. What it returns `undefined` for is drawn as usual, and `null` draws nothing. In Angular, `Parts` draws what is inside of such a part.
+
+### Patch Changes
+
+- Updated dependencies [3c12d43]
+  - @deltadown/dom@1.1.0
+
 ## 1.0.0
 
 ### Major Changes
