@@ -31,6 +31,9 @@ function draw(first: MarkdownProps) {
       get tags() {
         return props.tags && { ...props.tags };
       },
+      get pendingTags() {
+        return props.pendingTags;
+      },
       get components() {
         return props.components && { ...props.components };
       },
@@ -75,6 +78,7 @@ test.each(
         ...(setup.images && { components: { img: 'img' } }),
         ...(setup.html && { html }),
         ...(setup.tags && { tags }),
+        pendingTags: setup.pendingTags,
       });
       return {
         element,

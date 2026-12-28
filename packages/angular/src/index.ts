@@ -51,7 +51,7 @@ export interface Components {
  */
 export type DrawPart = (part: Part) => Type<unknown> | null | undefined;
 
-interface Settings extends Pick<MarkdownSettings, 'options' | 'html' | 'id'> {
+interface Settings extends Pick<MarkdownSettings, 'options' | 'pendingTags' | 'html' | 'id'> {
   tags: Record<string, Type<unknown>> | undefined;
   components: Components | undefined;
   part: DrawPart | undefined;
@@ -119,6 +119,11 @@ export class Markdown {
   readonly options = input<MarkdownSettings['options']>();
   /** Components for your own tags, by name. Inputs: `TagProps`. */
   readonly tags = input<Record<string, Type<unknown>>>();
+  /**
+   * Draws the component of a tag from the end of its name on, with `pending` and the attributes
+   * that are complete. Without it, nothing is drawn until the opening tag is complete.
+   */
+  readonly pendingTags = input(false);
   /** Your elements in place of the plain ones. Pictures are text until there is an `img`. */
   readonly components = input<Components>();
   /** Draws any part your way. It comes before `tags` and `components`. */
@@ -145,6 +150,7 @@ export class Markdown {
     () => ({
       options: this.options(),
       tags: this.tags(),
+      pendingTags: this.pendingTags(),
       components: this.components(),
       part: this.part(),
       html: this.html(),

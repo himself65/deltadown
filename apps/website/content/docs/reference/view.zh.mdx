@@ -32,6 +32,7 @@ true
 | --- | --- | --- | --- |
 | `options` | `MarkdownOptions` | 无 | 语法[选项](./options.mdx) |
 | `tags` | `string[]` | `[]` | [你的标签](../tags.mdx)的名字。要用属性，就写在 `options.tags` 里 |
+| `pendingTags` | `boolean` | `false` | [开始标签还没到齐](../tags.mdx#pending)就画这个标签，并带上 `pending` |
 | `images` | `boolean` | `false` | 显示图片。不打开时只有替代文字，见[图片](../security.mdx#pictures) |
 | `html` | `(tokens: Token[]) => Token[]` | 无 | 读文字里的 HTML，传入 `deltadown/view` 的 [`html`](#helpers)。不传时，HTML 显示成文字 |
 | `id` | `string` | `''` | 脚注 id 的开头。同一页有多条消息时，每条用不同的值 |
@@ -109,6 +110,7 @@ console.log(draw(view.update('**Up:** <stock>AAPL</stock> & `a < b`', false)));
 | `isClosed(token)` | 代码块结尾的围栏到了没有。缩进写的代码始终是 `true` |
 | `ready(text, options)` | 现在能读到第几个字符。后面的标记要等下一个字符来了才能确定 |
 | `ends(tokens, rest)` | `ready` 留下的标记，是不是 `tokens` 末尾的代码或公式的结尾 |
-| `closeOpen(tokens, cjk)` | 补全最后一块里没写完的标记。返回新的 token，不改动原来的。`cjk` 对应 [`cjkEmphasis`](./options.mdx) 选项 |
+| `closeOpen(tokens, cjk, pending)` | 补全最后一块里没写完的标记。返回新的 token，不改动原来的。`cjk` 对应 [`cjkEmphasis`](./options.mdx) 选项，`pending` 可以不传 |
+| `createPendingReader(options)` | 生成传给 `pending` 的函数。有了它，开始标签还没到齐的标签会变成带 `pending: true` 的标签 token |
 
 类型有 `View`、`TextView`、`ElementView`、`PartView`、`ViewSettings`、`MarkdownView`、`TagProps`、`CodeBlockProps`、`MathProps`、`ElementToken` 和 `Props`。

@@ -125,6 +125,11 @@ export interface MarkdownProps {
    * the answer. Others are part of a line.
    */
   tags?: Record<string, ComponentType<TagProps>> | undefined;
+  /**
+   * Draws the component of a tag from the end of its name on, with `pending` and the attributes
+   * that are complete. Without it, nothing is drawn until the opening tag is complete.
+   */
+  pendingTags?: boolean | undefined;
   components?: Components | undefined;
   /** Added to the styles that are there. Compared by value. */
   styles?: MarkdownStyles | undefined;
@@ -181,7 +186,7 @@ function useSettings(): Settings {
 /** Draws Markdown that is still arriving. What did not change is not drawn again. */
 export function Markdown(props: MarkdownProps): ReactNode {
   const { children, streaming = true, options, onLinkPress, selectable = false, html } = props;
-  const { joinText = false, part } = props;
+  const { joinText = false, part, pendingTags = false } = props;
   const system = useColorScheme();
   const dark = (props.colorScheme ?? system) === 'dark';
   const tags = useSame(props.tags);
@@ -193,8 +198,8 @@ export function Markdown(props: MarkdownProps): ReactNode {
   const images = Boolean(components?.img);
   const view = useMemo(() => {
     const [options, tags] = JSON.parse(grammar) as [MarkdownOptions, string[]];
-    return createView({ options, tags, images, html });
-  }, [grammar, images, html]);
+    return createView({ options, tags, pendingTags, images, html });
+  }, [grammar, pendingTags, images, html]);
   const parts = useMemo(() => view.update(children, streaming), [view, children, streaming]);
 
   const openRef = useRef(onLinkPress);

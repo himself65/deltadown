@@ -16,7 +16,12 @@ const element = (name: string, text: string, attributes: Record<string, string> 
 };
 
 const tags = {
-  stock: ({ text, done }: TagProps) => element('b', text, { 'data-done': String(done) }),
+  stock: ({ text, done }: TagProps, last?: Element) => {
+    const node = last ?? element('b', '');
+    node.textContent = text;
+    node.setAttribute('data-done', String(done));
+    return node;
+  },
   reference: ({ text, attributes }: TagProps) =>
     element('cite', text, { title: attributes.url ?? '' }),
 };
@@ -31,6 +36,7 @@ test.each(
         ...(setup.images && { components: { img: 'img' } }),
         ...(setup.html && { html }),
         ...(setup.tags && { tags }),
+        pendingTags: setup.pendingTags,
       });
       return { element: root, update: markdown.update };
     }),

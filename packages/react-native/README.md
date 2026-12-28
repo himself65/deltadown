@@ -40,6 +40,7 @@ It needs React 19 and React Native 0.79 or newer.
 | `selectable` | Lets readers select text |
 | `joinText` | Puts paragraphs, headings and lists that follow each other in one text, so that a selection can go across them |
 | `tags` | Components for your own tags, by tag name |
+| `pendingTags` | Draws a tag while its opening tag is still arriving, with `pending`. Off by default |
 | `components` | Your components for `a`, `table`, `text`, `codeBlock`, `math` and `img` |
 | `part` | A function that draws any part your way. For `undefined`, it is drawn as usual |
 | `options` | The grammar, as for `createIncrementalLexer`. Compared by value |

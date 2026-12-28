@@ -67,6 +67,32 @@ export function Answer({ text, streaming }: { text: string; streaming: boolean }
 
 **值要先检查再用。** 这些值是模型写的，而模型读过的网页可能会让它写出别的值。例子里检查网址的协议，就是这个原因。其他情况见[安全](./security.mdx#tags)。
 
+## 标签还没到齐时先占位 [#pending]
+
+开始标签里的网址很长时，要过一会儿才能到齐。到齐之前什么都不画，因为读者不该看到 `<reference url=`。想让读者知道后面有东西，就打开 `pendingTags`。这样标签名一写完，就会画你的组件，并带上 `pending`：
+
+```tsx twoslash
+import { Markdown, type TagProps } from '@deltadown/react';
+
+function Reference({ text, attributes, pending }: TagProps) {
+  if (pending) return <span className="placeholder" />;
+  return <cite title={attributes.url}>{text}</cite>;
+}
+
+const options = { tags: { reference: { attributes: ['url'] } } };
+const tags = { reference: Reference };
+
+export function Answer({ text }: { text: string }) {
+  return (
+    <Markdown options={options} tags={tags} pendingTags>
+      {text}
+    </Markdown>
+  );
+}
+```
+
+这时 `attributes` 里只有已经写完的属性，组件要能应付缺少其他属性的情况，所以这个设置默认是关的。开始标签到齐后，组件不会重新挂载，只是不再有 `pending`。如果后面的文字说明它不是标签，或者回答就停在这里，占位会消失。
+
 ## 规则 [#rules]
 
 - **内容是纯文本。** 标签里的 Markdown 不会解析，文件名里有 `**` 也会原样留着。

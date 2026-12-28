@@ -42,6 +42,7 @@ test('Marked is a version that deltadown reads incrementally', () => {
 | `text` | The complete text so far |
 | `streaming` | `true` by default. Pass `false` with the last text: a `**` that was never closed is then shown as it is |
 | `tags` | Components for your own tags, by tag name |
+| `pendingTags` | Draws a tag while its opening tag is still arriving, with `pending`. Off by default |
 | `components` | Your components or element names in place of the plain elements, by element name. Also `codeBlock` and `math` |
 | `part` | A function that draws any part your way. For `undefined`, it is drawn as usual |
 | `options` | The grammar, as for `createIncrementalLexer` |

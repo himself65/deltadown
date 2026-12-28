@@ -64,6 +64,7 @@ test.each(
         ...(setup.images && { components: { img: 'img' } }),
         ...(setup.html && { html }),
         ...(setup.tags && { tags: { stock: Stock, reference: Reference } }),
+        ...(setup.pendingTags && { pendingTags: true }),
       });
       return {
         element,

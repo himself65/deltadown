@@ -54,6 +54,7 @@ test.each(
         ...(setup.images && { components: { img: 'img' } }),
         ...(setup.html && { html }),
         ...(setup.tags && { tags: { ...tags } }),
+        ...(setup.pendingTags && { pendingTags: true }),
       })),
     ),
   ),

@@ -68,6 +68,32 @@ export function Answer({ text, streaming }: { text: string; streaming: boolean }
 
 **Check the values before you use them.** The model writes them, and a page that it has read can make it write others. The sample checks the protocol of the address for this reason. [Security](./security.mdx#tags) has the rest.
 
+## A placeholder while a tag arrives [#pending]
+
+An opening tag with a long address takes a moment to arrive. Until it is complete nothing is drawn, because readers should not see `<reference url=`. To show that something is on its way, set `pendingTags`. Your component is then drawn from the end of the tag's name on, with `pending` set:
+
+```tsx twoslash
+import { Markdown, type TagProps } from '@deltadown/react';
+
+function Reference({ text, attributes, pending }: TagProps) {
+  if (pending) return <span className="placeholder" />;
+  return <cite title={attributes.url}>{text}</cite>;
+}
+
+const options = { tags: { reference: { attributes: ['url'] } } };
+const tags = { reference: Reference };
+
+export function Answer({ text }: { text: string }) {
+  return (
+    <Markdown options={options} tags={tags} pendingTags>
+      {text}
+    </Markdown>
+  );
+}
+```
+
+`attributes` has only those that are complete, so a component has to work without the others. This is why the setting is off by default. The component stays mounted when the opening tag is complete, and `pending` is then gone. If the text turns out to be no tag, or ends there, the placeholder goes away.
+
 ## Rules [#rules]
 
 - **The content is plain text.** Markdown inside a tag is not read, so `**` in a file name stays as it is.

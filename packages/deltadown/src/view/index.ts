@@ -10,10 +10,12 @@ import {
   type MarkdownOptions,
 } from '../index.js';
 import { closeOpen, ends, ready } from './close.js';
+import { createPendingReader } from './pending.js';
 import { decode, type ElementToken, isClosed, type Props, plain, readCode, safe } from './text.js';
 
 export { closeOpen, ends, ready } from './close.js';
 export { html } from './html.js';
+export { type ArrivingTag, createPendingReader, type ReadPending } from './pending.js';
 export {
   decode,
   type ElementToken,
@@ -58,6 +60,8 @@ export interface TagProps {
   attributes: Record<string, string>;
   /** False until the closing tag has arrived. */
   done: boolean;
+  /** True while the opening tag is still arriving, only with `pendingTags`. */
+  pending?: true;
 }
 
 /** What a component for formulas gets. */
@@ -87,6 +91,11 @@ export interface ViewSettings {
   /** The names of your tags. */
   tags?: readonly string[] | undefined;
   /**
+   * Draws the component of a tag from the end of its name on, with `pending` and the attributes
+   * that are complete. Without it, nothing is drawn until the opening tag is complete.
+   */
+  pendingTags?: boolean | undefined;
+  /**
    * Shows pictures. The address of a picture can carry what the model knows to any server, so
    * without this there is only the text.
    */
@@ -107,9 +116,11 @@ export interface MarkdownView {
 
 /** Turns text that is still arriving into something that any framework can draw. */
 export function createView(settings: ViewSettings = {}): MarkdownView {
-  const { options = {}, tags = [], images = false, html, id = '' } = settings;
+  const { options = {}, tags = [], pendingTags = false, images = false, html, id = '' } = settings;
   const rules = Object.fromEntries(tags.map((name) => [name, {}]));
-  const stream = createIncrementalLexer({ ...options, tags: { ...rules, ...options.tags } });
+  const grammar = { ...options, tags: { ...rules, ...options.tags } };
+  const stream = createIncrementalLexer(grammar);
+  const pending = pendingTags ? createPendingReader(grammar) : undefined;
 
   // The lexer returns the same object for a part that did not change, so its views are kept with it.
   let known = new WeakMap<object, readonly View[]>();
@@ -138,12 +149,14 @@ export function createView(settings: ViewSettings = {}): MarkdownView {
       const { name, attributes, done } = token;
       const text = decode(token.text);
       const values = Object.entries(attributes).map(([key, value]) => [key, decode(value)]);
-      const props = {
+      const props: TagProps = {
         name,
         text,
         attributes: Object.fromEntries(values) as TagProps['attributes'],
+        done,
       };
-      return [{ kind: 'tag', props: { ...props, done }, children: string(text) }];
+      if ('pending' in token) props.pending = true;
+      return [{ kind: 'tag', props, children: string(text) }];
     }
     if (isMath(token)) {
       const { text, display, done, raw } = token;
@@ -268,7 +281,7 @@ export function createView(settings: ViewSettings = {}): MarkdownView {
     const tokens = stream.update(text.slice(0, end));
     // The end of a block of code is shown at once: its diagram should not wait for the next word.
     if (end < text.length && ends(tokens, text.slice(end))) return stream.update(text);
-    return closeOpen(tokens, options.cjkEmphasis);
+    return closeOpen(tokens, options.cjkEmphasis, pending);
   };
 
   return {

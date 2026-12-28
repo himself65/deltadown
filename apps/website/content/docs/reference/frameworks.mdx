@@ -15,6 +15,7 @@ These are props in Vue, Svelte and Solid, and inputs in Angular. In vanilla Java
 | `streaming` | `boolean` | `true` | `false` with the last text: marks that are still open are then shown as they are |
 | `options` | `MarkdownOptions` | none | The [options](./options.mdx) of the grammar |
 | `tags` | by tag name | none | What draws your own tags. Declares them too |
+| `pendingTags` | `boolean` | `false` | Draws a tag [while its opening tag is still arriving](../tags.mdx#pending), with `pending` |
 | `components` | by element name | none | What draws other elements, `codeBlock` and `math` |
 | `part` | [`DrawPart`](#part) | none | Draws any part. It comes before `tags` and `components` |
 | `html` | `(tokens: Token[]) => Token[]` | none | Pass the `html` function of the same package to draw [HTML in the text](../security.mdx#html) |
@@ -40,7 +41,7 @@ Outside of vanilla JavaScript you can write `options`, `tags` and `components` i
 
 | Component | Values |
 | --- | --- |
-| In `tags` | `name`, `text`, `attributes` (keys in lower case), `done` |
+| In `tags` | `name`, `text`, `attributes` (keys in lower case), `done`, and `pending` with `pendingTags` |
 | `codeBlock` | `code`, `language`, `meta` (what follows the language), `done` |
 | `math`, with the option `math` | `text`, `display`, `done` |
 | Another element | Its attributes, by their names in HTML: `class`, not `className` |
@@ -84,6 +85,7 @@ import { html, Markdown } from '@deltadown/react-native';
 | `streaming` | `boolean` | `true` | `false` with the last text |
 | `options` | `MarkdownOptions` | none | The [options](./options.mdx) of the grammar |
 | `tags` | `Record<string, ComponentType<TagProps>>` | none | Components for your own tags |
+| `pendingTags` | `boolean` | `false` | Draws a tag [while its opening tag is still arriving](../tags.mdx#pending), with `pending` |
 | `components` | `Components` | none | [Your components](#react-native-components) for links, tables, text, code, formulas and pictures |
 | `part` | `DrawPart` | none | [Draws any part](../react-native.mdx#part). For `undefined`, the part is drawn as usual |
 | `styles` | `MarkdownStyles` | none | Added to the [styles](#react-native-styles) that are there |

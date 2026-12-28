@@ -20,6 +20,8 @@ export interface Setup {
   html?: boolean;
   /** `stock` draws `<b data-done>text</b>` and `reference` draws `<cite title={url}>text</cite>`. */
   tags?: boolean;
+  /** Passes `pendingTags`. */
+  pendingTags?: boolean;
 }
 
 /** The empty comments of a framework are not part of the result. */
@@ -153,6 +155,28 @@ export function conformance(
           await stream.update(text, true);
           same(inside(stream.element), expected);
         }
+        stream.unmount?.();
+      },
+    ],
+    [
+      'draws a tag that is still arriving, and keeps its element',
+      async () => {
+        const stream = await mount({ tags: true, pendingTags: true });
+        const query = () => stream.element.querySelector('b');
+        const start = 'Buy <stock';
+        await stream.update(start, true);
+        same(inside(stream.element), '<p>Buy </p>');
+        await stream.update(`${start} from="https://exa`, true);
+        const before = query();
+        same(inside(stream.element), '<p>Buy <b data-done="false"></b></p>');
+        await stream.update(`${start} from="https://example.com">AA`, true);
+        same(inside(stream.element), '<p>Buy <b data-done="false">AA</b></p>');
+        await stream.update(`${start} from="https://example.com">AAPL</stock>.`, true);
+        same(inside(stream.element), '<p>Buy <b data-done="true">AAPL</b>.</p>');
+        assert.ok(before && query() === before);
+        // Nothing more comes.
+        await stream.update(`${start} from="https://exa`, false);
+        same(inside(stream.element), '<p>Buy </p>');
         stream.unmount?.();
       },
     ],

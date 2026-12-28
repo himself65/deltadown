@@ -51,6 +51,11 @@ export interface MarkdownProps {
   options?: MarkdownOptions | undefined;
   /** Components for your own tags, by name. */
   tags?: Tags | undefined;
+  /**
+   * Draws the component of a tag from the end of its name on, with `pending` and the attributes
+   * that are complete. Without it, nothing is drawn until the opening tag is complete.
+   */
+  pendingTags?: boolean | undefined;
   /** Your elements in place of the plain ones. Pictures are text until there is an `img`. */
   components?: Components | undefined;
   /** Draws any part your way. It comes before `tags` and `components`. */

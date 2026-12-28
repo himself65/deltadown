@@ -4,7 +4,7 @@ import type { Tokens } from 'marked';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { cjk, cjkOptions, page } from '../../deltadown/test/samples.js';
-import { Markdown } from '../src/index.js';
+import { Markdown, type TagProps } from '../src/index.js';
 
 const html = (text: string, options = {}) =>
   renderToStaticMarkup(<Markdown options={options}>{text}</Markdown>);
@@ -230,4 +230,30 @@ test('changes only the last block, and only on the way to the open mark', () => 
   expect(bold(after)).toBeDefined();
   expect(bold(after)).toBe(bold(before));
   expect(stream.end()).toBe(tokens);
+});
+
+test('draws a tag that is still arriving if you want it', () => {
+  const seen: TagProps[] = [];
+  const Source = (props: TagProps) => {
+    seen.push(props);
+    return <cite>{props.pending ? '…' : props.text}</cite>;
+  };
+  const draw = (text: string, props = {}) =>
+    renderToStaticMarkup(
+      <Markdown
+        options={{ tags: { source: { attributes: ['url', 'title'] } } }}
+        tags={{ source: Source }}
+        {...props}
+      >
+        {text}
+      </Markdown>,
+    );
+  const text = 'Up 4% <source url="/a" title="b';
+  expect(draw(text)).toBe('<p>Up 4% </p>');
+  expect(draw(text, { pendingTags: true })).toBe('<p>Up 4% <cite>…</cite></p>');
+  const attributes = { url: '/a' };
+  expect(seen).toEqual([{ name: 'source', text: '', attributes, done: false, pending: true }]);
+  expect(draw(text, { pendingTags: true, parseIncompleteMarkdown: false })).toBe('<p>Up 4% </p>');
+  expect(draw(`${text}">c`, { pendingTags: true })).toBe('<p>Up 4% <cite>c</cite></p>');
+  expect(seen.at(-1)).not.toHaveProperty('pending');
 });

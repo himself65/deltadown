@@ -55,6 +55,9 @@ function mount(settings: () => Settings = () => ({})) {
         get tags() {
           return settings().tags;
         },
+        get pendingTags() {
+          return settings().pendingTags;
+        },
         get components() {
           state();
           return settings().components;
@@ -108,6 +111,7 @@ test.each(
         components: setup.images ? { img: 'img' } : {},
         ...(setup.html && { html }),
         ...(setup.tags && { tags }),
+        pendingTags: setup.pendingTags,
       })),
     ),
   ),

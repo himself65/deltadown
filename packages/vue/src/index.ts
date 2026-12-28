@@ -59,6 +59,11 @@ export const Markdown = defineComponent({
     options: Object as PropType<MarkdownOptions>,
     /** Components for your own tags, by name. They get `TagProps`. */
     tags: Object as PropType<Record<string, Component>>,
+    /**
+     * Draws the component of a tag from the end of its name on, with `pending` and the attributes
+     * that are complete. Without it, nothing is drawn until the opening tag is complete.
+     */
+    pendingTags: Boolean,
     /** Your elements in place of the plain ones. Pictures are text until there is an `img`. */
     components: Object as PropType<Components>,
     /** Draws any part your way. It comes before `tags` and `components`. */
@@ -86,8 +91,9 @@ export const Markdown = defineComponent({
     const images = computed(() => !!get(own.value.components, 'img'));
     const view = computed(() => {
       const [options, tags] = JSON.parse(key.value) as [MarkdownOptions, string[]];
-      const { html } = props;
-      return createView({ options, tags, images: images.value, html, id: props.id ?? id });
+      const { html, pendingTags } = props;
+      const settings = { options, tags, pendingTags, images: images.value, html };
+      return createView({ ...settings, id: props.id ?? id });
     });
     const views = computed(() => view.value.update(props.text, props.streaming));
     return () => draw(views.value, own.value);

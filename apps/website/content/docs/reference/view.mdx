@@ -32,6 +32,7 @@ All of them can be left out, and cannot be changed later.
 | --- | --- | --- | --- |
 | `options` | `MarkdownOptions` | none | The [options](./options.mdx) for the grammar |
 | `tags` | `string[]` | `[]` | The names of [your tags](../tags.mdx). For attributes, use `options.tags` |
+| `pendingTags` | `boolean` | `false` | Draws a tag [while its opening tag is still arriving](../tags.mdx#pending), with `pending` |
 | `images` | `boolean` | `false` | Shows pictures. Without it, only their text is there: [Pictures](../security.mdx#pictures) |
 | `html` | `(tokens: Token[]) => Token[]` | none | Reads HTML in the text. Pass [`html`](#helpers) from `deltadown/view`. Without it, HTML is shown as text |
 | `id` | `string` | `''` | The start of the ids of footnotes. Set a different one for each message on a page |
@@ -109,6 +110,7 @@ console.log(draw(view.update('**Up:** <stock>AAPL</stock> & `a < b`', false)));
 | `isClosed(token)` | Whether the closing fence of a block of code is there. Always `true` for indented code |
 | `ready(text, options)` | How many characters of a text can be read already. The marks after them wait for the next character |
 | `ends(tokens, rest)` | Whether the marks that `ready` left out end the code or the formula at the end of `tokens` |
-| `closeOpen(tokens, cjk)` | Closes the open marks in the last block. Returns new tokens and leaves yours unchanged. `cjk` is the option [`cjkEmphasis`](./options.mdx) |
+| `closeOpen(tokens, cjk, pending)` | Closes the open marks in the last block. Returns new tokens and leaves yours unchanged. `cjk` is the option [`cjkEmphasis`](./options.mdx). `pending` can be left out |
+| `createPendingReader(options)` | Makes the function for `pending`. With it, a tag whose opening tag is still arriving becomes a tag token with `pending: true` |
 
 The types are `View`, `TextView`, `ElementView`, `PartView`, `ViewSettings`, `MarkdownView`, `TagProps`, `CodeBlockProps`, `MathProps`, `ElementToken` and `Props`.
