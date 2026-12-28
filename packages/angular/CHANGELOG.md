@@ -9,6 +9,7 @@
 ### Patch Changes
 
 - c8e3707: First version of the packages for vanilla JavaScript, Vue, Svelte, Solid and Angular. They draw the same elements as `@deltadown/react`, which now shares its reading of the text with them.
+- A page in a browser first loads a smaller parser: 38.6 kB instead of 49.0 kB for `@deltadown/react`, with Marked and gzip. The first stream loads the fast paths, 13 kB, in the background, and streams change to them between two writes. The tokens are the same before and after. Until then a long list or table is read again with every write. Import `deltadown/eager` to have everything from the start, as Node.js and React Native do.
 - ea98ba0: Follow Marked 18.4.4. An open code block keeps the blank lines at its end, the text of a paragraph has no indentation, and neither a label nor a title of a definition crosses a blank line.
 - 87242ab: Accept every Marked 18. Versions that the fast paths have been checked with, now 18.4.3 and 18.4.4, stay incremental. With any other version each write gives the complete text to Marked, so the tokens and the HTML are always those of the installed version. The new property `incremental` of a stream says which of the two applies.
 - Updated dependencies [b0e5e4b]
@@ -35,6 +36,7 @@
 - Updated dependencies [6f08279]
 - Updated dependencies [ecb42e5]
 - Updated dependencies [53d2c6d]
+- Updated dependencies
 - Updated dependencies [3620698]
 - Updated dependencies [ea98ba0]
 - Updated dependencies [87242ab]

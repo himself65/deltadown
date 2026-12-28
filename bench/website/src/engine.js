@@ -1,5 +1,5 @@
 // One script for every engine: times each write of a long answer, and Marked reading all text again.
-import { createIncrementalLexer } from 'deltadown';
+import { createIncrementalLexer } from 'deltadown/eager';
 import { marked } from 'marked';
 import { answer } from '../texts.mjs';
 

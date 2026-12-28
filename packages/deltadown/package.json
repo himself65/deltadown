@@ -22,10 +22,18 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "react-native": "./dist/eager.js",
+      "node": "./dist/eager.js",
       "default": "./dist/index.js"
+    },
+    "./eager": {
+      "types": "./dist/eager.d.ts",
+      "default": "./dist/eager.js"
     },
     "./view": {
       "types": "./dist/view.d.ts",
+      "react-native": "./dist/view-eager.js",
+      "node": "./dist/view-eager.js",
       "default": "./dist/view.js"
     }
   },
@@ -33,7 +41,12 @@
   "files": [
     "dist"
   ],
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/eager.js",
+    "./dist/view-eager.js",
+    "./src/eager.ts",
+    "./src/view/eager.ts"
+  ],
   "engines": {
     "node": ">=22.18"
   },
@@ -41,7 +54,7 @@
     "build": "tsdown",
     "typecheck": "pnpm run build && tsrs --noEmit --fast",
     "test": "pnpm run build && vitest run && node test/adversarial.ts",
-    "test:extended": "pnpm run build && node test/adversarial.ts 998712 10000 && node test/table-edges.ts 6181705 10000 && node test/list-edges.ts 1234 10000 && node test/paragraph-edges.ts 2065 10000 && node test/span-edges.ts 572983 10000 && node test/definition-edges.ts && node test/task-edges.ts",
+    "test:extended": "pnpm run build && node test/adversarial.ts 998712 10000 && node test/table-edges.ts 6181705 10000 && node test/list-edges.ts 1234 10000 && node test/paragraph-edges.ts 2065 10000 && node test/span-edges.ts 572983 10000 && node test/definition-edges.ts && node test/task-edges.ts && HANDOFF=20000 vitest run test/handoff.test.ts",
     "test:specs": "pnpm run build && node test/specs.ts",
     "test:versions": "pnpm run build && node test/versions.ts",
     "test:engines": "node bench/engines/run.mjs",

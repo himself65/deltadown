@@ -1,62 +1,82 @@
 {
   "react": {
     "deltadown": {
-      "minified": 147177,
-      "gzip": 48907
+      "minified": 114423,
+      "gzip": 38596,
+      "later": {
+        "minified": 36091,
+        "gzip": 13091
+      }
     },
     "deltadown-styled": {
-      "minified": 160701,
-      "gzip": 53799
+      "minified": 127062,
+      "gzip": 43364,
+      "later": {
+        "minified": 36098,
+        "gzip": 13094
+      }
     },
     "streamdown": {
-      "minified": 631665,
-      "gzip": 189690
+      "minified": 623467,
+      "gzip": 187923,
+      "later": {
+        "minified": 1071,
+        "gzip": 674
+      }
     },
     "streamdown-plain": {
-      "minified": 452128,
-      "gzip": 141598
+      "minified": 444408,
+      "gzip": 139719,
+      "later": {
+        "minified": 1083,
+        "gzip": 686
+      }
     },
     "react-markdown": {
-      "minified": 164368,
-      "gzip": 48175
+      "minified": 163116,
+      "gzip": 47729
     },
     "markdown-to-jsx": {
-      "minified": 74172,
-      "gzip": 28878
+      "minified": 73375,
+      "gzip": 28533
     }
   },
   "parsers": {
     "deltadown": {
-      "minified": 136708,
-      "gzip": 44993
+      "minified": 104246,
+      "gzip": 34684,
+      "later": {
+        "minified": 36098,
+        "gzip": 13096
+      }
     },
     "marked": {
-      "minified": 64589,
-      "gzip": 20257
+      "minified": 64445,
+      "gzip": 20238
     },
     "markdown-it": {
-      "minified": 102186,
-      "gzip": 40708
+      "minified": 101743,
+      "gzip": 40546
     },
     "remark": {
-      "minified": 81502,
-      "gzip": 21893
+      "minified": 81229,
+      "gzip": 21839
     },
     "stream-markdown-parser": {
-      "minified": 462355,
-      "gzip": 150235
+      "minified": 459978,
+      "gzip": 149534
     },
     "@incremark/core": {
-      "minified": 97455,
-      "gzip": 29216
+      "minified": 96750,
+      "gzip": 29031
     },
     "@lezer/markdown": {
-      "minified": 60833,
-      "gzip": 19909
+      "minified": 60698,
+      "gzip": 19843
     },
     "streaming-markdown": {
-      "minified": 10186,
-      "gzip": 2775
+      "minified": 10118,
+      "gzip": 2717
     }
   }
 }

@@ -61,6 +61,22 @@ assert.deepEqual(after[0], {
 });
 `;
 
+// What a browser gets. Node.js itself would take the entry with all fast paths.
+const browser = String.raw`
+import assert from 'node:assert/strict';
+import { marked } from 'marked';
+import { createIncrementalLexer } from './node_modules/deltadown/dist/index.js';
+
+const stream = createIncrementalLexer();
+stream.write('Some');
+stream.write(' plain');
+assert.equal(stream.stats.literals, 0);
+await import('./node_modules/deltadown/dist/fast.js');
+await new Promise((done) => setTimeout(done));
+assert.deepEqual(stream.write(' words'), marked.lexer('Some plain words'));
+assert.equal(stream.stats.literals, 1);
+`;
+
 const temp = mkdtempSync(join(tmpdir(), 'deltadown-'));
 try {
   execFileSync('pnpm', ['pack', '--config.ignore-scripts=true', '--pack-destination', temp], {
@@ -70,11 +86,19 @@ try {
   assert.deepEqual(readdirSync(temp), [filename]);
   const archive = join(temp, filename);
   const files = execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' });
-  assert.deepEqual(files.trimEnd().split('\n').sort(), [
+  // The entries share code in files with a hash in their names.
+  const names = files.trimEnd().split('\n');
+  assert.deepEqual(names.filter((name) => !/-[0-9a-f]{8}\.(?:js|d\.ts)$/.test(name)).sort(), [
     'package/LICENSE',
     'package/README.md',
+    'package/dist/eager.d.ts',
+    'package/dist/eager.js',
+    'package/dist/fast.d.ts',
+    'package/dist/fast.js',
     'package/dist/index.d.ts',
     'package/dist/index.js',
+    'package/dist/view-eager.d.ts',
+    'package/dist/view-eager.js',
     'package/dist/view.d.ts',
     'package/dist/view.js',
     'package/package.json',
@@ -113,6 +137,8 @@ try {
     'consumer.ts',
   ]);
   run(['consumer.ts']);
+  writeFileSync(join(temp, 'browser.js'), browser);
+  run(['browser.js']);
 
   if (output) {
     mkdirSync(output, { recursive: true });

@@ -1,15 +1,15 @@
 import type { Links, Token, Tokens } from 'marked';
+import type { Engine } from './engine.js';
 import { listSnapshot } from './item-tail.js';
 import { isProse, isToken, type Prose } from './snapshot.js';
-import { endsInOpenTag } from './tag-context.js';
-import type { IncrementalLexer } from './types.js';
+import { endsInOpenTag } from './tag-tail.js';
 
 export interface OpenItemBody {
   kind: 'item-body';
   token: Tokens.List;
   indent: string;
   spaces: string;
-  child?: IncrementalLexer;
+  child?: Engine;
   /** A blank line separates two blocks of the item, which makes the list loose. */
   gap: boolean;
   /** What a loose list shows for each text of the child. */
@@ -82,7 +82,7 @@ export function extendItemBody(
   state: OpenItemBody,
   chunk: string,
   links: Links,
-  create: (text: string, blocks: Token[]) => IncrementalLexer,
+  create: (text: string, blocks: Token[]) => Engine,
 ) {
   if (/[\t\r]/.test(chunk)) return;
   let { token, child } = state;

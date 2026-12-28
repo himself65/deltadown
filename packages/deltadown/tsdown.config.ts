@@ -10,16 +10,22 @@ const shared: UserConfig = {
 };
 
 export default defineConfig([
-  { ...shared, entry: ['src/index.ts'], clean: ['dist/index.*'] },
   {
     ...shared,
-    entry: { view: 'src/view/index.ts' },
-    clean: ['dist/view.*'],
-    // The lexer stays one file. The view loads it from there.
+    // Only `fast` has the fast paths. `index` loads it later, and `eager` at once.
+    entry: ['src/index.ts', 'src/fast.ts', 'src/eager.ts'],
+    clean: ['dist/*', '!dist/view*'],
+  },
+  {
+    ...shared,
+    entry: { view: 'src/view/index.ts', 'view-eager': 'src/view/eager.ts' },
+    clean: ['dist/view*'],
+    // There is only one lexer. The view loads it from there.
     plugins: [
       {
         name: 'lexer',
-        resolveId: (id) => (id === '../index.js' ? { id: './index.js', external: true } : null),
+        resolveId: (id) =>
+          id === '../index.js' || id === '../eager.js' ? { id: id.slice(1), external: true } : null,
       },
     ],
   },

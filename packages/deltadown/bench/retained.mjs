@@ -43,7 +43,7 @@ const hash = (data) => createHash('sha256').update(data).digest('hex');
 const digest = (path) => hash(readFileSync(path));
 const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const engines = ['previous', 'current', 'stock'];
-const bundles = { previous: 'bench/baselines/.pre-fix/dist/index.js', current: 'dist/index.js' };
+const bundles = { previous: 'bench/baselines/.pre-fix/dist/index.js', current: 'dist/eager.js' };
 const stock = '../../node_modules/marked/lib/marked.esm.js';
 const manifest = Object.keys(inputs).map((name) => ({ name, api: inputs[name][0], sha256: hash(document(name)) }));
 const protocol = {

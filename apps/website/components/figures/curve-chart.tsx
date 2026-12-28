@@ -11,6 +11,8 @@ interface Text { chart: string; same: string; question: string; screen: string; 
 
 const options: MarkdownOptions = { cjkEmphasis: true };
 const seconds = 30;
+/** The first time, the lines arrive at once: nobody has to wait for the result. */
+const firstSeconds = 2;
 const frame = 1000 / 120;
 /** Each point is the median of three updates. */
 const group = 3;
@@ -22,12 +24,14 @@ export function CurveChart({ answer, step, lines, text, note }: { answer: string
   const updates = must(lines[0]).times.length;
   const [at, setAt] = useState(updates);
   const [playing, setPlaying] = useState(false);
+  const [first, setFirst] = useState(true);
   const [ready, setReady] = useState(false);
   const plotRef = useRef<HTMLDivElement>(null);
   const paperRef = useRef<HTMLDivElement>(null);
   const count = Math.floor(at);
   const over = count >= updates;
   const running = playing && !over;
+  const shown = first ? updates : count;
 
   useEffect(() => {
     const plot = must(plotRef.current);
@@ -56,12 +60,12 @@ export function CurveChart({ answer, step, lines, text, note }: { answer: string
       const paper = paperRef.current;
       const rest = paper ? paper.scrollHeight - paper.clientHeight - paper.scrollTop : 0;
       if (rest > 0) paper?.scrollBy(0, Math.max(1, rest * 0.08));
-      setAt((from) => Math.min(updates, from + (updates / seconds) * passed));
+      setAt((from) => Math.min(updates, from + (updates / (first ? firstSeconds : seconds)) * passed));
       next = requestAnimationFrame(draw);
     };
     next = requestAnimationFrame(draw);
     return () => { cancelAnimationFrame(next); };
-  }, [running, updates]);
+  }, [running, updates, first]);
 
   // The end of the answer, also after a skip.
   useEffect(() => {
@@ -95,8 +99,8 @@ export function CurveChart({ answer, step, lines, text, note }: { answer: string
             {[...lines.entries()].reverse().map(([i, { name, times, memory }]) => (
               <tr key={name} data-line={i}>
                 <th scope="row"><svg viewBox="0 0 20 8" aria-hidden><path d="M0 4h20" className="curve-line" data-line={i} /></svg>{name}</th>
-                <td>{total(times.slice(0, count))} ms</td>
-                <td>{digits(Math.round(along(memory, count / updates) / 1e6))} MB</td>
+                <td>{total(times.slice(0, shown))} ms</td>
+                <td>{digits(Math.round(along(memory, shown / updates) / 1e6))} MB</td>
               </tr>
             ))}
           </tbody>
@@ -104,6 +108,7 @@ export function CurveChart({ answer, step, lines, text, note }: { answer: string
         <div className="curve-foot">
           <button type="button" aria-label={running ? text.pause : over ? text.again : text.play} onClick={() => {
             if (over) {
+              setFirst(false);
               setAt(0);
               paperRef.current?.scrollTo(0, 0);
             }
@@ -113,7 +118,7 @@ export function CurveChart({ answer, step, lines, text, note }: { answer: string
               <path d={running ? 'M5.5 3.5v9M10.5 3.5v9' : over ? 'M12.8 9.5A5 5 0 1 1 12.3 5M12.6 2v3.2H9.4' : 'M5 3.2v9.6L12.5 8z'} />
             </svg>
           </button>
-          {!over && <button type="button" onClick={() => { setAt(updates); }}>{text.skip}</button>}
+          {!over && !first && <button type="button" onClick={() => { setAt(updates); }}>{text.skip}</button>}
           {note}
         </div>
       </div>

@@ -9,10 +9,11 @@ import { Example, Tagged } from '@/components/figures/example';
 import { FrameworkChoice, Frameworks, Install } from '@/components/figures/frameworks';
 import { Garbage } from '@/components/figures/garbage';
 import { Tuning } from '@/components/figures/tuning';
+import { LastWord } from '@/components/word';
 import { home } from '@/lib/code-theme';
 import { pick } from '@/lib/i18n';
 import { sample } from '@/lib/samples';
-import { packageName, released, repository } from '@/lib/shared';
+import { packageName, released, repository, site } from '@/lib/shared';
 
 const guide = 'https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices';
 
@@ -128,15 +129,15 @@ export default async function Page({ params }: PageProps<'/[lang]'>) {
       </FrameworkChoice>
 
       <footer className="home-foot">
+        <LastWord />
         <div>
           <span>MIT © 2026 Alex Yang</span>
           <span className="flex gap-7">
             <Link href={`/${lang}/docs`}>{t('Docs', '文档')}</Link>
-            <a href={repository}>GitHub</a>
-            <a href={`${repository}/blob/main/LICENSE`}>{t('License', '许可证')}</a>
+            {released && <a href={repository}>GitHub</a>}
+            {released && <a href={`${repository}/blob/main/LICENSE`}>{t('License', '许可证')}</a>}
           </span>
         </div>
-        <p aria-hidden>{packageName}</p>
       </footer>
     </main>
   );
@@ -209,7 +210,7 @@ export const Answer = ({ answer }: { answer: string }) => (
 );`;
 
 const prompt = (locale: string) => {
-  const page = `${repository}/blob/main/apps/website/content/docs/agents.${locale === 'zh' ? 'zh.' : ''}mdx`;
+  const page = `${site}/llms.mdx/${locale}/docs/agents.md`;
   return pick(locale, {
     en: `Use ${packageName} for the streaming Markdown in this project. Follow the steps on this page, and tell me what changed: ${page}`,
     zh: `请把这个项目里的流式 Markdown 渲染换成 ${packageName}。按照这个页面的步骤操作，完成后告诉我改了哪些地方：${page}`,

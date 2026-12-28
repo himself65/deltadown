@@ -13,9 +13,12 @@
 | --- | --- |
 | `packages/deltadown/` | The library. Paths without a folder below are in here |
 | `src/versions.ts`, `complete.ts` | Which versions of Marked get the fast paths, and the stream for all others |
-| `src/index.ts`, `types.ts` | Stream lifetime, normalization, recovery, public contract |
-| `src/boundaries.ts`, `references.ts`, `snapshot.ts` | Stable cuts, link context, value and reference reuse |
-| `src/table.ts`, `inline.ts`, `literals.ts`, `list.ts`, `spans.ts`, `link-run.ts` | Conservative fast paths |
+| `src/index.ts`, `types.ts`, `eager.ts` | Public contract. Node.js and React Native get `eager` |
+| `src/stream.ts`, `engine.ts` | Loads the fast paths in the background and changes to them between two writes |
+| `src/small.ts` | The stream until then. What it imports is in the first download, so keep fast paths out of it |
+| `src/fast.ts` | The stream with all fast paths: normalization, recovery, open blocks |
+| `src/boundaries.ts`, `resume.ts`, `references.ts`, `snapshot.ts` | Stable cuts, link context, value and reference reuse |
+| `src/blocks.ts`, `table.ts`, `inline.ts`, `literals.ts`, `list.ts`, `spans.ts`, `link-run.ts` | Conservative fast paths |
 | `src/hook.ts`, `render.ts` | Marked integration, delegation and HTML fragment reuse |
 | `src/view/` | `deltadown/view`: what to draw, shared by all framework packages. Keep it free of frameworks and of the DOM |
 | `packages/react/` | `@deltadown/react` |

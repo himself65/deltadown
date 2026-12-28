@@ -1,6 +1,6 @@
 import type { Token, Tokens } from 'marked';
-import { endsInOpenTag } from './tag-context.js';
-import type { IncrementalLexer } from './types.js';
+import type { Engine } from './engine.js';
+import { endsInOpenTag } from './tag-tail.js';
 
 type Position = 'pending' | 'marker' | 'body';
 
@@ -8,7 +8,7 @@ export interface OpenQuote {
   kind: 'quote';
   token: Tokens.Blockquote;
   position: Position;
-  child?: IncrementalLexer;
+  child?: Engine;
 }
 
 // Every physical line has its own marker. Marked removes it with at most
@@ -49,7 +49,7 @@ export function classifyQuote(token: Tokens.Blockquote): OpenQuote | undefined {
 export function extendQuote(
   state: OpenQuote,
   chunk: string,
-  create: (text: string, blocks: Token[]) => IncrementalLexer,
+  create: (text: string, blocks: Token[]) => Engine,
 ): OpenQuote | undefined {
   const projected = project(state.position, chunk);
   if (!projected) return;
