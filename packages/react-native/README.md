@@ -76,7 +76,7 @@ const tags = { weather: Weather };
 | `codeBlock` | `code`, `language`, `meta`, `done` |
 | `math`, with `options={{ math: true }}` | `text`, `display`, `done` |
 | `img` | `src`, `alt`, `title` |
-| `a` | `href`, `title`, `text`, `children` |
+| `a` | `href`, `title`, `text`, `children`, `onPress` |
 | `table` | `header` and `rows` with cells: `text`, `align`, `span`, `children`, `block` |
 | `text`, in place of `Text` | `children`, `style`, `selectable`, `onPress`, `accessibilityRole`, `nested` |
 

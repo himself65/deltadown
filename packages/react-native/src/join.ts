@@ -11,10 +11,7 @@ export interface JoinedLine {
   depth: number;
   /** The line before it is in the same list. */
   close: boolean;
-}
-
-export interface Joined {
-  lines: JoinedLine[];
+  /** How many characters it has, with those between it and the next one. */
   length: number;
 }
 
@@ -28,7 +25,8 @@ const heading = /^h[1-6]$/;
 
 /** The lines of a part that is only text, or `null`. `own` is for parts that the application draws. */
 export function createJoin(own: (part: Part) => boolean, alone: (part: Part) => boolean) {
-  const known = new WeakMap<Part, Joined | null>();
+  const known = new WeakMap<Part, { parts: readonly Part[]; lines: JoinedLine[] | null }>();
+  const items = new WeakMap<Part, { depth: number; sign: string; lines: JoinedLine[] | null }>();
 
   const read = (parts: readonly Part[], depth: number, marker?: string): JoinedLine[] | null => {
     const lines: JoinedLine[] = [];
@@ -42,6 +40,7 @@ export function createJoin(own: (part: Part) => boolean, alone: (part: Part) => 
           marker: lines.length ? undefined : marker,
           depth,
           close: depth > 0,
+          length: plain(parts).length + 2,
         });
       return true;
     };
@@ -57,12 +56,9 @@ export function createJoin(own: (part: Part) => boolean, alone: (part: Part) => 
         // An item can begin with another list. Its marker has a line of its own then.
         if (marker !== undefined && !lines.length) lines.push(empty(marker, depth));
         for (const { item, marker } of readList(one)) {
-          if (own(item)) return null;
-          const { checked, parts } = readItem(item);
-          const sign = checked === undefined ? marker : checked ? '☑' : '☐';
-          const inside = read(parts, depth + 1, sign);
+          const inside = own(item) ? null : readLines(item, depth + 1, marker);
           if (!inside) return null;
-          lines.push(...(inside.length ? inside : [empty(sign, depth + 1)]));
+          lines.push(...inside);
         }
       } else {
         return null;
@@ -71,20 +67,36 @@ export function createJoin(own: (part: Part) => boolean, alone: (part: Part) => 
     return lines;
   };
 
-  return (part: Part | Part[]): Joined | null => {
-    // Parts between blocks are a new list each time, and rare.
-    const cached = Array.isArray(part) ? undefined : known.get(part);
-    if (cached !== undefined) return cached;
-    const lines = read(Array.isArray(part) ? part : [part], 0);
+  /** An item that did not change keeps its lines, so that they are not drawn again. */
+  const readLines = (item: Part, depth: number, sign: string): JoinedLine[] | null => {
+    const last = items.get(item);
+    if (last?.depth === depth && last.sign === sign) return last.lines;
+    const { checked, parts } = readItem(item);
+    const marker = checked === undefined ? sign : checked ? '☑' : '☐';
+    const inside = read(parts, depth, marker);
+    const lines = inside && (inside.length ? inside : [empty(marker, depth)]);
+    items.set(item, { depth, sign, lines });
+    return lines;
+  };
+
+  return (one: Part | Part[]): JoinedLine[] | null => {
+    // Parts between blocks are a new list each time.
+    const parts = Array.isArray(one) ? one : [one];
+    const [key] = parts;
+    if (!key) return [];
+    const last = known.get(key);
+    if (last && sameEntries(last.parts, parts)) return last.lines;
+    const lines = read(parts, 0);
     const [first] = lines ?? [];
     // The space before a list is that of a block.
     if (lines && first) lines[0] = { ...first, close: false };
-    const length = (lines ?? []).reduce((sum, { parts }) => sum + plain(parts).length + 2, 0);
-    const joined = lines && { lines, length };
-    if (!Array.isArray(part)) known.set(part, joined);
-    return joined;
+    known.set(key, { parts, lines });
+    return lines;
   };
 }
+
+export const sameEntries = <T>(a: readonly T[], b: readonly T[]): boolean =>
+  a.length === b.length && a.every((entry, i) => entry === b[i]);
 
 const empty = (marker: string, depth: number): JoinedLine => ({
   parts: [],
@@ -92,4 +104,5 @@ const empty = (marker: string, depth: number): JoinedLine => ({
   marker,
   depth,
   close: depth > 0,
+  length: 2,
 });

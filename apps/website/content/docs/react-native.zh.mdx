@@ -138,15 +138,15 @@ export const Answer = ({ text, streaming }: { text: string; streaming: boolean }
 
 ```tsx
 import { type LinkProps, Markdown } from '@deltadown/react-native';
-import { Linking, Text } from 'react-native';
+import { Text } from 'react-native';
 
-const Link = ({ href, text, children }: LinkProps) =>
+const Link = ({ href, text, children, onPress }: LinkProps) =>
   /^\d+$/.test(text) ? (
-    <Text style={{ fontSize: 12, backgroundColor: '#e4e4e7' }} onPress={() => void Linking.openURL(href)}>
+    <Text style={{ fontSize: 12, backgroundColor: '#e4e4e7' }} onPress={onPress}>
       {` ${href.split('/')[2] ?? text} `}
     </Text>
   ) : (
-    <Text style={{ color: '#2563eb' }} onPress={() => void Linking.openURL(href)}>{children}</Text>
+    <Text style={{ color: '#2563eb' }} onPress={onPress}>{children}</Text>
   );
 
 const components = { a: Link };
@@ -156,7 +156,7 @@ export const Answer = ({ text, streaming }: { text: string; streaming: boolean }
 );
 ```
 
-链接是一行文字的一部分，要用 `<Text>` 画。没有协议的链接也会交给它，系统打不开这种链接。
+链接是一行文字的一部分，要用 `<Text>` 画。`onPress` 用来打开链接，有 `onLinkPress` 就用它，没有就交给系统。没有协议的链接也会交给这个组件，系统打不开这种链接。
 
 ## 显示图片 [#pictures]
 
@@ -189,6 +189,7 @@ export const Answer = ({ text, streaming }: { text: string; streaming: boolean }
 ```
 
 - 引用、表格、代码、图片和单独成段的标签还是各占一块，选择到这里会停。很长的回答大约每 10,000 个字符也会断开一次。
+- 读屏软件可能找不到合并文字里的标题和任务，任务在这里显示成 `☑` 或 `☐`。
 - 列表项变成带标记的一行，太长换行时，会从标记下面开始，不再和文字对齐。
 - 在 iOS 上，`Text` 只能整段复制。想要能拖动的选择手柄，传一个用原生文字视图的 `text` 组件。`Text` 会拿到的它都会拿到，套在另一段文字里时 `nested` 是 true。
 
@@ -210,7 +211,7 @@ export const Answer = ({ text, streaming }: { text: string; streaming: boolean }
 );
 ```
 
-`draw` 用来画里面的内容。里面的内容都能放在一行里时，结果要放进 `Text`，否则放进 `View`。函数要定义在外面。这里拿到的地址[已经检查过](./security.mdx#links)。
+`draw` 用来画里面的内容。要在结果外面再包一层时，里面的内容都能放在一行里就用 `Text`，否则用 `View`。列表会带上标记，表格会保留行列。自己画的列表项（`li`）没有标记。函数要定义在外面。这里拿到的地址[已经检查过](./security.mdx#links)。
 
 ## 目前没有的 [#missing]
 

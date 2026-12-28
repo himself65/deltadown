@@ -287,6 +287,8 @@ test('raises the numbers of notes', () => {
 test('aligns the cells of a table', () => {
   const drawn = once('| a | b |\n| --- | ---: |\n| 1 | **2** |');
   expect(styleOf(find(drawn, 'a'))).toMatchObject({ fontWeight: '600' });
+  const even = once('<table><tr><td align="justify">w</td></tr></table>', { html });
+  expect(styleOf(find(even, 'w'))).toMatchObject({ textAlign: 'justify' });
   const cell = find(drawn, '2')?.parentElement;
   expect(styleOf(cell)).toMatchObject({ textAlign: 'right' });
   expect(styleOf(cell?.parentElement)).toMatchObject({ width: 120, flexGrow: 1 });
@@ -409,6 +411,33 @@ test('draws your links', () => {
   check(drawn, 'links');
 });
 
+test('gives your links and cells what you need for a label', () => {
+  const texts: string[] = [];
+  const onLinkPress = vi.fn();
+  const components = {
+    a: ({ text, onPress }: LinkProps) => {
+      texts.push(text);
+      return (
+        <Text accessibilityRole="link" onPress={onPress}>
+          {text}
+        </Text>
+      );
+    },
+    table: ({ rows }: TableProps) => {
+      texts.push(...rows.flat().map(({ text }) => text));
+      return null;
+    },
+    img: () => <View />,
+  };
+  const text = '[![logo](https://a.b/c.png)](/d)\n\n| a |\n| - |\n| one<br>**two** |';
+  const drawn = once(text, { components, onLinkPress });
+  expect(texts).toEqual(['logo', 'one\ntwo']);
+  act(() => {
+    drawn.querySelector<HTMLElement>('[role=link]')?.click();
+  });
+  expect(onLinkPress).toHaveBeenCalledExactlyOnceWith('/d');
+});
+
 test('draws your tables, with the same row while it does not change', () => {
   const seen: TableProps[] = [];
   const Own = (props: TableProps) => {
@@ -484,4 +513,67 @@ test('draws only the last line of joined text again', () => {
   for (const chunk of ['The', ' end', ' of **it', '**']) stream.draw((text += chunk));
   expect(before).toBe(3);
   expect(drawn).toHaveLength(3);
+});
+
+test.each(['- a\n- [x] b\n  1. c', '3. a\n4. b', '| a | b |\n| - | - |\n| 1 | 2 |'])(
+  'puts a view of yours around %j',
+  (text) => {
+    const part: DrawPart = (part, draw) =>
+      part.kind === 'element' && ['ul', 'ol', 'table'].includes(part.name) ? (
+        <View>{draw(part.children)}</View>
+      ) : undefined;
+    const drawn = once(text, { part });
+    check(drawn, text);
+    expect(lines(drawn)).toEqual(lines(once(text)));
+  },
+);
+
+test('puts words of yours in a text, wherever they are', () => {
+  const part: DrawPart = (part, draw) => {
+    if (part.kind === 'tag') return draw(part.children);
+    if (part.kind !== 'element') return undefined;
+    if (part.name === 'img') return <>{`[${String(part.props.alt)}]`}</>;
+    if (part.name === 'blockquote') return 'quote';
+    return part.name === 'li' ? draw(part.children) : undefined;
+  };
+  const props = { part, tags: { card: Card }, components: { img: () => <View /> } };
+  const text = 'a <card>b</card>\n\n<card>c</card>\n\n![d](https://a.b/c.png)\n\n> e\n\n- f **g**';
+  const drawn = once(text, props);
+  check(drawn, text);
+  expect(lines(drawn)).toEqual(['a b', 'c', '[d]', 'quote', 'f g']);
+});
+
+test('does not draw joined text again when a list or another text grows', () => {
+  const Count = vi.fn(({ children }: TextProps): ReactNode => <Text>{children}</Text>);
+  const asked = vi.fn<DrawPart>(() => undefined);
+  const stream = mount({ joinText: true, components: { text: Count }, part: asked });
+  const paragraph = `${'word '.repeat(1900)}end`;
+  const items = Array.from({ length: 50 }, (_, i) => `- [ ] item ${String(i)}\n  - inner`);
+  const text = `${paragraph}\n\n${paragraph}\n\n${items.join('\n')}`;
+  stream.draw(text);
+  Count.mockClear();
+  asked.mockClear();
+  stream.draw(`${text} more`);
+  expect(Count.mock.calls.length).toBeLessThan(20);
+  expect(asked.mock.calls.length).toBeLessThan(10);
+});
+
+test('begins another text in a long list too', () => {
+  const text = Array.from({ length: 3000 }, (_, i) => `- item ${String(i)}`).join('\n');
+  const drawn = lines(once(text, { joinText: true }));
+  expect(drawn.length).toBeGreaterThan(2);
+  expect(drawn.every((one) => one.length < 25_000)).toBe(true);
+  expect(drawn.join('').match(/item \d+/g)).toHaveLength(3000);
+});
+
+test('says that a joined text is a heading if there is nothing else in it', () => {
+  const [title] = once('# One\n\n> two', { joinText: true }).querySelectorAll('rn-text');
+  expect(title?.getAttribute('role')).toBe('header');
+});
+
+test('keeps the space of a quote between joined blocks', () => {
+  const styles = { blockquote: { gap: 30 } };
+  const drawn = once('> a\n>\n> b', { joinText: true, styles });
+  const gaps = [...drawn.querySelectorAll('rn-text')].filter((text) => text.textContent === '\n');
+  expect(gaps.map((gap) => styleOf(gap).lineHeight)).toEqual([undefined, 30]);
 });

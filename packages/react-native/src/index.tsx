@@ -32,9 +32,20 @@ import {
   type TextStyle,
   useColorScheme,
   View,
+  type ViewStyle,
 } from 'react-native';
-import { createJoin, type Joined, type JoinedLine, joinLimit } from './join.js';
-import { blank, group, inLine, isElement, plain, readItem, readList } from './parts.js';
+import { createJoin, type JoinedLine, joinLimit, sameEntries } from './join.js';
+import {
+  belongTo,
+  blank,
+  group,
+  inLine,
+  isElement,
+  label,
+  plain,
+  readItem,
+  readList,
+} from './parts.js';
 import { type Look, look, type MarkdownStyles } from './styles.js';
 
 export { html } from 'deltadown/view';
@@ -54,12 +65,14 @@ export interface LinkProps {
   /** The text of the link without its format. */
   text: string;
   children: ReactNode;
+  /** Opens the link, with `onLinkPress` if it is there. */
+  onPress: () => void;
 }
 
 export interface TableCell {
   /** The text of the cell without its format. */
   text: string;
-  align: 'left' | 'center' | 'right' | undefined;
+  align: 'left' | 'center' | 'right' | 'justify' | undefined;
   /** How many columns the cell takes. More than one only in HTML. */
   span: number;
   /** What to draw: the content of a `Text`, or views if `block`. */
@@ -154,7 +167,7 @@ interface Settings {
   /** The cells of a row, for a table of the application. */
   cells: (row: ElementView) => TableCell[];
   /** The lines of blocks that can share a text. */
-  join: ((part: Part | Part[]) => Joined | null) | undefined;
+  join: ((part: Part | Part[]) => JoinedLine[] | null) | undefined;
 }
 
 const SettingsContext = createContext<Settings | null>(null);
@@ -205,7 +218,7 @@ export function Markdown(props: MarkdownProps): ReactNode {
       if (!part) return undefined;
       let known = drawn.get(one);
       if (!known) {
-        known = { node: part(one, (parts) => draw(parts, settings)) };
+        known = { node: part(one, (parts) => drawInside(one, parts, settings)) };
         drawn.set(one, known);
       }
       return known.node;
@@ -225,7 +238,7 @@ export function Markdown(props: MarkdownProps): ReactNode {
         if (known) return known;
         const cells = row.children.filter(isElement).map((cell) => ({
           ...readCell(cell),
-          text: plain(cell.children),
+          text: label(cell.children),
           children: draw(cell.children, settings),
           block: !cell.children.every(inLine),
         }));
@@ -269,40 +282,74 @@ const isAlone = (part: Part, tags: Settings['tags'], components: Settings['compo
     ? Boolean(tags?.[part.props.name])
     : part.kind === 'element' && part.name === 'img' && Boolean(components?.img);
 
+interface BlocksProps {
+  parts: readonly Part[];
+  /** The space between them, if it is not that of the answer. */
+  gap?: ViewStyle['gap'];
+}
+
 /** Blocks one below the other. Parts between them that can stand in a line share one. */
-function Blocks({ parts }: { parts: readonly Part[] }): ReactNode {
-  const { own, join } = useSettings();
-  const drawn: (Part | Part[] | Joined)[] = [];
+function Blocks({ parts, gap }: BlocksProps): ReactNode {
+  const settings = useSettings();
+  const { own, join } = settings;
+  const drawn: (Part | Part[] | { lines: JoinedLine[]; length: number })[] = [];
   for (const one of group(parts)) {
-    const joined = join?.(one);
-    const last = drawn.at(-1);
-    if (!joined) drawn.push(one);
-    else if (last && 'lines' in last && last.length + joined.length <= joinLimit)
-      drawn[drawn.length - 1] = {
-        lines: [...last.lines, ...joined.lines],
-        length: last.length + joined.length,
-      };
-    else drawn.push(joined);
+    const lines = join?.(one);
+    if (!lines) drawn.push(one);
+    for (const line of lines ?? []) {
+      const last = drawn.at(-1);
+      if (last && 'lines' in last && last.length + line.length <= joinLimit) {
+        last.lines.push(line);
+        last.length += line.length;
+      } else {
+        drawn.push({ lines: [line], length: line.length });
+      }
+    }
   }
   return drawn.map((one, i) => {
     if (Array.isArray(one)) return <Line key={i} parts={one} />;
-    if ('lines' in one) return <Lines key={i} lines={one.lines} />;
+    if ('lines' in one) return <Lines key={i} lines={one.lines} gap={gap} />;
     const node = own(one);
-    return node === undefined ? <Block key={i} part={one} /> : <Fragment key={i}>{node}</Fragment>;
+    return node === undefined ? (
+      <Block key={i} part={one} />
+    ) : (
+      <Fragment key={i}>{inPlace(node, settings)}</Fragment>
+    );
   });
 }
 
+interface LinesProps {
+  lines: readonly JoinedLine[];
+  gap: ViewStyle['gap'];
+}
+
 /** Several blocks in one text. */
-function Lines({ lines }: { lines: readonly JoinedLine[] }): ReactNode {
-  const { look, selectable, Words } = useSettings();
-  if (!lines.length) return null;
-  return (
-    <Words style={look.text} selectable={selectable} nested={false}>
-      {lines.map((line, i) => (
-        <OneLine key={i} {...line} first={i === 0} />
-      ))}
-    </Words>
-  );
+const Lines = memo(
+  function Lines({ lines, gap }: LinesProps): ReactNode {
+    const { look, selectable, Words } = useSettings();
+    // Screen readers may not look for headings inside of a text.
+    const title = lines.length === 1 && Boolean(lines[0]?.heading);
+    return (
+      <Words
+        style={look.text}
+        selectable={selectable}
+        nested={false}
+        {...(title && { accessibilityRole: 'header' })}
+      >
+        {lines.map((line, i) => (
+          <OneLine key={i} {...line} first={i === 0} title={title} gap={gap} />
+        ))}
+      </Words>
+    );
+  },
+  (last, next) => last.gap === next.gap && sameEntries(last.lines, next.lines),
+);
+
+interface OneLineProps extends JoinedLine {
+  first: boolean;
+  /** The text around it is already a heading. */
+  title: boolean;
+  gap: ViewStyle['gap'];
 }
 
 const OneLine = memo(function OneLine({
@@ -312,18 +359,20 @@ const OneLine = memo(function OneLine({
   depth,
   close,
   first,
-}: JoinedLine & { first: boolean }): ReactNode {
+  title,
+  gap,
+}: OneLineProps): ReactNode {
   const settings = useSettings();
   const { look, Words } = settings;
-  const space = close ? look.list.gap : look.root.gap;
+  const space = close ? look.list.gap : (gap ?? look.root.gap);
   // A text has no space between its paragraphs, but an empty line is as high as its text asks.
-  const gap = { fontSize: 1, lineHeight: typeof space === 'number' ? space : 0 };
+  const empty = { fontSize: 1, lineHeight: typeof space === 'number' ? space : 0 };
   const indent = '   '.repeat(Math.max(0, depth - (marker === undefined ? 0 : 1)));
   return (
     <>
       {!first && <Words nested>{'\n'}</Words>}
-      {!first && gap.lineHeight > 0 && (
-        <Words style={gap} nested>
+      {!first && empty.lineHeight > 0 && (
+        <Words style={empty} nested>
           {'\n'}
         </Words>
       )}
@@ -335,7 +384,7 @@ const OneLine = memo(function OneLine({
       <Words
         style={heading && look[heading]}
         nested
-        {...(heading && { accessibilityRole: 'header' as const })}
+        {...(heading && !title && { accessibilityRole: 'header' as const })}
       >
         {inline(parts, settings)}
       </Words>
@@ -343,7 +392,36 @@ const OneLine = memo(function OneLine({
   );
 });
 
-/** The children of a part that the application draws. */
+/** What an application draws with the children of a part. */
+function drawInside(one: Part, parts: readonly Part[], settings: Settings): ReactNode {
+  if (!parts.length || !belongTo(one, parts)) return draw(parts, settings);
+  // Items need their markers, and cells their rows.
+  const whole = { ...one, children: [...parts] };
+  return one.name === 'table' ? <Table table={whole} /> : <List list={whole} />;
+}
+
+/** Whether a native view could not hold this, because it is a part of a line. */
+const isWords = (node: ReactNode, settings: Settings): boolean =>
+  // oxlint-disable-next-line @eslint-react/no-children-to-array -- It only looks at them.
+  Children.toArray(node).some((child) => {
+    if (!isValidElement<{ children?: ReactNode; part: Part }>(child)) return true;
+    if (child.type === Inside)
+      return !isAlone(child.props.part, settings.tags, settings.components);
+    return child.type === Fragment && isWords(child.props.children, settings);
+  });
+
+/** What the application drew for a part between blocks. */
+function inPlace(node: ReactNode, settings: Settings): ReactNode {
+  if (!isWords(node, settings)) return node;
+  const { look, selectable, Words } = settings;
+  return (
+    <Words style={look.text} selectable={selectable} nested={false}>
+      {node}
+    </Words>
+  );
+}
+
+/** The children of a part that can be anywhere. */
 const draw = (parts: readonly Part[], settings: Settings): ReactNode =>
   parts.every(inLine) ? inline(parts, settings) : <Blocks parts={parts} />;
 
@@ -360,7 +438,10 @@ function Line({ parts, style, heading = false }: LineProps): ReactNode {
   const shown = parts.filter((part) => !blank(part));
   const [only] = shown;
   if (!only) return null;
-  if (shown.length === 1 && isAlone(only, tags, components)) return inline(shown, settings);
+  if (shown.length === 1 && isAlone(only, tags, components)) {
+    const alone = inline(shown, settings);
+    if (!isWords(alone, settings)) return alone;
+  }
   return (
     <Words
       style={[look.text, style]}
@@ -408,7 +489,7 @@ const Block = memo(function Block({ part }: { part: Part }): ReactNode {
     case 'blockquote':
       return (
         <View style={look.blockquote}>
-          <Blocks parts={children} />
+          <Blocks parts={children} gap={look.blockquote.gap} />
         </View>
       );
     default:
@@ -435,7 +516,8 @@ function Pre({ children }: { children: string }): ReactNode {
 }
 
 function List({ list }: { list: ElementView }): ReactNode {
-  const { look, own } = useSettings();
+  const settings = useSettings();
+  const { look, own } = settings;
   return (
     <View style={look.list}>
       {readList(list).map(({ item, marker }, i) => {
@@ -443,7 +525,7 @@ function List({ list }: { list: ElementView }): ReactNode {
         return node === undefined ? (
           <Item key={i} item={item} marker={marker} />
         ) : (
-          <Fragment key={i}>{node}</Fragment>
+          <Fragment key={i}>{inPlace(node, settings)}</Fragment>
         );
       })}
     </View>
@@ -474,7 +556,7 @@ const Item = memo(function Item({ item, marker }: { item: Part; marker: string }
         </View>
       )}
       <View style={look.itemContent}>
-        <Blocks parts={parts} />
+        <Blocks parts={parts} gap={look.itemContent.gap} />
       </View>
     </View>
   );
@@ -547,7 +629,7 @@ const Cell = memo(function Cell({ cell }: { cell: ElementView }): ReactNode {
 });
 
 function readCell({ props }: ElementView): Pick<TableCell, 'align' | 'span'> {
-  const align = /^text-align:(left|right|center)$/.exec(String(props.style))?.[1];
+  const align = /^text-align:(left|right|center|justify)$/.exec(String(props.style))?.[1];
   return { span: Number(props.colspan ?? 1), align: align as TableCell['align'] };
 }
 
@@ -664,22 +746,18 @@ const Inside = memo(function Inside({ part }: { part: Part }): ReactNode {
       </Words>
     );
   const href = String(props.href);
+  const press = () => {
+    open(href);
+  };
   const Own = components?.a;
   if (Own)
     return (
-      <Own href={href} title={title} text={plain(children)}>
+      <Own href={href} title={title} text={label(children)} onPress={press}>
         {inline(children, settings)}
       </Own>
     );
   return (
-    <Words
-      style={look.a}
-      accessibilityRole="link"
-      onPress={() => {
-        open(href);
-      }}
-      nested
-    >
+    <Words style={look.a} accessibilityRole="link" onPress={press} nested>
       {inline(children, settings)}
     </Words>
   );

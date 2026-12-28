@@ -3,7 +3,7 @@ import type { ElementView, View as Part } from 'deltadown/view';
 const blocks = new Set(
   (
     'blockquote caption dd details div dl dt figcaption figure h1 h2 h3 h4 h5 h6 hr li ol p pre ' +
-    'section summary table ul'
+    'section summary table tbody td tfoot th thead tr ul'
   ).split(' '),
 );
 
@@ -21,6 +21,30 @@ export const blank = (part: Part): boolean => part.kind === 'text' && !part.text
 
 export const plain = (parts: readonly Part[]): string =>
   parts.map((part) => (part.kind === 'text' ? part.text : plain(part.children))).join('');
+
+/** The text of a cell or a link for the application: as it is drawn, but without its format. */
+export const label = (parts: readonly Part[]): string =>
+  parts
+    .map((part) => {
+      if (part.kind === 'text') return part.text.replace(/[ \t]*\n[ \t]*/g, ' ');
+      if (part.kind === 'element' && part.name === 'br') return '\n';
+      if (part.kind === 'element' && part.name === 'img') return String(part.props.alt ?? '');
+      return label(part.children);
+    })
+    .join('');
+
+const sections = new Set(['caption', 'thead', 'tbody', 'tfoot']);
+
+/** Whether parts are the items of a list or the sections of a table, which only it can draw. */
+export function belongTo(one: Part, parts: readonly Part[]): one is ElementView {
+  if (!isElement(one)) return false;
+  const { name } = one;
+  if (name !== 'ul' && name !== 'ol' && name !== 'table') return false;
+  const shown = parts.filter((part) => !blank(part));
+  return shown.every(
+    (part) => isElement(part) && (name === 'table' ? sections.has(part.name) : part.name === 'li'),
+  );
+}
 
 /** Blocks, and the parts between them that share a line. */
 export function group(parts: readonly Part[]): (Part | Part[])[] {
