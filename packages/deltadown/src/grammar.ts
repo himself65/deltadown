@@ -48,6 +48,8 @@ const url: TokenizerObject['url'] = function (src) {
 // Before an address with "@", Marked reads the text in steps of one character if a rule is replaced.
 // A step can end before the "www." of a word such as "awww.", which is not the start of a URL.
 const inlineText: TokenizerObject['inlineText'] = function (src) {
+  // Almost all text is without one. Reading it here too would double the work.
+  if (!src.includes('www.')) return false;
   const text = this.rules.inline.text.exec(src)?.[0];
   if (!text) return false;
   if (
