@@ -34,7 +34,8 @@ function textOf(token: Token | undefined): unknown {
 
 let inputs = 0;
 let openInputs = 0;
-// The two laws of Grammar, on complete inputs and against Marked alone.
+let entered = 0;
+// The laws of Grammar, on complete inputs and against Marked alone.
 function checkLaw({ law, first, bodies }: Law) {
   for (const before of ['', intro]) {
     const settled = before ? marked.lexer(before) : [];
@@ -58,6 +59,15 @@ function checkLaw({ law, first, bodies }: Law) {
       } else if (law === 'code') {
         // For fences the model is exact: a closing line always changes the token.
         assert.ok(!whole, JSON.stringify(before + source));
+      }
+      // The other way round: an open block of the runtime has to meet the premises of a law.
+      const stream = createIncrementalLexer();
+      stream.write(before + source);
+      const { literals } = stream.stats;
+      stream.write('z');
+      if (last?.type === law && stream.stats.literals > literals && whole) {
+        assert.ok(isOpen, JSON.stringify(before + source));
+        entered++;
       }
       inputs++;
     }
@@ -125,10 +135,10 @@ for (const kind of kinds)
   assert.ok(list.includes(`\`${String(kind)}\``), `${String(kind)} is not listed`);
 
 assert.deepStrictEqual(
-  [rows.length, inputs, openInputs, prefixes, declined, indented],
-  [13138, 52412, 46474, 126012, 3952, 64],
+  [rows.length, inputs, openInputs, entered, prefixes, declined, indented],
+  [35561, 140196, 85110, 74112, 324924, 26464, 13672],
 );
 console.log(
-  'Lean / bundled JS / Marked agree on 126012 prefixes of open fences and raw HTML in the whole stream, ' +
-    'and Marked follows both grammar laws on 52412 inputs.',
+  'Lean / bundled JS / Marked agree on 324924 prefixes of open fences and HTML blocks in the whole stream, ' +
+    'and Marked follows the grammar laws on 140196 inputs.',
 );

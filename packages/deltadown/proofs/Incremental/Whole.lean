@@ -1,4 +1,5 @@
 import Incremental.FenceEnd
+import Incremental.HtmlOpener
 import Incremental.RawHtml
 import Incremental.Retry
 
@@ -11,11 +12,12 @@ paths, tried in any order, with appends, replacements, resets and exceptions.
 
 A path has one obligation, `Sound`: if it accepts a write on a valid cursor,
 the new cursor is valid for the longer input. It may always decline, because
-the last resort reads everything again. Two paths meet the obligation here,
-appends to an open code fence and to an open raw HTML block. All others are
-the parameter `rest`. The README lists them as not connected yet.
+the last resort reads everything again. Three paths meet the obligation here,
+appends to an open code fence, to an open raw HTML block and to an HTML block
+that ends at a blank line. All others are the parameter `rest`. The
+README lists them as not connected yet.
 
-What we assume about Marked is the structure `Grammar`. Its two laws speak
+What we assume about Marked is the structure `Grammar`. Its three laws speak
 about one complete input. They do not mention chunks, cursors or old results.
 -/
 namespace Incremental.Whole
@@ -48,12 +50,17 @@ structure Grammar (Token Links : Type) where
   rawHtml : ∀ before tokens links body, Cut before tokens links →
     RawHtml.Opener body → RawHtml.isOpen body = true →
     lex (before ++ body) = (tokens ++ [html body], links)
+  /-- All other tags start a block that runs up to a blank line. -/
+  htmlGap : ∀ before tokens links body, Cut before tokens links →
+    HtmlOpener.opener body = true → ¬ HtmlGap.Gap body →
+    lex (before ++ body) = (tokens ++ [html body], links)
 
 /-- The part of a cursor after the last cut. -/
 inductive Live (Token : Type) where
   | closed (tokens : List Token)
   | fence (marker : UInt16) (width : Nat) (header : Text) (state : Fence.Guarded)
   | rawHtml (state : RawHtml.State)
+  | htmlGap (state : HtmlGap.State)
 
 structure Cursor (Token Links : Type) where
   tokens : List Token
@@ -67,7 +74,8 @@ def view (c : Cursor Token Links) : List Token × Links :=
   (c.tokens ++ match c.live with
     | .closed tokens => tokens
     | .fence _ _ header s => [g.code header s.token.raw s.token.text]
-    | .rawHtml s => [g.html s.raw], c.links)
+    | .rawHtml s => [g.html s.raw]
+    | .htmlGap s => [g.html s.raw], c.links)
 
 /-- The cursor describes exactly this input. -/
 def Inv (src : Text) (c : Cursor Token Links) : Prop :=
@@ -80,6 +88,9 @@ def Inv (src : Text) (c : Cursor Token Links) : Prop :=
   | .rawHtml s => ∃ before body,
       src = before ++ body ∧ g.Cut before c.tokens c.links ∧
       RawHtml.Opener body ∧ RawHtml.isOpen body = true ∧ s = RawHtml.full body
+  | .htmlGap s => ∃ before body,
+      src = before ++ body ∧ g.Cut before c.tokens c.links ∧
+      HtmlOpener.opener body = true ∧ HtmlGap.full body = some s
 
 /-- A valid cursor shows a fresh parse. -/
 theorem view_correct (src : Text) (c : Cursor Token Links) (valid : Inv g src c) :
@@ -93,6 +104,11 @@ theorem view_correct (src : Text) (c : Cursor Token Links) (valid : Inv g src c)
   | rawHtml s =>
     obtain ⟨before, body, rfl, cut, opener, isOpen, rfl⟩ := valid
     exact (g.rawHtml before tokens links body cut opener isOpen).symm
+  | htmlGap s =>
+    obtain ⟨before, body, rfl, cut, opener, state⟩ := valid
+    obtain ⟨clean, rfl⟩ :=
+      (HtmlGap.full_open body (HtmlOpener.opener_angle body opener) s).mp state
+    exact (g.htmlGap before tokens links body cut opener clean).symm
 
 abbrev Path (Token Links : Type) := Cursor Token Links → Text → Option (Cursor Token Links)
 
@@ -121,10 +137,15 @@ def rawHtmlPath : Path Token Links := fun c chunk =>
   | .rawHtml s => (RawHtml.write s chunk).map fun next => { c with live := .rawHtml next }
   | _ => none
 
+def htmlGapPath : Path Token Links := fun c chunk =>
+  match c.live with
+  | .htmlGap s => (HtmlGap.write (some s) chunk).map fun next => { c with live := .htmlGap next }
+  | _ => none
+
 theorem fence_sound : Sound g (fencePath (Token := Token) (Links := Links)) := by
   rintro src ⟨tokens, links, live⟩ chunk next valid accepted
   cases live with
-  | closed | rawHtml => contradiction
+  | closed | rawHtml | htmlGap => contradiction
   | fence marker width header s =>
     obtain ⟨before, body, rfl, cut, opener, isOpen, short, rfl⟩ := valid
     simp only [fencePath, Fence.guardedWrite, Fence.whole, Option.map_map,
@@ -140,7 +161,7 @@ theorem fence_sound : Sound g (fencePath (Token := Token) (Links := Links)) := b
 theorem rawHtml_sound : Sound g (rawHtmlPath (Token := Token) (Links := Links)) := by
   rintro src ⟨tokens, links, live⟩ chunk next valid accepted
   cases live with
-  | closed | fence => contradiction
+  | closed | fence | htmlGap => contradiction
   | rawHtml s =>
     obtain ⟨before, body, rfl, cut, opener, isOpen, rfl⟩ := valid
     simp only [rawHtmlPath, RawHtml.write_correct body chunk isOpen] at accepted
@@ -150,6 +171,17 @@ theorem rawHtml_sound : Sound g (rawHtmlPath (Token := Token) (Links := Links)) 
       exact ⟨before, body ++ chunk, by simp, cut, RawHtml.opener_append body chunk opener,
         still, rfl⟩
     · contradiction
+
+theorem htmlGap_sound : Sound g (htmlGapPath (Token := Token) (Links := Links)) := by
+  rintro src ⟨tokens, links, live⟩ chunk next valid accepted
+  cases live with
+  | closed | fence | rawHtml => contradiction
+  | htmlGap s =>
+    obtain ⟨before, body, rfl, cut, opener, state⟩ := valid
+    simp only [htmlGapPath, Option.map_eq_some_iff] at accepted
+    obtain ⟨after, hit, rfl⟩ := accepted
+    rw [← state, HtmlGap.write_correct body chunk (HtmlOpener.opener_angle body opener)] at hit
+    exact ⟨before, body ++ chunk, by simp, cut, HtmlOpener.opener_append body chunk opener, hit⟩
 
 /-- A fence can be opened at a cut if no complete run follows the first line. -/
 theorem open_fence (before : Text) (tokens : List Token) (links : Links) (marker : UInt16)
@@ -165,6 +197,13 @@ theorem open_rawHtml (before : Text) (tokens : List Token) (links : Links) (body
     (isOpen : RawHtml.isOpen body = true) :
     Inv g (before ++ body) ⟨tokens, links, .rawHtml (RawHtml.full body)⟩ :=
   ⟨before, body, rfl, cut, opener, isOpen, rfl⟩
+
+theorem open_htmlGap (before : Text) (tokens : List Token) (links : Links) (body : Text)
+    (cut : g.Cut before tokens links) (opener : HtmlOpener.opener body = true)
+    (clean : ¬ HtmlGap.Gap body) :
+    Inv g (before ++ body) ⟨tokens, links, .htmlGap ⟨body, body, HtmlGap.pending body⟩⟩ :=
+  ⟨before, body, rfl, cut, opener,
+    (HtmlGap.full_open body (HtmlOpener.opener_angle body opener) _).mpr ⟨clean, rfl⟩⟩
 
 /-- The last resort reads everything and starts without an open block. -/
 def fresh (src : Text) : Cursor Token Links := ⟨(g.lex src).1, (g.lex src).2, .closed []⟩
@@ -283,7 +322,7 @@ theorem stream_correct (calls : List (Retry.Call (Cache Token Links))) (n : Nat)
 
 end
 
-/-- The two connected paths, before or after any others. What is still open is
+/-- The three connected paths, before any others. What is still open is
 visible in the premises: `Settles` and `Sound` for each path in `rest`. -/
 theorem every_prefix (settle : Text → Cursor Token Links → Cursor Token Links)
     (rest : List (Path Token Links)) (settles : Settles g settle)
@@ -291,16 +330,18 @@ theorem every_prefix (settle : Text → Cursor Token Links → Cursor Token Link
     (calls : List (Retry.Call (Cache Token Links))) (n : Nat)
     (s : Retry.State (Cache Token Links))
     (run : s = (calls.take n).foldl
-      (Retry.step (parse g settle) (extend g settle (fencePath :: rawHtmlPath :: rest)))
+      (Retry.step (parse g settle)
+        (extend g settle (fencePath :: rawHtmlPath :: htmlGapPath :: rest)))
       (Retry.reset (parse g settle))) (healthy : s.failed = false) :
     view g s.cache.2 =
       g.lex (Normalize.whole ((calls.take n).foldl Retry.consume [])) := by
   refine stream_correct g settle _ settles ?_ calls n s run healthy
   intro p known
   simp only [mem_cons] at known
-  rcases known with rfl | rfl | other
+  rcases known with rfl | rfl | rfl | other
   · exact fence_sound g
   · exact rawHtml_sound g
+  · exact htmlGap_sound g
   · exact sound p other
 
 end Incremental.Whole

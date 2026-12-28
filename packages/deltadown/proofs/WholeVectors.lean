@@ -12,14 +12,15 @@ private def sequences (pieces : List String) : Nat → List (List String)
   | 0 => [[]]
   | n + 1 => [] :: pieces.flatMap fun p => (sequences pieces n).map (p :: ·)
 
-/-- The two connected paths. A cursor of this type can only show open blocks. -/
-private def paths : List (Path Unit Unit) := [Whole.fencePath, Whole.rawHtmlPath]
+/-- The connected paths. A cursor of this type can only show open blocks. -/
+private def paths : List (Path Unit Unit) := [Whole.fencePath, Whole.rawHtmlPath, Whole.htmlGapPath]
 
 private def shown (c : Cursor Unit Unit) : Option (Text × Text) :=
   match c.live with
   | .closed _ => none
   | .fence _ _ _ s => some (s.token.raw, s.token.text)
   | .rawHtml s => some (s.raw, s.raw)
+  | .htmlGap s => some (s.raw, s.text)
 
 /-- Follow one open block until a path declines. -/
 private def emit (first : String) (start : Cursor Unit Unit) (chunks : List String) : IO Unit := do
@@ -50,7 +51,16 @@ private def rawHtml (first : String) (chunks : List String) : IO Unit := do
   unless RawHtml.isOpen start do throw (IO.userError "Not an open block")
   emit first ⟨[], (), .rawHtml (RawHtml.full start)⟩ chunks
 
-/-- The premises of the two grammar laws on complete bodies. -/
+private def gapOpen (src : Text) : Bool :=
+  HtmlOpener.opener src && (HtmlGap.scan false src).isSome
+
+private def htmlGap (first : String) (streams : List (List String)) : IO Unit := do
+  let start := Normalize.whole (bmp first)
+  match HtmlOpener.opener start, HtmlGap.full start with
+  | true, some s => for chunks in streams do emit first ⟨[], (), .htmlGap s⟩ chunks
+  | _, _ => throw (IO.userError s!"Not an open block: {first}")
+
+/-- The premises of the grammar laws on complete bodies. -/
 private def law (kind first : String) (rows : List (String × Bool)) : IO Unit :=
   IO.println (Json.mkObj [("law", toJson kind), ("first", toJson first), ("bodies",
     Json.arr (rows.map fun (body, isOpen) => Json.arr #[toJson body, toJson isOpen]).toArray)]).compress
@@ -77,3 +87,27 @@ def main : IO Unit := do
       rawHtml ("   <" ++ name ++ "\t") ["x</", close.dropEnd 1 |>.toString, "\n", "</" ++ close ++ " >", tag]
   for chunks in sequences ["\n", "\r", " ", "\t", "x", "</div>", "</scr", "ipt>"] 4 do
     rawHtml "<pre>\nx" chunks
+
+  let gapOpeners := ["<div>", "  </P ", "<h3/>", "<TABLE\t", "<think>\n", "   </a >\t\n",
+    "</script>\n", "<a href='>' b=\"/\" c = d/>\n"]
+  for first in gapOpeners do
+    let bodies := (sequences ["x", " ", "\t", "\n", "\u00a0", "</pre>", ">"]
+      (if first.length > 12 then 2 else 4)).map String.join
+    law "html" first (bodies.map fun b => (b, gapOpen (bmp (first ++ b))))
+  -- Tags in pieces. Most of these are no block at all.
+  for first in ["<", "<a", "</", "  <", "    <"] do
+    let pieces := ["a", "div", "pre", " ", "k", "='>'", "=", "\"", "/", ">", "\n"]
+    let tags := (sequences pieces 3).map String.join
+    law "html" first (tags.flatMap fun b => ["", "\nx", ">\nx"].map fun after =>
+      let body := b ++ after
+      (body, gapOpen (bmp (first ++ body)) ||
+        -- The law of raw HTML covers <pre>. An unfinished name is no opening for it.
+        ((first == "<" || first == "  <") && ["pre ", "pre\n", "pre>"].any (fun p => body.startsWith p) &&
+          RawHtml.isOpen (bmp (first ++ body)))))
+  for first in ["<", "</"] do
+    let bodies := HtmlOpener.blockNames.flatMap fun name =>
+      [">x", " x", "\tx", "/>x", "\nx", "z>x", "-x", "", "/x"].flatMap fun after =>
+        [string name ++ after, (string name).toUpper ++ after]
+    law "html" first (bodies.map fun b => (b, gapOpen (bmp (first ++ b))))
+  for first in gapOpeners do
+    htmlGap first (sequences ["\n", "\r", " ", " \t\n", "x", "</div>", "\u00a0"] 4)
