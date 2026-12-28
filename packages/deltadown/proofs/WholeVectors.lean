@@ -4,8 +4,26 @@ import Incremental.Whole
 open Lean Incremental
 open Whole (Text Cursor Path)
 
-private def bmp (s : String) : Text := s.toList.map (fun c => c.val.toUInt16)
-private def string (t : Text) := String.ofList (t.map fun u => Char.ofNat u.toNat)
+private def utf16 (s : String) : Text := s.toList.flatMap fun c =>
+  if c.toNat < 65536 then [c.val.toUInt16]
+  else
+    let rest := c.toNat - 65536
+    [(55296 + rest / 1024).toUInt16, (56320 + rest % 1024).toUInt16]
+
+private def characters : Text → List Char
+  | u :: v :: rest =>
+    if Plain.high u then Char.ofNat (Plain.pair u v) :: characters rest
+    else Char.ofNat u.toNat :: characters (v :: rest)
+  | [u] => [Char.ofNat u.toNat]
+  | [] => []
+
+private def string (t : Text) := String.ofList (characters t)
+
+/-- The classes of the few code points that these vectors use. -/
+private def unicode : Plain.Unicode where
+  letter c := (65 ≤ c && c ≤ 90) || (97 ≤ c && c ≤ 122) || "é猫𝒳".toList.any (·.toNat == c)
+  mark c := c == 769
+  number c := (48 ≤ c && c ≤ 57) || c == 1635
 
 /-- Every list of up to `n` pieces. -/
 private def sequences (pieces : List String) : Nat → List (List String)
@@ -13,7 +31,8 @@ private def sequences (pieces : List String) : Nat → List (List String)
   | n + 1 => [] :: pieces.flatMap fun p => (sequences pieces n).map (p :: ·)
 
 /-- The connected paths. A cursor of this type can only show open blocks. -/
-private def paths : List (Path Unit Unit) := [Whole.fencePath, Whole.rawHtmlPath, Whole.htmlGapPath]
+private def paths : List (Path Unit Unit) := [Whole.fencePath, Whole.rawHtmlPath, Whole.htmlGapPath,
+  Whole.plainPath unicode]
 
 private def shown (c : Cursor Unit Unit) : Option (Text × Text) :=
   match c.live with
@@ -21,14 +40,15 @@ private def shown (c : Cursor Unit Unit) : Option (Text × Text) :=
   | .fence _ _ _ s => some (s.token.raw, s.token.text)
   | .rawHtml s => some (s.raw, s.raw)
   | .htmlGap s => some (s.raw, s.text)
+  | .plain s => some (s.raw, s.raw)
 
 /-- Follow one open block until a path declines. -/
 private def emit (first : String) (start : Cursor Unit Unit) (chunks : List String) : IO Unit := do
-  let mut source := Normalize.reference (bmp first)
+  let mut source := Normalize.reference (utf16 first)
   let mut cursor := start
   let mut steps := #[]
   for chunk in chunks do
-    let next := Normalize.write source (bmp chunk)
+    let next := Normalize.write source (utf16 chunk)
     let delta := next.text.drop source.text.length
     source := next
     -- The stream returns the old snapshot if normalization leaves nothing.
@@ -44,10 +64,10 @@ private def emit (first : String) (start : Cursor Unit Unit) (chunks : List Stri
 private def fence (marker : Char) (width : Nat) (info : String) (chunks : List String) : IO Unit := do
   let header := String.ofList (List.replicate width marker) ++ info ++ "\n"
   let unit := marker.val.toUInt16
-  emit header ⟨[], (), .fence unit width (bmp header) (Fence.whole unit (bmp header) [])⟩ chunks
+  emit header ⟨[], (), .fence unit width (utf16 header) (Fence.whole unit (utf16 header) [])⟩ chunks
 
 private def rawHtml (first : String) (chunks : List String) : IO Unit := do
-  let start := Normalize.whole (bmp first)
+  let start := Normalize.whole (utf16 first)
   unless RawHtml.isOpen start do throw (IO.userError "Not an open block")
   emit first ⟨[], (), .rawHtml (RawHtml.full start)⟩ chunks
 
@@ -55,10 +75,15 @@ private def gapOpen (src : Text) : Bool :=
   HtmlOpener.opener src && (HtmlGap.scan false src).isSome
 
 private def htmlGap (first : String) (streams : List (List String)) : IO Unit := do
-  let start := Normalize.whole (bmp first)
+  let start := Normalize.whole (utf16 first)
   match HtmlOpener.opener start, HtmlGap.full start with
   | true, some s => for chunks in streams do emit first ⟨[], (), .htmlGap s⟩ chunks
   | _, _ => throw (IO.userError s!"Not an open block: {first}")
+
+private def plain (first : String) (streams : List (List String)) : IO Unit := do
+  unless Plain.line unicode (utf16 first) do throw (IO.userError s!"Not a plain line: {first}")
+  for chunks in streams do
+    emit first ⟨[], (), .plain (Plain.full (utf16 first))⟩ chunks
 
 /-- The premises of the grammar laws on complete bodies. -/
 private def law (kind first : String) (rows : List (String × Bool)) : IO Unit :=
@@ -67,12 +92,12 @@ private def law (kind first : String) (rows : List (String × Bool)) : IO Unit :
 
 def main : IO Unit := do
   let fenceBodies := (sequences ["`", "```", " ", "    ", "\t", "\n", "x", "~"] 4).map String.join
-  law "code" "```js\n" (fenceBodies.map fun b => (b, !FenceEnd.closes 96 3 (bmp b)))
+  law "code" "```js\n" (fenceBodies.map fun b => (b, !FenceEnd.closes 96 3 (utf16 b)))
   let tildeBodies := (sequences ["~", "~~~~", "   ", "\t", "\n", "x", "`"] 4).map String.join
-  law "code" "~~~~a`b\n" (tildeBodies.map fun b => (b, !FenceEnd.closes 126 4 (bmp b)))
+  law "code" "~~~~a`b\n" (tildeBodies.map fun b => (b, !FenceEnd.closes 126 4 (utf16 b)))
   for first in ["<pre>", "<SCRIPT\n", "  <style a='b'>", "<textarea\t"] do
     let bodies := (sequences ["</", "script>", "PRE>", "style", ">", " \t", "\n", "x"] 4).map String.join
-    law "html" first (bodies.map fun b => (b, RawHtml.isOpen (bmp (first ++ b))))
+    law "html" first (bodies.map fun b => (b, RawHtml.isOpen (utf16 (first ++ b))))
 
   for (marker, width, info) in [('`', 3, "js"), ('~', 3, ""), ('~', 4, "a`b")] do
     let m := String.singleton marker
@@ -93,21 +118,31 @@ def main : IO Unit := do
   for first in gapOpeners do
     let bodies := (sequences ["x", " ", "\t", "\n", "\u00a0", "</pre>", ">"]
       (if first.length > 12 then 2 else 4)).map String.join
-    law "html" first (bodies.map fun b => (b, gapOpen (bmp (first ++ b))))
+    law "html" first (bodies.map fun b => (b, gapOpen (utf16 (first ++ b))))
   -- Tags in pieces. Most of these are no block at all.
   for first in ["<", "<a", "</", "  <", "    <"] do
     let pieces := ["a", "div", "pre", " ", "k", "='>'", "=", "\"", "/", ">", "\n"]
     let tags := (sequences pieces 3).map String.join
     law "html" first (tags.flatMap fun b => ["", "\nx", ">\nx"].map fun after =>
       let body := b ++ after
-      (body, gapOpen (bmp (first ++ body)) ||
+      (body, gapOpen (utf16 (first ++ body)) ||
         -- The law of raw HTML covers <pre>. An unfinished name is no opening for it.
         ((first == "<" || first == "  <") && ["pre ", "pre\n", "pre>"].any (fun p => body.startsWith p) &&
-          RawHtml.isOpen (bmp (first ++ body)))))
+          RawHtml.isOpen (utf16 (first ++ body)))))
   for first in ["<", "</"] do
     let bodies := HtmlOpener.blockNames.flatMap fun name =>
       [">x", " x", "\tx", "/>x", "\nx", "z>x", "-x", "", "/x"].flatMap fun after =>
         [string name ++ after, (string name).toUpper ++ after]
-    law "html" first (bodies.map fun b => (b, gapOpen (bmp (first ++ b))))
+    law "html" first (bodies.map fun b => (b, gapOpen (utf16 (first ++ b))))
   for first in gapOpeners do
     htmlGap first (sequences ["\n", "\r", " ", " \t\n", "x", "</div>", "\u00a0"] 4)
+
+  let pieces := ["a", "W", "ww", ".", " ", "1", ",", "(", "**", "~~", "`", "_", "é", "猫", "𝒳", "\u0301",
+    "٣", "？", "\n", "\t", "<", "&", "@"]
+  for first in ["", "a ", "wW", "x **"] do
+    let texts := (sequences pieces 3).map String.join
+    law "paragraph" first (texts.map fun b => (b, Plain.line unicode (utf16 (first ++ b))))
+  let texts := (sequences ["a", " ", "*", "**", "~~", "`", ".", "1"] 4).map String.join
+  law "paragraph" "z" (texts.map fun b => (b, Plain.line unicode (utf16 ("z" ++ b))))
+  for first in ["w", "a wWw", "𝒳é", "Total **", "x ~~3 ", "k `", "猫 *"] do
+    plain first (sequences ["w", "WW", ".", " ", "x？", "**", "𝒳\u0301", "\n", "\r"] 3)

@@ -3,9 +3,10 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { createIncrementalLexer } from 'deltadown';
 import { marked, type Token } from 'marked';
+import { tokenAt } from './tokens.ts';
 
 interface Law {
-  law: 'code' | 'html';
+  law: 'code' | 'html' | 'paragraph';
   first: string;
   bodies: [body: string, isOpen: boolean][];
 }
@@ -25,7 +26,10 @@ const vectors = execFileSync(
   },
 );
 
-const intro = '# A\n\n';
+// A list keeps an indented block to itself, so there the laws only cover unindented ones.
+const list = '- a\n\n';
+const intros = ['', '# A\n\n', list];
+const covers = (before: string, source: string) => before !== list || !source.startsWith(' ');
 const normalize = (text: string) => text.replace(/\r\n?/g, '\n');
 
 function textOf(token: Token | undefined): unknown {
@@ -37,10 +41,11 @@ let openInputs = 0;
 let entered = 0;
 // The laws of Grammar, on complete inputs and against Marked alone.
 function checkLaw({ law, first, bodies }: Law) {
-  for (const before of ['', intro]) {
+  for (const before of intros) {
     const settled = before ? marked.lexer(before) : [];
     for (const [body, isOpen] of bodies) {
       const source = first + body;
+      if (!covers(before, source)) continue;
       const tokens = marked.lexer(before + source);
       const last = tokens[settled.length];
       // The visible text of an open fence: one final line feed is hidden after a filled line.
@@ -55,17 +60,23 @@ function checkLaw({ law, first, bodies }: Law) {
         assert.ok(whole, JSON.stringify(before + source));
         assert.deepStrictEqual(tokens.slice(0, settled.length), [...settled]);
         assert.equal(Object.keys(tokens.links).length, 0);
+        if (law === 'paragraph')
+          assert.deepStrictEqual(tokenAt(tokens, settled.length, 'paragraph').tokens, [
+            { type: 'text', raw: source, text: source, escaped: false },
+          ]);
         openInputs++;
       } else if (law === 'code') {
         // For fences the model is exact: a closing line always changes the token.
         assert.ok(!whole, JSON.stringify(before + source));
       }
+      // Tildes and underscores can also belong to the `ascii` path, which is not connected.
+      const ascii = law === 'paragraph' && /[~_&]/.test(source);
       // The other way round: an open block of the runtime has to meet the premises of a law.
       const stream = createIncrementalLexer();
       stream.write(before + source);
       const { literals } = stream.stats;
       stream.write('z');
-      if (last?.type === law && stream.stats.literals > literals && whole) {
+      if (last?.type === law && stream.stats.literals > literals && whole && !ascii) {
         assert.ok(isOpen, JSON.stringify(before + source));
         entered++;
       }
@@ -78,7 +89,8 @@ let prefixes = 0;
 let declined = 0;
 let indented = 0;
 function replay({ first, steps }: Example) {
-  for (const before of ['', intro]) {
+  for (const before of intros) {
+    if (!covers(before, first)) continue;
     const stream = createIncrementalLexer();
     let source = before + first;
     stream.write(source);
@@ -92,7 +104,9 @@ function replay({ first, steps }: Example) {
       if (raw === null) {
         declined++;
         // A block that should have ended looks the same until more text follows.
-        for (const more of ['\n', 'after', '\n\nend']) {
+        // After `www.` that has to be a letter.
+        const letter = /^[ <`~]/.test(first) ? [] : ['a'];
+        for (const more of [...letter, '\n', 'after', '\n\nend']) {
           source += more;
           assert.deepStrictEqual(stream.write(more), marked.lexer(source), JSON.stringify(source));
           prefixes++;
@@ -117,11 +131,21 @@ for (const line of rows) {
   else replay(row);
 }
 
+// Lean strings cannot hold half a surrogate pair. The model declines such a write.
+{
+  const stream = createIncrementalLexer();
+  let source = '';
+  for (const chunk of ['a ', '\ud835', '\udcb3', ' b']) {
+    source += chunk;
+    assert.deepStrictEqual(stream.write(chunk), marked.lexer(source));
+  }
+}
+
 // Every kind of open block has a row in the list of paths, so a new one cannot be forgotten.
 const src = new URL('../src/', import.meta.url);
 const readme = readFileSync(new URL('../proofs/README.md', import.meta.url), 'utf8');
-const list = /## Paths in the whole-stream theorem\n([\s\S]*?)\n## /.exec(readme)?.[1];
-assert.ok(list);
+const paths = /## Paths in the whole-stream theorem\n([\s\S]*?)\n## /.exec(readme)?.[1];
+assert.ok(paths);
 const kinds = new Set(
   readdirSync(src)
     .filter((name) => name.endsWith('.ts'))
@@ -132,13 +156,13 @@ const kinds = new Set(
 );
 assert.ok(kinds.has('fence') && kinds.has('html') && kinds.has('table'));
 for (const kind of kinds)
-  assert.ok(list.includes(`\`${String(kind)}\``), `${String(kind)} is not listed`);
+  assert.ok(paths.includes(`\`${String(kind)}\``), `${String(kind)} is not listed`);
 
 assert.deepStrictEqual(
   [rows.length, inputs, openInputs, entered, prefixes, declined, indented],
-  [35561, 140196, 85110, 74112, 324924, 26464, 13672],
+  [41306, 357357, 152569, 132530, 545392, 48908, 13672],
 );
 console.log(
-  'Lean / bundled JS / Marked agree on 324924 prefixes of open fences and HTML blocks in the whole stream, ' +
-    'and Marked follows the grammar laws on 140196 inputs.',
+  'Lean / bundled JS / Marked agree on 545392 prefixes of open fences, HTML blocks and plain lines in the whole stream, ' +
+    'and Marked follows the grammar laws on 357357 inputs.',
 );
