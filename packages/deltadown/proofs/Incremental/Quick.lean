@@ -1,3 +1,4 @@
+import Incremental.Settle
 import Incremental.Closing
 import Incremental.HeldLine
 import Incremental.TableExit
@@ -92,25 +93,53 @@ def prose (unicode : Plain.Unicode) (raw : Text) : Bool :=
 def text (raw : Text) : Text :=
   [10].intercalate (((HeldLine.view raw).text.splitOn 10).map (dropWhile blank))
 
-/-- Where a paragraph can be cut: the spans before it are final, `head` is text
-that joins the next span, and only `pending` has to be read again. -/
-structure Point (Token : Type) where
-  kept : List Token
-  head : Text
-  pending : Text
+section
+variable {Token : Type} (unicode : Plain.Unicode) (view : Token → Settle.Span)
+
+/-- A numeric reference in the first span can escape an `&` in the text before it. Then
+the two cannot be joined. -/
+def joins (head : Text) (spans : List Token) : Bool :=
+  !head.contains 38 || spans.head?.all fun first =>
+    (view first).kind != .text || (view first).text == (view first).raw
+
+/-- The spans before the cut, and the ones after it. The cut can stand in a text token.
+Marked joins its start with a first span of text. `literal` changes the raw and the text
+of a token. -/
+def join (literal : Token → Text → Text → Token) (cut : Settle.Place) (old spans : List Token) :
+    List Token :=
+  old.take cut.index ++ match if cut.head = [] then none else old[cut.index]?, spans with
+    | none, _ => spans
+    | some span, [] => [literal span cut.head cut.head]
+    | some span, first :: rest =>
+      if (view first).kind == .text then
+        literal span (cut.head ++ (view first).raw) (cut.head ++ (view first).text) :: rest
+      else literal span cut.head cut.head :: spans
+
+/-- More text in the same paragraph, which can be joined at this cut. -/
+def continues (inline : Text → List Token) (cut : Settle.Place) (old more : Text) : Bool :=
+  prose unicode more && decide (old <+: more ∧ text old <+: text more) &&
+    joins view cut.head (inline ((text more).drop cut.cut))
+
+/-- The cuts that `advance` in src/inline.ts finds while the paragraph grows. Each search
+starts at the last cut. It can end behind the place where a new search would stop, for
+instance if a delimiter was text and now opens a span. -/
+inductive Reached (inline : Text → List Token) : Text → Settle.Place → Prop where
+  | zero (raw : Text) : prose unicode raw = true → Reached inline raw .zero
+  | next {old more : Text} {cut : Settle.Place} : Reached inline old cut →
+      continues unicode view inline cut old more = true →
+      Reached inline more (cut.next unicode ((inline (text more)).map view))
+
+end
 
 structure Parts {Token Links : Type} (g : Grammar Token Links) (Row : Type) where
   /-- Blank lines between two blocks. -/
   space : Text → Token
   inline : Links → Text → List Token
   paragraph : Text → List Token → Token
-  /-- Put literal text in front of spans. Marked joins it with a first span of text. -/
-  join : Text → List Token → List Token
-  /-- A numeric reference in the first span can escape an `&` in the text before it. Then
-  the two cannot be joined. -/
-  joins : Text → List Token → Bool
-  /-- The cut that `advance` in src/inline.ts finds in a paragraph. -/
-  settled : Text → Option (Point Token)
+  /-- What the rules for cuts read from a span. -/
+  view : Token → Settle.Span
+  /-- This text token with another raw and text. -/
+  literal : Token → Text → Text → Token
   /-- The table with this header, rows and raw. -/
   table : Links → Text → List Row → Text → Token
   /-- The cells of a line under this header. -/
@@ -150,12 +179,10 @@ structure Parts {Token Links : Type} (g : Grammar Token Links) (Row : Type) wher
       paragraph body (inline links (text body)) :: space [10, 10] :: g.parse links rest ∧
     g.defs (body ++ ([10, 10] ++ rest)) = g.empty
   /-- More text in the paragraph changes nothing before that cut. -/
-  resume : ∀ old more point delta, settled old = some point →
-    Quick.prose g.unicode old = true → Quick.prose g.unicode more = true → old <+: more →
-    text more = text old ++ delta →
-    joins point.head (inline g.empty (point.pending ++ delta)) = true →
-    inline g.empty (text more) =
-      point.kept ++ join point.head (inline g.empty (point.pending ++ delta))
+  resume : ∀ old more cut, Reached g.unicode view (inline g.empty) old cut →
+    continues g.unicode view (inline g.empty) cut old more = true →
+    inline g.empty (text more) = join view literal cut (inline g.empty (text old))
+      (inline g.empty ((text more).drop cut.cut))
   /-- Lines that start with a pipe are rows. The last one can be incomplete. For other
   lines Marked's rule decides, and it does not depend on the header. -/
   rows : ∀ links header body, isHeader header = true → 60 ∉ header ++ body →
@@ -340,52 +367,70 @@ theorem afterCloser_reads (find : Text → Option Ended)
 
 /-! ## Paragraphs -/
 
-/-- Read only the text after the last cut in the paragraph. With definitions, or without
-a cut, read all of it. -/
-def resumed (links : Links) (old more : Text) : List Token :=
-  match if links = g.empty then p.settled old else none with
-  | some point =>
-    let delta := (text more).drop (text old).length
-    let spans := p.inline links (point.pending ++ delta)
-    if text old <+: text more ∧ p.joins point.head spans then
-      point.kept ++ p.join point.head spans
-    else p.inline links (text more)
-  | none => p.inline links (text more)
+/-- Look for a cut in each of these texts, from the last cut on. -/
+def search (old : Text) (cut : Settle.Place) : List Text → Text × Settle.Place
+  | [] => (old, cut)
+  | more :: rest =>
+    if continues g.unicode p.view (p.inline g.empty) cut old more = true then
+      search more (cut.next g.unicode ((p.inline g.empty (text more)).map p.view)) rest
+    else search old cut rest
 
-theorem resumed_correct (links : Links) (old more : Text) (before : prose g.unicode old = true)
-    (after : prose g.unicode more = true) (grows : old <+: more) :
-    resumed g p links old more = p.inline links (text more) := by
+omit [DecidableEq Links] in
+theorem search_reached {old : Text} {cut : Settle.Place} (texts : List Text)
+    (h : Reached g.unicode p.view (p.inline g.empty) old cut) :
+    Reached g.unicode p.view (p.inline g.empty) (search g p old cut texts).1
+      (search g p old cut texts).2 := by
+  induction texts generalizing old cut with
+  | nil => exact h
+  | cons more rest ih =>
+    unfold search
+    split
+    · rename_i ok
+      exact ih (.next h ok)
+    · exact ih h
+
+/-- Read only the text after the last cut in the paragraph. `texts` are the starts of the
+paragraph in which the stream looked for one. With definitions, or without a cut, read
+all of it. -/
+def resumed (links : Links) (texts : List Text) (more : Text) : List Token :=
+  match texts with
+  | first :: _ =>
+    let found := search g p first .zero texts
+    if links = g.empty ∧ prose g.unicode first = true ∧
+        continues g.unicode p.view (p.inline g.empty) found.2 found.1 more = true then
+      join p.view p.literal found.2 (p.inline links (text found.1))
+        (p.inline links ((text more).drop found.2.cut))
+    else p.inline links (text more)
+  | [] => p.inline links (text more)
+
+theorem resumed_correct (links : Links) (texts : List Text) (more : Text) :
+    resumed g p links texts more = p.inline links (text more) := by
   unfold resumed
   split
-  · rename_i point found
-    split at found
-    · rename_i none
-      subst none
-      dsimp only
-      split
-      · rename_i ok
-        obtain ⟨⟨delta, same⟩, whole⟩ := ok
-        rw [← same, drop_left] at whole ⊢
-        rw [same]
-        exact (p.resume old more point delta found before after grows same.symm whole).symm
-      · rfl
-    · contradiction
+  · rename_i first rest
+    dsimp only
+    split
+    · rename_i ok
+      obtain ⟨rfl, start, grows⟩ := ok
+      exact (p.resume _ more _ (search_reached g p _ (.zero first start)) grows).symm
+    · rfl
   · rfl
 
-/-- More text in the paragraph, also with new lines. -/
-def growProse : Quick Token Links := fun links old _ chunk =>
-  if prose g.unicode old = true ∧ prose g.unicode (old ++ chunk) = true then
-    some [p.paragraph (old ++ chunk) (resumed g p links old (old ++ chunk))]
+/-- More text in the paragraph, also with new lines. `texts` is where the stream
+looked for a cut. -/
+def growProse (texts : Text → List Text) : Quick Token Links := fun links old _ chunk =>
+  if prose g.unicode (old ++ chunk) = true then
+    some [p.paragraph (old ++ chunk) (resumed g p links (texts old) (old ++ chunk))]
   else none
 
-theorem growProse_reads : Reads g (growProse g p) := by
+theorem growProse_reads (texts : Text → List Text) : Reads g (growProse g p texts) := by
   intro links old chunk out _ found
   unfold growProse at found
   split at found
   · rename_i ok
-    obtain ⟨shown, none⟩ := p.prose links (old ++ chunk) ok.2
+    obtain ⟨shown, none⟩ := p.prose links (old ++ chunk) ok
     exact ⟨by rw [shown, ← Option.some.inj found,
-      resumed_correct g p links old _ ok.1 ok.2 ⟨chunk, rfl⟩], none⟩
+      resumed_correct g p links], none⟩
   · contradiction
 
 /-- The LF that the paragraph holds back, and its other text. -/
@@ -402,18 +447,18 @@ theorem body_held (raw : Text) : body raw ++ heldLF raw = raw := by
   · simp
 
 /-- The end of the last line, a gap and another block. The gap can start in the old text. -/
-def closeProse : Quick Token Links := fun links old _ chunk =>
+def closeProse (texts : Text → List Text) : Quick Token Links := fun links old _ chunk =>
   match Paragraph.split BlockCuts.space (heldLF old ++ chunk) with
   | some (delta, rest) =>
     let raw := body old ++ delta
-    if prose g.unicode (body old) = true ∧ prose g.unicode raw = true ∧
-        prose g.unicode (raw ++ [10]) = true ∧ raw.getLast? ≠ some 10 ∧ 60 ∉ raw ∧ g.defs rest = g.empty then
-      some (p.paragraph raw (resumed g p links (body old) raw) :: p.space [10, 10] ::
+    if prose g.unicode raw = true ∧ prose g.unicode (raw ++ [10]) = true ∧
+        raw.getLast? ≠ some 10 ∧ 60 ∉ raw ∧ g.defs rest = g.empty then
+      some (p.paragraph raw (resumed g p links (texts old) raw) :: p.space [10, 10] ::
         g.parse links rest)
     else none
   | none => none
 
-theorem closeProse_reads : Reads g (closeProse g p) := by
+theorem closeProse_reads (texts : Text → List Text) : Reads g (closeProse g p texts) := by
   intro links old chunk out _ found
   unfold closeProse at found
   split at found
@@ -421,7 +466,7 @@ theorem closeProse_reads : Reads g (closeProse g p) := by
     dsimp only at found
     split at found
     · rename_i ok
-      obtain ⟨before, after, solid, last, angle, nothing⟩ := ok
+      obtain ⟨after, solid, last, angle, nothing⟩ := ok
       obtain ⟨_, input, next⟩ := Paragraph.split_exact parts
       have same : old ++ chunk = body old ++ delta ++ ([10, 10] ++ rest) := by
         calc old ++ chunk = body old ++ (heldLF old ++ chunk) := by
@@ -430,7 +475,7 @@ theorem closeProse_reads : Reads g (closeProse g p) := by
       obtain ⟨shown, none⟩ := p.proseGap links _ rest after solid last angle next nothing
       rw [same]
       exact ⟨by rw [shown, ← Option.some.inj found,
-        resumed_correct g p links (body old) _ before after ⟨delta, rfl⟩], none⟩
+        resumed_correct g p links], none⟩
     · contradiction
   · contradiction
 
@@ -599,6 +644,8 @@ theorem restTable_reads (find : Text → Option Grid)
 structure Finders where
   block : Text → Option Block
   start : Text → Text → Nat
+  /-- The starts of an open paragraph in which the stream looked for a cut. -/
+  texts : Text → List Text
   ended : Text → Option Ended
   grid : Text → Option Grid
 
@@ -608,8 +655,8 @@ structure Finders.Right (f : Finders) : Prop where
   grid : ∀ src t, f.grid src = some t → t.Valid g p src
 
 def readers (f : Finders) : List (Quick Token Links) :=
-  [afterCloser g p f.ended, closeFence g p f.block f.start, growProse g p,
-    closeProse g p, growTable g p f.grid, closeTable g p f.grid,
+  [afterCloser g p f.ended, closeFence g p f.block f.start, growProse g p f.texts,
+    closeProse g p f.texts, growTable g p f.grid, closeTable g p f.grid,
     restTable g p f.grid]
 
 theorem readers_read (f : Finders) (right : f.Right g p) :
@@ -619,28 +666,28 @@ theorem readers_read (f : Finders) (right : f.Right g p) :
   rcases known with rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact afterCloser_reads g p _ right.ended
   · exact closeFence_reads g p _ _ right.block
-  · exact growProse_reads g p
-  · exact closeProse_reads g p
+  · exact growProse_reads g p _
+  · exact closeProse_reads g p _
   · exact growTable_reads g p _ right.grid
   · exact closeTable_reads g p _ right.grid
   · exact restTable_reads g p _ right.grid
 
-/-- The stream with these readers as paths. `rest` are the paths that are not connected. -/
+/-- The stream with these readers as paths. `rest` are the paths of other files. -/
 theorem every_prefix (f : Finders) (right : f.Right g p) (count : Text → Nat)
     (more : Text → Whole.Cursor Token Links → Whole.Cursor Token Links)
-    (rest : List (Whole.Path Token Links)) (settles : Whole.Settles g more)
-    (sound : ∀ q ∈ rest, Whole.Sound g q)
+    (rest : List (Whole.Path Token Links)) (swaps : List (Whole.Quick Token Links))
+    (settles : Whole.Settles g more) (sound : ∀ q ∈ rest, Whole.Sound g q)
+    (swap : ∀ q ∈ swaps, Whole.Swaps g q)
     (calls : List (Retry.Call (Whole.Cache Token Links))) (n : Nat)
     (s : Retry.State (Whole.Cache Token Links))
     (run : s = (calls.take n).foldl
-      (Retry.step (Whole.parse g (Whole.settled g count f.block more))
-        (Whole.extend g (Whole.settled g count f.block more)
-          (Whole.paths g ((readers g p f).map (Whole.reading g) ++ rest))))
+      (Whole.step g (Whole.settled g count f.block more)
+        (Whole.paths g ((readers g p f).map (Whole.reading g) ++ rest)) swaps)
       (Retry.reset (Whole.parse g (Whole.settled g count f.block more))))
     (healthy : s.failed = false) :
     Whole.view g s.cache.2 =
       g.lex (Normalize.whole ((calls.take n).foldl Retry.consume [])) := by
-  refine Whole.every_prefix g count f.block more _ right.block settles ?_ calls n s run healthy
+  refine Whole.every_prefix g count f.block more _ swaps right.block settles ?_ swap calls n s run healthy
   intro q known
   rcases mem_append.mp known with reader | other
   · obtain ⟨r, member, rfl⟩ := mem_map.mp reader

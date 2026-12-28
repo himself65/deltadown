@@ -154,7 +154,7 @@ def streamed (settle : Text → Whole.Cursor Token Links → Whole.Cursor Token 
     Whole.Quick Token Links := fun links old _ chunk =>
   let calls := (history old ++ [chunk]).map fun text =>
     (Retry.Call.append text none : Retry.Call (Whole.Cache Token Links))
-  let s := calls.foldl (Retry.step (Whole.parse g settle) (Whole.extend g settle paths))
+  let s := calls.foldl (Whole.step g settle paths [])
     (Retry.reset (Whole.parse g settle))
   if s.failed = false ∧ links = g.empty ∧ g.defs (old ++ chunk) = g.empty ∧
       Normalize.cr ∉ old ++ chunk then
@@ -180,7 +180,7 @@ theorem streamed_reads (settle : Text → Whole.Cursor Token Links → Whole.Cur
       induction texts generalizing src with
       | nil => simp
       | cons text rest ih => simp [Retry.consume, ih]
-    have whole := Whole.stream_correct g settle paths settles sound _
+    have whole := Whole.stream_correct g settle paths [] settles sound (by simp) _
       ((history old ++ [chunk]).map fun text => Retry.Call.append text .none).length _ rfl
       (by rw [take_length]; exact healthy)
     rw [take_length, consumed] at whole
@@ -426,26 +426,27 @@ structure Lines {Row : Type} (parts : Quick.Parts g Row) where
     p.inner.parse links raw = [text raw (parts.inline links raw)] ∧ p.inner.defs raw = p.inner.empty
 
 /-- extendInline in a list: the spans before the last cut in the line stay. -/
-def growLine {Row : Type} (parts : Quick.Parts g Row) (l : Lines g p parts) :
+def growLine {Row : Type} (parts : Quick.Parts g Row) (l : Lines g p parts)
+    (texts : Text → List Text) :
     Whole.Quick Token Links := fun links old _ chunk =>
   let more := old ++ chunk
-  if prose g.unicode old = true ∧ prose g.unicode more = true ∧ 10 ∉ more ∧
+  if prose g.unicode more = true ∧ 10 ∉ more ∧
       more.head? ≠ some 32 ∧ Quick.text more = more then
-    some [l.text more (Quick.resumed g parts links old more)]
+    some [l.text more (Quick.resumed g parts links (texts old) more)]
   else none
 
-theorem growLine_reads {Row : Type} (parts : Quick.Parts g Row) (l : Lines g p parts) :
-    Reads p.inner (growLine g p parts l) := by
+theorem growLine_reads {Row : Type} (parts : Quick.Parts g Row) (l : Lines g p parts)
+    (texts : Text → List Text) : Reads p.inner (growLine g p parts l texts) := by
   intro links old chunk out _ found
   unfold growLine at found
   dsimp only at found
   split at found
   · rename_i ok
-    obtain ⟨before, after, single, start, same⟩ := ok
+    obtain ⟨after, single, start, same⟩ := ok
     obtain ⟨shown, none⟩ := l.line links _ after single start
     refine ⟨?_, none⟩
     rw [shown, ← Option.some.inj found,
-      Quick.resumed_correct g parts links old _ before after ⟨chunk, rfl⟩, same]
+      Quick.resumed_correct g parts links, same]
   · contradiction
 
 end Incremental.Lists

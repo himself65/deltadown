@@ -68,3 +68,5 @@ import Incremental.Whole
 import Incremental.Quick
 import Incremental.Lists
 import Incremental.Blocks
+import Incremental.Edits
+import Incremental.Complete

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createIncrementalLexer } from 'deltadown';
-import { marked, type Token } from 'marked';
+import { Lexer, type Links, marked, type Token, type Tokens } from 'marked';
 
 // Marked reads random documents, and the Lean model looks for cuts in its tokens.
 const pieces = [
@@ -10,7 +10,29 @@ const pieces = [
   ...[']:', ': /u\n', '"t', '  ', '    ', '=\n', '**', '`', '\\', '*', '<x ', '<a ', '1', '&'],
   ...['<?', '?>', '\t', '- ', '2)', '\u00a0\n', '[k]: /u\n', '<!X', '[a\\]', ']: /u\n', '</a>'],
   ...['# ', '- z', '+ *v', '3. w', '\u2028', '|b|\n|-|\n', '<a>', '1) t\n', '-', ' '],
+  ...[
+    '[K]: /v "t"\n',
+    '"',
+    "'",
+    '(',
+    ')',
+    '[a]',
+    '[k][a]',
+    '![k]',
+    '- [k]: /q\n',
+    '[k]: /u\n\n',
+    '[z]:\n',
+  ],
+  ...[
+    '- ```\n  [q]: r\n  ```\n',
+    '```\n[q]: r\n```\n',
+    '- [ ] [k]\n',
+    '\\\n',
+    '[a]: <z>\n',
+    '[x]: y w',
+  ],
 ];
+const letters = ['a', 'z ', '- b', '1. c', '<x>', '- **d', '[k]', '> ', '9', '2) e', '* f'];
 let state = 1;
 function random(limit: number): number {
   state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
@@ -42,27 +64,120 @@ function leaks(token: Token): boolean {
   return seen.open || seen.quote;
 }
 
+/** Like the model: no open anchor, and no token with both an anchor and a bracket. */
+const linkable = (token: Token) =>
+  !leaks(token) && !(token.raw.includes('[') && /<a/i.test(token.raw));
+
+/** The markers in fences inside a list, like in src/boundaries.ts. */
+function fenced(token: Token): number {
+  if (kind(token) === 'fence') {
+    const lf = token.raw.indexOf('\n');
+    const count = token.raw.split(']:').length - 1;
+    return lf >= 0 && token.raw.indexOf(']:') > lf ? count : 0;
+  }
+  if (token.type !== 'list') return 0;
+  const children = (token as Tokens.List).items.flatMap(({ tokens }) => tokens);
+  return children.reduce((sum, child) => sum + fenced(child), 0);
+}
+
+/** `Reader.parse`: the tokens for this dictionary, whatever the text defines itself. */
+function parse(links: Links, source: string): { tokens: Token[]; defs: Links } {
+  const lexer = new Lexer();
+  lexer.blockTokens(source, lexer.tokens);
+  const defs = { ...lexer.tokens.links };
+  for (const label of Object.keys(defs)) Reflect.deleteProperty(lexer.tokens.links, label);
+  Object.assign(lexer.tokens.links, links);
+  for (const { src, tokens } of lexer.inlineQueue) {
+    lexer.state.inRawBlock = false;
+    lexer.inlineTokens(src, tokens);
+  }
+  return { tokens: [...lexer.tokens], defs };
+}
+const link = (href: string) => ({ href, title: undefined });
+const dictionaries: Links[] = [
+  {},
+  { k: link('/1') },
+  { a: link('/2'), 'a\\]': link('/3'), z: link('/4') },
+];
+
+type Read = (text: string, old: Token[]) => Token[];
+/**
+ * `Jobs.build`: the same token with other results. Undefined where `Jobs.read` is none, that is
+ * for tasks, anchors and tokens without jobs that hold a bracket. See `rebind`.
+ */
+function build(token: Token, read: Read): Token | undefined {
+  const { type, raw } = token;
+  if (!raw.includes('[') || type === 'code' || type === 'def' || type === 'html') return token;
+  if (/<a/i.test(raw)) return;
+  const walk = (children: Token[]) => {
+    const next = children.map((child) => build(child, read));
+    return next.includes(undefined) ? undefined : (next as Token[]);
+  };
+  if (type === 'paragraph' || type === 'heading' || type === 'text') {
+    const block = token as Tokens.Paragraph;
+    return { ...block, tokens: read(block.text, block.tokens) };
+  }
+  if (type === 'table') {
+    const cell = (c: Tokens.TableCell) => ({ ...c, tokens: read(c.text, c.tokens) });
+    const { header, rows, ...rest } = token as Tokens.Table;
+    return { ...rest, header: header.map(cell), rows: rows.map((row) => row.map(cell)) };
+  }
+  if (type === 'list') {
+    const items: Tokens.ListItem[] = [];
+    for (const item of (token as Tokens.List).items) {
+      const children = item.task ? undefined : walk(item.tokens);
+      if (!children) return;
+      items.push({ ...item, tokens: children });
+    }
+    return { ...token, items };
+  }
+  if (type !== 'blockquote') return;
+  const children = walk((token as Tokens.Blockquote).tokens);
+  return children && { ...token, tokens: children };
+}
+
+/** One job. The state of raw HTML starts again. */
+function inline(links: Links, text: string): Token[] {
+  const lexer = new Lexer();
+  Object.assign(lexer.tokens.links, links);
+  return lexer.inlineTokens(text);
+}
+
 interface Document {
   tokens: Token[];
+  links: Links;
   source: string;
   more: string[];
-  swaps: string[];
+  swaps: [keep: number, text: string][];
 }
 type Cut = [
   start: number,
   stop: number,
-  ends: boolean,
+  rule: 'ends' | 'stops' | 'run',
   closed: boolean,
-  quiet: boolean,
-  texts: [covered: boolean, quiet: boolean][],
+  safe: boolean,
+  texts: [follows: boolean, fits: boolean][],
 ];
 
 const documents: Document[] = [];
 while (documents.length < 150_000) {
   const source = text(9);
-  const tokens = marked.lexer(source);
-  if (tokens.length < 2 || Object.keys(tokens.links).length) continue;
-  documents.push({ tokens, source, more: ['', text(4), text(2)], swaps: [text(5), text(2)] });
+  const own = documents.length % 3 ? parse({}, source).defs : dictionaries[random(3)];
+  const links = own ?? {};
+  const { tokens } = parse(links, source);
+  if (tokens.length < 2) continue;
+  documents.push({
+    tokens,
+    links,
+    source,
+    more: ['', text(4), text(2)],
+    swaps: [
+      [0, text(5)],
+      [0, `${letters[random(letters.length)] ?? ''}${text(3)}`],
+      [1 + random(4), text(4)],
+      [random(source.length), text(2)],
+    ],
+  });
 }
 const answers = execFileSync(
   'lake',
@@ -72,14 +187,18 @@ const answers = execFileSync(
     encoding: 'utf8',
     maxBuffer: 128 * 1024 * 1024,
     input: documents
-      .map(({ tokens, ...rest }) =>
+      .map(({ tokens, source, more, swaps }) =>
         JSON.stringify({
           tokens: tokens.map((token) => ({
             type: kind(token),
             raw: token.raw,
             leaks: leaks(token),
+            defines: token.type === 'def',
+            fenced: fenced(token),
           })),
-          ...rest,
+          source,
+          more,
+          swaps,
         }),
       )
       .join('\n'),
@@ -89,38 +208,74 @@ const answers = execFileSync(
   .split('\n');
 assert.equal(answers.length, documents.length);
 
-let cuts = 0;
-let interruptions = 0;
-let laws = 0;
-let labels = 0;
+const counts = {
+  cuts: 0,
+  ends: 0,
+  stops: 0,
+  run: 0,
+  defined: 0,
+  kept: 0,
+  swapped: 0,
+  joined: 0,
+  linked: 0,
+};
 let reads = 0;
 let equal = 0;
 let less = 0;
-for (const [i, { tokens, source, more, swaps }] of documents.entries()) {
+for (const [i, { tokens, links, source, more, swaps }] of documents.entries()) {
+  // Another dictionary changes only the results of the jobs.
+  const other = dictionaries[i % dictionaries.length] ?? {};
+  const same = tokens.map((token) =>
+    build(token, (job, old) => {
+      if (tokens.every(linkable))
+        assert.deepStrictEqual(old, inline(links, job), JSON.stringify(source));
+      return old;
+    }),
+  );
+  if (tokens.every(linkable) && !same.includes(undefined)) {
+    const next = tokens.map((token) => build(token, (job) => inline(other, job)));
+    assert.deepStrictEqual(next, parse(other, source).tokens, JSON.stringify(source));
+    if (source.includes('[')) counts.linked++;
+  }
   let last = 0;
   let end = 0;
-  for (const [start, stop, ends, closed, quiet, texts] of JSON.parse(answers[i] ?? '') as Cut[]) {
+  for (const [start, stop, rule, closed, safe, texts] of JSON.parse(answers[i] ?? '') as Cut[]) {
     const first = tokens.slice(start, stop);
     const before = first.map(({ raw }) => raw).join('');
-    if (!quiet) break;
+    const after = source.slice(last + before.length);
+    counts.cuts++;
+    counts[rule]++;
+    const { defs } = parse({}, before);
+    if (Object.keys(defs).length) counts.defined++;
+    // The tokens before the cut stay, and Marked reads the text after it alone.
+    const followers = [
+      ...more.map((m) => after + m),
+      ...swaps.map(([n, m]) => after.slice(0, n) + m),
+    ];
+    for (const [j, follower] of followers.entries()) {
+      const [follows, fits] = texts[j] ?? [];
+      if (!follows || !(closed || fits)) continue;
+      const message = JSON.stringify([before, after, follower]);
+      const alone = parse(links, follower);
+      const whole = parse(links, before + follower);
+      assert.deepStrictEqual(whole.tokens, [...first, ...alone.tokens], message);
+      assert.deepStrictEqual(whole.defs, { ...alone.defs, ...defs }, message);
+      counts.kept++;
+      if (!follower.startsWith(after)) counts.swapped++;
+      if (!safe) continue;
+      const fresh = dictionaries[(i + j) % dictionaries.length] ?? {};
+      const linked = parse(fresh, before).tokens;
+      assert.ok(linked.every(linkable), message);
+      assert.deepStrictEqual(
+        parse(fresh, before + follower).tokens,
+        [...linked, ...parse(fresh, follower).tokens],
+        message,
+      );
+      counts.joined++;
+    }
+    if (!closed && !texts[0]?.[1]) continue;
     end = stop;
     last += before.length;
-    cuts++;
-    if (!ends) interruptions++;
-    // The tokens before the cut stay, and Marked reads the text after it alone.
-    const after = source.slice(last);
-    const followers = [...more.map((m) => after + m), ...swaps.map((m) => after.charAt(0) + m)];
-    for (const [j, follower] of followers.entries()) {
-      const [covered, free] = texts[j] ?? [];
-      if (!covered) continue;
-      const alone = marked.lexer(follower);
-      if (!free && !(closed && !Object.keys(alone.links).length)) continue;
-      const whole = marked.lexer(before + follower);
-      assert.deepStrictEqual([...whole], [...first, ...alone], JSON.stringify([before, follower]));
-      assert.equal(Object.keys(whole.links).length, 0);
-      laws++;
-      if (!free) labels++;
-    }
   }
   // The stream reads the text after the last cut of the model.
   if (source.includes(']:')) continue;
@@ -146,9 +301,24 @@ for (const [i, { tokens, source, more, swaps }] of documents.entries()) {
   }
 }
 assert.deepStrictEqual(
-  [documents.length, cuts, interruptions, laws, labels, reads, equal, less],
-  [150000, 87475, 43669, 346428, 58151, 99867, 98785, 1082],
+  [counts, reads, equal, less],
+  [
+    {
+      cuts: 87555,
+      ends: 45745,
+      stops: 39449,
+      run: 2361,
+      defined: 9371,
+      kept: 376367,
+      swapped: 66652,
+      joined: 366748,
+      linked: 101362,
+    },
+    39838,
+    39517,
+    321,
+  ],
 );
 console.log(
-  'Lean and Marked agree on 346428 texts after 87475 cuts, and the bundled JS reads no more than the model in 99867 streams.',
+  'Lean and Marked agree on 376367 texts after 87555 cuts and on the jobs of 101362 documents, and the bundled JS reads no more than the model in 39838 streams.',
 );

@@ -37,7 +37,7 @@ private def paths : List (Path Unit Unit) := [Whole.fenceAppend, Whole.rawHtmlAp
 
 private def shown (c : Cursor Unit Unit) : Option (Text × Text) :=
   match c.live with
-  | .closed _ | .tail _ _ => none
+  | .pending _ _ | .tail _ _ => none
   | .block b => match b with
   | .fence _ _ _ s => some (s.token.raw, s.token.text)
   | .rawHtml s => some (s.raw, s.raw)
@@ -49,7 +49,7 @@ private def shown (c : Cursor Unit Unit) : Option (Text × Text) :=
 /-- Follow one open block until a path declines. -/
 private def emit (first : String) (block : Block) (chunks : List String) : IO Unit := do
   let mut source := Normalize.reference (utf16 first)
-  let mut cursor := ⟨[], (), Cut.Labels.first source.text, .block block⟩
+  let mut cursor := ⟨[], (), (), Cut.Labels.first true source.text, true, .block block⟩
   let mut steps := #[]
   for chunk in chunks do
     let next := Normalize.write source (utf16 chunk)

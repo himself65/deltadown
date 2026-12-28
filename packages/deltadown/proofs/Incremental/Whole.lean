@@ -5,6 +5,7 @@ import Incremental.Plain
 import Incremental.Tilde
 import Incremental.Heading
 import Incremental.RawHtml
+import Incremental.Relink
 import Incremental.Retry
 
 /-!
@@ -16,14 +17,17 @@ paths, tried in any order, with appends, replacements, resets and exceptions.
 
 A path has one obligation, `Sound`: if it accepts a write on a valid cursor,
 the new cursor is valid for the longer input. It may always decline, because
-the last resort reads everything again. Seven paths meet the obligation here.
+the last resort reads everything again. Eight paths meet the obligation here.
 Six append to one open block, and for them `Grows` is enough: it does not
-mention the rest of the document. The seventh reads the text after the last cut.
-All others are the parameter `rest`. The README lists them as not connected yet.
+mention the rest of the document. The seventh reads the text after the last cut, and
+the eighth does so while a definition can still change. All others are the parameter
+`rest`. Complete.lean fills it with the paths of the other files.
 
-What a cut is and why it can move is in Cut.lean. What we assume about Marked is
-the structure `Grammar`: one law about blocks that have ended, one about
-definitions, and one for each open block. They speak about complete inputs. They
+What a cut is and why it can move is in Cut.lean. A cut also stays if the text
+after it changes the dictionary or is replaced. Then the tokens before it are
+linked again (Relink.lean) and `reread` reads the new text. What we assume about
+Marked is the structure `Grammar`: two laws about blocks that have ended, two
+about jobs, and one for each open block. They speak about complete inputs. They
 do not mention chunks, cursors or old results.
 -/
 namespace Incremental.Whole
@@ -40,6 +44,8 @@ def FenceOpener (marker : UInt16) (width : Nat) (header : Text) : Prop :=
 /-- What we assume about Marked. Each block law is about an input that is only
 this block. -/
 structure Grammar (Token Links : Type) extends Cut.Reader Token Links where
+  /-- The text jobs in a token, for a changed dictionary. -/
+  jobs : Relink.Jobs toReader
   /-- The code token with this opening line, raw and text. -/
   code : Text → Text → Text → Token
   /-- The HTML token with this raw, which is its text as well. -/
@@ -85,16 +91,21 @@ inductive Block where
 
 /-- The part of a cursor after the last cut. -/
 inductive Live (Token : Type) where
-  /-- Everything was read again, and there is no cut. -/
-  | closed (tokens : List Token)
-  /-- These are the tokens of this tail alone. -/
+  /-- The text after the cut can define links. The stream is in recovery. -/
+  | pending (src : Text) (tokens : List Token)
+  /-- It defines nothing. These are its tokens. -/
   | tail (src : Text) (tokens : List Token)
   | block (state : Block)
 
 structure Cursor (Token Links : Type) where
+  /-- The tokens before the cut. -/
   tokens : List Token
   links : Links
+  /-- The definitions before the cut. -/
+  own : Links
   labels : Cut.Labels
+  /-- The tokens before the cut can be linked again. -/
+  wide : Bool
   live : Live Token
 
 variable {Token Links : Type} (g : Grammar Token Links)
@@ -113,7 +124,7 @@ def Block.shown : Block → Text × Token
 /-- What the stream shows for a cursor. -/
 def view (c : Cursor Token Links) : List Token × Links :=
   (c.tokens ++ match c.live with
-    | .closed tokens => tokens
+    | .pending _ tokens => tokens
     | .tail _ tokens => tokens
     | .block b => [(b.shown g).2], c.links)
 
@@ -161,35 +172,45 @@ theorem open_correct {body : Text} {b : Block} (isOpen : Open g body b) (links :
     simp only [Block.shown, Heading.shown]
     exact ⟨tokens, none, trivial⟩
 
+/-- With another dictionary the tokens before the cut are linked again. -/
+def Relinks (prior : Links → List Token) : Prop :=
+  ∀ old new out, g.jobs.relink old new (prior old) = some out → out = prior new
+
+/-- The dictionaries for which the cut is known to be safe. -/
+def Cursor.known (c : Cursor Token Links) (l : Links) : Prop := c.wide = true ∨ l = c.links
+
+/-- What holds at the cut, for the text after it. -/
+structure Base (c : Cursor Token Links) (before tail : Text) (prior : Links → List Token) : Prop where
+  cut : Cut.Cut g.toReader c.known c.labels.isSealed before tail prior c.own
+  tokens : c.tokens = prior c.links
+  relinks : c.wide = true → Relinks g prior
+  labels : c.labels.Valid tail
+  free : Cut.Local c.labels.isSealed tail
+  links : c.links = g.merge c.own (g.defs tail)
+
 /-- The cursor describes exactly this input. -/
 def Inv (src : Text) (c : Cursor Token Links) : Prop :=
-  match c.live with
-  | .closed _ => view g c = g.lex src
-  | .tail tail tokens => ∃ before, src = before ++ tail ∧
-      Cut.Cut g.toReader c.labels.isSealed before tail c.tokens c.links ∧
-      c.labels.Valid g.toReader src c.links ∧ c.labels.known = true ∧
-      g.defs tail = g.empty ∧ tokens = g.parse c.links tail
-  | .block b => ∃ before body, src = before ++ body ∧
-      Cut.Cut g.toReader c.labels.isSealed before body c.tokens c.links ∧
-      c.labels.Valid g.toReader src c.links ∧ c.labels.known = true ∧ Open g body b
+  ∃ before tail prior, src = before ++ tail ∧ Base g c before tail prior ∧ match c.live with
+    | .pending text tokens => text = tail ∧ tokens = g.parse c.links tail
+    | .tail text tokens => text = tail ∧ tokens = g.parse c.links tail ∧ g.defs tail = g.empty
+    | .block b => Open g tail b
 
 /-- A valid cursor shows a fresh parse. -/
 theorem view_correct (src : Text) (c : Cursor Token Links) (valid : Inv g src c) :
     view g c = g.lex src := by
-  obtain ⟨tokens, links, labels, live⟩ := c
+  obtain ⟨tokens, links, own, labels, wide, live⟩ := c
+  obtain ⟨before, tail, prior, rfl, base, shown⟩ := valid
+  have same := base.links
+  have first := base.tokens
+  dsimp only at same first
+  have whole := Cut.read base.cut base.free (Or.inr same.symm)
+  dsimp only at whole
+  rw [← same, ← first] at whole
+  rw [whole]
   cases live with
-  | closed => exact valid
-  | tail tail shown =>
-    obtain ⟨before, rfl, cut, seen, known, none, same⟩ := valid
-    dsimp only at same
-    subst same
-    exact (Cut.read cut (Cut.Labels.free seen known none)).symm
-  | block b =>
-    obtain ⟨before, body, rfl, cut, seen, known, isOpen⟩ := valid
-    obtain ⟨shown, none, _⟩ := open_correct g isOpen links
-    simp only at cut seen known
-    rw [Cut.read cut (Cut.Labels.free seen known none), shown]
-    rfl
+  | pending => simp [view, shown.2]
+  | tail => simp [view, shown.2.1]
+  | block b => simp [view, (open_correct g shown links).1]
 
 abbrev Path (Token Links : Type) := Cursor Token Links → Text → Option (Cursor Token Links)
 
@@ -219,24 +240,39 @@ def within (p : Append) : Path Token Links := fun c chunk =>
   match c.live with
   | .block b =>
     let labels := c.labels.next chunk
-    if labels.known then (p b chunk).map fun next => { c with labels, live := .block next }
+    if labels.clear then (p b chunk).map fun next => { c with labels, live := .block next }
     else none
   | _ => none
 
+/-- The cut stays if the new text defines nothing. -/
+theorem Base.append {g : Grammar Token Links} {c : Cursor Token Links} {before tail : Text}
+    {prior : Links → List Token} (base : Base g c before tail prior) (chunk : Text)
+    (clear : (c.labels.next chunk).clear = true) (old : g.defs tail = g.empty)
+    (none : g.defs (tail ++ chunk) = g.empty) (live : Live Token) :
+    Base g { c with labels := c.labels.next chunk, live } before (tail ++ chunk) prior where
+  cut := Cut.extend base.cut chunk
+  tokens := base.tokens
+  relinks := base.relinks
+  labels := Cut.Labels.next_valid base.labels chunk
+  free := Cut.Labels.free (Cut.Labels.next_valid base.labels chunk) clear
+  links := by rw [none, ← old]; exact base.links
+
 theorem within_sound (p : Append) (grows : Grows g p) :
     Sound g (within (Token := Token) (Links := Links) p) := by
-  rintro src ⟨tokens, links, labels, live⟩ chunk next valid accepted
-  cases live with
-  | closed | tail => contradiction
-  | block b =>
-    obtain ⟨before, body, rfl, cut, seen, _, isOpen⟩ := valid
-    dsimp only [within] at accepted
+  rintro src c chunk next ⟨before, tail, prior, rfl, base, shown⟩ accepted
+  unfold within at accepted
+  split at accepted
+  · rename_i b live
+    rw [live] at shown
+    dsimp only at accepted shown
     split at accepted
-    · rename_i known
+    · rename_i clear
       obtain ⟨after, hit, rfl⟩ := Option.map_eq_some_iff.mp accepted
-      exact ⟨before, body ++ chunk, by simp, Cut.extend cut chunk,
-        Cut.Labels.next_valid seen chunk, known, grows body b chunk after isOpen hit⟩
+      have isOpen := grows tail b chunk after shown hit
+      exact ⟨before, tail ++ chunk, prior, by simp, base.append chunk clear
+        (open_correct g shown c.links).2.1 (open_correct g isOpen c.links).2.1 _, isOpen⟩
     · contradiction
+  · contradiction
 
 def fenceAppend : Append
   | .fence marker width header s, chunk =>
@@ -349,47 +385,52 @@ def Reads (q : Quick Token Links) : Prop :=
   ∀ links old chunk out, g.defs old = g.empty → q links old (g.parse links old) chunk = some out →
     out = g.parse links (old ++ chunk) ∧ g.defs (old ++ chunk) = g.empty
 
+/-- The text after the cut and its tokens, if it defines nothing. -/
+def Cursor.old (c : Cursor Token Links) : Option (Text × List Token) :=
+  match c.live with
+  | .pending _ _ => none
+  | .tail old tokens => some (old, tokens)
+  | .block b => some ((b.shown g).1, [(b.shown g).2])
+
+omit [DecidableEq Links] in
+theorem old_correct {src : Text} {c : Cursor Token Links} (valid : Inv g src c)
+    {old : Text} {tokens : List Token} (hit : c.old g = some (old, tokens)) :
+    ∃ before prior, src = before ++ old ∧ Base g c before old prior ∧
+      tokens = g.parse c.links old ∧ g.defs old = g.empty := by
+  obtain ⟨before, tail, prior, rfl, base, shown⟩ := valid
+  unfold Cursor.old at hit
+  split at hit <;> rename_i live <;> rw [live] at shown
+  · contradiction
+  · cases hit
+    obtain ⟨rfl, same, none⟩ := shown
+    exact ⟨before, prior, rfl, base, same, none⟩
+  · cases hit
+    obtain ⟨same, none, raw⟩ := open_correct g shown c.links
+    rw [raw]
+    exact ⟨before, prior, rfl, base, same.symm, none⟩
+
 /-- Every such reader is a path of the stream. -/
 def reading (q : Quick Token Links) : Path Token Links := fun c chunk =>
   let labels := c.labels.next chunk
-  let read (old : Text) (tokens : List Token) :=
-    if labels.known then (q c.links old tokens chunk).map fun out =>
+  if labels.clear then (c.old g).bind fun (old, tokens) =>
+    (q c.links old tokens chunk).map fun out =>
       { c with labels, live := .tail (old ++ chunk) out }
-    else none
-  match c.live with
-  | .closed _ => none
-  | .tail old tokens => read old tokens
-  | .block b => read (b.shown g).1 [(b.shown g).2]
+  else none
 
 omit [DecidableEq Links] in
 theorem reading_sound (q : Quick Token Links) (reads : Reads g q) : Sound g (reading g q) := by
-  rintro src ⟨tokens, links, labels, live⟩ chunk next valid accepted
-  have all (before old : Text) (same : src = before ++ old)
-      (cut : Cut.Cut g.toReader labels.isSealed before old tokens links)
-      (seen : labels.Valid g.toReader src links) (none : g.defs old = g.empty)
-      (hit : (if (labels.next chunk).known then (q links old (g.parse links old) chunk).map fun out =>
-          (⟨tokens, links, labels.next chunk, .tail (old ++ chunk) out⟩ : Cursor Token Links)
-        else .none) = some next) : Inv g (src ++ chunk) next := by
-    split at hit
-    · rename_i known
-      obtain ⟨out, found, rfl⟩ := Option.map_eq_some_iff.mp hit
-      obtain ⟨shown, still⟩ := reads links old chunk out none found
-      exact ⟨before, by simp [same], Cut.extend cut chunk, Cut.Labels.next_valid seen chunk,
-        known, still, shown⟩
-    · contradiction
-  cases live with
-  | closed => contradiction
-  | tail old shown =>
-    obtain ⟨before, same, cut, seen, _, none, tokens⟩ := valid
-    dsimp only at tokens
-    subst tokens
-    exact all before old same cut seen none accepted
-  | block b =>
-    obtain ⟨before, body, same, cut, seen, _, isOpen⟩ := valid
-    obtain ⟨shown, none, raw⟩ := open_correct g isOpen links
-    dsimp only [reading] at accepted
-    rw [raw, ← shown] at accepted
-    exact all before body same cut seen none accepted
+  intro src c chunk next valid accepted
+  unfold reading at accepted
+  dsimp only at accepted
+  split at accepted
+  · rename_i clear
+    obtain ⟨⟨old, tokens⟩, known, hit⟩ := Option.bind_eq_some_iff.mp accepted
+    obtain ⟨before, prior, rfl, base, rfl, none⟩ := old_correct g valid known
+    obtain ⟨out, found, rfl⟩ := Option.map_eq_some_iff.mp hit
+    obtain ⟨shown, still⟩ := reads c.links old chunk out none found
+    exact ⟨before, old ++ chunk, prior, by simp, base.append chunk clear none still _,
+      rfl, shown, still⟩
+  · contradiction
 
 /-- Give the text after the last cut to Marked, without the text before it. -/
 def readTail : Quick Token Links := fun links old _ chunk =>
@@ -403,81 +444,203 @@ theorem tail_reads : Reads g (readTail g) := by
     exact ⟨(Option.some.inj found).symm, none⟩
   · contradiction
 
-/-- The last resort reads everything and starts without a cut. -/
-def fresh (src : Text) : Cursor Token Links :=
-  ⟨(g.lex src).1, (g.lex src).2, Cut.Labels.first src, .closed []⟩
+/-! ## Another text after the cut -/
+
+/-- Keep the cut and read this text after it. If it changes the dictionary, the
+tokens before the cut are linked again. -/
+def reread (c : Cursor Token Links) (tail : Text) : Option (Cursor Token Links) :=
+  let links := g.merge c.own (g.defs tail)
+  let next (tokens : List Token) : Cursor Token Links :=
+    { c with
+      tokens, links
+      labels := Cut.Labels.first c.labels.isSealed tail
+      live := .pending tail (g.parse links tail) }
+  if Cut.Local c.labels.isSealed tail then
+    if links = c.links then some (next c.tokens)
+    else if c.wide then (g.jobs.relink c.links links c.tokens).map next
+    else none
+  else none
+
+theorem reread_correct {c next : Cursor Token Links} {before old tail : Text}
+    {prior : Links → List Token} (base : Base g c before old prior)
+    (follows : Cut.follows g.letter before old tail = true) (hit : reread g c tail = some next) :
+    Inv g (before ++ tail) next := by
+  have longer (other : Text) (h : Cut.follows g.letter before tail other = true) :=
+    Cut.follows_trans before old tail other follows h
+  unfold reread at hit
+  dsimp only at hit
+  split at hit
+  · rename_i free
+    split at hit
+    · rename_i same
+      cases hit
+      refine ⟨before, tail, prior, rfl, ⟨?_, ?_, base.relinks, Cut.Labels.first_valid _ _, free,
+        rfl⟩, rfl, rfl⟩
+      · intro other h lbl
+        obtain ⟨tokens, defs⟩ := base.cut other (longer other h) lbl
+        exact ⟨fun l known => tokens l (known.imp id fun h => h.trans same), defs⟩
+      · dsimp only; rw [same]; exact base.tokens
+    · split at hit
+      · rename_i wide
+        obtain ⟨tokens, found, rfl⟩ := Option.map_eq_some_iff.mp hit
+        rw [base.tokens] at found
+        refine ⟨before, tail, prior, rfl, ⟨?_, base.relinks wide _ _ _ found, base.relinks,
+          Cut.Labels.first_valid _ _, free, rfl⟩, rfl, rfl⟩
+        intro other h lbl
+        obtain ⟨tokens, defs⟩ := base.cut other (longer other h) lbl
+        exact ⟨fun l _ => tokens l (.inl wide), defs⟩
+      · contradiction
+  · contradiction
+
+/-- The text after the cut, in every state. -/
+def Cursor.text (c : Cursor Token Links) : Text :=
+  match c.live with
+  | .pending src _ => src
+  | .tail src _ => src
+  | .block b => (b.shown g).1
 
 omit [DecidableEq Links] in
-theorem fresh_valid (src : Text) : Inv g src (fresh g src) := by
-  simp [Inv, view, fresh]
+theorem text_correct {src : Text} {c : Cursor Token Links} (valid : Inv g src c) :
+    ∃ before prior, src = before ++ c.text g ∧ Base g c before (c.text g) prior := by
+  obtain ⟨before, tail, prior, rfl, base, shown⟩ := valid
+  have same : c.text g = tail := by
+    unfold Cursor.text
+    split <;> rename_i live <;> rw [live] at shown
+    · exact shown.1
+    · exact shown.1
+    · exact (open_correct g shown c.links).2.2
+  rw [same]
+  exact ⟨before, prior, rfl, base⟩
+
+/-- Recovery: Marked reads the text after the last cut again, with all definitions. -/
+def again : Path Token Links := fun c chunk => reread g c (c.text g ++ chunk)
+
+theorem again_sound : Sound g (again g) := by
+  intro src c chunk next valid hit
+  obtain ⟨before, prior, same, base⟩ := text_correct g valid
+  rw [same, append_assoc]
+  exact reread_correct g base (by simp [Cut.follows]) hit
+
+/-- The last resort reads everything and starts without a cut. -/
+def fresh (src : Text) : Cursor Token Links :=
+  ⟨[], g.defs src, g.empty, Cut.Labels.first true src, true, .pending src (g.parse (g.defs src) src)⟩
+
+omit [DecidableEq Links] in
+theorem fresh_valid (src : Text) : Inv g src (fresh g src) :=
+  ⟨[], src, fun _ => [], rfl, ⟨Cut.start g.toReader _ src, rfl,
+    fun _ _ _ _ h => by simpa [Relink.Jobs.relink] using h.symm,
+    Cut.Labels.first_valid true src, .inl rfl, (g.empty_merge _).symm⟩, rfl, rfl⟩
 
 /-- Looking for a cut and an open block after a write. It may not change what is shown. -/
 def Settles (settle : Text → Cursor Token Links → Cursor Token Links) : Prop :=
   ∀ src c, Inv g src c → Inv g src (settle src c)
 
-/-- A document without definitions is itself a tail. -/
-def begin (src : Text) (c : Cursor Token Links) : Cursor Token Links :=
+/-- Recovery ends when the text after the cut defines nothing. -/
+def relax (_ : Text) (c : Cursor Token Links) : Cursor Token Links :=
   match c.live with
-  | .closed _ =>
-    if g.defs src = g.empty then
-      ⟨[], g.empty, Cut.Labels.first src, .tail src (g.parse g.empty src)⟩ else c
+  | .pending src tokens => if g.defs src = g.empty then { c with live := .tail src tokens } else c
   | _ => c
 
-theorem begin_settles : Settles g (begin g) := by
-  rintro src ⟨tokens, links, labels, live⟩ valid
-  cases live with
-  | tail | block => exact valid
-  | closed =>
-    dsimp only [begin]
+theorem relax_settles : Settles g (relax g) := by
+  rintro src c valid
+  unfold relax
+  split
+  · rename_i live
     split
     · rename_i none
-      exact ⟨[], rfl, Cut.start g.toReader src, Cut.Labels.first_valid src,
-        by simp [Cut.Labels.known, Cut.Labels.first], none, rfl⟩
+      obtain ⟨before, tail, prior, rfl, base, shown⟩ := valid
+      rw [live] at shown
+      obtain ⟨rfl, same⟩ := shown
+      exact ⟨before, _, prior, rfl, ⟨base.cut, base.tokens, base.relinks, base.labels, base.free,
+        base.links⟩, rfl, same, none⟩
     · exact valid
+  · exact valid
 
-/-- Move the cut behind the first `count` tokens of the tail, if the rules allow it. -/
+/-- Move the cut behind the first `count` tokens after it, if the rules allow it. -/
 def moveCut (count : Text → Nat) (_ : Text) (c : Cursor Token Links) : Cursor Token Links :=
-  match c.live with
-  | .tail src shown =>
+  let move (src : Text) (shown : List Token) :=
     let first : List Token := shown.take (count src)
     let rest : List Token := shown.drop (count src)
-    let length := (Cut.raws g.raw first).length
-    let labels : Cut.Labels := { c.labels with
-      isSealed := c.labels.isSealed && Cut.closed (Cut.raws g.raw first) }
-    let tail : Text := src.drop length
-    if c.links = g.empty ∧ Cut.raws g.raw first <+: src ∧ Cut.Quiet (Cut.raws g.raw first) ∧
-        (Cut.ends g.kind g.raw g.leaks first tail ||
-          Cut.stops g.kind g.raw g.leaks first (rest.head?.map g.kind) tail) = true ∧ labels.known = true ∧ g.defs tail = g.empty then
-      ⟨c.tokens ++ first, c.links, labels, .tail tail rest⟩
+    let raw := Cut.raws g.raw first
+    let tail : Text := src.drop raw.length
+    let isSealed := Cut.sealing c.labels.isSealed raw
+    if raw <+: src ∧ Cut.splits g.kind g.raw g.leaks g.defines g.fenced first (rest.head?.map g.kind) tail = true ∧
+        Cut.Local isSealed tail then
+      { c with
+        tokens := c.tokens ++ first
+        own := g.merge c.own (g.defs raw)
+        labels := Cut.Labels.first isSealed tail
+        wide := c.wide && first.all (Cut.linkable g.raw g.leaks)
+        live := .pending tail rest }
     else c
-  | _ => c
+  match c.live with
+  | .pending src shown | .tail src shown => move src shown
+  | .block _ => c
 
+omit [DecidableEq Links] in
 theorem moveCut_settles (count : Text → Nat) : Settles g (moveCut g count) := by
-  rintro src ⟨tokens, links, labels, live⟩ valid
-  cases live with
-  | closed | block => exact valid
-  | tail old shown =>
-    dsimp only [moveCut]
-    split
-    · rename_i ok
-      obtain ⟨rfl, starts, quiet, stop, known, none⟩ := ok
-      obtain ⟨before, rfl, cut, seen, _, whole, same⟩ := valid
-      dsimp only at same
-      subst same
-      have shown := (take_append_drop (count old) (g.parse g.empty old)).symm
-      generalize take (count old) (g.parse g.empty old) = first at *
-      generalize drop (count old) (g.parse g.empty old) = rest at *
-      obtain ⟨tail, rfl⟩ := starts
-      simp only [drop_left] at stop none ⊢
-      have next := Cut.advance cut whole quiet shown stop
-      refine ⟨before ++ Cut.raws g.raw first, by simp, next, by simpa [Cut.Labels.Valid] using seen,
-        known, none, ?_⟩
-      refine Cut.advance_rest whole quiet shown stop ?_
-      simp only [Cut.Labels.known, Bool.or_eq_true, Bool.and_eq_true] at known
-      rcases known with quiet | ⟨_, isClosed⟩
-      · exact Or.inl fun found => (seen.1 quiet).2 (infix_append_of_infix_right found)
-      · exact Or.inr ⟨isClosed, none⟩
-    · exact valid
+  rintro src c ⟨before, tail, prior, rfl, base, shown⟩
+  have stay : Inv g (before ++ tail) c := ⟨before, tail, prior, rfl, base, shown⟩
+  have move (text : Text) (tokens : List Token) (same : text = tail)
+      (read : tokens = g.parse c.links tail) :
+      let first := tokens.take (count text)
+      let rest := tokens.drop (count text)
+      let raw := Cut.raws g.raw first
+      let next := text.drop raw.length
+      let isSealed := Cut.sealing c.labels.isSealed raw
+      raw <+: text ∧ Cut.splits g.kind g.raw g.leaks g.defines g.fenced first (rest.head?.map g.kind) next = true ∧
+        Cut.Local isSealed next →
+      Inv g (before ++ tail) { c with
+        tokens := c.tokens ++ first
+        own := g.merge c.own (g.defs raw)
+        labels := Cut.Labels.first isSealed next
+        wide := c.wide && first.all (Cut.linkable g.raw g.leaks)
+        live := .pending next rest } := by
+    subst same
+    have parts := (take_append_drop (count text) tokens).symm
+    dsimp only
+    generalize take (count text) tokens = first at *
+    generalize drop (count text) tokens = rest at *
+    rintro ⟨⟨after, rfl⟩, stop, free⟩
+    simp only [drop_left] at stop free ⊢
+    have shown := read.symm.trans parts
+    obtain ⟨narrow, wide, same⟩ := Cut.advance base.cut base.free (.inr rfl) shown stop free
+    have defs := (g.keep c.links first rest after after shown stop (Cut.follows_self _ _ _)
+      (Cut.local_closed free)).2
+    have links : c.links = g.merge (g.merge c.own (g.defs (Cut.raws g.raw first))) (g.defs after) := by
+      rw [g.merge_assoc, ← defs]; exact base.links
+    cases all : c.wide && first.all (Cut.linkable g.raw g.leaks) with
+    | false =>
+      refine ⟨before ++ Cut.raws g.raw first, after, fun _ => prior c.links ++ first, by simp,
+        ⟨?_, ?_, ?_, Cut.Labels.first_valid _ _, free, links⟩, rfl, same⟩
+      · intro other h lbl
+        obtain ⟨tokens, defs⟩ := narrow other h lbl
+        exact ⟨fun l known => tokens l (by simpa [Cursor.known] using known), defs⟩
+      · dsimp only; rw [base.tokens]
+      · simp
+    | true =>
+      simp only [Bool.and_eq_true] at all
+      obtain ⟨cut, alone, linkable⟩ := wide all.2
+      refine ⟨before ++ Cut.raws g.raw first, after,
+        fun l => prior l ++ g.parse l (Cut.raws g.raw first), by simp, ⟨?_, ?_, ?_,
+        Cut.Labels.first_valid _ _, free, links⟩, rfl, same⟩
+      · intro other h lbl
+        obtain ⟨tokens, defs⟩ := cut other h lbl
+        exact ⟨fun l _ => tokens l (.inl all.1), defs⟩
+      · dsimp only; rw [base.tokens, alone]
+      · intro _ old new out h
+        obtain ⟨x, y, hx, hy, rfl⟩ := Relink.relink_append g.jobs old new _ _ out h
+        rw [base.relinks all.1 old new x hx, Relink.relink_correct g.jobs old new _ y (linkable old) hy]
+  unfold moveCut
+  dsimp only
+  split <;> rename_i live <;> rw [live] at shown
+  · split
+    · rename_i ok; exact move _ _ shown.1 shown.2 ok
+    · exact stay
+  · split
+    · rename_i ok; exact move _ _ shown.1 shown.2.1 ok
+    · exact stay
+  · exact stay
 
 /-- Recognize the only block of the tail. `find` can use any test, but the block
 has to be open. -/
@@ -491,16 +654,18 @@ def enter (find : Text → Option Block) (_ : Text) (c : Cursor Token Links) : C
 omit [DecidableEq Links] in
 theorem enter_settles (find : Text → Option Block)
     (right : ∀ src b, find src = some b → Open g src b) : Settles g (enter find) := by
-  rintro src ⟨tokens, links, labels, live⟩ valid
-  cases live with
-  | closed | block => exact valid
-  | tail old shown =>
-    dsimp only [enter]
+  rintro src c ⟨before, tail, prior, rfl, base, shown⟩
+  unfold enter
+  split
+  · rename_i live
+    rw [live] at shown
+    obtain ⟨rfl, same, none⟩ := shown
     split
     · rename_i b found
-      obtain ⟨before, same, cut, seen, known, _⟩ := valid
-      exact ⟨before, old, same, cut, seen, known, right old b found⟩
-    · exact valid
+      exact ⟨before, _, prior, rfl, ⟨base.cut, base.tokens, base.relinks, base.labels, base.free,
+        base.links⟩, right _ b found⟩
+    · exact ⟨before, _, prior, rfl, base, by rw [live]; exact ⟨rfl, same, none⟩⟩
+  · exact ⟨before, tail, prior, rfl, base, shown⟩
 
 omit [DecidableEq Links] in
 /-- A fence is open if no complete run follows the first line. -/
@@ -516,10 +681,95 @@ theorem open_htmlGap (body : Text) (opener : HtmlOpener.opener body = true)
     Open g body (.htmlGap ⟨body, body, HtmlGap.pending body⟩) :=
   ⟨opener, (HtmlGap.full_open body (HtmlOpener.opener_angle body opener) _).mpr ⟨clean, rfl⟩⟩
 
+/-! ## Replacing the end -/
+
+/-- A reader for text that replaces the text after the cut. It knows the old text,
+the old tokens and the new text. -/
+def Swaps (q : Quick Token Links) : Prop :=
+  ∀ links old text out, g.defs old = g.empty → q links old (g.parse links old) text = some out →
+    out = g.parse links text ∧ g.defs text = g.empty
+
+/-- Show the tokens of this reader for the new text. -/
+def swapping (q : Quick Token Links) (c : Cursor Token Links) (text : Text) :
+    Option (Cursor Token Links) :=
+  if Cut.Local c.labels.isSealed text then (c.old g).bind fun (old, tokens) =>
+    (q c.links old tokens text).map fun out =>
+      { c with labels := Cut.Labels.first c.labels.isSealed text, live := .tail text out }
+  else none
+
+/-- preservesCut and replace: the input keeps the text before the cut, and what
+follows cannot change it. The other text is normalized on its own. `raw` is the old
+input before normalization, and `src` after it. -/
+def edit (swaps : List (Quick Token Links)) (raw src : Text) (c : Cursor Token Links)
+    (input : Text) : Option (Text × Cursor Token Links) :=
+  let old := c.text g
+  let start := raw.take (raw.length - old.length)
+  let before := src.take (src.length - old.length)
+  let text := Normalize.whole (input.drop start.length)
+  if Normalize.whole start = before ∧ Normalize.endsCR start = false ∧ start <+: input ∧
+      Cut.follows g.letter before old text = true then
+    ((swaps.findSome? fun q => swapping g q c text).or (reread g c text)).map (before ++ text, ·)
+  else none
+
+omit [DecidableEq Links] in
+theorem swapping_correct (q : Quick Token Links) (right : Swaps g q) {src : Text}
+    {c next : Cursor Token Links} {before text : Text} (valid : Inv g src c)
+    (same : src = before ++ c.text g)
+    (follows : Cut.follows g.letter before (c.text g) text = true)
+    (hit : swapping g q c text = some next) : Inv g (before ++ text) next := by
+  unfold swapping at hit
+  split at hit
+  · rename_i free
+    obtain ⟨⟨old, tokens⟩, known, hit⟩ := Option.bind_eq_some_iff.mp hit
+    obtain ⟨out, found, rfl⟩ := Option.map_eq_some_iff.mp hit
+    obtain ⟨start, prior, eq, base, rfl, none⟩ := old_correct g valid known
+    have whole : c.text g = old := by
+      unfold Cursor.old at known
+      unfold Cursor.text
+      split at known <;> rename_i live <;> simp_all
+    obtain rfl : start = before := by
+      rw [same, whole] at eq
+      exact (append_cancel_right eq).symm
+    rw [whole] at follows
+    obtain ⟨shown, still⟩ := right c.links old text out none found
+    refine ⟨start, text, prior, rfl, ⟨?_, base.tokens, base.relinks, Cut.Labels.first_valid _ _,
+      free, ?_⟩, rfl, shown, still⟩
+    · exact fun other h lbl => base.cut other (Cut.follows_trans _ _ _ _ follows h) lbl
+    · rw [still, ← none]; exact base.links
+  · contradiction
+
+theorem edit_correct (swaps : List (Quick Token Links)) (right : ∀ q ∈ swaps, Swaps g q)
+    {raw src : Text} {c : Cursor Token Links} {input : Text} {next : Text × Cursor Token Links}
+    (valid : Inv g src c) (hit : edit g swaps raw src c input = some next) :
+    next.1 = Normalize.whole input ∧ Inv g next.1 next.2 := by
+  unfold edit at hit
+  dsimp only at hit
+  split at hit
+  · rename_i ok
+    obtain ⟨whole, last, starts, follows⟩ := ok
+    obtain ⟨before, prior, same, base⟩ := text_correct g valid
+    have cut : src.take (src.length - (c.text g).length) = before := by
+      conv => lhs; rw [same]
+      simp
+    rw [cut] at whole follows hit
+    generalize raw.take (raw.length - (c.text g).length) = start at *
+    obtain ⟨rest, rfl⟩ := starts
+    rw [drop_left] at follows hit
+    obtain ⟨cursor, found, rfl⟩ := Option.map_eq_some_iff.mp hit
+    have norm : before ++ Normalize.whole rest = Normalize.whole (start ++ rest) := by
+      rw [Normalize.whole_append, last, whole]
+      cases rest <;> simp [Normalize.strip]
+    refine ⟨norm, ?_⟩
+    dsimp only
+    rcases Option.or_eq_some_iff.mp found with hit | ⟨_, hit⟩
+    · obtain ⟨q, known, hit⟩ := exists_of_findSome?_eq_some hit
+      exact swapping_correct g q (right q known) valid same follows hit
+    · exact reread_correct g base follows hit
+  · contradiction
+
 section
-omit [DecidableEq Links]
 variable (settle : Text → Cursor Token Links → Cursor Token Links)
-variable (paths : List (Path Token Links))
+variable (paths : List (Path Token Links)) (swaps : List (Quick Token Links))
 
 abbrev Cache (Token Links : Type) := Text × Cursor Token Links
 
@@ -530,11 +780,27 @@ def extend (s : Cache Token Links) (chunk : Text) : Cache Token Links :=
   let src := s.1 ++ chunk
   (src, settle src ((paths.findSome? fun p => p s.2 chunk).getD (fresh g src)))
 
+/-- One call. A replacement keeps the cut if it can, and else starts again. -/
+def step (s : Retry.State (Cache Token Links)) (call : Retry.Call (Cache Token Links)) :
+    Retry.State (Cache Token Links) :=
+  let other := Retry.step (parse g settle) (extend g settle paths) s call
+  match call with
+  | .snapshot input failure =>
+    if s.source <+: input ∨ s.failed = true then other
+    else match edit g swaps s.source s.cache.1 s.cache.2 input with
+      | some next => match failure with
+        | some stale => ⟨input, Normalize.endsCR input, true, stale⟩
+        | none => ⟨input, Normalize.endsCR input, false, (next.1, settle next.1 next.2)⟩
+      | none => other
+  | _ => other
+
 def Good (src : Text) (s : Cache Token Links) : Prop := s.1 = src ∧ Inv g src s.2
 
+omit [DecidableEq Links] in
 theorem parse_good (settles : Settles g settle) (src : Text) :
     Good g src (parse g settle src) := ⟨rfl, settles _ _ (fresh_valid g src)⟩
 
+omit [DecidableEq Links] in
 theorem extend_good (settles : Settles g settle) (sound : ∀ p ∈ paths, Sound g p)
     {src : Text} {s : Cache Token Links} (good : Good g src s) (chunk : Text) :
     Good g (src ++ chunk) (extend g settle paths s chunk) := by
@@ -555,6 +821,7 @@ def Valid (src : Text) (s : Retry.State (Cache Token Links)) : Prop :=
 variable (settles : Settles g settle) (sound : ∀ p ∈ paths, Sound g p)
 include settles sound
 
+omit [DecidableEq Links] in
 private theorem write_valid {src : Text} {s : Retry.State (Cache Token Links)}
     (valid : Valid g src s) (chunk : Text) (failure : Option (Cache Token Links)) :
     Valid g (src ++ chunk)
@@ -579,12 +846,13 @@ private theorem write_valid {src : Text} {s : Retry.State (Cache Token Links)}
       rw [norm] at next
       simpa [Valid, cr, healthy] using next
 
-omit sound in
+omit [DecidableEq Links] sound in
 private theorem reset_valid : Valid g [] (Retry.reset (parse g settle)) := by
   simpa [Valid, Retry.reset, Normalize.whole, Normalize.endsCR] using
     parse_good g settle settles []
 
-private theorem step_valid {src : Text} {s : Retry.State (Cache Token Links)}
+omit [DecidableEq Links] in
+private theorem plain_valid {src : Text} {s : Retry.State (Cache Token Links)}
     (valid : Valid g src s) (call : Retry.Call (Cache Token Links)) :
     Valid g (Retry.consume src call)
       (Retry.step (parse g settle) (extend g settle paths) s call) := by
@@ -603,61 +871,89 @@ private theorem step_valid {src : Text} {s : Retry.State (Cache Token Links)}
     · simpa using write_valid g settle paths settles sound
         (reset_valid g settle settles) input failure
 
+variable (right : ∀ q ∈ swaps, Swaps g q)
+include right
+
+private theorem step_valid {src : Text} {s : Retry.State (Cache Token Links)}
+    (valid : Valid g src s) (call : Retry.Call (Cache Token Links)) :
+    Valid g (Retry.consume src call) (step g settle paths swaps s call) := by
+  have other := plain_valid g settle paths settles sound valid call
+  cases call with
+  | append | clear => exact other
+  | snapshot input failure =>
+    unfold step
+    dsimp only
+    split
+    · exact other
+    · rename_i no
+      simp only [not_or, Bool.not_eq_true] at no
+      split
+      · rename_i next hit
+        obtain ⟨rfl, _, good⟩ := valid
+        obtain ⟨text, valid⟩ := good no.2
+        have whole := edit_correct g swaps right (text ▸ valid) hit
+        cases failure with
+        | some => simp [Valid, Retry.consume]
+        | none =>
+          refine ⟨rfl, rfl, fun _ => ⟨whole.1, ?_⟩⟩
+          have := settles _ _ whole.2
+          rw [whole.1] at this ⊢
+          exact this
+      · exact other
+
 /-- After every call that did not throw, the stream shows a fresh parse of
 everything it was given. -/
 theorem stream_correct (calls : List (Retry.Call (Cache Token Links))) (n : Nat)
     (s : Retry.State (Cache Token Links))
-    (run : s = (calls.take n).foldl (Retry.step (parse g settle) (extend g settle paths))
-      (Retry.reset (parse g settle))) (healthy : s.failed = false) :
+    (run : s = (calls.take n).foldl (step g settle paths swaps) (Retry.reset (parse g settle))) (healthy : s.failed = false) :
     view g s.cache.2 =
       g.lex (Normalize.whole ((calls.take n).foldl Retry.consume [])) := by
   subst run
   generalize calls.take n = steps at *
   have all (src : Text) (s : Retry.State (Cache Token Links)) (valid : Valid g src s) :
       Valid g (steps.foldl Retry.consume src)
-        (steps.foldl (Retry.step (parse g settle) (extend g settle paths)) s) := by
+        (steps.foldl (step g settle paths swaps) s) := by
     clear healthy
     induction steps generalizing src s with
     | nil => exact valid
-    | cons call rest ih => exact ih _ _ (step_valid g settle paths settles sound valid call)
+    | cons call rest ih => exact ih _ _ (step_valid g settle paths swaps settles sound right valid call)
   exact view_correct g _ _ ((all [] _ (reset_valid g settle settles)).2.2 healthy).2
 
 end
 
-/-- The connected paths and all others. Marked reads the tail only if they decline. -/
+/-- The connected paths, then the readers of the other files. Marked reads the text
+after the cut only if they decline. -/
 def paths (rest : List (Path Token Links)) : List (Path Token Links) :=
   within fenceAppend :: within rawHtmlAppend :: within htmlGapAppend ::
     within (plainAppend g.unicode) :: within asciiAppend :: within (headingAppend g.unicode) ::
-    (rest ++ [reading g (readTail g)])
+    (rest ++ [reading g (readTail g), again g])
 
-/-- Start at the beginning, move the cut and look for an open block, then
-anything else. -/
+/-- Move the cut, end the recovery and look for an open block, then anything else. -/
 def settled (count : Text → Nat) (find : Text → Option Block)
     (more : Text → Cursor Token Links → Cursor Token Links)
     (src : Text) (c : Cursor Token Links) : Cursor Token Links :=
-  more src (enter find src (moveCut g count src (begin g src c)))
+  more src (enter find src (relax g src (moveCut g count src c)))
 
-/-- What is still open is visible in the premises: `Settles` for `more`, which
-stands for the other rules for cuts, and `Sound` for each path in `rest`. -/
+/-- What is still open is visible in the premises: `Settles` for `more`, `Sound` for each
+path in `rest` and `Swaps` for each reader of a replacement. -/
 theorem every_prefix (count : Text → Nat) (find : Text → Option Block)
     (more : Text → Cursor Token Links → Cursor Token Links) (rest : List (Path Token Links))
+    (swaps : List (Quick Token Links))
     (right : ∀ src b, find src = some b → Open g src b) (settles : Settles g more)
-    (sound : ∀ p ∈ rest, Sound g p)
+    (sound : ∀ p ∈ rest, Sound g p) (swap : ∀ q ∈ swaps, Swaps g q)
     (calls : List (Retry.Call (Cache Token Links))) (n : Nat)
     (s : Retry.State (Cache Token Links))
-    (run : s = (calls.take n).foldl
-      (Retry.step (parse g (settled g count find more))
-        (extend g (settled g count find more) (paths g rest)))
+    (run : s = (calls.take n).foldl (step g (settled g count find more) (paths g rest) swaps)
       (Retry.reset (parse g (settled g count find more)))) (healthy : s.failed = false) :
     view g s.cache.2 =
       g.lex (Normalize.whole ((calls.take n).foldl Retry.consume [])) := by
-  refine stream_correct g _ _ ?_ ?_ calls n s run healthy
+  refine stream_correct g _ _ _ ?_ ?_ swap calls n s run healthy
   · intro src c valid
     exact settles src _ (enter_settles g find right src _
-      (moveCut_settles g count src _ (begin_settles g src c valid)))
+      (relax_settles g src _ (moveCut_settles g count src _ valid)))
   · intro p known
     simp only [paths, mem_cons, mem_append, not_mem_nil, or_false] at known
-    rcases known with rfl | rfl | rfl | rfl | rfl | rfl | other | rfl
+    rcases known with rfl | rfl | rfl | rfl | rfl | rfl | other | rfl | rfl
     · exact within_sound g _ (fence_grows g)
     · exact within_sound g _ (rawHtml_grows g)
     · exact within_sound g _ (htmlGap_grows g)
@@ -666,5 +962,6 @@ theorem every_prefix (count : Text → Nat) (find : Text → Option Block)
     · exact within_sound g _ (heading_grows g)
     · exact sound p other
     · exact reading_sound g _ (tail_reads g)
+    · exact again_sound g
 
 end Incremental.Whole

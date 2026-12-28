@@ -8,6 +8,8 @@ private structure Token where
   type : String
   raw : String
   leaks : Bool
+  defines : Bool
+  fenced : Nat
   deriving FromJson
 
 private structure Document where
@@ -15,8 +17,8 @@ private structure Document where
   source : String
   /-- Texts that could follow the document. -/
   more : List String
-  /-- Texts that could follow the first unit after a cut. -/
-  swaps : List String
+  /-- Texts that could stand after a cut, and how much of the old text they keep. -/
+  swaps : List (Nat × String)
   deriving FromJson
 
 private def kind (t : Token) : Cut.Kind := match t.type with
@@ -34,7 +36,12 @@ private def kind (t : Token) : Cut.Kind := match t.type with
 private def utf16 (s : String) : Cut.Text := s.toList.map (·.val.toUInt16)
 private def raw (t : Token) := utf16 t.raw
 
-/-- Each cut starts at the one before it, like repeated moves of `Whole.moveCut`. -/
+private def letter : Cut.Text → Bool
+  | [u] => (48 ≤ u && u ≤ 57) || (65 ≤ u && u ≤ 90) || (97 ≤ u && u ≤ 122)
+  | _ => false
+
+/-- Each cut starts at the one before it, like repeated moves of `Whole.move`. The rows
+are the texts after a cut that the laws `keep` and `join` cover. -/
 private def search (d : Document) : List Json := Id.run do
   let mut start := 0
   let mut tail := utf16 d.source
@@ -44,17 +51,18 @@ private def search (d : Document) : List Json := Id.run do
     let before := Cut.raws raw first
     unless before.isPrefixOf tail do break
     let after := tail.drop before.length
-    let ends (tail : Cut.Text) := Cut.ends kind raw Token.leaks first tail
-    let stops := Cut.stops kind raw Token.leaks first (d.tokens[i + 1]?.map kind) after
-    if ends after || stops then
-      let texts := (d.more.map fun m => (true, after ++ utf16 m)) ++
-        d.swaps.map fun m => (ends after && ends (after.take 1 ++ utf16 m), after.take 1 ++ utf16 m)
-      let rows := texts.map fun (covered, text) =>
-        toJson [covered, decide (Cut.Quiet (before ++ text))]
-      cuts := cuts.push (toJson [toJson start, toJson (i + 1), toJson (ends after),
-        toJson (Cut.closed before), toJson (decide (Cut.Quiet before)), toJson rows])
-      start := i + 1
-      tail := after
+    let next := d.tokens[i + 1]?.map kind
+    if Cut.splits kind raw Token.leaks Token.defines Token.fenced first next after then
+      let texts := (d.more.map fun m => after ++ utf16 m) ++
+        d.swaps.map fun (n, m) => after.take n ++ utf16 m
+      let rows := texts.map fun text => toJson [Cut.follows letter before after text, Cut.fits text]
+      let rule := if Cut.ends kind raw Token.leaks first after then "ends"
+        else if Cut.stops kind raw Token.leaks first next after then "stops" else "run"
+      cuts := cuts.push (Json.arr #[toJson start, toJson (i + 1), toJson rule,
+        toJson (Cut.closed before), toJson (first.all (Cut.linkable raw Token.leaks)), toJson rows])
+      if Cut.closed before || Cut.fits after then
+        start := i + 1
+        tail := after
   return cuts.toList
 
 def main : IO Unit := do

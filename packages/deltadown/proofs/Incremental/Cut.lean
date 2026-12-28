@@ -1,19 +1,22 @@
+import Incremental.DefinitionRun
 import Incremental.Interrupt
+import Incremental.LabelEnd
+import Incremental.ListEdit
 import Incremental.Lookback
+import Incremental.Rewind
 
 /-!
 # What a cut is
 
 A cut splits the input into `before` and `tail`. It is safe if Marked reads
-the tail on its own like it reads it in the document, for every text that can
-still follow. `Cut` says this as an equation about complete inputs, so there is
-nothing to believe about a cut: it has to be proved. The two proofs here are the
-start of the input and `advance`, which moves a cut to a later block.
+both parts like it reads them in the document, for every text that can still
+stand after the cut. `Cut` says this as an equation about complete inputs, so
+there is nothing to believe about a cut: it has to be proved. The two proofs here
+are the start of the input and `advance`, which moves a cut to a later block.
 
-A label can start before the cut and end after it, and a definition can change
-every earlier link. So a cut only speaks about text where this cannot happen:
-the input has no `]:`, or no label is open at the cut and the tail defines
-nothing. `Labels` keeps the evidence.
+The text after a cut can define links, and they change the text before it. So
+the tokens before a cut are a function of the dictionary (`prior`). A label may
+not start before the cut and end after it. `Local` is the reason why it does not.
 -/
 namespace Incremental.Cut
 open List
@@ -24,6 +27,20 @@ abbrev Text := List UInt16
 def Quiet (src : Text) : Prop := ¬ [93, 58] <:+: src
 
 instance (src : Text) : Decidable (Quiet src) := by unfold Quiet; infer_instance
+
+/-- No label from before this text ends in it. The first bracket without a
+backslash is an opening one, or it closes something that is no definition. -/
+def fits : Text → Bool
+  | [] => true
+  | [_] => true
+  | u :: v :: rest =>
+    if u = 92 then fits rest
+    else if u = 91 then true
+    else if u = 93 then v != 58
+    else fits (v :: rest)
+
+/-- A bracket of any kind. -/
+def bracketed (src : Text) : Bool := src.any fun u => u == 91 || u == 93
 
 /-- The kinds of blocks that the rules of boundaries.ts tell apart. -/
 inductive Kind where
@@ -38,6 +55,425 @@ def closed (before : Text) : Bool :=
   match before.reverse.dropWhile fun u => u != 91 && u != 93 with
   | [] => true
   | u :: rest => u == 93 && rest.head? != some 92
+
+/-- Whether no label is open after `first`, if this was `isSealed` before it. -/
+def sealing (isSealed : Bool) (first : Text) : Bool :=
+  if bracketed first then closed first else isSealed
+
+def Local (isSealed : Bool) (tail : Text) : Prop := isSealed = true ∨ fits tail = true
+
+instance (isSealed : Bool) (tail : Text) : Decidable (Local isSealed tail) := by
+  unfold Local; infer_instance
+
+theorem quiet_fits (src : Text) (quiet : Quiet src) : fits src = true := by
+  fun_induction fits src with
+  | case1 | case2 => rfl
+  | case3 v rest ih =>
+    exact ih fun h => quiet (h.trans ((suffix_cons v rest).trans (suffix_cons 92 _)).isInfix)
+  | case4 => rfl
+  | case5 v rest _ _ =>
+    simp only [bne_iff_ne, ne_eq]
+    rintro rfl
+    exact quiet (prefix_append [93, 58] rest).isInfix
+  | case6 u v rest _ _ _ ih => exact ih fun h => quiet (h.trans (suffix_cons u _).isInfix)
+
+/-- The verdict about a text with an unescaped `]` does not need what follows. -/
+private theorem fits_early (a b : Text) (last : a.getLast? ≠ some 92) (more : b ≠ [])
+    (x y : Text) : fits (a ++ 93 :: b ++ x) = fits (a ++ 93 :: b ++ y) := by
+  obtain ⟨c, b, rfl⟩ := exists_cons_of_ne_nil more
+  match a with
+  | [] => simp [fits]
+  | [u] =>
+    have h : u ≠ 92 := by simpa using last
+    by_cases o : u = 91 <;> by_cases e : u = 93 <;> simp [fits, h, o, e]
+  | u :: v :: a =>
+    have one := fits_early (v :: a) (c :: b) (by simpa using last) more x y
+    have two := fits_early a (c :: b) (by
+      cases a with
+      | nil => simp
+      | cons => simpa using last) more x y
+    simp only [cons_append, append_assoc] at one two ⊢
+    unfold fits
+    split
+    · exact two
+    · split
+      · rfl
+      · split
+        · rfl
+        · exact one
+
+private theorem fits_join (first tail other : Text) (line : first = [] ∨ first.getLast? = some 10)
+    (old : fits (first ++ tail) = true) (new : fits other = true) :
+    fits (first ++ other) = true := by
+  match first with
+  | [] => exact new
+  | [u] =>
+    have h : u = 10 := by simpa using line
+    subst h
+    cases other <;> simp [fits, new]
+  | u :: v :: first =>
+    have next : (v :: first).getLast? = some 10 := by simpa using line
+    have one := fits_join (v :: first) tail other (.inr next)
+    have two := fits_join first tail other (by
+      cases first with
+      | nil => exact .inl rfl
+      | cons => exact .inr (by simpa using line))
+    simp only [cons_append] at old one ⊢
+    unfold fits at old ⊢
+    split
+    · rename_i h; simp only [h, ↓reduceIte] at old; exact two old new
+    · rename_i h
+      simp only [h, ↓reduceIte] at old
+      split
+      · rfl
+      · rename_i h
+        simp only [h, ↓reduceIte] at old
+        split
+        · rename_i h; simpa only [h, ↓reduceIte] using old
+        · rename_i h; simp only [h, ↓reduceIte] at old; exact one old new
+
+private theorem dropWhile_nil {p : UInt16 → Bool} {l : Text} (h : l.dropWhile p = []) :
+    ∀ u ∈ l, p u = true := by
+  have := takeWhile_append_dropWhile (p := p) (l := l)
+  rw [h, append_nil] at this
+  rw [← this]
+  exact fun u member => all_eq_true.mp all_takeWhile u member
+
+private theorem dropWhile_nil_of {p : UInt16 → Bool} {l : Text} (h : ∀ u ∈ l, p u = true) :
+    l.dropWhile p = [] := by
+  induction l with
+  | nil => rfl
+  | cons u l ih => simp_all
+
+private theorem closed_split (first : Text) (has : bracketed first = true)
+    (h : closed first = true) :
+    ∃ a b, first = a ++ 93 :: b ∧ a.getLast? ≠ some 92 := by
+  unfold closed at h
+  split at h
+  · rename_i none
+    replace none := dropWhile_nil none
+    obtain ⟨u, member, hit⟩ := any_eq_true.mp has
+    have := none u (mem_reverse.mpr member)
+    simp only [Bool.and_eq_true, bne_iff_ne, Bool.or_eq_true, beq_iff_eq] at this hit
+    grind
+  · rename_i u rest found
+    simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at h
+    obtain ⟨rfl, slash⟩ := h
+    have whole := takeWhile_append_dropWhile (p := fun u : UInt16 => u != 91 && u != 93)
+      (l := first.reverse)
+    rw [found] at whole
+    have := congrArg reverse whole
+    simp only [reverse_append, reverse_cons, reverse_reverse, append_assoc] at this
+    exact ⟨rest.reverse, _, by simpa using this.symm, by simpa using slash⟩
+
+/-- No label from before `first` reaches across the later cut either. -/
+theorem local_join {isSealed : Bool} {first tail other : Text} (line : first.getLast? = some 10)
+    (old : Local isSealed (first ++ tail)) (new : Local (sealing isSealed first) other) :
+    Local isSealed (first ++ other) := by
+  rcases old with old | old
+  · exact .inl old
+  rcases new with new | new
+  · unfold sealing at new
+    split at new
+    · rename_i has
+      obtain ⟨a, b, rfl, last⟩ := closed_split first has new
+      have more : b ≠ [] := by
+        rintro rfl
+        simp at line
+      exact .inr (fits_early a b last more other tail ▸ old)
+    · exact .inl new
+  · exact .inr (fits_join first tail other (.inr line) old new)
+
+theorem local_closed {isSealed : Bool} {first other : Text}
+    (new : Local (sealing isSealed first) other) :
+    closed first = true ∨ fits other = true := by
+  refine new.imp_left fun h => ?_
+  unfold sealing at h
+  split at h
+  · exact h
+  · rename_i none
+    unfold closed
+    rw [dropWhile_nil_of]
+    intro u member
+    simp only [bracketed, any_eq_true, not_exists, not_and] at none
+    simpa [not_or] using none u (mem_reverse.mp member)
+
+/-! ## Other text after a cut -/
+
+def common : Text → Text → Text
+  | u :: a, v :: b => if u = v then u :: common a b else []
+  | _, _ => []
+
+theorem common_append (first a b : Text) :
+    common (first ++ a) (first ++ b) = first ++ common a b := by
+  induction first with
+  | nil => rfl
+  | cons u first ih => simp [common, ih]
+
+theorem common_prefix (a b : Text) : common a b <+: a := by
+  induction a generalizing b with
+  | nil => simp [common]
+  | cons u a ih =>
+    cases b with
+    | nil => simp [common]
+    | cons v b =>
+      unfold common
+      split
+      · exact cons_prefix_cons.mpr ⟨rfl, ih b⟩
+      · exact nil_prefix
+
+theorem common_longer (tail chunk other : Text) :
+    tail <+: other ∨ common (tail ++ chunk) other = common tail other := by
+  induction tail generalizing other with
+  | nil => exact .inl nil_prefix
+  | cons u tail ih =>
+    cases other with
+    | nil => simp [common]
+    | cons v other =>
+      by_cases same : u = v
+      · subst same
+        rcases ih other with h | h
+        · exact .inl (cons_prefix_cons.mpr ⟨rfl, h⟩)
+        · exact .inr (by simp [common, h])
+      · simp [common, same]
+
+/-- With three texts, the shared start of two of them bounds the third pair. -/
+private theorem common_three (old tail other : Text) :
+    common old tail <+: common old other ∨ common old other = common tail other := by
+  induction old generalizing tail other with
+  | nil => exact .inl nil_prefix
+  | cons a old ih =>
+    match tail, other with
+    | [], _ => exact .inl nil_prefix
+    | _ :: _, [] => exact .inr rfl
+    | b :: tail, c :: other =>
+      simp only [common]
+      by_cases same : a = b
+      · subst same
+        by_cases again : a = c
+        · simp only [again, ↓reduceIte, cons_prefix_cons, true_and, cons.injEq]
+          exact ih tail other
+        · simp [again]
+      · simp [same]
+
+/-- A list marker, at most two stars and the first letter. -/
+def head (letter : Text → Bool) (text : Text) : Bool :=
+  let h := ListEdit.read text
+  h.raw == text && h.valid letter && !text.contains 10 && !text.contains 60
+
+def listHead (letter : Text → Bool) (text : Text) : Bool :=
+  (range (text.length + 1)).any fun n => head letter (text.take n)
+
+variable {letter : Text → Bool}
+
+private theorem listHead_iff (text : Text) :
+    listHead letter text = true ↔ ∃ w, w <+: text ∧ head letter w = true := by
+  simp only [listHead, any_eq_true]
+  constructor
+  · rintro ⟨n, _, hit⟩
+    exact ⟨text.take n, take_prefix n text, hit⟩
+  · rintro ⟨w, pre, hit⟩
+    refine ⟨w.length, mem_range.mpr (Nat.lt_succ_of_le pre.length_le), ?_⟩
+    rwa [← prefix_iff_eq_take.mp pre]
+
+private theorem listHead_longer {a b : Text} (pre : a <+: b) (h : listHead letter a = true) :
+    listHead letter b = true := by
+  rw [listHead_iff] at h ⊢
+  obtain ⟨w, x, hit⟩ := h
+  exact ⟨w, x.trans pre, hit⟩
+
+/-- The head stands in the first line, before any tag. -/
+private theorem listHead_line {a b : Text} (pre : a <+: b) (past : 1 ≤ a.count 10 ∨ 60 ∈ a)
+    (h : listHead letter b = true) : listHead letter a = true := by
+  rw [listHead_iff] at h ⊢
+  obtain ⟨w, x, hit⟩ := h
+  rcases prefix_or_prefix_of_prefix x pre with short | long
+  · exact ⟨w, short, hit⟩
+  · simp only [head, Bool.and_eq_true, Bool.not_eq_true', contains_eq_mem,
+      decide_eq_false_iff_not] at hit
+    rcases past with line | tag
+    · exact (hit.1.2 (long.subset (count_pos_iff.mp line))).elim
+    · exact (hit.2 (long.subset tag)).elim
+
+private theorem listHead_filled {text : Text} (h : listHead letter text = true) : text ≠ [] := by
+  rintro rfl
+  revert h
+  simp [listHead, head, ListEdit.read, ListEdit.Head.valid, ListEdit.validMarker]
+
+/-- The rules of preservesCut for text that replaces the tail. It continues the
+tail, or keeps its first two lines, or a blank line stands before the cut and the
+new text cannot continue what is above it. One line can also change behind the
+start of a tag. -/
+def follows (letter : Text → Bool) (fixed tail other : Text) : Bool :=
+  let c := common tail other
+  tail.isPrefixOf other || 2 ≤ c.count 10 || (c.count 10 == 1 && tail.count 10 == 1) ||
+  (tail.count 10 == 0 && c.contains 60) ||
+  ([10, 10].isSuffixOf fixed && (other.head?.any (Rewind.simple fixed) || listHead letter c))
+
+private theorem follows_iff (fixed tail other : Text) :
+    follows letter fixed tail other = true ↔
+      tail <+: other ∨ 2 ≤ (common tail other).count 10 ∨
+      ((common tail other).count 10 = 1 ∧ tail.count 10 = 1) ∨
+      (tail.count 10 = 0 ∧ 60 ∈ common tail other) ∨
+      ([10, 10] <:+ fixed ∧ ((∃ u, other.head? = some u ∧ Rewind.simple fixed u = true) ∨
+        listHead letter (common tail other) = true)) := by
+  simp [follows, or_assoc, Option.any_eq_true]
+
+/-- A stream that was longer allows no more than a shorter one. -/
+theorem follows_shorter (fixed tail chunk other : Text)
+    (h : follows letter fixed (tail ++ chunk) other = true) :
+    follows letter fixed tail other = true := by
+  rw [follows_iff] at h ⊢
+  rcases common_longer tail chunk other with short | same
+  · exact .inl short
+  · rw [same] at h
+    have most := (common_prefix tail other).sublist.count_le (10 : UInt16)
+    rcases h with h | h | ⟨one, h⟩ | ⟨none, h⟩ | h
+    · exact .inl ((prefix_append tail chunk).trans h)
+    · exact .inr (.inl h)
+    · rw [count_append] at h
+      exact .inr (.inr (.inl ⟨one, by omega⟩))
+    · rw [count_append] at none
+      exact .inr (.inr (.inr (.inl ⟨by omega, h⟩)))
+    · exact .inr (.inr (.inr (.inr h)))
+
+private theorem head_prefix {a b : Text} {u : UInt16} (pre : a <+: b) (h : a.head? = some u) :
+    b.head? = some u := by
+  obtain ⟨c, rfl⟩ := pre
+  cases a <;> simp_all
+
+private theorem common_right (a b : Text) : common a b <+: b := by
+  induction a generalizing b with
+  | nil => simp [common]
+  | cons u a ih =>
+    cases b with
+    | nil => simp [common]
+    | cons v b =>
+      unfold common
+      split
+      · rename_i same; exact cons_prefix_cons.mpr ⟨same, ih b⟩
+      · exact nil_prefix
+
+private theorem common_self {a b : Text} (h : a <+: b) : common a b = a := by
+  obtain ⟨c, rfl⟩ := h
+  have := common_append a [] c
+  simpa [common] using this
+
+/-- The text after a cut can be replaced any number of times. -/
+theorem follows_trans (fixed old tail other : Text)
+    (one : follows letter fixed old tail = true) (two : follows letter fixed tail other = true) :
+    follows letter fixed old other = true := by
+  by_cases longer : old <+: tail
+  · obtain ⟨chunk, rfl⟩ := longer
+    exact follows_shorter fixed old chunk other two
+  rw [follows_iff] at one two ⊢
+  have a := (common_right old tail).sublist.count_le (10 : UInt16)
+  have b := (common_prefix old other).sublist.count_le (10 : UInt16)
+  -- A blank line and a plain first unit need no old text.
+  by_cases plain : [10, 10] <:+ fixed ∧ ∃ u, other.head? = some u ∧ Rewind.simple fixed u = true
+  · exact .inr (.inr (.inr (.inr ⟨plain.1, .inl plain.2⟩)))
+  have same (seen : common tail other ≠ []) : other.head? = tail.head? := by
+    obtain ⟨u, rest, eq⟩ := exists_cons_of_ne_nil seen
+    have h : (common tail other).head? = some u := by simp [eq]
+    rw [head_prefix (common_right tail other) h, head_prefix (common_prefix tail other) h]
+  -- Then the new text shares its first unit with the text before.
+  have shared : common tail other ≠ [] ∨ tail = [] := by
+    rcases two with h | h | ⟨h, _⟩ | ⟨_, h⟩ | ⟨gap, h | h⟩
+    · rw [common_self h]
+      exact (Classical.em (tail = [])).symm
+    · exact .inl fun e => by simp [e] at h
+    · exact .inl fun e => by simp [e] at h
+    · exact .inl fun e => by simp [e] at h
+    · exact (plain ⟨gap, h⟩).elim
+    · exact .inl (listHead_filled h)
+  rcases one with h | h | ⟨h, single⟩ | ⟨none, h⟩ | ⟨gap, ⟨u, h, unit⟩ | h⟩
+  · exact (longer h).elim
+  · rcases common_three old tail other with long | eq
+    · exact .inr (.inl (Nat.le_trans h (long.sublist.count_le 10)))
+    · rw [eq]
+      rcases two with t | t | ⟨_, t⟩ | ⟨t, _⟩ | ⟨gap, t | t⟩
+      · rw [common_self t]; exact .inr (.inl (Nat.le_trans h a))
+      · exact .inr (.inl t)
+      · omega
+      · omega
+      · exact (plain ⟨gap, t⟩).elim
+      · exact .inr (.inr (.inr (.inr ⟨gap, .inr t⟩)))
+  · rcases common_three old tail other with long | eq
+    · have := long.sublist.count_le (10 : UInt16)
+      exact .inr (.inr (.inl ⟨by omega, single⟩))
+    · rcases two with t | t | ⟨t, _⟩ | ⟨t, _⟩ | ⟨gap, t | t⟩
+      · rw [eq, common_self t] at b ⊢
+        exact .inr (.inr (.inl ⟨by omega, single⟩))
+      · exact .inr (.inl (eq ▸ t))
+      · exact .inr (.inr (.inl ⟨eq ▸ t, single⟩))
+      · omega
+      · exact (plain ⟨gap, t⟩).elim
+      · exact .inr (.inr (.inr (.inr ⟨gap, .inr (eq ▸ t)⟩)))
+  · rcases common_three old tail other with long | eq
+    · exact .inr (.inr (.inr (.inl ⟨none, long.subset h⟩)))
+    · rcases two with t | t | ⟨t, _⟩ | ⟨_, t⟩ | ⟨gap, t | t⟩
+      · rw [eq, common_self t]
+        exact .inr (.inr (.inr (.inl ⟨none, (common_right old tail).subset h⟩)))
+      · rw [eq] at b; omega
+      · rw [eq] at b; omega
+      · exact .inr (.inr (.inr (.inl ⟨none, eq ▸ t⟩)))
+      · exact (plain ⟨gap, t⟩).elim
+      · exact .inr (.inr (.inr (.inr ⟨gap, .inr (eq ▸ t)⟩)))
+  · rcases shared with seen | rfl
+    · exact (plain ⟨gap, u, (same seen).trans h, unit⟩).elim
+    · simp at h
+  · rcases common_three old tail other with long | eq
+    · exact .inr (.inr (.inr (.inr ⟨gap, .inr (listHead_longer long h)⟩)))
+    · have part : listHead letter (common tail other) = true ∨
+          (1 ≤ (common tail other).count 10 ∨ 60 ∈ common tail other) ∨
+          common old tail <+: common tail other := by
+        rcases two with t | t | ⟨t, _⟩ | ⟨_, t⟩ | ⟨gap, t | t⟩
+        · rw [common_self t]; exact .inr (.inr (common_right old tail))
+        · exact .inr (.inl (.inl (by omega)))
+        · exact .inr (.inl (.inl (by omega)))
+        · exact .inr (.inl (.inr t))
+        · exact (plain ⟨gap, t⟩).elim
+        · exact .inl t
+      refine .inr (.inr (.inr (.inr ⟨gap, .inr (eq ▸ ?_)⟩)))
+      rcases part with t | t | t
+      · exact t
+      · rcases prefix_or_prefix_of_prefix (common_prefix tail other) (common_right old tail) with
+          short | long
+        · exact listHead_line short t h
+        · exact listHead_longer long h
+      · exact listHead_longer t h
+
+/-- Text that can follow a later cut can follow the one before it as well. -/
+theorem follows_join (fixed first tail other : Text) (line : first.getLast? = some 10)
+    (h : follows letter first tail other = true) :
+    follows letter fixed (first ++ tail) (first ++ other) = true := by
+  have one : 1 ≤ first.count 10 :=
+    count_pos_iff.mpr (mem_of_getLast? line)
+  rw [follows_iff] at h ⊢
+  simp only [common_append, count_append]
+  have less := (common_prefix tail other).sublist.count_le (10 : UInt16)
+  rcases h with h | h | ⟨h, _⟩ | ⟨h, _⟩ | ⟨gap, _⟩
+  · exact .inl ((prefix_append_right_inj first).mpr h)
+  · exact .inr (.inl (by omega))
+  · exact .inr (.inl (by omega))
+  · by_cases more : 2 ≤ first.count 10
+    · exact .inr (.inl (by omega))
+    · exact .inr (.inr (.inl ⟨by omega, by omega⟩))
+  · have two : 2 ≤ first.count 10 := by simpa using gap.sublist.count_le 10
+    exact .inr (.inl (by omega))
+
+/-- The blank line before a cut is in the last blocks, not only in the document. -/
+theorem follows_first (before first tail other : Text) (long : 2 ≤ first.length)
+    (h : follows letter (before ++ first) tail other = true) :
+    follows letter first tail other = true := by
+  rw [follows_iff] at h ⊢
+  have simple (u : UInt16) (h : Rewind.simple (before ++ first) u = true) :
+      Rewind.simple first u = true := by
+    simp only [Rewind.simple, contains_eq_mem, mem_append] at h ⊢
+    grind
+  exact h.imp_right (Or.imp_right (Or.imp_right (Or.imp_right fun ⟨gap, b⟩ =>
+    ⟨suffix_of_suffix_length_le gap (suffix_append before first) long,
+      b.imp_left fun ⟨u, x, y⟩ => ⟨u, x, simple u y⟩⟩)))
 
 section
 variable {Token : Type} (kind : Token → Kind) (raw : Token → Text) (leaks : Token → Bool)
@@ -62,25 +498,6 @@ def ends (tokens : List Token) (tail : Text) : Bool :=
   !tokens.any leaks &&
   (tokens.getLast?.any (solid kind raw) || decide ([10, 10] <:+ raws raw tokens)) &&
   if inList kind raw tokens then BlockCuts.afterList tail else !BlockCuts.boundary tail
-
-theorem ends_append (tokens : List Token) (tail more : Text)
-    (h : ends kind raw leaks tokens tail = true) :
-    ends kind raw leaks tokens (tail ++ more) = true := by
-  simp only [ends, Bool.and_eq_true] at h ⊢
-  refine ⟨h.1, ?_⟩
-  have next := h.2
-  by_cases list : inList kind raw tokens = true
-  · rw [ite_eq_left list] at next ⊢
-    exact BlockCuts.afterList_append tail more next
-  · rw [ite_eq_right list] at next ⊢
-    cases tail with
-    | nil => simp [BlockCuts.boundary] at next
-    | cons => exact next
-
-theorem ends_filled (tokens : List Token) (tail : Text)
-    (h : ends kind raw leaks tokens tail = true) : tail ≠ [] := by
-  rintro rfl
-  simp [ends, BlockCuts.afterList, BlockCuts.boundary] at h
 
 /-- The last block, for the rules about an interruption. -/
 def above (tokens : List Token) : Interrupt.Above :=
@@ -124,6 +541,62 @@ def stops (tokens : List Token) (next : Option Kind) (tail : Text) : Bool :=
   !tokens.any leaks &&
   (Interrupt.accept (above kind raw tokens) (next == some .table) (raws raw tokens) tail ||
     otherList kind raw tokens next tail)
+
+variable (defines : Token → Bool) (fenced : Token → Nat)
+
+/-- A destination with a word behind it is no definition. -/
+def dead (after : Text) : Bool :=
+  let text := (after.take 128).dropWhile (· == 32)
+  let rest := text.dropWhile fun u => !BlockCuts.space u
+  text.head?.any (fun u => u != 60 && !BlockCuts.space u) && rest.head? == some 32 &&
+    (rest.dropWhile (· == 32)).head?.any fun u => (65 ≤ u && u ≤ 90) || (97 ≤ u && u ≤ 122)
+
+/-- A label can end at this `]:`. -/
+def marks (src : Text) (i : Nat) : Bool :=
+  src[i]? == some 93 && src[i + 1]? == some 58 && !dead (src.drop (i + 2)) &&
+    LabelEnd.endsLabel (src.take i)
+
+/-- The next text cannot become the title of a definition that ends here. -/
+def untitled (raw next : Text) : Bool :=
+  raw.getLast? == some 10 &&
+    (!next.head?.any ([32, 9, 34, 39, 40] : Text).contains || Checkpoint.indented next)
+
+/-- A definition whose parts cannot change. -/
+def fixed (raw : Text) : Bool :=
+  !raw.contains 92 && (!raw.contains 60 || raw.filter (fun u => u == 60 || u == 62) == [60, 62])
+
+/-- The loop of canResume: each `]:` is part of a finished definition or of code,
+or no label can end there. `left` is the text before the tokens. -/
+def settled (left : Text) : List Token → Text → Bool
+  | [], _ => true
+  | t :: tokens, tail =>
+    let next := raws raw tokens ++ tail
+    let isLocal := CodeLabels.check ⟨false, false⟩ (raw t)
+    let code := kind t == .fence || kind t == .code
+    let list := match kind t with
+      | .list _ => fenced t == (MarkerOwnership.positions (raw t)).length
+      | _ => false
+    (decide (Quiet (raw t)) || (isLocal && (code || list)) ||
+      (if defines t then fixed (raw t) && ([10, 10].isPrefixOf next || untitled (raw t) next)
+       else (List.range (raw t).length).all fun i =>
+        !marks (left ++ raw t ++ next) (left.length + i))) &&
+    settled (left ++ raw t) tokens tail
+
+/-- The rule of definitionRun: complete definitions before another label. -/
+def run (tokens : List Token) (tail : Text) : Bool :=
+  tokens.all defines && (raws raw tokens).getLast? == some 10 &&
+    (tail.head? == some 91 || Checkpoint.indented tail)
+
+/-- The token leaves no anchor open, and without a bracket it holds no link. If it
+has both an anchor and a bracket, a link could take in the end of the anchor. -/
+def linkable (t : Token) : Bool :=
+  !leaks t && (!(raw t).contains 91 || Checkpoint.safe (raw t))
+
+/-- All rules for a cut after these tokens. -/
+def splits (tokens : List Token) (next : Option Kind) (tail : Text) : Bool :=
+  let first := raws raw tokens
+  first.getLast? == some 10 && 2 ≤ first.length && settled kind raw defines fenced [] tokens tail &&
+    (ends kind raw leaks tokens tail || stops kind raw leaks tokens next tail || run raw defines tokens tail)
 end
 
 /-- Marked, seen from outside. `defs` is the dictionary of a complete input and
@@ -132,161 +605,202 @@ structure Reader (Token Links : Type) where
   parse : Links → Text → List Token
   defs : Text → Links
   empty : Links
+  /-- The first definition of a label counts. -/
+  merge : Links → Links → Links
   kind : Token → Kind
   raw : Token → Text
   /-- An anchor in the token can still be open at its end. It changes later links. -/
   leaks : Token → Bool
+  /-- The token is a definition. -/
+  defines : Token → Bool
+  /-- How many `]:` stand in the bodies of fences inside a list. -/
+  fenced : Token → Nat
+  /-- The text is one letter or number. -/
+  letter : Text → Bool
   /-- A definition needs a `]:`. -/
   quiet : ∀ src, Quiet src → defs src = empty
-  /-- If the first tokens of an input end like this, they stay the same for every
-  other text that starts with the same unit and does not continue them. A label
-  could still reach across, so the text has no `]:`, or no label is open. -/
-  split : ∀ tokens rest tail other, Quiet (raws raw tokens) →
-    defs (raws raw tokens ++ tail) = empty →
-    parse empty (raws raw tokens ++ tail) = tokens ++ rest →
-    ends kind raw leaks tokens tail = true → ends kind raw leaks tokens other = true →
-    tail.head? = other.head? →
-    Quiet (raws raw tokens ++ other) ∨
-      (closed (raws raw tokens) = true ∧ defs other = empty) →
-    parse empty (raws raw tokens ++ other) = tokens ++ parse empty other ∧
-      defs (raws raw tokens ++ other) = empty
-  /-- A block that interrupts the one above it still does so in a longer input. -/
-  interrupt : ∀ tokens rest tail more, Quiet (raws raw tokens) →
-    defs (raws raw tokens ++ tail) = empty →
-    parse empty (raws raw tokens ++ tail) = tokens ++ rest →
-    stops kind raw leaks tokens (rest.head?.map kind) tail = true →
-    Quiet (raws raw tokens ++ (tail ++ more)) ∨
-      (closed (raws raw tokens) = true ∧ defs (tail ++ more) = empty) →
-    parse empty (raws raw tokens ++ (tail ++ more)) = tokens ++ parse empty (tail ++ more) ∧
-      defs (raws raw tokens ++ (tail ++ more)) = empty
+  merge_empty : ∀ a, merge a empty = a
+  empty_merge : ∀ a, merge empty a = a
+  merge_assoc : ∀ a b c, merge (merge a b) c = merge a (merge b c)
+  /-- If the first tokens of an input end like this, they stay the same before every
+  other text that can follow, as long as no label reaches across. -/
+  keep : ∀ links tokens rest tail other,
+    parse links (raws raw tokens ++ tail) = tokens ++ rest →
+    splits kind raw leaks defines fenced tokens (rest.head?.map kind) tail = true →
+    follows letter (raws raw tokens) tail other = true →
+    closed (raws raw tokens) = true ∨ fits other = true →
+    parse links (raws raw tokens ++ other) = tokens ++ parse links other ∧
+      defs (raws raw tokens ++ other) = merge (defs (raws raw tokens)) (defs other)
+  /-- This holds for every dictionary if no link can take in the end of an anchor. -/
+  join : ∀ links tokens rest tail other,
+    parse links (raws raw tokens ++ tail) = tokens ++ rest →
+    splits kind raw leaks defines fenced tokens (rest.head?.map kind) tail = true →
+    follows letter (raws raw tokens) tail other = true →
+    closed (raws raw tokens) = true ∨ fits other = true →
+    tokens.all (linkable raw leaks) = true →
+    ∀ l, parse l (raws raw tokens ++ other) = parse l (raws raw tokens) ++ parse l other ∧
+      (parse l (raws raw tokens)).all (linkable raw leaks) = true
 
 variable {Token Links : Type} (r : Reader Token Links)
 
 /-- A fresh parse: the tokens and the dictionary. -/
 def Reader.lex (src : Text) : List Token × Links := (r.parse (r.defs src) src, r.defs src)
 
-/-- No label starts before the tail and ends in it. An equal dictionary is not
-enough: Marked adds a definition after a paragraph to that paragraph. -/
-def Free (isSealed : Bool) (before tail : Text) (links : Links) : Prop :=
-  (links = r.empty ∧ Quiet (before ++ tail)) ∨ (isSealed = true ∧ r.defs tail = r.empty)
+/-- Whatever follows, the two parts can be read alone. `prior` are the tokens before
+the cut and `own` are their definitions. `known` are the dictionaries for which
+this holds: all, or only the current one if there are anchors. -/
+def Cut (known : Links → Prop) (isSealed : Bool) (before tail : Text)
+    (prior : Links → List Token) (own : Links) : Prop :=
+  ∀ other, follows r.letter before tail other = true → Local isSealed other →
+    (∀ l, known l → r.parse l (before ++ other) = prior l ++ r.parse l other) ∧
+    r.defs (before ++ other) = r.merge own (r.defs other)
 
-/-- Whatever follows this tail, the tokens before it are final and the tail can be
-read alone. -/
-def Cut (isSealed : Bool) (before tail : Text) (tokens : List Token) (links : Links) : Prop :=
-  ∀ more, Free r isSealed before (tail ++ more) links →
-    r.parse links (before ++ (tail ++ more)) = tokens ++ r.parse links (tail ++ more) ∧
-    r.defs (before ++ (tail ++ more)) = links
+theorem start (known : Links → Prop) (tail : Text) :
+    Cut r known true [] tail (fun _ => []) r.empty :=
+  fun _ _ _ => ⟨fun _ _ => rfl, (r.empty_merge _).symm⟩
 
-theorem start (tail : Text) : Cut r true [] tail [] r.empty := by
-  rintro more (⟨-, quiet⟩ | ⟨-, none⟩)
-  · exact ⟨rfl, r.quiet _ quiet⟩
-  · exact ⟨rfl, none⟩
+variable {r} {known : Links → Prop} {isSealed : Bool} {before tail : Text}
+  {prior : Links → List Token} {own : Links}
 
-variable {r}
+theorem extend (cut : Cut r known isSealed before tail prior own) (chunk : Text) :
+    Cut r known isSealed before (tail ++ chunk) prior own :=
+  fun other h => cut other (follows_shorter _ _ chunk other h)
 
-theorem extend {isSealed : Bool} {before tail : Text} {tokens : List Token} {links : Links}
-    (cut : Cut r isSealed before tail tokens links) (chunk : Text) :
-    Cut r isSealed before (tail ++ chunk) tokens links := by
-  intro more
-  simpa using cut (chunk ++ more)
+theorem follows_self (letter : Text → Bool) (fixed tail : Text) :
+    follows letter fixed tail tail = true := by
+  simp [follows]
+
+/-- The same cut before other text. -/
+theorem swap (cut : Cut r known isSealed before tail prior own) (other : Text)
+    (h : tail <+: other) : Cut r known isSealed before other prior own := by
+  obtain ⟨chunk, rfl⟩ := h
+  exact extend cut chunk
 
 /-- Reading only the tail gives the tokens of the whole input. -/
-theorem read {isSealed : Bool} {before tail : Text} {tokens : List Token} {links : Links}
-    (cut : Cut r isSealed before tail tokens links) (free : Free r isSealed before tail links) :
-    r.lex (before ++ tail) = (tokens ++ r.parse links tail, links) := by
-  have whole := cut []
-  simp only [append_nil] at whole
-  obtain ⟨tokens, same⟩ := whole free
-  simp [Reader.lex, same, tokens]
+theorem read (cut : Cut r known isSealed before tail prior own) (free : Local isSealed tail)
+    (all : known (r.merge own (r.defs tail))) :
+    let links := r.merge own (r.defs tail)
+    r.lex (before ++ tail) = (prior links ++ r.parse links tail, links) := by
+  obtain ⟨tokens, same⟩ := cut tail (follows_self _ _ _) free
+  simp only [Reader.lex, same, tokens _ all]
 
-/-- The cut moves behind some of the tokens that the tail shows. -/
-theorem advance {isSealed : Bool} {before tail : Text} {tokens first rest : List Token}
-    (cut : Cut r isSealed before (raws r.raw first ++ tail) tokens r.empty)
-    (none : r.defs (raws r.raw first ++ tail) = r.empty)
-    (quiet : Quiet (raws r.raw first))
-    (shown : r.parse r.empty (raws r.raw first ++ tail) = first ++ rest)
-    (stop : (ends r.kind r.raw r.leaks first tail ||
-      stops r.kind r.raw r.leaks first (rest.head?.map r.kind) tail) = true) :
-    Cut r (isSealed && closed (raws r.raw first)) (before ++ raws r.raw first) tail
-      (tokens ++ first) r.empty := by
-  intro more free
-  have next : Quiet (raws r.raw first ++ (tail ++ more)) ∨
-      (closed (raws r.raw first) = true ∧ r.defs (tail ++ more) = r.empty) →
-      r.parse r.empty (raws r.raw first ++ (tail ++ more)) =
-        first ++ r.parse r.empty (tail ++ more) ∧
-      r.defs (raws r.raw first ++ (tail ++ more)) = r.empty := by
-    rcases Bool.or_eq_true_iff.mp stop with stop | stop
-    · exact r.split first rest tail (tail ++ more) quiet none shown stop
-        (ends_append _ _ _ _ _ _ stop) (by
-          cases tail with
-          | nil => exact (ends_filled _ _ _ _ _ stop rfl).elim
-          | cons => rfl)
-    · exact r.interrupt first rest tail more quiet none shown stop
-  have old := cut more
-  simp only [Free, append_assoc, Bool.and_eq_true] at free old ⊢
-  rcases free with ⟨-, clean⟩ | ⟨⟨wasSealed, isClosed⟩, inner⟩
-  · obtain ⟨here, -⟩ := next (Or.inl fun found => clean (infix_append_of_infix_right found))
-    obtain ⟨whole, same⟩ := old (Or.inl ⟨trivial, clean⟩)
-    exact ⟨by rw [whole, here], same⟩
-  · obtain ⟨here, still⟩ := next (Or.inr ⟨isClosed, inner⟩)
-    obtain ⟨whole, same⟩ := old (Or.inr ⟨wasSealed, still⟩)
-    exact ⟨by rw [whole, here], same⟩
+/-- The cut moves behind some of the tokens that the tail shows. Afterwards it holds
+for all dictionaries if the tokens are `linkable`, and else for the current one. -/
+theorem advance {links : Links} {first rest : List Token}
+    (cut : Cut r known isSealed before (raws r.raw first ++ tail) prior own)
+    (free : Local isSealed (raws r.raw first ++ tail)) (now : known links)
+    (shown : r.parse links (raws r.raw first ++ tail) = first ++ rest)
+    (stop : splits r.kind r.raw r.leaks r.defines r.fenced first (rest.head?.map r.kind) tail = true)
+    (next : Local (sealing isSealed (raws r.raw first)) tail) :
+    let own' := r.merge own (r.defs (raws r.raw first))
+    let isSealed' := sealing isSealed (raws r.raw first)
+    Cut r (· = links) isSealed' (before ++ raws r.raw first) tail
+      (fun _ => prior links ++ first) own' ∧
+    (first.all (linkable r.raw r.leaks) = true →
+      Cut r known isSealed' (before ++ raws r.raw first) tail
+        (fun l => prior l ++ r.parse l (raws r.raw first)) own' ∧
+      r.parse links (raws r.raw first) = first ∧
+      ∀ l, (r.parse l (raws r.raw first)).all (linkable r.raw r.leaks) = true) ∧
+    rest = r.parse links tail := by
+  have shape := stop
+  simp only [splits, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at shape
+  obtain ⟨⟨⟨line, long⟩, _⟩, _⟩ := shape
+  have parts (other : Text) (h : follows r.letter (before ++ raws r.raw first) tail other = true)
+      (lbl : Local (sealing isSealed (raws r.raw first)) other) :=
+    And.intro (r.keep links first rest tail other shown stop (follows_first _ _ _ _ long h)
+      (local_closed lbl))
+      (cut (raws r.raw first ++ other)
+        (follows_join _ _ _ _ line (follows_first _ _ _ _ long h)) (local_join line free lbl))
+  have alone := (r.keep links first rest tail tail shown stop (follows_self _ _ _)
+    (local_closed next)).1
+  refine ⟨fun other h lbl => ?_, fun safe => ⟨fun other h lbl => ?_, ?_, fun l => ?_⟩, ?_⟩
+  · obtain ⟨⟨here, same⟩, whole, all⟩ := parts other h lbl
+    rw [append_assoc, all, same, r.merge_assoc]
+    refine ⟨?_, rfl⟩
+    rintro l rfl
+    rw [whole l now, here, append_assoc]
+  · obtain ⟨⟨_, same⟩, whole, all⟩ := parts other h lbl
+    rw [append_assoc, all, same, r.merge_assoc]
+    refine ⟨fun l ok => ?_, rfl⟩
+    rw [whole l ok, (r.join links first rest tail other shown stop (follows_first _ _ _ _ long h)
+      (local_closed lbl) safe l).1, append_assoc]
+  · have both := r.join links first rest tail tail shown stop (follows_self _ _ _)
+      (local_closed next) safe links
+    exact append_cancel_right (both.1.symm.trans alone)
+  · exact (r.join links first rest tail tail shown stop (follows_self _ _ _)
+      (local_closed next) safe l).2
+  · exact append_cancel_left (shown.symm.trans alone)
 
-/-- The tokens after the new cut are those of the new tail. They need no other pass. -/
-theorem advance_rest {tail : Text} {first rest : List Token}
-    (none : r.defs (raws r.raw first ++ tail) = r.empty)
-    (quiet : Quiet (raws r.raw first))
-    (shown : r.parse r.empty (raws r.raw first ++ tail) = first ++ rest)
-    (stop : (ends r.kind r.raw r.leaks first tail ||
-      stops r.kind r.raw r.leaks first (rest.head?.map r.kind) tail) = true)
-    (free : Quiet (raws r.raw first ++ tail) ∨
-      (closed (raws r.raw first) = true ∧ r.defs tail = r.empty)) :
-    rest = r.parse r.empty tail := by
-  have alone : r.parse r.empty (raws r.raw first ++ tail) = first ++ r.parse r.empty tail := by
-    rcases Bool.or_eq_true_iff.mp stop with stop | stop
-    · exact (r.split first rest tail tail quiet none shown stop stop rfl free).1
-    · simpa using (r.interrupt first rest tail [] quiet none shown stop (by simpa using free)).1
-  exact append_cancel_left (shown.symm.trans alone)
-
-/-- What a stream remembers about labels. -/
+/-- What a stream remembers about labels. It does not read the old text again. -/
 structure Labels where
-  quiet : Bool
+  fits : Bool
   last : Text
   isSealed : Bool
 
 /-- The check for a `]:` in new text needs one old unit. -/
 def Labels.next (s : Labels) (chunk : Text) : Labels :=
-  ⟨s.quiet && decide (Quiet (s.last ++ chunk)), Lookback.keep 1 (s.last ++ chunk), s.isSealed⟩
+  ⟨s.fits && decide (Quiet (s.last ++ chunk)), Lookback.keep 1 (s.last ++ chunk), s.isSealed⟩
 
-def Labels.first (src : Text) : Labels := ⟨decide (Quiet src), Lookback.keep 1 src, true⟩
+def Labels.first (isSealed : Bool) (tail : Text) : Labels :=
+  ⟨Cut.fits tail, Lookback.keep 1 tail, isSealed⟩
 
 /-- One of the two reasons why no label reaches across the cut. -/
-def Labels.known (s : Labels) : Bool := s.quiet || s.isSealed
+def Labels.clear (s : Labels) : Bool := s.fits || s.isSealed
 
-variable (r) in
-def Labels.Valid (s : Labels) (src : Text) (links : Links) : Prop :=
-  (s.quiet = true → links = r.empty ∧ Quiet src) ∧ s.last = Lookback.keep 1 src
+def Labels.Valid (s : Labels) (tail : Text) : Prop :=
+  (s.fits = true → Cut.fits tail = true) ∧ s.last = Lookback.keep 1 tail
 
-theorem Labels.first_valid (src : Text) : (Labels.first src).Valid r src r.empty := by
+theorem Labels.first_valid (isSealed : Bool) (tail : Text) :
+    (Labels.first isSealed tail).Valid tail := by
   simp [Labels.first, Labels.Valid]
 
-theorem Labels.next_valid {s : Labels} {src : Text} {links : Links}
-    (valid : s.Valid r src links) (chunk : Text) :
-    (s.next chunk).Valid r (src ++ chunk) links := by
-  obtain ⟨quiet, last⟩ := valid
+private theorem fits_next (old chunk : Text) (fit : fits old = true)
+    (quiet : Quiet (Lookback.keep 1 old ++ chunk)) : fits (old ++ chunk) = true := by
+  have late (u v : UInt16) (rest : Text) :
+      Lookback.keep 1 (u :: v :: rest) = Lookback.keep 1 (v :: rest) := by
+    simp [Lookback.keep]
+  match old with
+  | [] => exact quiet_fits chunk (by simpa [Lookback.keep] using quiet)
+  | [u] =>
+    have quiet : Quiet (u :: chunk) := by simpa [Lookback.keep] using quiet
+    exact quiet_fits (u :: chunk) quiet
+  | u :: v :: rest =>
+    have one := fits_next (v :: rest) chunk
+    have two := fits_next rest chunk
+    rw [late] at quiet
+    simp only [cons_append] at one ⊢
+    unfold fits at fit ⊢
+    split
+    · rename_i h
+      simp only [h, ↓reduceIte] at fit
+      refine two fit ?_
+      cases rest with
+      | nil =>
+        have : Quiet ([v] ++ chunk) := by simpa [Lookback.keep] using quiet
+        exact fun found => this (infix_append_of_infix_right (by simpa [Lookback.keep] using found))
+      | cons w rest => rwa [late] at quiet
+    · rename_i h
+      simp only [h, ↓reduceIte] at fit
+      split
+      · rfl
+      · rename_i h
+        simp only [h, ↓reduceIte] at fit
+        split
+        · rename_i h; simpa only [h, ↓reduceIte] using fit
+        · rename_i h; simp only [h, ↓reduceIte] at fit; exact one fit quiet
+
+theorem Labels.next_valid {s : Labels} {tail : Text} (valid : s.Valid tail) (chunk : Text) :
+    (s.next chunk).Valid (tail ++ chunk) := by
+  obtain ⟨fit, last⟩ := valid
   constructor
   · intro h
-    simp only [Labels.next, Bool.and_eq_true, decide_eq_true_eq] at h
-    obtain ⟨none, clean⟩ := quiet h.1
-    refine ⟨none, fun found => h.2 ?_⟩
-    rw [last]
-    exact (Lookback.detect chunk clean 1 (by decide)).mp found
+    simp only [Labels.next, Bool.and_eq_true, decide_eq_true_eq, last] at h
+    exact fits_next tail chunk (fit h.1) h.2
   · simp only [Labels.next, last, Lookback.update]
 
-theorem Labels.free {s : Labels} {before tail : Text} {links : Links}
-    (valid : s.Valid r (before ++ tail) links) (known : s.known = true)
-    (none : r.defs tail = r.empty) : Free r s.isSealed before tail links := by
-  simp only [Labels.known, Bool.or_eq_true] at known
-  exact known.imp valid.1 fun h => ⟨h, none⟩
+theorem Labels.free {s : Labels} {tail : Text} (valid : s.Valid tail) (clear : s.clear = true) :
+    Local s.isSealed tail := by
+  simp only [Labels.clear, Bool.or_eq_true] at clear
+  exact clear.symm.imp id valid.1
 
 end Incremental.Cut
