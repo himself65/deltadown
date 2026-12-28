@@ -6,14 +6,7 @@ export type OpenLiteral =
   | { kind: 'ascii'; token: Prose; last: string }
   | { kind: 'plain'; token: Prose; last: string }
   | { kind: 'html-gap'; token: Tokens.HTML; blank: boolean }
-  | {
-      kind: 'html';
-      token: Tokens.HTML;
-      close: RegExp;
-      lookbehind: string;
-      width: number;
-      blank: boolean;
-    }
+  | { kind: 'html'; token: Tokens.HTML; lookbehind: string; blank: boolean }
   | {
       kind: 'fence';
       token: Tokens.Code;
@@ -74,6 +67,11 @@ function trailingRun(text: string, marker: string): number {
 function holdsLF(body: string): boolean {
   return body.length > 1 && body.endsWith('\n') && body[body.length - 2] !== '\n';
 }
+
+// A raw HTML block ends at the end tag of any raw element, not only its own.
+const rawClose = /<\/(?:script|pre|style|textarea)>/i;
+// All but the last character of the longest of these end tags.
+const rawLookbehind = '</textarea'.length;
 
 const openingRun = /^(?:~{3,}|\x60{3,})/;
 
@@ -159,19 +157,14 @@ export function classifyLiteral(token: Token): OpenLiteral | undefined {
     return { kind: 'heading', token, last: token.raw.slice(-3), spaces: '' };
   }
   if (isToken(token, 'html') && 'pre' in token) {
-    // Type 1 HTML ends at the first matching end tag. Other HTML blocks
-    // can be interrupted by a blank line, or by different terminators.
-    const tag = /^ {0,3}<(script|pre|style|textarea)[\s>]/i.exec(token.raw)?.[1];
-    if (tag) {
-      const close = new RegExp(`</${tag}>`, 'i');
-      if (close.test(token.raw)) return;
-      const width = tag.length + 2;
+    // Other HTML blocks can be interrupted by a blank line, or by
+    // different terminators.
+    if (/^ {0,3}<(?:script|pre|style|textarea)[\s>]/i.test(token.raw)) {
+      if (rawClose.test(token.raw)) return;
       return {
         kind: 'html',
         token,
-        close,
-        width,
-        lookbehind: token.raw.slice(-width),
+        lookbehind: token.raw.slice(-rawLookbehind),
         blank: /\n[ \t]*$/.test(token.raw),
       };
     }
@@ -261,11 +254,11 @@ export function extendLiteral(state: OpenLiteral, chunk: string): OpenLiteral | 
     // Marked can split two trailing blank lines into a separate space
     // token. A single blank line can straddle an arbitrary number of writes.
     const lines = state.blank ? `\n${chunk}` : chunk;
-    if (state.close.test(joined) || /\n[ \t]*\n[ \t]*$/.test(lines)) return;
+    if (rawClose.test(joined) || /\n[ \t]*\n[ \t]*$/.test(lines)) return;
     return {
       ...state,
       token: { ...state.token, raw, text: raw },
-      lookbehind: joined.slice(-state.width),
+      lookbehind: joined.slice(-rawLookbehind),
       blank: /\n[ \t]*$/.test(lines),
     };
   }

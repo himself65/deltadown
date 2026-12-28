@@ -218,6 +218,17 @@ theorem write_correct (src chunk : Text) (tag : 60 ∈ src) :
       rw [trim_safe _ more cleanAll, ← bit]
       rfl
 
+/-- The local state exists exactly while no blank line has ended the block. -/
+theorem full_open (src : Text) (tag : 60 ∈ src) (state : State) :
+    full src = some state ↔ ¬ Gap src ∧ state = ⟨src, src, pending src⟩ := by
+  have spec := scan_correct src
+  unfold full
+  cases found : scan false src with
+  | none => simp [spec.1.mp found]
+  | some bit =>
+    have clean : ¬ Gap src := fun gap => by simp [spec.1.mpr gap] at found
+    simp [clean, trim_safe src tag clean, spec.2 bit found, eq_comm]
+
 private theorem run_correct (src : Text) (chunks : List Text) (tag : 60 ∈ src) :
     chunks.foldl write (full src) = full (src ++ chunks.flatten) := by
   induction chunks generalizing src with

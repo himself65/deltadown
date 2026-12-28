@@ -58,3 +58,8 @@ import Incremental.TagCursor
 import Incremental.TagEdit
 import Incremental.Rewind
 import Incremental.ListEdit
+import Incremental.FenceEnd
+import Incremental.RawHtml
+import Incremental.HtmlOpener
+import Incremental.Plain
+import Incremental.Whole

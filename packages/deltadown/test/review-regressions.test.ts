@@ -18,6 +18,7 @@ function everyPrefix(chunks: string[]) {
     assert.deepStrictEqual(stream.write(chunk), marked.lexer(text));
     assert.equal(parser.parse(text), marked.parse(text));
   }
+  return stream.stats;
 }
 
 function failOnce(run: () => unknown) {
@@ -318,5 +319,24 @@ describe('guards that the proofs assume', () => {
   // src/literals.ts
   test('a line of spaces after a raw HTML opener counts as blank', () => {
     everyPrefix(['<script\n', ' ', '\n']);
+  });
+});
+
+describe('a raw HTML block ends at the end tag of any raw element', () => {
+  const names = ['script', 'pre', 'style', 'textarea'];
+  for (const open of names) {
+    test(`<${open}>`, () => {
+      for (const name of names) {
+        for (const close of [`</${name}>`, `</${name.toUpperCase()}>`]) {
+          const chunks = [`<${open}>\nx\n`, 'y\n', `${close}\n`, 'after **b**'];
+          assert.ok(everyPrefix(chunks).literals > 0);
+          // One character at a time also splits the end tag at every position.
+          assert.ok(everyPrefix(chunks.join('').split('')).literals > 0);
+        }
+      }
+    });
+  }
+  test('other end tags do not end it', () => {
+    everyPrefix(['<pre>\nx\n', '</div>\n', '</script', '\n', '</scripts>\n', 'after']);
   });
 });
