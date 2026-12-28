@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: The release tag again, such as v0.1.0 or @deltadown/react@0.0.2
+        description: The release tag again, such as v1.0.0 or @deltadown/react@1.0.1
         required: true
         type: string
 

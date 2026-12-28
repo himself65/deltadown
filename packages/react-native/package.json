@@ -1,6 +1,6 @@
 {
   "name": "@deltadown/react-native",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Draws streaming Markdown with native components. Only what changed is drawn again.",
   "license": "MIT",
   "author": "Alex Yang (himself65)",
@@ -38,7 +38,7 @@
     "prepack": "pnpm run build"
   },
   "peerDependencies": {
-    "deltadown": "0.0.0",
+    "deltadown": "1.0.0",
     "marked": "^18.0.0",
     "react": ">=19",
     "react-native": ">=0.79"
