@@ -1,5 +1,6 @@
 import type { MarkedToken, Token, Tokens } from 'marked';
 import { isFootnote, isMath, isPendingTag, type MarkdownOptions } from '../index.js';
+import { openHeader, raw, text } from './header.js';
 
 // The end of an unfinished text is shown the way it will look when the rest has arrived.
 //
@@ -67,17 +68,21 @@ export function closeOpen(tokens: Token[], cjk = false): Token[] {
   const last = end as MarkedToken;
   let shown: Token = last;
   switch (last.type) {
-    case 'paragraph':
-      // A line that starts with a pipe waits for the line that makes it a table.
-      if (/^ {0,3}\|\s[^\n]*\n?$/.test(last.raw)) return tokens.slice(0, -1);
+    case 'paragraph': {
+      const table = openTable(last, cjk);
+      if (table) return [...tokens.slice(0, -1), ...table];
       shown = withTokens(last, closeInline(last.tokens, cjk));
       break;
+    }
     case 'heading':
       shown = withTokens(last, closeInline(last.tokens, cjk));
       break;
-    case 'text':
+    case 'text': {
+      const table = openTable(last, cjk);
+      if (table) return [...tokens.slice(0, -1), ...table];
       if (last.tokens) shown = { ...last, tokens: closeInline(last.tokens, cjk) };
       break;
+    }
     case 'blockquote':
       shown = withTokens(last, closeOpen(last.tokens, cjk));
       break;
@@ -104,11 +109,28 @@ export function closeOpen(tokens: Token[], cjk = false): Token[] {
   return shown === last ? tokens : [...tokens.slice(0, -1), shown];
 }
 
+/** A line that starts with a pipe is the header of a table until the next line says otherwise. */
+function openTable(block: Tokens.Paragraph | Tokens.Text, cjk: boolean): Token[] | undefined {
+  const header = openHeader(block);
+  if (!header) return;
+  const { before, cells, open } = header;
+  const table: Tokens.Table = {
+    type: 'table',
+    raw: block.raw.slice(block.raw.replace(/\n$/, '').lastIndexOf('\n') + 1),
+    align: cells.map(() => null),
+    header: cells.map((cell, i) => {
+      const tokens = open && i === cells.length - 1 ? closeInline(cell, cjk) : cell;
+      return { text: raw(cell), tokens, header: true, align: null };
+    }),
+    rows: [],
+  };
+  if (!before.length) return [table];
+  const source = raw(before);
+  return [{ ...block, raw: `${source}\n`, text: source, tokens: before }, table];
+}
+
 const withTokens = <T extends { tokens: Token[] }>(token: T, tokens: Token[]): T =>
   tokens === token.tokens ? token : { ...token, tokens };
-
-const text = (text: string): Tokens.Text => ({ type: 'text', raw: text, text, escaped: false });
-const raw = (tokens: Token[]) => tokens.map((token) => token.raw).join('');
 
 const marks = /(`+)|\*+|_+|~~|!?\[(?!\^)|</g;
 const word = /[\p{L}\p{N}_]/u;

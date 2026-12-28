@@ -109,6 +109,23 @@ export function conformance(
       },
     ],
     [
+      'keeps a table and its cells when the header is complete',
+      async () => {
+        const stream = await mount({});
+        await stream.update('One.\n\n| a | b', true);
+        const query = () => [...stream.element.querySelectorAll('table, th')];
+        const before = query();
+        assert.equal(before.length, 3);
+        for (const end of [' |', ' |\n| -', ' |\n| - | - |\n', ' |\n| - | - |\n| 1'])
+          await stream.update(`One.\n\n| a | b${end}`, true);
+        assert.deepEqual(query(), before);
+        assert.equal(stream.element.querySelector('td')?.textContent, '1');
+        await stream.update('One.\n\n| a | b |\nTwo', true);
+        same(inside(stream.element), '<p>One.</p><p>| a | b |\nTwo</p>');
+        stream.unmount?.();
+      },
+    ],
+    [
       'follows text that is replaced',
       async () => {
         const stream = await mount({});
