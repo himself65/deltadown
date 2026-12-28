@@ -59,7 +59,7 @@ export interface StyledMarkdownProps extends Omit<MarkdownProps, 'parseIncomplet
   tableMaxHeight?: number | string | undefined;
   /**
    * Asks before a link to another site opens. True by default. With a function, only links for
-   * which it returns false are asked about.
+   * which it returns false are asked about. It gets `//example.com` with the protocol of the page.
    */
   confirmLinks?: boolean | ((url: string) => boolean | Promise<boolean>) | undefined;
   /**
@@ -221,18 +221,27 @@ const useLayoutEffect = typeof window === 'undefined' ? useEffect : useBrowserLa
 
 // Links
 
+/**
+ * An address that can lead to another site. Like a browser, it takes a backslash for a slash, and
+ * skips control characters and spaces before the address, and tabs and line breaks in it.
+ */
+const outside = /^[^!-\uffff]*(?:https?:|[/\\][\t\n\r]*[/\\])/i;
+
 function Link({ href = '', children, ...props }: ComponentProps<'a'>) {
   const { ask } = useContext(BehaviorContext);
-  if (!/^https?:/i.test(href))
+  if (!outside.test(href))
     return (
       <a {...props} href={href}>
         {children}
       </a>
     );
-  const onClick = (event: MouseEvent) => {
-    if (!ask || new URL(href).origin === window.location.origin) return;
+  const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    // The link itself knows where the browser would go.
+    const link = event.currentTarget;
+    if (!ask || link.origin === window.location.origin) return;
     event.preventDefault();
-    void ask(href);
+    // `new URL(url)` in the function of the user needs the protocol.
+    void ask(/^https?:/i.test(href) ? href : link.href);
   };
   return (
     <a {...props} href={href} target="_blank" rel="noopener noreferrer" onClick={onClick}>
