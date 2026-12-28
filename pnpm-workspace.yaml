@@ -1,0 +1,12 @@
+packages:
+  - packages/*
+  - apps/*
+
+# The benchmarks and the checks of the archives read packages from the root.
+nodeLinker: hoisted
+
+# Locked before they were a day old.
+minimumReleaseAgeExclude:
+  - '@fontsource-variable/geist-mono@6.0.1'
+  - '@fontsource-variable/geist@6.0.1'
+  - katex@0.19.4

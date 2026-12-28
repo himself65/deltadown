@@ -1,7 +1,7 @@
 // Checks the links between the pages of the built site: the page exists, the heading exists, and a
 // link stays in the language of its page.
 //
-//   npm run build && npm run links
+//   pnpm run build && pnpm run links
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 

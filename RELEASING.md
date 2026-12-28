@@ -4,9 +4,9 @@ Use [Changesets](https://github.com/changesets/changesets) for reviewed versions
 
 ## Prepare and review
 
-1. Run `npm run changeset` for user-visible library changes. Describe the effect and any migration. Use a patch for a compatible fix or optimization, a minor for a compatible feature, a major for a breaking public contract. Document every Marked compatibility change.
-2. On a release branch run `npm run changeset -- status` then `npm run version:packages`. Review `CHANGELOG.md`, the version, the lockfile and the consumed changesets in a PR. Use [prerelease mode](https://github.com/changesets/changesets/blob/main/docs/prereleases.md) for candidates.
-3. Run `npm run check` and `npm run test:package -- ./artifacts` in the root, and `npm run test:extended` and `npm run test:proofs` in `packages/deltadown`. `test:package` packs all seven packages, checks their files and tests ESM imports and TypeScript declarations outside the checkout. Use an empty output directory for a repeated version.
+1. Run `pnpm run changeset` for user-visible library changes. Describe the effect and any migration. Use a patch for a compatible fix or optimization, a minor for a compatible feature, a major for a breaking public contract. Document every Marked compatibility change.
+2. On a release branch run `pnpm run changeset status` then `pnpm run version:packages`. Review `CHANGELOG.md`, the version, the lockfile and the consumed changesets in a PR. Use [prerelease mode](https://github.com/changesets/changesets/blob/main/docs/prereleases.md) for candidates.
+3. Run `pnpm run check` and `pnpm run test:package ./artifacts` in the root, and `pnpm run test:extended` and `pnpm run test:proofs` in `packages/deltadown`. `test:package` packs all seven packages, checks their files and tests ESM imports and TypeScript declarations outside the checkout. Use an empty output directory for a repeated version.
 4. Review the archive and the final commit. Only cut a tag after release approval: `v<version>` for a new version of `deltadown`, or `@deltadown/react@<version>` when only packages for frameworks changed. One tag releases every version that npm does not have yet. Push the reviewed tag, then select this exact tag for the manual workflow and type it again. Stable releases use `latest` and prereleases use `next`.
 
 ## First public release
@@ -15,8 +15,8 @@ The workflow does not run while the repository is private or `NPM_STAGING_ENABLE
 
 1. Create the `deltadown` organization on npm. It owns the `@deltadown` scope. Neither the scope nor the name `deltadown` has been reserved.
 2. Make the repository public. The archives and the website link to it.
-3. Merge the version PR, tag it, and run `npm run test:package -- ./checked --tag v0.1.0`.
-4. Stage the archives in `checked/latest` in the order of their numbers: `npm stage publish ./checked/latest/<file>.tgz --access public --tag latest`. **Staging a new name creates a public placeholder immediately.** Never use this command for a private rehearsal.
+3. Merge the version PR, tag it, and run `pnpm run test:package ./checked --tag v0.1.0`.
+4. Stage the archives in `checked/latest` in the order of their numbers: `pnpm stage publish ./checked/latest/<file>.tgz --no-git-checks --access public --tag latest`. **Staging a new name creates a public placeholder immediately.** Never use this command for a private rehearsal.
 5. Inspect and approve them on npm in the same order.
 6. Set `released` in `apps/website/lib/shared.ts` to `true` and deploy the website. The quick start then shows `npm install`.
 
@@ -30,12 +30,12 @@ The [manual workflow](.github/workflows/release.yml) verifies the selected versi
 
 `src/versions.ts` in `packages/deltadown` lists the versions of Marked with fast paths. The workflow `marked.yml` tests the newest Marked 18 every day and fails in two cases:
 
-- The version has unknown rules. It works, but gives the complete text to Marked with every write. Raise `marked` in the repository, run all checks of a grammar change from [AGENTS.md](AGENTS.md), adapt the fast paths, then add the fingerprint that `npm run test:versions` prints.
+- The version has unknown rules. It works, but gives the complete text to Marked with every write. Raise `marked` in the repository, run all checks of a grammar change from [AGENTS.md](AGENTS.md), adapt the fast paths, then add the fingerprint that `pnpm run test:versions` prints.
 - The version has known rules, but changed code gives other tokens. Users get wrong results with it. Exclude the version in the peer dependency until the fast paths follow it.
 
 ## The framework packages
 
-All packages are npm workspaces with versions of their own. `npm run version:packages` also raises `@deltadown/react`, `react-native`, `dom`, `vue`, `svelte`, `solid` and `angular` when `deltadown` gets a new version, because their peer dependency names one exact version. A package comes after those it needs: `deltadown`, `dom`, then the others. `scripts/pack.mjs` has the order.
+All packages are pnpm workspaces with versions of their own. `pnpm run version:packages` also raises `@deltadown/react`, `react-native`, `dom`, `vue`, `svelte`, `solid` and `angular` when `deltadown` gets a new version, because their peer dependency names one exact version. A package comes after those it needs: `deltadown`, `dom`, then the others. `scripts/pack.mjs` has the order.
 
 ## Native consumers after 1.0
 

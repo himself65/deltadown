@@ -21,7 +21,7 @@ const suites = [
 ] as const;
 
 const published = JSON.parse(
-  execFileSync('npm', ['view', 'marked', 'versions', '--json'], { encoding: 'utf8' }),
+  execFileSync('pnpm', ['view', 'marked', 'versions', '--json'], { encoding: 'utf8' }),
 ) as string[];
 const all = published
   .filter((version) => /^18\.\d+\.\d+$/.test(version))
@@ -38,8 +38,10 @@ async function check(version: string): Promise<string> {
   mkdirSync(join(home, 'test'));
   cpSync(join(root, 'src/versions.ts'), join(home, 'src/versions.ts'));
   writeFileSync(join(home, 'package.json'), '{"type":"module"}');
-  await run('npm', ['pack', `marked@${version}`, '--ignore-scripts', '--silent'], { cwd: home });
   const archive = join(home, `marked-${version}.tgz`);
+  const response = await fetch(`https://registry.npmjs.org/marked/-/marked-${version}.tgz`);
+  assert.ok(response.ok, `npm answered ${String(response.status)} for Marked ${version}`);
+  writeFileSync(archive, await response.bytes());
   await run('tar', ['-xzf', archive, '-C', 'node_modules/marked', '--strip-components', '1'], {
     cwd: home,
   });

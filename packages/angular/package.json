@@ -38,9 +38,9 @@
   ],
   "scripts": {
     "build": "rm -rf dist && ngc -p tsconfig.build.json && cp ../react/src/styles.css ../react/src/styles.css.d.ts dist/",
-    "typecheck": "npm run build && tsrs --noEmit --fast",
-    "test": "npm run build && vitest run",
-    "prepack": "npm run build"
+    "typecheck": "pnpm run build && tsrs --noEmit --fast",
+    "test": "pnpm run build && vitest run",
+    "prepack": "pnpm run build"
   },
   "peerDependencies": {
     "deltadown": "0.0.0",
@@ -55,7 +55,7 @@
     "@angular/platform-browser": "22.3.4",
     "@angular/platform-server": "22.3.4",
     "@types/node": "26.6.12",
-    "deltadown": "*",
+    "deltadown": "workspace:*",
     "happy-dom": "21.0.4",
     "marked": "18.4.4",
     "rxjs": "7.8.2",
@@ -64,6 +64,6 @@
     "vitest": "5.1.2"
   },
   "dependencies": {
-    "@deltadown/dom": "0.0.0"
+    "@deltadown/dom": "workspace:*"
   }
 }

@@ -97,9 +97,9 @@ Versions: Streamdown 2.8.4 with @streamdown/code 2.0.2, react-markdown 10.1.0 wi
 The scripts, the texts and the results are in the repository, in [`bench/website`](https://github.com/himself65/deltadown/tree/main/bench/website). Each script takes about a minute, and `story.mjs` about two:
 
 ```sh
-npm ci && npm run build
-cd bench/website && npm ci
-npx playwright install chromium
+pnpm install && pnpm run build
+cd bench/website && pnpm install
+pnpm exec playwright install chromium
 node build.mjs && node react.mjs && node story.mjs && node memory.mjs && node colors.mjs
 node parsers.mjs && node parser-memory.mjs && node grammar.mjs
 ```

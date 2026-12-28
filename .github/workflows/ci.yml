@@ -24,9 +24,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: npm run typecheck
-      - run: npm run types -w @deltadown/website
-      - run: npm run lint
+      - run: pnpm run typecheck
+      - run: pnpm --filter @deltadown/website run types
+      - run: pnpm run lint
 
   test:
     name: Tests and browser
@@ -37,11 +37,11 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: npm test
-      - run: npm run test:package
+      - run: pnpm test
+      - run: pnpm run test:package
       # The image has the libraries that Chromium needs.
-      - run: npx playwright install --only-shell chromium
-      - run: npm run test:e2e
+      - run: pnpm exec playwright install --only-shell chromium
+      - run: pnpm run test:e2e
 
   extended:
     name: Extended tests
@@ -52,9 +52,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: npm run test:extended -w deltadown
-      - run: npm run test:bound -w deltadown
-      - run: npm run test:growth -w deltadown
+      - run: pnpm --filter deltadown run test:extended
+      - run: pnpm --filter deltadown run test:bound
+      - run: pnpm --filter deltadown run test:growth
 
   versions:
     name: All versions of Marked 18
@@ -65,7 +65,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: npm run test:versions -w deltadown
+      - run: pnpm --filter deltadown run test:versions
 
   website:
     name: Website
@@ -76,8 +76,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: npm run build:website
-      - run: npm run test:website
+      - run: pnpm run build:website
+      - run: pnpm run test:website
 
   proofs:
     name: Lean and implementation parity
@@ -100,4 +100,4 @@ jobs:
           auto-config: "false"
           build: "false"
           use-github-cache: "false"
-      - run: npm run test:proofs -w deltadown
+      - run: pnpm --filter deltadown run test:proofs

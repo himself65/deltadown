@@ -82,12 +82,12 @@ While `parseIncompleteMarkdown` is on, marks that can still become something els
 
 ## Development
 
-Run `npm ci` and `npm run build` in the root of the repository first.
+Run `pnpm install` and `pnpm run build` in the root of the repository first.
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | Build and test, with every prefix of the samples |
-| `npm run test:specs` | Compare the HTML for the CommonMark and GFM examples with Marked |
-| `npm run typecheck` | TypeScript |
+| `pnpm test` | Build and test, with every prefix of the samples |
+| `pnpm run test:specs` | Compare the HTML for the CommonMark and GFM examples with Marked |
+| `pnpm run typecheck` | TypeScript |
 
 [MIT](LICENSE)

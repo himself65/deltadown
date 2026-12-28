@@ -31,13 +31,13 @@
 | `/bench/website/` | Comparison with other libraries, for the website |
 | `apps/website/` | The website: first page, documentation, playground |
 
-This is a monorepo with npm workspaces and one lockfile: `packages/*` is published, `apps/*` is not. Use Node.js 26 (`.nvmrc`). Run `npm ci`, then `npm test` for a focused edit. `npm run check` adds Biome (format, imports, accessibility), Oxlint with the strictest type-aware rules, TypeScript (`tsrs`) and Playwright. A rule is only disabled on a line, with the reason. Install Chromium once via `npx playwright install chromium`.
+This is a monorepo with pnpm workspaces and one lockfile: `packages/*` is published, `apps/*` is not. Use Node.js 26 (`.nvmrc`). pnpm 10 or newer switches to the version in `package.json` by itself. Run `pnpm install`, then `pnpm test` for a focused edit. `pnpm run check` adds Biome (format, imports, accessibility), Oxlint with the strictest type-aware rules, TypeScript (`tsrs`) and Playwright. A rule is only disabled on a line, with the reason. Install Chromium once via `pnpm exec playwright install chromium`.
 
 - Preserve previous snapshots, per-stream isolation and the full-prefix contract. A new fast path needs tests that hit the path and tests that invalidate it. Keep the changed prefix small enough to read in a regression test.
 - The scripts for the library alone, such as `test:extended`, `test:proofs` and `bench:*`, run in `packages/deltadown`.
-- For grammar changes run `npm run test:extended`, `npm run test:specs` and the relevant [proofs](packages/deltadown/proofs/README.md). `npm run test:stress` is the long randomized suite. Model changes require updating the executable comparison and documenting assumptions.
-- `npm run test:versions` compares the package with every published Marked 18.
-- Use `npm run test:package` for exports and packaging. Keep React and browser-only code outside the runtime library. Generate declarations from TypeScript.
+- For grammar changes run `pnpm run test:extended`, `pnpm run test:specs` and the relevant [proofs](packages/deltadown/proofs/README.md). `pnpm run test:stress` is the long randomized suite. Model changes require updating the executable comparison and documenting assumptions.
+- `pnpm run test:versions` compares the package with every published Marked 18.
+- Use `pnpm run test:package` for exports and packaging. Keep React and browser-only code outside the runtime library. Generate declarations from TypeScript.
 - Use synthetic or public data only. See [BENCHMARK.md](packages/deltadown/BENCHMARK.md) before touching recorded results. Do not replace a multi-round dataset with smoke results.
 - One commit does one thing. Write its subject as `lexer: resume text at word boundaries`: a scope, then a verb in lowercase, at most 50 characters. The body says what changes and why, in lines of at most 72 characters. The title of a pull request follows the subject. `scripts/check-commits.mjs` has the scopes, and CI runs it.
 - For library changes add a [changeset](RELEASING.md). A local check or merge does not authorize staging on npm, publishing, deploying the demo or changing repository visibility.

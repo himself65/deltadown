@@ -1,6 +1,6 @@
 # Package documentation beyond READMEs
 
-[Input loader](other-docs.mjs) · [Lockfile](../../../package-lock.json) · [Chunk generator](replies.mjs) · [Earlier README sets](readmes.md) and [additional READMEs](unseen.md)
+[Input loader](other-docs.mjs) · [Lockfile](https://github.com/himself65/deltadown/blob/d854db2ec79c30f193406b3b11f487429763cd85/package-lock.json) · [Chunk generator](replies.mjs) · [Earlier README sets](readmes.md) and [additional READMEs](unseen.md)
 
 The question is whether gains on the two README sets carry over to other Markdown files. An independent selection pass used file names, sizes and package metadata before running any lexer on this set. It fixed the inputs and schedules without seeing their correctness or timing results. Keep all failures in the report. Once results guide implementation changes, treat these files as regression tests.
 

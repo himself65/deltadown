@@ -1,7 +1,7 @@
 // Packs every package, checks the archives outside the repository and can keep them for a release.
 // Usage: node scripts/pack.mjs [output-directory] [--tag <release tag>]
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import {
   constants,
   copyFileSync,
@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 const root = resolve(import.meta.dirname, '..');
@@ -44,13 +44,11 @@ const bundled = new Set(['@deltadown/svelte', '@deltadown/react-native']);
 const versions = new Map(packages.map(({ manifest }) => [manifest.name, manifest.version]));
 
 /** The version is on npm already. Any answer but "not found" stops the release. */
-function published({ name, version }) {
-  const { status, stdout } = spawnSync('npm', ['view', `${name}@${version}`, 'version', '--json'], {
-    encoding: 'utf8',
-  });
-  if (status === 0) return stdout.trim() !== '';
-  assert.equal(JSON.parse(stdout).error?.code, 'E404', `npm did not answer for ${name}: ${stdout}`);
-  return false;
+async function published({ name, version }) {
+  const response = await fetch(`https://registry.npmjs.org/${name.replace('/', '%2f')}`);
+  if (response.status === 404) return false;
+  assert(response.ok, `npm answered ${response.status} for ${name}`);
+  return Object.hasOwn((await response.json()).versions, version);
 }
 
 if (values.tag !== undefined) {
@@ -65,19 +63,17 @@ try {
   const modules = join(temp, 'node_modules');
   const entries = [];
   for (const { directory, manifest } of packages) {
-    const { name, version, exports, dependencies = {}, peerDependencies = {} } = manifest;
+    const { name, version, exports } = manifest;
     assert(!manifest.private, `${name} is private`);
-    const needs = { ...dependencies, ...peerDependencies };
-    for (const [other, range] of Object.entries(needs))
-      if (versions.has(other)) assert.equal(range, versions.get(other), `${name} needs ${other}`);
-
-    const [{ filename, files }] = JSON.parse(
+    const packed = JSON.parse(
       execFileSync(
-        'npm',
-        ['pack', '--json', '--offline', '--ignore-scripts', '--pack-destination', temp],
+        'pnpm',
+        ['pack', '--json', '--config.ignore-scripts=true', '--pack-destination', temp],
         { cwd: directory, encoding: 'utf8' },
       ),
     );
+    const { files } = packed;
+    const filename = basename(packed.filename);
     const paths = files.map((file) => file.path);
     for (const path of ['LICENSE', 'README.md', 'package.json']) assert(paths.includes(path), path);
     for (const path of paths)
@@ -90,6 +86,13 @@ try {
     const target = join(modules, name);
     mkdirSync(target, { recursive: true });
     execFileSync('tar', ['-xzf', join(temp, filename), '--strip-components', '1', '-C', target]);
+    // The archive names a version where the repository has `workspace:`.
+    const { dependencies = {}, peerDependencies = {} } = JSON.parse(
+      readFileSync(join(target, 'package.json'), 'utf8'),
+    );
+    const needs = { ...dependencies, ...peerDependencies };
+    for (const [other, range] of Object.entries(needs))
+      if (versions.has(other)) assert.equal(range, versions.get(other), `${name} needs ${other}`);
     // Only what a package declares can be found from the archive.
     for (const other of Object.keys(needs)) {
       const link = join(modules, other);
@@ -145,7 +148,8 @@ try {
 
   if (output) {
     const release = values.tag !== undefined;
-    const kept = release ? packages.filter(({ manifest }) => !published(manifest)) : packages;
+    const kept = [];
+    for (const item of packages) if (!release || !(await published(item.manifest))) kept.push(item);
     assert(kept.length, 'npm has all these versions already');
     for (const [i, { manifest }] of kept.entries()) {
       const { name, version, filename } = manifest;

@@ -40,8 +40,8 @@
   "scripts": {
     "build": "tsdown && cp ../react/src/styles.css ../react/src/styles.css.d.ts dist/",
     "typecheck": "tsrs --noEmit --fast",
-    "test": "npm run build && vitest run",
-    "prepack": "npm run build"
+    "test": "pnpm run build && vitest run",
+    "prepack": "pnpm run build"
   },
   "peerDependencies": {
     "deltadown": "0.0.0",
@@ -52,7 +52,7 @@
   "devDependencies": {
     "@solidjs/web": "2.0.6",
     "@types/node": "26.6.12",
-    "deltadown": "*",
+    "deltadown": "workspace:*",
     "happy-dom": "21.0.4",
     "marked": "18.4.4",
     "solid-js": "2.0.6",

@@ -97,9 +97,9 @@ Streamdown 会保留写完的块。在这些样例里，每次更新时，它都
 脚本、文本和结果都在仓库的 [`bench/website`](https://github.com/himself65/deltadown/tree/main/bench/website) 里，每个脚本大约一分钟，`story.mjs` 大约两分钟：
 
 ```sh
-npm ci && npm run build
-cd bench/website && npm ci
-npx playwright install chromium
+pnpm install && pnpm run build
+cd bench/website && pnpm install
+pnpm exec playwright install chromium
 node build.mjs && node react.mjs && node story.mjs && node memory.mjs && node colors.mjs
 node parsers.mjs && node parser-memory.mjs && node grammar.mjs
 ```

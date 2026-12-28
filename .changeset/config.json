@@ -7,6 +7,7 @@
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "privatePackages": { "version": true, "tag": false },
+  "format": false,
+  "privatePackages": { "version": false, "tag": false },
   "ignore": []
 }

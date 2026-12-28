@@ -21,10 +21,10 @@ npm install marked@18 deltadown @deltadown/react
 ```sh
 git clone https://github.com/himself65/deltadown.git
 cd deltadown
-npm ci
-npm run build
+pnpm install
+pnpm run build
 mkdir artifacts
-npm pack --pack-destination artifacts --workspace deltadown --workspace @deltadown/react
+pnpm --filter deltadown --filter @deltadown/react pack --pack-destination "$PWD/artifacts"
 ```
 
 然后在自己的项目里安装，路径换成仓库所在的位置：

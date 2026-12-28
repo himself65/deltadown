@@ -3,10 +3,10 @@
 First page, documentation and playground, in English and Chinese. Built with [Fumadocs](https://fumadocs.dev) as a static export.
 
 ```sh
-npm ci && npm run build   # in the root of the repository
-npm run dev        # http://localhost:3000
-npm run build      # writes out/
-npm run start      # serves out/
+pnpm install && pnpm run build # in the root of the repository
+pnpm run dev        # http://localhost:3000
+pnpm run build      # writes out/
+pnpm run start      # serves out/
 ```
 
 | To change | Look at |
@@ -21,20 +21,20 @@ Pages are for developers and coding agents: code to copy first, then rules. Meas
 ## Check it
 
 ```sh
-npm run types
-npm run examples   # runs the samples and compares their output with the page
-npm run build && npm run links
+pnpm run types
+pnpm run examples   # runs the samples and compares their output with the page
+pnpm run build && pnpm run links
 ```
 
 A sample with `twoslash` is also type-checked by the build. `norun` keeps it from being run.
 
 ## After a change to the packages
 
-The site uses the packages of this repository. Run `npm run build` in the root to see a change here.
+The site uses the packages of this repository. Run `pnpm run build` in the root to see a change here.
 
 ## After a new measurement
 
-`npm run data` reads `../../bench/website/results` and writes `data/`. Every number on the site comes from there.
+`pnpm run data` reads `../../bench/website/results` and writes `data/`. Every number on the site comes from there.
 
 ## With the first release on npm
 

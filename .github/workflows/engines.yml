@@ -5,7 +5,7 @@ on:
       - 'packages/deltadown/src/**'
       - 'packages/deltadown/bench/engines/**'
       - 'packages/deltadown/package.json'
-      - 'package-lock.json'
+      - 'pnpm-lock.yaml'
       - '.github/workflows/engines.yml'
   workflow_dispatch:
 permissions:
@@ -35,8 +35,8 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: ./.github/actions/setup
       - if: matrix.engine == 'firefox' || matrix.engine == 'webkit'
-        run: npx playwright install --with-deps ${{ matrix.engine }}
-      - run: npm run test:engines -w deltadown -- "${{ matrix.engine }}" "$BASE"
+        run: pnpm exec playwright install --with-deps ${{ matrix.engine }}
+      - run: pnpm --filter deltadown run test:engines "${{ matrix.engine }}" "$BASE"
         env:
           BASE: ${{ github.event.pull_request.base.sha || 'HEAD^' }}
           ENGINE_OUT: ${{ github.workspace }}/engine.json

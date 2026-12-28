@@ -63,7 +63,7 @@ assert.deepEqual(after[0], {
 
 const temp = mkdtempSync(join(tmpdir(), 'deltadown-'));
 try {
-  execFileSync('npm', ['pack', '--offline', '--ignore-scripts', '--pack-destination', temp], {
+  execFileSync('pnpm', ['pack', '--config.ignore-scripts=true', '--pack-destination', temp], {
     cwd: root,
     stdio: 'inherit',
   });

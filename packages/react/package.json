@@ -63,9 +63,9 @@
   "scripts": {
     "build": "tsdown && cp src/styles.css src/styles.css.d.ts dist/",
     "typecheck": "tsrs --noEmit --fast",
-    "test": "npm run build && vitest run",
+    "test": "pnpm run build && vitest run",
     "test:specs": "SPECS=1 vitest run test/specs.test.tsx",
-    "prepack": "npm run build"
+    "prepack": "pnpm run build"
   },
   "peerDependencies": {
     "deltadown": "0.0.0",
@@ -84,7 +84,7 @@
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "deltadown": "*",
+    "deltadown": "workspace:*",
     "happy-dom": "21.0.4",
     "hast-util-to-jsx-runtime": "2.3.7",
     "katex": "0.19.4",

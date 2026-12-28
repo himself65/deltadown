@@ -3,9 +3,9 @@
 The numbers on the benchmark page of the website come from here.
 
 ```sh
-npm ci && npm run build        # in the root of the repository
-npm ci                         # here, then:
-npx playwright install chromium
+pnpm install && pnpm run build # in the root of the repository
+pnpm install                   # here, then:
+pnpm exec playwright install chromium
 node build.mjs                 # one page per library, and the sizes
 node react.mjs                 # one update of a message, from the text to the DOM
 node story.mjs                 # every update of a long plan, on a slower processor
@@ -23,7 +23,7 @@ memory measure time.
 Turn off Low Power Mode, which makes everything about 50% slower. Run a script twice before you record its
 numbers: here the totals of two runs differed by 6% at most, except for one of about 1 ms.
 
-- The versions in `package.json` are exact, and `package-lock.json` is part of the repository.
+- The versions in `package.json` are exact, and `pnpm-lock.yaml` is part of the repository.
 - All libraries get the same text (`texts.mjs`) in the same steps of 24 characters.
 - Each library runs in a browser or process of its own, which is warm before the first measurement.
   In the browser they take turns, and each update counts with the median of all rounds.
