@@ -1,5 +1,23 @@
 # @deltadown/dom
 
+## 1.2.0
+
+### Minor Changes
+
+- 3ba59fc: Add `pendingTags`, off by default. With it, the component for one of your tags is drawn as soon as the name of the tag is complete, with `pending: true` and the attributes that have arrived. It stays mounted when the opening tag is complete. Use it to show a placeholder while a long address arrives.
+
+### Patch Changes
+
+- Updated dependencies [d670a90]
+- Updated dependencies [d60bdd6]
+- Updated dependencies [d9d1a3b]
+- Updated dependencies [3ba59fc]
+- Updated dependencies [5aebde0]
+- Updated dependencies [100c7fb]
+- Updated dependencies [d60bdd6]
+- Updated dependencies [ffc296b]
+  - deltadown@1.1.0
+
 ## 1.1.0
 
 ### Minor Changes

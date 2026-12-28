@@ -1,6 +1,6 @@
 {
   "name": "deltadown",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Append-only GFM token snapshots and a per-stream Marked lexer hook",
   "license": "MIT",
   "author": "Alex Yang (himself65)",
