@@ -1,6 +1,7 @@
 import { Renderer, type Token, type Tokens } from 'marked';
 import type { OpenInline } from './inline.js';
 import type { OpenLiteral } from './literals.js';
+import { isTag } from './tags.js';
 
 export type RenderTail = OpenInline | Extract<OpenLiteral, { kind: 'fence' }>;
 
@@ -87,11 +88,13 @@ export class SnapshotRenderer extends Renderer {
     const open = this.current();
     const first = token.tokens[0];
     if (first && open?.kind === 'inline' && token === open.token) {
-      // extendInline copies the entire committed prefix or starts over
-      // with fresh tokens. Thus the first child's identity keys that run.
+      // An edit can replace a terminal tag while retaining the first
+      // child. Once a suffix follows, changing the tag would discard
+      // this whole run, so the tag can join the cached prefix.
       const previous = this.cache.spans.get(first);
       const start = previous?.end ?? 0;
-      const end = open.index;
+      const last = open.index === token.tokens.length && token.tokens[open.index - 1];
+      const end = last && isTag(last) ? open.index - 1 : open.index;
       if (start > end) return super.paragraph(token);
       let prefix = previous?.html ?? '';
       if (end > start) {

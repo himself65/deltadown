@@ -23,7 +23,16 @@ export function resumeList(
     const item = list.items[i];
     if (!item) return;
     offset -= item.raw.length;
-    if (!sibling.test(item.raw)) continue;
+    // A stream can pause on the bare bullet. Once its continuation
+    // rules out a thematic break, the same cut is valid on this write.
+    if (
+      !sibling.test(item.raw) &&
+      (recovering ||
+        i !== list.items.length - 1 ||
+        item.raw.length !== 1 ||
+        !sibling.test(src.slice(offset)))
+    )
+      continue;
     if (offset <= 0 || src[offset - 1] !== '\n' || !src.startsWith(item.raw, offset)) return;
     if (recovering && (src.indexOf(']:') < offset || !localMarkers(src.slice(offset)))) return;
     const suffix = lex(detach(src.slice(offset)));

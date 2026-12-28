@@ -2,7 +2,7 @@ import type { Token, Tokens } from 'marked';
 import type { Grammar } from './grammar.js';
 import { hasLinkCursor } from './link-run.js';
 import { literalTail, type OpenLiteral } from './literals.js';
-import { isProse, isToken, type Prose } from './snapshot.js';
+import { detach, isProse, isToken, type Prose } from './snapshot.js';
 import { plainSpans, simpleSpans } from './spans.js';
 import { isOpenTag, isPendingTag, isTag, type TagToken } from './tags.js';
 
@@ -53,12 +53,16 @@ function firstOpener(raw: string, cjk?: boolean): number {
 // as the start of its input, but full-width punctuation is not. The CJK rules
 // look past a variation selector as well. After punctuation "www." is text, but
 // at the start of an input it is a URL.
-const word = /^(?:[ \n]\S|[，。、：；！？（）《》“”](?![\ufe00-\ufe0fwW])[^\s\\\x60[*_~<])/;
+// The sticky match reads exactly two UTF-16 units. Always set the
+// cursor here so consecutive streams cannot inherit a previous match.
+const word = /(?:[ \n]\S|[，。、：；！？（）《》“”](?![\ufe00-\ufe0fwW])[^\s\\\x60[*_~<])/y;
 
 /** Last word start in this text without a possible opener before it, or 0. */
 function lastWord(raw: string, limit: number): number {
-  for (let at = Math.min(limit, raw.length - 1); at > 0; at--)
-    if (word.test(raw.slice(at - 1, at + 1))) return at;
+  for (let at = Math.min(limit, raw.length - 1); at > 0; at--) {
+    word.lastIndex = at - 1;
+    if (word.test(raw)) return at;
+  }
   return 0;
 }
 
@@ -213,14 +217,22 @@ function advance(
 // Marked joins adjacent text, so a settled start and the text after it are one
 // token. A numeric reference also escapes every other '&' in its run of text.
 function resume(state: OpenInline, suffix: Token[]): Token[] | undefined {
-  const tokens = state.token.tokens.slice(0, state.index);
   const { head } = state;
-  if (!head) return tokens.concat(suffix);
   const first = suffix[0];
-  if (!isToken(first, 'text') || isPendingTag(first)) return tokens.concat(head, suffix);
-  if (first.text !== first.raw && head.raw.includes('&')) return;
-  tokens.push({ ...head, raw: head.raw + first.raw, text: head.text + first.text });
-  return tokens.concat(suffix.slice(1));
+  const merge = head && isToken(first, 'text') && !isPendingTag(first);
+  if (merge && first.text !== first.raw && head.raw.includes('&')) return;
+  // Only the prefix copy is new. Avoid copying it again for concat
+  // and keep the argument count bounded for large inline suffixes.
+  const tokens = state.token.tokens.slice(0, state.index);
+  if (head)
+    tokens.push(
+      merge ? { ...head, raw: head.raw + first.raw, text: head.text + first.text } : head,
+    );
+  for (let i = merge ? 1 : 0; i < suffix.length; i++) {
+    const token = suffix[i];
+    if (token) tokens.push(token);
+  }
+  return tokens;
 }
 
 // A line can also stop after its spaces or after an incomplete delimiter
@@ -284,6 +296,49 @@ export function classifyInline(token: Token, grammar?: Grammar): OpenInline | un
   return advance(token, 0, token.text, undefined, grammar?.cjk);
 }
 
+// Snapshot producers sometimes emit a complete pair before filling the
+// literal body. Keep the same single masked atom and all preceding spans.
+// A competing opener, code delimiter or block boundary needs the lexer.
+// Keep the marker name fresh as well (see projectTags).
+const unsafeBody = /[<\x60\r\n\u2028\u2029[\]|\\]|miq/;
+
+export function editTagBody(
+  state: OpenInline,
+  source: string,
+  input: string,
+): OpenInline | undefined {
+  const { token } = state;
+  if (
+    state.lines ||
+    state.pending ||
+    !isToken(token, 'paragraph') ||
+    state.index !== token.tokens.length ||
+    token.raw !== token.text
+  )
+    return;
+  const last = token.tokens.at(-1);
+  if (!last || !isTag(last) || !last.done) return;
+  const close = `</${last.name}>`;
+  const at = token.raw.length - last.raw.length;
+  if (token.raw.indexOf('<') !== at || !last.raw.endsWith(close) || !input.endsWith(close)) return;
+
+  // Only the single-line tail uses raw offsets. Earlier CRLFs can make
+  // its position in the full input differ from the normalized cursor.
+  const offset = source.length - token.raw.length;
+  const start = source.length - close.length - last.text.length;
+  if (input.length - close.length < start || !input.startsWith(source.slice(0, start))) return;
+  if (unsafeBody.test(last.text) || unsafeBody.test(input.slice(start, -close.length))) return;
+
+  const raw = offset ? detach(input.slice(offset)) : input;
+  const tokens = token.tokens.slice();
+  tokens[state.index - 1] = {
+    ...last,
+    raw: raw.slice(at),
+    text: raw.slice(start - offset, -close.length),
+  };
+  return { ...state, token: { ...token, raw, text: raw, tokens } };
+}
+
 // List grammar has already selected a single text job. A completed
 // leading link or code span also establishes a stable item opener.
 export function classifyItemInline(
@@ -293,7 +348,14 @@ export function classifyItemInline(
 ): OpenInline | undefined {
   if (/[\r\n\u2028\u2029]/.test(text)) return;
   if (!startsText.test(text)) return;
-  return advance({ type: 'paragraph', raw: text, text, tokens }, 0, text, undefined, cjk);
+  const token: Tokens.Paragraph = { type: 'paragraph', raw: text, text, tokens };
+  const stable = advance(token, 0, text, undefined, cjk);
+  if (stable) return stable;
+  // The leading word rules out a thematic break. The list frame is
+  // settled even if the first emphasis span is still entirely provisional.
+  if (/^\*\*[\p{L}\p{N}]/u.test(text))
+    return { kind: 'inline', token, index: 0, pending: text, cjk };
+  return;
 }
 
 // The scanner has already accepted the opener. While the body
