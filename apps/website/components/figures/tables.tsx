@@ -1,7 +1,7 @@
 import { colors, type Library, react, result, type TextName } from '@/lib/results';
 import { parserTable, reactTable, type Results, sizeTable, staysTable, time, type Value } from '@/lib/tables';
 
-/** The lowest values are set in bold. */
+/** The lowest values are marked. */
 function Table({ head, rows }: Results) {
   return (
     <div className="results">
