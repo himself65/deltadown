@@ -38,10 +38,10 @@ For another framework, replace `@deltadown/react`:
 | --- | --- |
 | React Native | `@deltadown/react-native` |
 | Vanilla JavaScript | `@deltadown/dom` |
-| Vue 3.5 (beta) | `@deltadown/vue` |
-| Svelte 5 (beta) | `@deltadown/svelte` |
-| Solid 2 (beta) | `@deltadown/solid` |
-| Angular 22 (beta) | `@deltadown/angular` |
+| Vue 3.5 | `@deltadown/vue` |
+| Svelte 5 | `@deltadown/svelte` |
+| Solid 2 | `@deltadown/solid` |
+| Angular 22 | `@deltadown/angular` |
 | Preact | `@deltadown/react`, with `preact/compat` |
 
 For tokens or HTML, `deltadown` alone is enough.

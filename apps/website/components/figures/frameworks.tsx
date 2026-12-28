@@ -42,7 +42,7 @@ export function Install({ label, items, copy, copied }: {
 }
 
 /** The code for one framework at a time. */
-export function Frameworks({ label, items }: { label: string; items: { name: string; beta?: boolean | undefined; code: ReactNode }[] }) {
+export function Frameworks({ label, items }: { label: string; items: { name: string; code: ReactNode }[] }) {
   const { picked, setPicked } = use(PickedContext);
   const id = useId();
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -56,10 +56,10 @@ export function Frameworks({ label, items }: { label: string; items: { name: str
   return (
     <div className="frameworks">
       <div role="tablist" aria-label={label} onKeyDown={onKeyDown}>
-        {items.map(({ name, beta }, i) => (
+        {items.map(({ name }, i) => (
           <button key={name} id={`${id}-${String(i)}`} type="button" role="tab" aria-selected={i === picked}
             aria-controls={`${id}-code`} tabIndex={i === picked ? 0 : -1} onClick={() => { setPicked(i); }}>
-            {name}{beta && <> <small>Beta</small></>}
+            {name}
           </button>
         ))}
       </div>

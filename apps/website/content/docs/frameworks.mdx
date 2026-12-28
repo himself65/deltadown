@@ -13,7 +13,7 @@ Find your framework, copy the first sample and pass it your text. These rules ho
 
 The buttons, code colors, diagrams and formulas of [React](./ui.mdx) exist only in `@deltadown/react`. In the other packages, draw code and formulas with your own components.
 
-The packages for Vue, Svelte, Solid and Angular are in beta: their API can still change. [Settings](./reference/frameworks.mdx) lists every prop.
+[Settings](./reference/frameworks.mdx) lists every prop.
 
 ## React Native [#react-native]
 
@@ -56,7 +56,7 @@ export const start = (root: Element) => createMarkdown(root, { tags: { stock } }
 
 The settings are read once. To change them, call `createMarkdown` again and give it the complete text.
 
-## Vue (beta) [#vue]
+## Vue [#vue]
 
 Vue 3.5 or newer.
 
@@ -97,7 +97,7 @@ Declare all of `TagProps`, as here. Vue puts props that you do not declare on th
 
 On the server it works with `@vue/server-renderer`, and the browser takes over the elements. If a page has more than one Vue application and footnotes, set `app.config.idPrefix` or `id` so that their ids differ.
 
-## Svelte (beta) [#svelte]
+## Svelte [#svelte]
 
 Svelte 5.20 or newer.
 
@@ -132,7 +132,7 @@ For [your own tag](./tags.mdx) `<stock>`, write a component and pass `tags={{ st
 
 It draws on the server too, and the browser takes over the elements.
 
-## Solid (beta) [#solid]
+## Solid [#solid]
 
 Solid 2. Solid 1 is not supported.
 
@@ -159,7 +159,7 @@ export function Answer(props: { text: string; streaming: boolean }) {
 
 `renderToString` works, and `hydrate` takes over the elements.
 
-## Angular (beta) [#angular]
+## Angular [#angular]
 
 Angular 22 or newer. It works without zone.js.
 

@@ -13,7 +13,7 @@ description: 在 Vanilla JavaScript、Vue、Svelte、Solid、Angular 和 Preact 
 
 按钮、代码高亮、图表和公式只有 [`@deltadown/react`](./ui.mdx) 有。用其他包时，代码和公式可以用自己的组件画。
 
-Vue、Svelte、Solid、Angular 的包还在 Beta 阶段，API 可能会变。所有 prop 都在[参考](./reference/frameworks.mdx)里。
+所有 prop 都在[参考](./reference/frameworks.mdx)里。
 
 ## React Native [#react-native]
 
@@ -56,7 +56,7 @@ export const start = (root: Element) => createMarkdown(root, { tags: { stock } }
 
 设置只在开始时读一次。要改设置，重新调用 `createMarkdown`，再把全文传给它。
 
-## Vue（Beta） [#vue]
+## Vue [#vue]
 
 Vue 3.5 以上。
 
@@ -97,7 +97,7 @@ defineProps<TagProps>();
 
 服务端用 `@vue/server-renderer` 渲染，浏览器会接管已有的元素。同一个页面有多个 Vue 应用又用了脚注时，设置 `app.config.idPrefix` 或 `id`，免得 id 重复。
 
-## Svelte（Beta） [#svelte]
+## Svelte [#svelte]
 
 Svelte 5.20 以上。
 
@@ -132,7 +132,7 @@ npm install marked@18 deltadown @deltadown/svelte
 
 服务端也能渲染，浏览器会接管已有的元素。
 
-## Solid（Beta） [#solid]
+## Solid [#solid]
 
 Solid 2，不支持 Solid 1。
 
@@ -159,7 +159,7 @@ export function Answer(props: { text: string; streaming: boolean }) {
 
 `renderToString` 能用，`hydrate` 会接管已有的元素。
 
-## Angular（Beta） [#angular]
+## Angular [#angular]
 
 Angular 22 以上，不需要 zone.js。
 

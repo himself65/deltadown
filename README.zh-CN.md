@@ -38,10 +38,10 @@ npm install marked@18 deltadown @deltadown/react
 | --- | --- |
 | React Native | `@deltadown/react-native` |
 | Vanilla JavaScript | `@deltadown/dom` |
-| Vue 3.5（Beta） | `@deltadown/vue` |
-| Svelte 5（Beta） | `@deltadown/svelte` |
-| Solid 2（Beta） | `@deltadown/solid` |
-| Angular 22（Beta） | `@deltadown/angular` |
+| Vue 3.5 | `@deltadown/vue` |
+| Svelte 5 | `@deltadown/svelte` |
+| Solid 2 | `@deltadown/solid` |
+| Angular 22 | `@deltadown/angular` |
 | Preact | `@deltadown/react`，配合 `preact/compat` |
 
 只要 token 或 HTML，装 `deltadown` 就够了。
