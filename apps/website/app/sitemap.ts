@@ -1,11 +1,13 @@
 import type { MetadataRoute } from 'next';
 import { i18n } from '@/lib/i18n';
-import { site } from '@/lib/shared';
-import { source } from '@/lib/source';
+import { pages } from '@/lib/pages';
+import { address, languages } from '@/lib/seo';
 
 export const dynamic = 'force-static';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return i18n.languages.flatMap((lang) =>
-    [`/${lang}`, `/${lang}/playground`, ...source.getPages(lang).map(({ url }) => url)].map((path) => ({ url: `${site}${path}/` })));
+  return [...i18n.languages.map((lang) => ({ lang, path: '' })), ...pages()].map(({ lang, path }) => ({
+    url: address(lang, path),
+    alternates: { languages: languages(path) },
+  }));
 }

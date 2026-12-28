@@ -11,8 +11,9 @@ import {
 import { createRelativeLink } from 'fumadocs-ui/mdx';
 import { getMDXComponents } from '@/components/mdx';
 import { cn } from '@/lib/cn';
-import { i18n } from '@/lib/i18n';
-import { basePath, released, repository, site } from '@/lib/shared';
+import { docsPath } from '@/lib/pages';
+import { seo } from '@/lib/seo';
+import { basePath, released, repository } from '@/lib/shared';
 import { headline, source } from '@/lib/source';
 
 type Props = PageProps<'/[lang]/docs/[[...slug]]'>;
@@ -52,13 +53,6 @@ export default async function Page(props: Props) {
 export const generateStaticParams = () => source.generateParams();
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
-  const { data, url, slugs } = await find(props);
-  return {
-    title: data.title,
-    description: data.description,
-    alternates: {
-      canonical: `${site}${url}/`,
-      languages: Object.fromEntries(i18n.languages.map((lang) => [lang, `${site}/${[lang, 'docs', ...slugs].join('/')}/`])),
-    },
-  };
+  const { data: { title, description }, slugs } = await find(props);
+  return { title, ...seo((await props.params).lang, { path: docsPath(slugs), title, description }) };
 }

@@ -1,31 +1,22 @@
 import type { Metadata } from 'next';
 import { Lab } from '@/components/figures/lab';
 import { pick } from '@/lib/i18n';
+import { playground } from '@/lib/pages';
 import { sample } from '@/lib/samples';
+import { seo } from '@/lib/seo';
 
 type Props = PageProps<'/[lang]/playground'>;
 
-const text = (locale: string) =>
-  pick(locale, {
-    en: {
-      title: 'Playground',
-      description:
-        'Edit the text, choose how much arrives at a time, and step through the writes. Everything runs in this page, and each step is compared with a fresh parse.',
-    },
-    zh: {
-      title: '试一试',
-      description: '改文本，选每次写入多少个字符，再一步一步往前走。所有东西都在这个页面里跑，每一步都会和从头解析的结果比对。',
-    },
-  });
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return text((await params).lang);
+  const { lang } = await params;
+  const { title, description } = pick(lang, playground);
+  return { title, ...seo(lang, { path: 'playground', title, description }) };
 }
 
 export default async function Page({ params }: Props) {
   const { lang } = await params;
   const t = (en: string, zh: string) => pick(lang, { en, zh });
-  const { title, description } = text(lang);
+  const { title, description } = pick(lang, playground);
   return (
     <main className="mx-auto w-full max-w-(--fd-layout-width) px-4 pt-12 pb-16 sm:px-6">
       <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>

@@ -4,6 +4,7 @@ import { Provider } from '@/components/provider';
 import { fonts } from '@/lib/fonts';
 import { i18n, pick } from '@/lib/i18n';
 import { translations } from '@/lib/layout.shared';
+import { summary } from '@/lib/seo';
 import { packageName, site } from '@/lib/shared';
 import '../global.css';
 
@@ -16,10 +17,7 @@ export async function generateMetadata({ params }: LayoutProps<'/[lang]'>): Prom
     metadataBase: new URL(site),
     openGraph: { siteName: packageName, type: 'website', locale: pick(lang, { en: 'en_US', zh: 'zh_CN' }) },
     title: { default: packageName, template: `%s · ${packageName}` },
-    description: pick(lang, {
-      en: 'Fast streaming Markdown for AI chat. Each update handles only the new text, and the result is the same as Marked’s.',
-      zh: '为 AI 对话打造的流式 Markdown 渲染库。每次只处理新增的内容，结果和 Marked 完全一样。',
-    }),
+    description: pick(lang, summary),
   };
 }
 
