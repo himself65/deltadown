@@ -35,8 +35,10 @@ const opener = /[\\`[*_~<]/;
 // pair of brackets is literal unless a destination or another label follows it.
 // Marked reads a single UTF-16 unit before an underscore, so a letter that
 // takes two of them does not count.
+// How Marked reads a star after such an underscore depends on whether another
+// underscore follows anywhere later. The end of the text can hide that star.
 const live =
-  /(?<=[\p{L}\p{N}])(?<![\u{10000}-\u{10ffff}])_+|(?:\*+|_+|~+)(?=\s)|\\(?=[\p{L}\p{N} ])|<(?= )|\[(?:[^[\]\\\x60*_~<]|(?<=[\p{L}\p{N}])(?<![\u{10000}-\u{10ffff}])_)*\](?=[^([])|([\\\x60[*_~<])/gu;
+  /(?<=[\p{L}\p{N}])(?<![\u{10000}-\u{10ffff}])_+(?![_*]|$)|(?:\*+|_+|~+)(?=\s)|\\(?=[\p{L}\p{N} ])|<(?= )|\[(?:[^[\]\\\x60*_~<]|(?<=[\p{L}\p{N}])(?<![\u{10000}-\u{10ffff}])_)*\](?=[^([])|([\\\x60[*_~<])/gu;
 
 /** Position of the first character that could still open a span, or the length. */
 function firstOpener(raw: string, cjk?: boolean): number {
