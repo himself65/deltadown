@@ -1,6 +1,6 @@
 # Incremental Marked benchmark
 
-[Streaming AI answers on five runtimes](streaming-engines.md) · [中文报告](streaming-engines.zh-CN.md) · [Raw paired samples](streaming-engines.json)
+[Streaming AI answers on five runtimes](streaming-engines.md) · [Raw paired samples](streaming-engines.json)
 
 The tables below describe an earlier build. With the current library, Marked 18.1.2 uses the compatibility path. Use the pinned historical checkout to reproduce these tables.
 
