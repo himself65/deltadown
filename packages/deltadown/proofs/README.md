@@ -77,6 +77,9 @@ The input is a sequence of UTF-16 units divided into any number of chunks. After
 | [Render.write_correct, every_prefix](Incremental/Render.lean) | For any series of table snapshots, the HTML after each reuse or fallback equals drawing every row again. `<tbody>` is emitted only if there are data rows | The header and the rendering environment are fixed. Rows with the same identity produce the same nonempty HTML |
 | [Render.escape_suffix, code_append](Incremental/Render.lean) | Escapes only the new suffix of the code text, joins it to the cache and then handles the final newline. The result equals handling the newline of the whole code first and then escaping | Uses the Fence model and escapes each UTF-16 unit independently. The output of every unit is nonempty. An LF stays as it is, and the output of no other unit ends with an LF |
 | [Lookback.update, www, reference](Incremental/Lookback.lean) | Updating a finite suffix is equivalent to taking the suffix again. Looking back three units suffices to find a new `www.`, and one unit suffices to find a newly completed `]:` | The URL check folds the ASCII case of W, and the raw does not contain the pattern yet. The reference check permits existing definitions |
+| [FenceEnd.closes_iff, ended_prefix, keeps_open, clean_open, clean_short, scan_count](Incremental/FenceEnd.lean) | Spells out the closing line of the stock fence rule on a complete body. Every append that the guard for the marker run accepts leaves the fence open under this rule, also after a body with a full run that Marked read as code | The rule is the one of Marked. The body has fewer markers at its end than the opening run |
+| [RawHtml.opener_append, ended_append, blanks_append, write_correct](Incremental/RawHtml.lean) | For script, pre, style and textarea, ten units and one bit decide about an end tag of any of the four names and about two final blank lines, however the input is split. The write accepts exactly while the complete block is open | Normalized input and a recognized opening tag. Case is ignored for ASCII letters |
+| [Whole.view_correct, guarded, fence_sound, rawHtml_sound, open_fence, open_rawHtml, fresh_valid, stream_correct, every_prefix](Incremental/Whole.lean) | One theorem for the complete stream with any list of paths, see [below](#paths-in-the-whole-stream-theorem) | `Grammar`, `Settles`, and `Sound` for each path that is not connected |
 
 Take a table as an example. Let C be the completed rows, p the unfinished row and d the new chunk. Splitting p + d at the last newline gives the newly completed rows D and the remainder q. The provisional row for p in the old snapshot is removed. The new snapshot keeps C, appends D, and then appends a provisional row only if q is nonempty. `scan_append` proves that this split is equivalent to scanning the whole body. `write_full` lifts the split to any fixed function that parses rows, and `stream_full` is an induction over the number of appends.
 
@@ -112,6 +115,37 @@ The model of the plain-text filter permits all non-ASCII units and excludes only
 
 These results do not prove that the regular expressions of Marked correctly decide table interruptions, arbitrary inline nesting or fallback for references across blocks. They also do not prove JavaScript object identity or speed, and they are not a formal verification of the whole TypeScript implementation.
 
+## Paths in the whole-stream theorem
+
+[Whole.every_prefix](Incremental/Whole.lean) is one theorem about the complete stream. It covers any list of paths in any order, any sequence of `write`, `update` and `reset`, a split CRLF, and exceptions. After every call that does not throw, the stream shows a fresh parse of its input. Three things are premises:
+
+- `Grammar`: two laws about stock Marked. After a cut, a fence without a closing line and a raw HTML block without an end tag run to the end of the input. Both speak about one complete input, not about chunks. The [consumer](../test/whole-model.ts) checks them against Marked.
+- `Settles`: looking for a cut and an open block keeps the cursor valid. `open_fence` and `open_rawHtml` prove this for a block that starts at a known cut. That a cut is safe is still an assumption.
+- `Sound`: every path that accepts a write gives a valid cursor. This is proved for the connected paths below and assumed for all others.
+
+A path may always decline, so additional guards at run time need no proof (`guarded`). A theorem in the table above does not connect a path by itself: its assumptions still have to follow from the shared invariant `Inv`.
+
+| Path | Kind or function | Status |
+| --- | --- | --- |
+| Append to an open code fence | `fence` | Connected: `fence_sound` |
+| Append to an open raw HTML block: script, pre, style, textarea | `html` | Connected: `rawHtml_sound` |
+| Append to other HTML blocks | `html-gap` | Not connected. Model: HtmlGap |
+| Append to one line of literal text | `plain`, `ascii` | Not connected. Models: Lookback, Tilde |
+| Append to a heading | `heading` | Not connected. Model: List |
+| Append to a paragraph with inline syntax | `inline` | Not connected. Models: Rich, Continuation, ProseBreak |
+| Close a paragraph at a blank line | `closed` | Not connected. Model: Paragraph |
+| Append to a table | `table` | Not connected. Models: Table, Stream, TableExit |
+| Append to a list | `list` | Not connected. Models: List, ItemTail, ItemReopen, TightSibling |
+| Append to the body of an item or a quote | `item-body`, `quote` | Not connected. Models: ItemBody, QuoteLines |
+| Close a code fence, also provisionally | `closeFence`, `showCloser` | Not connected. Models: Fence, Closing |
+| Read only the text after the last cut | `lex(tail)`, `splitAt` | Not connected. Models: Boundary, BlockCuts |
+| Read simple blocks without Marked | `paragraphs`, `simpleBlocks` | Not connected. Models: Literal, Lines |
+| Continue a list after its last items | `resumeList`, `resumeNestedTasks`, `afterListBreak` | Not connected. Models: Siblings, Loose, Nested, Tasks |
+| Definitions and recovery | `rebind`, `definitionRun` | Not connected. Models: Rebind, Affected, DefinitionRun, Adopt |
+| Replace the end of the input | `editTagBody`, `preservesCut` | Not connected. `every_prefix` models a replacement as a new start. Models: TagEdit, Rewind, ListEdit |
+
+The consumer fails if a kind of open block in `src/` is missing here.
+
 ## Reproduce
 
 Install [elan](https://github.com/leanprover/elan), then run from the repository root.
@@ -128,6 +162,8 @@ The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.le
 [Affected vectors](AffectedVectors.lean) and the [consumer](../test/affected-model.ts) track dictionary changes at the actual inline input after block and table transformations. The model assumes a conservative read set and dictionary locality. Runtime tests cover case folding, whitespace, escaping, saved snapshots and affected table cells.
 
 [Continuation vectors](ContinuationVectors.lean) and the [consumer](../test/continuation-model.ts) replay 1,482 prefixes with LF and CRLF. The consumer checks exact tokens and HTML, the pending suffix, retained spans and delegation for possible block changes. The text of a paragraph drops the indentation of its lines, so the vectors remove it before a confirmed word and keep it in the raw. The wider TypeScript line-start grammar, including incomplete markers, is checked by differential tests. Extra cases exercise non-BMP letters and split surrogates.
+
+[Whole-stream vectors](WholeVectors.lean) and the [consumer](../test/whole-model.ts) check two things. Marked follows both laws of `Grammar` on 52,412 complete inputs, with and without a block before them. The two connected paths, tried in the order of the model, agree with the bundled lexer and Marked on 126,012 prefixes, including every pair of raw elements and end tags split at each unit. After a path declines, more text follows, because a block that ended too late looks right until then. The lexer declines 64 writes that the model accepts, because it makes no cut before an indented block.
 
 [HtmlGap vectors](HtmlGapVectors.lean) and the [consumer](../test/html-gap-model.ts) cover all 63 type-6 names, complete type-7 tags, end tags, split whitespace, CRLF and 126 blank-line delegations across 654 prefixes. The tests also check ambiguous names, provisional tags, multiline closing tags and an earlier label that can absorb a block.
 

@@ -29,7 +29,7 @@ def input (s : State α) (chunk : Text) :=
   if s.failed then Normalize.write Normalize.initial (s.source ++ chunk)
   else Normalize.write ⟨[], s.previousCR⟩ chunk
 
-private theorem replay (s : State α) (failed : s.failed) (chunk : Text) :
+theorem replay (s : State α) (failed : s.failed) (chunk : Text) :
     input s chunk = Normalize.reference (s.source ++ chunk) := by
   unfold input
   rw [ite_eq_left failed]
@@ -102,7 +102,7 @@ def Law : Prop := ∀ prior chunk : Text,
 private theorem reset_valid : Valid parse [] (reset parse) := by
   simp [Valid, reset, Normalize.whole, Normalize.endsCR]
 
-private theorem delta_correct (s : State α) (chunk : Text)
+theorem delta_correct (s : State α) (chunk : Text)
     (healthy : s.failed = false) (carry : s.previousCR = Normalize.endsCR s.source) :
     (input s chunk).previousCR = Normalize.endsCR (s.source ++ chunk) ∧
     Normalize.whole s.source ++ (input s chunk).text = Normalize.whole (s.source ++ chunk) := by
