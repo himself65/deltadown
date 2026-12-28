@@ -7,6 +7,7 @@ import { Curve } from '@/components/figures/curve';
 import { EngineTimes } from '@/components/figures/engine-times';
 import { Example, Tagged } from '@/components/figures/example';
 import { FrameworkChoice, Frameworks, Install } from '@/components/figures/frameworks';
+import { Garbage } from '@/components/figures/garbage';
 import { Tuning } from '@/components/figures/tuning';
 import { home } from '@/lib/code-theme';
 import { pick } from '@/lib/i18n';
@@ -23,11 +24,16 @@ export default async function Page({ params }: PageProps<'/[lang]'>) {
       <FrameworkChoice>
         <section className="hero">
           <div className="hero-text">
-            <h1>{t('Fast streaming Markdown for AI chat', 'AI 回答再长，渲染也不卡')}</h1>
+            <h1>
+              {lang === 'zh'
+                // A line must not break inside a word.
+                ? <><span className="inline-block">为 AI 对话打造的</span><span className="inline-block">流式 Markdown 渲染库</span></>
+                : 'Fast streaming Markdown for AI chat'}
+            </h1>
             <p>
               {t(
                 'Long reports, large tables and code stay smooth from the first word to the last, because each update handles only the new text.',
-                'deltadown 是为 AI 聊天打造的流式 Markdown 渲染库。每次只处理新增的内容，长报告、大表格，从第一个字到最后一个字都流畅。',
+                '每次只处理新增的内容，所以速度快。长报告、大表格、整段代码，从第一个字到最后一个字都流畅。',
               )}
             </p>
             {released && (
@@ -109,11 +115,13 @@ export default async function Page({ params }: PageProps<'/[lang]'>) {
         <section className="home-part pt-0!">
           <Lead title={t('Tuned for JavaScript engines', '为 JavaScript 引擎专门优化')}>
             {t(
-              'Long strings and short-lived objects cost an engine more than they seem to. deltadown is written to avoid both.',
-              '长字符串和大量临时对象，都会拖慢 JavaScript 引擎。deltadown 在内存和字符串上做了针对性处理。',
+              'Many parsers read the whole answer again for every few new words. The memory they use and throw away has to be cleaned up, and that can make the page stutter. deltadown leaves almost nothing to clean up.',
+              '回答每多几个字，很多解析器就把全文重读一遍，留下一堆用完就扔的内存。浏览器得停下来清理，页面就可能卡一下。deltadown 几乎不留要清理的东西。',
             )}
           </Lead>
+          <Garbage locale={lang} more={<Link href={`/${lang}/docs/benchmarks#parsers`}>{t('Compare more parsers', '查看更多解析器')}</Link>} />
           <Tuning locale={lang} />
+          <h3 className="home-setup-title">{t('One update, in the browser and in an app', '同一次更新，在各个平台上快多少')}</h3>
           <EngineTimes locale={lang} />
         </section>
       </FrameworkChoice>
