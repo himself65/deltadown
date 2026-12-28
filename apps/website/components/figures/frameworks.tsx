@@ -34,7 +34,8 @@ export function Install({ label, items, copy, copied }: {
         ))}
       </fieldset>
       <div className="install-command">
-        <code>{command}<span key={chosen}>{chosen}</span></code>
+        {/* The space is outside the span: an inline block drops a space at its start. */}
+        <code>{command} <span key={name}>{name}</span></code>
         <Copy text={command + chosen} label={copy} copied={copied} />
       </div>
     </div>

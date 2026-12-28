@@ -1126,7 +1126,8 @@ body {
 }
 
 .install-command button {
-  padding-inline: 1.125rem;
+  /* The label keeps room for the longer "Copied", which adds to the space at the end. */
+  padding-inline: 1.125rem 0.5rem;
   font-weight: 500;
   cursor: pointer;
 }
