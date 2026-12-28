@@ -6,7 +6,7 @@ import { marked, type Token } from 'marked';
 import { tokenAt } from './tokens.ts';
 
 interface Law {
-  law: 'code' | 'html' | 'paragraph';
+  law: 'code' | 'html' | 'paragraph' | 'heading';
   first: string;
   bodies: [body: string, isOpen: boolean][];
 }
@@ -50,7 +50,13 @@ function checkLaw({ law, first, bodies }: Law) {
       const last = tokens[settled.length];
       // The visible text of an open fence: one final line feed is hidden after a filled line.
       const code = body.replace(/(?<=[^\n])\n$/, '');
-      const text = law === 'code' ? code : source;
+      const texts = {
+        code,
+        html: source,
+        paragraph: source,
+        heading: source.replace(/^#+[ \t\v\u00a0]+/, '').replace(/ +$/, ''),
+      };
+      const text = texts[law];
       const whole =
         tokens.length === settled.length + 1 &&
         last?.type === law &&
@@ -60,6 +66,13 @@ function checkLaw({ law, first, bodies }: Law) {
         assert.ok(whole, JSON.stringify(before + source));
         assert.deepStrictEqual(tokens.slice(0, settled.length), [...settled]);
         assert.equal(Object.keys(tokens.links).length, 0);
+        if (law === 'heading') {
+          const heading = tokenAt(tokens, settled.length, 'heading');
+          assert.equal(heading.depth, /^#+/.exec(source)?.[0].length);
+          assert.deepStrictEqual(heading.tokens, [
+            { type: 'text', raw: text, text, escaped: false },
+          ]);
+        }
         if (law === 'paragraph')
           assert.deepStrictEqual(tokenAt(tokens, settled.length, 'paragraph').tokens, [
             { type: 'text', raw: source, text: source, escaped: false },
@@ -160,9 +173,9 @@ for (const kind of kinds)
 
 assert.deepStrictEqual(
   [rows.length, inputs, openInputs, entered, prefixes, declined, indented],
-  [41306, 357357, 152569, 132530, 545392, 48908, 13672],
+  [70836, 462332, 162079, 141125, 1033081, 119780, 13672],
 );
 console.log(
-  'Lean / bundled JS / Marked agree on 545392 prefixes of open fences, HTML blocks and plain lines in the whole stream, ' +
-    'and Marked follows the grammar laws on 357357 inputs.',
+  'Lean / bundled JS / Marked agree on 1033081 prefixes of open fences, HTML blocks, plain lines and headings in the whole stream, ' +
+    'and Marked follows the grammar laws on 462332 inputs.',
 );

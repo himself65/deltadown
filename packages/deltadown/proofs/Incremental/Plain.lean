@@ -82,11 +82,14 @@ structure State where
 
 def full (text : Text) : State := ⟨text, Lookback.keep 3 text⟩
 
-/-- literalTail and the `plain` case of extendLiteral in src/literals.ts. -/
+/-- literalTail in src/literals.ts: the next last three units, if the text is accepted. -/
+def literalTail (last chunk : Text) : Option Text :=
+  if !literal uni chunk || (chunk.contains 46 && www (last ++ chunk)) then none
+  else some (if 3 ≤ chunk.length then Lookback.keep 3 chunk else Lookback.keep 3 (last ++ chunk))
+
+/-- The `plain` case of extendLiteral. -/
 def write (s : State) (chunk : Text) : Option State :=
-  if !literal uni chunk || (chunk.contains 46 && www (s.last ++ chunk)) then none
-  else some ⟨s.raw ++ chunk,
-    if 3 ≤ chunk.length then Lookback.keep 3 chunk else Lookback.keep 3 (s.last ++ chunk)⟩
+  (literalTail uni s.last chunk).map fun last => ⟨s.raw ++ chunk, last⟩
 
 private theorem lower_dot (u : UInt16) (h : HtmlOpener.lower u = 46) : u = 46 := by
   unfold HtmlOpener.lower at h
@@ -129,7 +132,7 @@ private theorem last_append (old chunk : Text) :
     omega
   · exact Lookback.update 3 old chunk
 
-private theorem letter_append (xs ys : Text) (h : startsWithLetter uni xs = true) :
+theorem letter_append (xs ys : Text) (h : startsWithLetter uni xs = true) :
     startsWithLetter uni (xs ++ ys) = true := by
   match xs, ys with
   | [], _ => contradiction
@@ -140,6 +143,21 @@ private theorem letter_append (xs ys : Text) (h : startsWithLetter uni xs = true
       exact h.1.1
     simpa [startsWithLetter, single] using h
   | _ :: _ :: _, _ => exact h
+
+/-- Three units stand for all of the old text. -/
+theorem literalTail_correct (old chunk next : Text) (clean : www old = false)
+    (accepted : literalTail uni (Lookback.keep 3 old) chunk = some next) :
+    literal uni chunk = true ∧ www (old ++ chunk) = false ∧
+      next = Lookback.keep 3 (old ++ chunk) := by
+  unfold literalTail at accepted
+  split at accepted
+  · contradiction
+  · rename_i ok
+    simp only [Bool.or_eq_true, Bool.not_eq_true', not_or, Bool.not_eq_false] at ok
+    refine ⟨ok.1, ?_, ?_⟩
+    · rw [www_append old chunk clean]
+      exact Bool.eq_false_iff.mpr ok.2
+    · rw [← Option.some.inj accepted, last_append]
 
 private theorem body_append (text chunk : Text) (h : body uni text = true)
     (more : literal uni chunk = true) : body uni (text ++ chunk) = true := by
@@ -164,15 +182,9 @@ theorem write_correct (text chunk : Text) (next : State) (plain : line uni text 
     line uni (text ++ chunk) = true ∧ next = full (text ++ chunk) := by
   simp only [line, Bool.and_eq_true, Bool.not_eq_true'] at plain ⊢
   obtain ⟨⟨letter, inside⟩, clean⟩ := plain
-  unfold write at accepted
-  split at accepted
-  · contradiction
-  · rename_i ok
-    simp only [Bool.or_eq_true, Bool.not_eq_true', not_or, Bool.not_eq_false] at ok
-    refine ⟨⟨⟨letter_append uni _ _ letter, body_append uni _ _ inside ok.1⟩, ?_⟩, ?_⟩
-    · rw [www_append text chunk clean]
-      exact Bool.eq_false_iff.mpr ok.2
-    · rw [← Option.some.inj accepted]
-      simp only [full, last_append]
+  simp only [write, full, Option.map_eq_some_iff] at accepted
+  obtain ⟨last, hit, rfl⟩ := accepted
+  obtain ⟨more, still, rfl⟩ := literalTail_correct uni text chunk last clean hit
+  exact ⟨⟨⟨letter_append uni _ _ letter, body_append uni _ _ inside more⟩, still⟩, rfl⟩
 
 end Incremental.Plain
