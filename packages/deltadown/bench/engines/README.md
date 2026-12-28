@@ -1,15 +1,15 @@
 # Streaming across engines
 
-Run these from the repository root after `npm ci`. Pick a revision with the same stream API and the same Marked grammar support. The PR workflow uses its base SHA. The default local base is HEAD, which gives an A/A noise check in a clean checkout.
+Run these from the repository root after `pnpm install`. Pick a revision with the same stream API and the same Marked grammar support. The PR workflow uses its base SHA. The default local base is HEAD, which gives an A/A noise check in a clean checkout.
 
 ```sh
-npm run test:engines -w deltadown -- node 87242ab
-npx playwright install firefox webkit
-npm run test:engines -w deltadown -- firefox 87242ab
-npm run test:engines -w deltadown -- webkit 87242ab
+pnpm --filter deltadown run test:engines node 87242ab
+pnpm exec playwright install firefox webkit
+pnpm --filter deltadown run test:engines firefox 87242ab
+pnpm --filter deltadown run test:engines webkit 87242ab
 # Apple Silicon Mac with Xcode command-line tools
-npm run test:engines -w deltadown -- jsc 87242ab
-npm run test:engines -w deltadown -- hermes 87242ab
+pnpm --filter deltadown run test:engines jsc 87242ab
+pnpm --filter deltadown run test:engines hermes 87242ab
 ```
 
 The runner bundles both revisions from source with Vite, one installed Marked peer and the same ES2020 target. It reads the reference source from local Git. The Hermes job downloads the matching public compiler and release VM archives, verifies their checksums and builds a small JSI host. The `jsc` job uses the macOS shell. Playwright tests its builds of Firefox and WebKit. Neither the shell nor Playwright measures Safari on a phone.

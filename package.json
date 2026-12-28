@@ -7,29 +7,26 @@
     "type": "git",
     "url": "git+https://github.com/himself65/deltadown.git"
   },
+  "packageManager": "pnpm@11.29.1",
   "engines": {
     "node": ">=26"
   },
-  "workspaces": [
-    "packages/*",
-    "apps/*"
-  ],
   "scripts": {
-    "build": "npm run build -w deltadown -w @deltadown/react -w @deltadown/react-native -w @deltadown/dom -w @deltadown/vue -w @deltadown/svelte -w @deltadown/solid -w @deltadown/angular",
-    "build:demo": "npm run build -w @deltadown/demo",
-    "build:website": "npm run build && npm run build -w @deltadown/website",
-    "dev": "npm run dev -w @deltadown/demo",
-    "dev:website": "npm run build && npm run dev -w @deltadown/website",
-    "typecheck": "npm run build && npm run typecheck -w deltadown -w @deltadown/react -w @deltadown/react-native -w @deltadown/dom -w @deltadown/vue -w @deltadown/svelte -w @deltadown/solid -w @deltadown/angular -w @deltadown/demo",
+    "build": "pnpm -r --filter './packages/*' run build",
+    "build:demo": "pnpm --filter @deltadown/demo run build",
+    "build:website": "pnpm run build && pnpm --filter @deltadown/website run build",
+    "dev": "pnpm --filter @deltadown/demo run dev",
+    "dev:website": "pnpm run build && pnpm --filter @deltadown/website run dev",
+    "typecheck": "pnpm run build && pnpm -r run typecheck",
     "lint": "biome check --error-on-warnings . && oxlint",
     "format": "biome check --write . && oxlint --fix",
-    "test": "npm test -w deltadown -w @deltadown/react -w @deltadown/react-native -w @deltadown/dom -w @deltadown/vue -w @deltadown/svelte -w @deltadown/solid -w @deltadown/angular -w @deltadown/demo",
-    "test:e2e": "npm run test:e2e -w @deltadown/demo",
-    "test:website": "npm run types -w @deltadown/website && npm run examples -w @deltadown/website && npm run links -w @deltadown/website",
-    "test:package": "npm run build && node packages/deltadown/scripts/check-package.ts && node scripts/pack.mjs",
-    "check": "npm run lint && npm run typecheck && npm test && npm run test:e2e",
+    "test": "pnpm -r --workspace-concurrency=1 run test",
+    "test:e2e": "pnpm --filter @deltadown/demo run test:e2e",
+    "test:website": "pnpm --filter @deltadown/website run types && pnpm --filter @deltadown/website run examples && pnpm --filter @deltadown/website run links",
+    "test:package": "pnpm run build && node packages/deltadown/scripts/check-package.ts && node scripts/pack.mjs",
+    "check": "pnpm run lint && pnpm run typecheck && pnpm test && pnpm run test:e2e",
     "changeset": "changeset",
-    "version:packages": "changeset version && npm install --package-lock-only --ignore-scripts"
+    "version:packages": "changeset version && pnpm install --lockfile-only"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

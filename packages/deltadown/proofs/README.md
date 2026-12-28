@@ -117,10 +117,10 @@ These results do not prove that the regular expressions of Marked correctly deci
 Install [elan](https://github.com/leanprover/elan), then run from the repository root.
 
 ```sh
-npm ci                    # in the root of the repository
+pnpm install              # in the root of the repository
 cd packages/deltadown
-npm run prove
-npm run test:proofs
+pnpm run prove
+pnpm run test:proofs
 ```
 
 The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.lean) checks transitive axiom dependencies of the listed theorems, permitting only `propext`, `Classical.choice` and `Quot.sound`. There are no external proof dependencies.

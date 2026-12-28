@@ -8,7 +8,7 @@ export default defineConfig({
   expect: { timeout: 30_000 },
   use: { baseURL, trace: 'retain-on-failure' },
   webServer: {
-    command: 'npm run preview -- --host 127.0.0.1 --port 4397 --strictPort --base /lab/markdown/',
+    command: 'pnpm run preview --host 127.0.0.1 --port 4397 --strictPort --base /lab/markdown/',
     url: baseURL,
     reuseExistingServer: false,
   },

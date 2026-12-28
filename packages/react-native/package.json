@@ -34,8 +34,8 @@
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsrs --noEmit --fast",
-    "test": "npm run build && vitest run",
-    "prepack": "npm run build"
+    "test": "pnpm run build && vitest run",
+    "prepack": "pnpm run build"
   },
   "peerDependencies": {
     "deltadown": "0.0.0",
@@ -47,7 +47,7 @@
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "deltadown": "*",
+    "deltadown": "workspace:*",
     "happy-dom": "21.0.4",
     "marked": "18.4.4",
     "react": "19.3.1",

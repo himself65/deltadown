@@ -17,7 +17,6 @@
       "*.js",
       "*.ts",
       "*.json",
-      "!package-lock.json",
       "!!**/dist",
       "!!bench",
       "!!packages/deltadown/bench",

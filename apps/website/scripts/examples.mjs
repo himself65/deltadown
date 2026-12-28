@@ -2,7 +2,7 @@
 // "Output" (or "输出") must print exactly that. TypeScript checks the same samples while the site
 // is built.
 //
-//   npm run examples [part of a path]
+//   pnpm run examples [part of a path]
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { format } from 'node:util';

@@ -2,7 +2,7 @@
 
 [Report](../results/readmes.md) · [Recorded samples](../results/readmes.json) · [Driver](readmes.mjs) · [VectoJS source and license](baselines/vecto-hawk.md)
 
-This comparison replays public documents shipped with packages installed by the [lockfile](../../../package-lock.json). It measures complete Marked token snapshots, including the link dictionary. It excludes HTML, UI rendering, transport and text layout.
+This comparison replays public documents shipped with packages installed by the [lockfile](https://github.com/himself65/deltadown/blob/d854db2ec79c30f193406b3b11f487429763cd85/package-lock.json). It measures complete Marked token snapshots, including the link dictionary. It excludes HTML, UI rendering, transport and text layout.
 
 ## Reproduce
 

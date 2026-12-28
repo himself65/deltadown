@@ -18,4 +18,4 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: npm run test:versions -w deltadown -- newest
+      - run: pnpm --filter deltadown run test:versions newest

@@ -13,12 +13,12 @@
     "data": "node scripts/data.mjs"
   },
   "dependencies": {
-    "@deltadown/react": "*",
+    "@deltadown/react": "workspace:*",
     "@fontsource-variable/geist": "6.0.1",
     "@fontsource-variable/geist-mono": "6.0.1",
     "@fumadocs/language": "0.2.23",
     "cn": "0.5.2",
-    "deltadown": "*",
+    "deltadown": "workspace:*",
     "fumadocs-core": "17.0.7",
     "fumadocs-mdx": "16.1.7",
     "fumadocs-twoslash": "4.0.8",

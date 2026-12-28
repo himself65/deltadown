@@ -21,7 +21,7 @@ Setup verifies upstream source digests and rebuilds P6 locally. The driver works
 
 ## Selection
 
-1. Start from non-optional packages directly under `node_modules/` in the [lockfile](../../../package-lock.json), including scoped packages. Exclude the ten earlier packages, Biome and other packages from those same repositories, including the duplicate Playwright README.
+1. Start from non-optional packages directly under `node_modules/` in the [lockfile](https://github.com/himself65/deltadown/blob/d854db2ec79c30f193406b3b11f487429763cd85/package-lock.json), including scoped packages. Exclude the ten earlier packages, Biome and other packages from those same repositories, including the duplicate Playwright README.
 2. Keep case-insensitive `README.md` files between 1,500 and 22,000 bytes inclusive. Sort ascending by byte count. Keep the first entry per repository URL from the installed package metadata. This yields 47 projects.
 3. Select the midpoint of each of 19 equal rank intervals. For zero-based index `i` from 0 to 18, use rank `floor((i + 0.5) * 47 / 19)`. This samples the size distribution within a 120,000-byte budget. The [driver](unseen.mjs) freezes the resulting names. A failed comparison never changes the sample.
 4. Read each complete file as UTF-8 with no edits. The selected files total 117,183 bytes, ranging from 1,591 to 14,273 bytes. The manifest records file names, locked versions, sizes and individual SHA-256 digests. Its ordered digest is `4d41392973e0f1a95be3606691332ff7dafda16a92cc4c77a3202782bf57fa20`.

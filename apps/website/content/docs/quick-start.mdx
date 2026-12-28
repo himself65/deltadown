@@ -21,10 +21,10 @@ The packages are not on npm yet, and the repository is private for now. With acc
 ```sh
 git clone https://github.com/himself65/deltadown.git
 cd deltadown
-npm ci
-npm run build
+pnpm install
+pnpm run build
 mkdir artifacts
-npm pack --pack-destination artifacts --workspace deltadown --workspace @deltadown/react
+pnpm --filter deltadown --filter @deltadown/react pack --pack-destination "$PWD/artifacts"
 ```
 
 Then install them in your project, with the path to your copy of the repository:

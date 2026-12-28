@@ -8,7 +8,7 @@ For two revisions using Marked 18.4.4, see the [five-runtime replay](results/str
 
 ## What is compared
 
-The historical comparison below is [P7 at d854db2](https://github.com/himself65/deltadown/tree/d854db2ec79c30f193406b3b11f487429763cd85). Use that checkout for the saved-run verification below. Later parser changes are under review and have no new timed recording.
+The historical comparison below is [P7 at d854db2](https://github.com/himself65/deltadown/tree/d854db2ec79c30f193406b3b11f487429763cd85). Use that checkout for the saved-run verification below. It installs with npm, so the commands here and in `bench/` say `npm`. The current repository uses pnpm. Later parser changes are under review and have no new timed recording.
 
 [The P7 library revision](https://github.com/himself65/deltadown/tree/32f954a035b61190471e5424b77833f93375ab31) was frozen before the first run on [14 non-README documents](results/other-docs.md). On each prefix the contract is the complete stock Marked 18.1.2 token graph including links or, in the HTML track, the exact Marked string. Controls must match every prefix to qualify for a comparison. The separate [other outputs](results/grammars.md) diagnostics include Incremark with two engines, streaming-markdown events and MD4C compiled to Wasm. They have different grammars or return different information.
 
@@ -53,11 +53,11 @@ The benchmark setup downloads fixed upstream snapshots and license files into ig
 
 The [cross-engine suite](bench/engines/README.md) compares two revisions on Node, WebKit, Firefox, JavaScriptCore and Hermes. It checks complete token graphs and HTML before timing. Use the same installed Marked peer for both revisions. The full-lex compatibility path is excluded from speed comparisons.
 
-`npm run test:bound` checks the **per-write block input** budget. Let N be the number of UTF-16 units in the complete prefix after normalizing CRLF and CR to LF. Each write sends at most **2N units to the block entry point** `Lexer.lex`, measured by the increase in `stats.lexUnits`. A rejected speculative suffix leaves room for one final fallback.
+`pnpm run test:bound` checks the **per-write block input** budget. Let N be the number of UTF-16 units in the complete prefix after normalizing CRLF and CR to LF. Each write sends at most **2N units to the block entry point** `Lexer.lex`, measured by the increase in `stats.lexUnits`. A rejected speculative suffix leaves room for one final fallback.
 
 This bounds block input only. Table probes, tab expansion, recursive inline work, snapshot copying, HTML generation and rendering add separate costs. Repeated writes can still do quadratic cumulative work.
 
-`npm run test:growth` measures **cumulative work** on 57 [synthetic AI reply patterns](bench/ai-shapes/patterns.mjs). For each pattern it streams 2,048 and 8,192 UTF-16 units in chunks of 16. It checks the full token graph, link dictionary and HTML against stock Marked after every write, for 36,480 prefixes in all.
+`pnpm run test:growth` measures **cumulative work** on 57 [synthetic AI reply patterns](bench/ai-shapes/patterns.mjs). For each pattern it streams 2,048 and 8,192 UTF-16 units in chunks of 16. It checks the full token graph, link dictionary and HTML against stock Marked after every write, for 36,480 prefixes in all.
 
 The [runner](bench/ai-shapes/growth.mjs) sums the lengths passed to `Lexer.lex` and `Lexer.inlineTokens`, including recursive inline calls, during token streaming only. It divides by document length. This excludes local scans, copies, inline shortcuts, the HTML replay and the oracle. Zero means those two entry points received no input. The metric cannot predict elapsed time or prove asymptotic complexity.
 

@@ -114,9 +114,9 @@ Streamdown 2.8.4 加 @streamdown/code 2.0.2，react-markdown 10.1.0 加 remark-g
 脚本、文本和结果都在仓库的 [`bench/website`](https://github.com/himself65/deltadown/tree/main/bench/website) 里，每个脚本大约一分钟，`story.mjs` 大约两分钟：
 
 ```sh
-npm ci && npm run build
-cd bench/website && npm ci
-npx playwright install chromium
+pnpm install && pnpm run build
+cd bench/website && pnpm install
+pnpm exec playwright install chromium
 node build.mjs && node react.mjs && node story.mjs && node memory.mjs && node colors.mjs
 node stays.mjs && node parsers.mjs && node parser-memory.mjs && node grammar.mjs
 node engines.mjs
