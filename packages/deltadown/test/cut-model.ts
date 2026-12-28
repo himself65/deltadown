@@ -27,20 +27,19 @@ function kind(token: Token): string {
 /** The last tag in the token leaves an anchor open, or a quote could hide such a tag. */
 function leaks(token: Token): boolean {
   if (!/<a/i.test(token.raw)) return false;
-  let open = false;
-  let quote = false;
+  const seen = { open: false, quote: false };
   function visit(node: object): void {
     if ('type' in node) {
       if (node.type === 'link' || node.type === 'image') return;
-      if (node.type === 'blockquote') quote = true;
-      if (node.type === 'html' && 'inLink' in node) open = node.inLink === true;
+      if (node.type === 'blockquote') seen.quote = true;
+      if (node.type === 'html' && 'inLink' in node) seen.open = node.inLink === true;
     }
     // The children of blocks, lists and tables, in the order of the document.
     for (const child of Object.values(node))
       if (typeof child === 'object' && child !== null) visit(child as object);
   }
   visit(token);
-  return open || quote;
+  return seen.open || seen.quote;
 }
 
 interface Document {
@@ -98,7 +97,6 @@ let reads = 0;
 let equal = 0;
 let less = 0;
 for (const [i, { tokens, source, more, swaps }] of documents.entries()) {
-  let from = 0;
   let last = 0;
   let end = 0;
   for (const [start, stop, ends, closed, quiet, texts] of JSON.parse(answers[i] ?? '') as Cut[]) {
@@ -106,8 +104,7 @@ for (const [i, { tokens, source, more, swaps }] of documents.entries()) {
     const before = first.map(({ raw }) => raw).join('');
     if (!quiet) break;
     end = stop;
-    from = last;
-    last = from + before.length;
+    last += before.length;
     cuts++;
     if (!ends) interruptions++;
     // The tokens before the cut stay, and Marked reads the text after it alone.

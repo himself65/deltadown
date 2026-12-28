@@ -53,6 +53,7 @@ import './item-reopen-model.ts';
 import './tight-sibling-model.ts';
 import './whole-model.ts';
 import './cut-model.ts';
+import './quick-model.ts';
 import { tokenAt } from './tokens.ts';
 
 interface Step {
