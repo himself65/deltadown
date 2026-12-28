@@ -62,4 +62,5 @@ import Incremental.FenceEnd
 import Incremental.RawHtml
 import Incremental.HtmlOpener
 import Incremental.Plain
+import Incremental.Heading
 import Incremental.Whole

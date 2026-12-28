@@ -32,7 +32,7 @@ private def sequences (pieces : List String) : Nat → List (List String)
 
 /-- The connected paths. A cursor of this type can only show open blocks. -/
 private def paths : List (Path Unit Unit) := [Whole.fencePath, Whole.rawHtmlPath, Whole.htmlGapPath,
-  Whole.plainPath unicode]
+  Whole.plainPath unicode, Whole.asciiPath, Whole.headingPath unicode]
 
 private def shown (c : Cursor Unit Unit) : Option (Text × Text) :=
   match c.live with
@@ -41,6 +41,8 @@ private def shown (c : Cursor Unit Unit) : Option (Text × Text) :=
   | .rawHtml s => some (s.raw, s.raw)
   | .htmlGap s => some (s.raw, s.text)
   | .plain s => some (s.raw, s.raw)
+  | .ascii raw _ => some (raw, raw)
+  | .heading marker s => some (ListTail.heading marker s.tail)
 
 /-- Follow one open block until a path declines. -/
 private def emit (first : String) (start : Cursor Unit Unit) (chunks : List String) : IO Unit := do
@@ -84,6 +86,25 @@ private def plain (first : String) (streams : List (List String)) : IO Unit := d
   unless Plain.line unicode (utf16 first) do throw (IO.userError s!"Not a plain line: {first}")
   for chunks in streams do
     emit first ⟨[], (), .plain (Plain.full (utf16 first))⟩ chunks
+
+private def ascii (first : String) (streams : List (List String)) : IO Unit := do
+  unless Tilde.valid (utf16 first) do throw (IO.userError s!"Not an ASCII line: {first}")
+  for chunks in streams do
+    emit first ⟨[], (), .ascii (utf16 first) (Tilde.cursor (utf16 first))⟩ chunks
+
+/-- One paragraph with one text token, by either of the two laws. -/
+private def isLine (src : Text) : Bool := Plain.line unicode src || Tilde.valid src
+
+private def heading (marker text : String) (streams : List (List String)) : IO Unit := do
+  unless Heading.title unicode (utf16 marker) (utf16 text) do
+    throw (IO.userError s!"Not a plain heading: {marker}{text}")
+  for chunks in streams do
+    emit (marker ++ text) ⟨[], (), .heading (utf16 marker)
+      (Heading.full (utf16 marker) (utf16 text))⟩ chunks
+
+/-- Some split into a marker and a text is a plain heading. -/
+private def isHeading (src : Text) : Bool :=
+  (List.range (src.length + 1)).any fun i => Heading.title unicode (src.take i) (src.drop i)
 
 /-- The premises of the grammar laws on complete bodies. -/
 private def law (kind first : String) (rows : List (String × Bool)) : IO Unit :=
@@ -141,8 +162,23 @@ def main : IO Unit := do
     "٣", "？", "\n", "\t", "<", "&", "@"]
   for first in ["", "a ", "wW", "x **"] do
     let texts := (sequences pieces 3).map String.join
-    law "paragraph" first (texts.map fun b => (b, Plain.line unicode (utf16 (first ++ b))))
+    law "paragraph" first (texts.map fun b => (b, isLine (utf16 (first ++ b))))
   let texts := (sequences ["a", " ", "*", "**", "~~", "`", ".", "1"] 4).map String.join
-  law "paragraph" "z" (texts.map fun b => (b, Plain.line unicode (utf16 ("z" ++ b))))
+  law "paragraph" "z" (texts.map fun b => (b, isLine (utf16 ("z" ++ b))))
   for first in ["w", "a wWw", "𝒳é", "Total **", "x ~~3 ", "k `", "猫 *"] do
     plain first (sequences ["w", "WW", ".", " ", "x？", "**", "𝒳\u0301", "\n", "\r"] 3)
+
+  let pieces := ["#", " ", "\t", "\u000b", "\u00a0", "a", "W", "www", ".", "1", ",", "*", "`", "é", "𝒳",
+    "\u0301", "\n", "\u2028"]
+  for first in ["#", "# ", "###### a", "##\tb ", "####### ", " # c"] do
+    let texts := (sequences pieces 3).map String.join
+    law "heading" first (texts.map fun b => (b, isHeading (utf16 (first ++ b))))
+  for (marker, text) in [("# ", "w"), ("###### ", "a wWw"), ("##\t \u000b", "𝒳é"), ("### ", "Two 1")] do
+    heading marker text (sequences ["w", ".", " ", "  ", "x？ ", "#", "𝒳\u0301", "\n", "\r"] 4)
+
+  let pieces := ["a", "7", " ", "~", "_", "&", "/", "-", ".", "www", ";", "amp"]
+  for first in ["a", "b ~c", "d_"] do
+    let texts := (sequences pieces 4).map String.join
+    law "paragraph" first (texts.map fun b => (b, isLine (utf16 (first ++ b))))
+  for first in ["a_b", "to ~5", "c &", "x/w", "e ~"] do
+    ascii first (sequences ["~", "_", " ", "w", "ww", ".", "&", "~~", "é", "\n", "\r"] 3)
