@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { createIncrementalLexer } from 'deltadown';
-import { marked, type Token } from 'marked';
+import { Lexer, marked, type Token } from 'marked';
 import { tokenAt } from './tokens.ts';
 
 interface Law {
@@ -39,6 +39,12 @@ function textOf(token: Token | undefined): unknown {
 let inputs = 0;
 let openInputs = 0;
 let entered = 0;
+/** The law holds for every dictionary, also for one from the text before the cut. */
+function withDictionary(source: string) {
+  const lexer = new Lexer();
+  Object.assign(lexer.tokens.links, { a: { href: '/a', title: undefined }, x: { href: '/x' } });
+  return lexer.lex(source);
+}
 // The laws of Grammar, on complete inputs and against Marked alone.
 function checkLaw({ law, first, bodies }: Law) {
   for (const before of intros) {
@@ -66,6 +72,7 @@ function checkLaw({ law, first, bodies }: Law) {
         assert.ok(whole, JSON.stringify(before + source));
         assert.deepStrictEqual(tokens.slice(0, settled.length), [...settled]);
         assert.equal(Object.keys(tokens.links).length, 0);
+        if (!before) assert.deepStrictEqual([...withDictionary(source)], [...tokens]);
         if (law === 'heading') {
           const heading = tokenAt(tokens, settled.length, 'heading');
           assert.equal(heading.depth, /^#+/.exec(source)?.[0].length);

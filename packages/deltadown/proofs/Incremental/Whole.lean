@@ -1,3 +1,4 @@
+import Incremental.Cut
 import Incremental.FenceEnd
 import Incremental.HtmlOpener
 import Incremental.Plain
@@ -15,14 +16,15 @@ paths, tried in any order, with appends, replacements, resets and exceptions.
 
 A path has one obligation, `Sound`: if it accepts a write on a valid cursor,
 the new cursor is valid for the longer input. It may always decline, because
-the last resort reads everything again. Six paths meet the obligation here:
-appends to an open code fence, to an open raw HTML block, to an HTML block that
-ends at a blank line, to one line of plain or ASCII text and to a heading with
-plain text. All others are the parameter `rest`. The README lists them as not
-connected yet.
+the last resort reads everything again. Seven paths meet the obligation here.
+Six append to one open block, and for them `Grows` is enough: it does not
+mention the rest of the document. The seventh reads the text after the last cut.
+All others are the parameter `rest`. The README lists them as not connected yet.
 
-What we assume about Marked is the structure `Grammar`. Its six laws speak
-about one complete input. They do not mention chunks, cursors or old results.
+What a cut is and why it can move is in Cut.lean. What we assume about Marked is
+the structure `Grammar`: one law about blocks that have ended, one about
+definitions, and one for each open block. They speak about complete inputs. They
+do not mention chunks, cursors or old results.
 -/
 namespace Incremental.Whole
 open List
@@ -35,22 +37,9 @@ def FenceOpener (marker : UInt16) (width : Nat) (header : Text) : Prop :=
     header = replicate width marker ++ info ++ [10] ∧ info.head? ≠ some marker ∧
     10 ∉ info ∧ (marker = 96 → 96 ∉ info)
 
-/-- A list also takes an indented block after a blank line. The runtime makes
-no cut there, so only the first block of the input can be indented. -/
-def Flush (before body : Text) : Prop := before = [] ∨ body.head? ≠ some 32
-
-theorem flush_append (before body chunk : Text) (h : Flush before body) (some : body ≠ []) :
-    Flush before (body ++ chunk) := by
-  rcases h with first | flush
-  · exact Or.inl first
-  · right
-    cases body with
-    | nil => contradiction
-    | cons => exact flush
-
-structure Grammar (Token Links : Type) where
-  /-- A fresh parse of normalized input: the tokens and the link dictionary. -/
-  lex : Text → List Token × Links
+/-- What we assume about Marked. Each block law is about an input that is only
+this block. -/
+structure Grammar (Token Links : Type) extends Cut.Reader Token Links where
   /-- The code token with this opening line, raw and text. -/
   code : Text → Text → Text → Token
   /-- The HTML token with this raw, which is its text as well. -/
@@ -61,36 +50,32 @@ structure Grammar (Token Links : Type) where
   heading : Text → Text → Text → Token
   /-- Which code points are letters, marks and numbers. -/
   unicode : Plain.Unicode
-  /-- The tokens and links of this prefix are final, and no label can reach
-  across its end. boundaries.ts and references.ts decide this. -/
-  Cut : Text → List Token → Links → Prop
   /-- A fence without a closing line runs to the end of the input. -/
-  fence : ∀ before tokens links marker width header body, Cut before tokens links →
-    FenceOpener marker width header → FenceEnd.closes marker width body = false →
-    lex (before ++ (header ++ body)) =
-      (tokens ++ [code header (header ++ body) (Fence.parseOpen header body).text], links)
+  fence : ∀ links marker width header body, FenceOpener marker width header →
+    FenceEnd.closes marker width body = false →
+    parse links (header ++ body) =
+      [code header (header ++ body) (Fence.parseOpen header body).text] ∧
+    defs (header ++ body) = empty
   /-- So does a raw HTML block without an end tag and two final blank lines. -/
-  rawHtml : ∀ before tokens links body, Cut before tokens links →
-    Flush before body → RawHtml.Opener body → RawHtml.isOpen body = true →
-    lex (before ++ body) = (tokens ++ [html body], links)
+  rawHtml : ∀ links body, RawHtml.Opener body → RawHtml.isOpen body = true →
+    parse links body = [html body] ∧ defs body = empty
   /-- All other tags start a block that runs up to a blank line. -/
-  htmlGap : ∀ before tokens links body, Cut before tokens links →
-    Flush before body → HtmlOpener.opener body = true → ¬ HtmlGap.Gap body →
-    lex (before ++ body) = (tokens ++ [html body], links)
+  htmlGap : ∀ links body, HtmlOpener.opener body = true → ¬ HtmlGap.Gap body →
+    parse links body = [html body] ∧ defs body = empty
   /-- A line of plain text is one paragraph. -/
-  plainLine : ∀ before tokens links body, Cut before tokens links →
-    Plain.line unicode body = true → lex (before ++ body) = (tokens ++ [plain body], links)
+  plainLine : ∀ links body, Plain.line unicode body = true →
+    parse links body = [plain body] ∧ defs body = empty
   /-- So is a line of ASCII text in which no marker can close another. -/
-  asciiLine : ∀ before tokens links body, Cut before tokens links →
-    Tilde.valid body = true → lex (before ++ body) = (tokens ++ [plain body], links)
+  asciiLine : ∀ links body, Tilde.valid body = true →
+    parse links body = [plain body] ∧ defs body = empty
   /-- A marker and plain text are one heading. Spaces at the end are not in its text. -/
-  headingLine : ∀ before tokens links marker body, Cut before tokens links →
-    Heading.title unicode marker body = true → lex (before ++ (marker ++ body)) =
-      (tokens ++ [heading marker (marker ++ body) (ListTail.full body).body], links)
+  headingLine : ∀ links marker body, Heading.title unicode marker body = true →
+    parse links (marker ++ body) =
+      [heading marker (marker ++ body) (ListTail.full body).body] ∧
+    defs (marker ++ body) = empty
 
-/-- The part of a cursor after the last cut. -/
-inductive Live (Token : Type) where
-  | closed (tokens : List Token)
+/-- The block after the last cut. -/
+inductive Block where
   | fence (marker : UInt16) (width : Nat) (header : Text) (state : Fence.Guarded)
   | rawHtml (state : RawHtml.State)
   | htmlGap (state : HtmlGap.State)
@@ -98,78 +83,111 @@ inductive Live (Token : Type) where
   | ascii (raw : Text) (state : Tilde.Cursor)
   | heading (marker : Text) (state : Heading.State)
 
+/-- The part of a cursor after the last cut. -/
+inductive Live (Token : Type) where
+  /-- Everything was read again, and there is no cut. -/
+  | closed (tokens : List Token)
+  /-- This tail was read on its own. -/
+  | tail (src : Text)
+  | block (state : Block)
+
 structure Cursor (Token Links : Type) where
   tokens : List Token
   links : Links
+  labels : Cut.Labels
   live : Live Token
 
 variable {Token Links : Type} (g : Grammar Token Links)
+
+/-- The raw of an open block and the token that it shows. -/
+def Block.shown : Block → Text × Token
+  | .fence _ _ header s => (s.token.raw, g.code header s.token.raw s.token.text)
+  | .rawHtml s => (s.raw, g.html s.raw)
+  | .htmlGap s => (s.raw, g.html s.raw)
+  | .plain s => (s.raw, g.plain s.raw)
+  | .ascii raw _ => (raw, g.plain raw)
+  | .heading marker s =>
+    let shown := ListTail.heading marker s.tail
+    (shown.1, g.heading marker shown.1 shown.2)
 
 /-- What the stream shows for a cursor. -/
 def view (c : Cursor Token Links) : List Token × Links :=
   (c.tokens ++ match c.live with
     | .closed tokens => tokens
-    | .fence _ _ header s => [g.code header s.token.raw s.token.text]
-    | .rawHtml s => [g.html s.raw]
-    | .htmlGap s => [g.html s.raw]
-    | .plain s => [g.plain s.raw]
-    | .ascii raw _ => [g.plain raw]
-    | .heading marker s =>
-      let shown := ListTail.heading marker s.tail
-      [g.heading marker shown.1 shown.2], c.links)
+    | .tail src => g.parse c.links src
+    | .block b => [(b.shown g).2], c.links)
+
+/-- The block is open and its state describes exactly this text. -/
+def Open (body : Text) : Block → Prop
+  | .fence marker width header s => ∃ inner, body = header ++ inner ∧
+      FenceOpener marker width header ∧ FenceEnd.closes marker width inner = false ∧
+      Fence.trailing marker inner < width ∧ s = Fence.whole marker header inner
+  | .rawHtml s => RawHtml.Opener body ∧ RawHtml.isOpen body = true ∧ s = RawHtml.full body
+  | .htmlGap s => HtmlOpener.opener body = true ∧ HtmlGap.full body = some s
+  | .plain s => Plain.line g.unicode body = true ∧ s = Plain.full body
+  | .ascii raw s => raw = body ∧ Tilde.valid raw = true ∧ s = Tilde.cursor raw
+  | .heading marker s => ∃ text, body = marker ++ text ∧
+      Heading.title g.unicode marker text = true ∧ s = Heading.full marker text
+
+/-- An open block shows what Marked reads in its text alone. -/
+theorem open_correct {body : Text} {b : Block} (isOpen : Open g body b) (links : Links) :
+    g.parse links body = [(b.shown g).2] ∧ g.defs body = g.empty ∧ (b.shown g).1 = body := by
+  cases b with
+  | fence marker width header s =>
+    obtain ⟨inner, rfl, opener, still, _, rfl⟩ := isOpen
+    obtain ⟨tokens, none⟩ := g.fence links marker width header inner opener still
+    exact ⟨tokens, none, rfl⟩
+  | rawHtml s =>
+    obtain ⟨opener, still, rfl⟩ := isOpen
+    obtain ⟨tokens, none⟩ := g.rawHtml links body opener still
+    exact ⟨tokens, none, rfl⟩
+  | htmlGap s =>
+    obtain ⟨opener, state⟩ := isOpen
+    obtain ⟨clean, rfl⟩ :=
+      (HtmlGap.full_open body (HtmlOpener.opener_angle body opener) s).mp state
+    obtain ⟨tokens, none⟩ := g.htmlGap links body opener clean
+    exact ⟨tokens, none, rfl⟩
+  | plain s =>
+    obtain ⟨isLine, rfl⟩ := isOpen
+    obtain ⟨tokens, none⟩ := g.plainLine links body isLine
+    exact ⟨tokens, none, rfl⟩
+  | ascii raw s =>
+    obtain ⟨rfl, isLine, rfl⟩ := isOpen
+    obtain ⟨tokens, none⟩ := g.asciiLine links raw isLine
+    exact ⟨tokens, none, rfl⟩
+  | heading marker s =>
+    obtain ⟨text, rfl, isTitle, rfl⟩ := isOpen
+    obtain ⟨tokens, none⟩ := g.headingLine links marker text isTitle
+    simp only [Block.shown, Heading.shown]
+    exact ⟨tokens, none, trivial⟩
 
 /-- The cursor describes exactly this input. -/
 def Inv (src : Text) (c : Cursor Token Links) : Prop :=
   match c.live with
   | .closed _ => view g c = g.lex src
-  | .fence marker width header s => ∃ before body,
-      src = before ++ (header ++ body) ∧ g.Cut before c.tokens c.links ∧
-      FenceOpener marker width header ∧ FenceEnd.closes marker width body = false ∧
-      Fence.trailing marker body < width ∧ s = Fence.whole marker header body
-  | .rawHtml s => ∃ before body,
-      src = before ++ body ∧ g.Cut before c.tokens c.links ∧
-      Flush before body ∧ RawHtml.Opener body ∧ RawHtml.isOpen body = true ∧
-      s = RawHtml.full body
-  | .htmlGap s => ∃ before body,
-      src = before ++ body ∧ g.Cut before c.tokens c.links ∧
-      Flush before body ∧ HtmlOpener.opener body = true ∧ HtmlGap.full body = some s
-  | .plain s => ∃ before body,
-      src = before ++ body ∧ g.Cut before c.tokens c.links ∧
-      Plain.line g.unicode body = true ∧ s = Plain.full body
-  | .ascii raw s => ∃ before,
-      src = before ++ raw ∧ g.Cut before c.tokens c.links ∧
-      Tilde.valid raw = true ∧ s = Tilde.cursor raw
-  | .heading marker s => ∃ before body,
-      src = before ++ (marker ++ body) ∧ g.Cut before c.tokens c.links ∧
-      Heading.title g.unicode marker body = true ∧ s = Heading.full marker body
+  | .tail tail => ∃ before, src = before ++ tail ∧
+      Cut.Cut g.toReader c.labels.isSealed before tail c.tokens c.links ∧
+      c.labels.Valid g.toReader src c.links ∧ c.labels.known = true ∧
+      g.defs tail = g.empty
+  | .block b => ∃ before body, src = before ++ body ∧
+      Cut.Cut g.toReader c.labels.isSealed before body c.tokens c.links ∧
+      c.labels.Valid g.toReader src c.links ∧ c.labels.known = true ∧ Open g body b
 
 /-- A valid cursor shows a fresh parse. -/
 theorem view_correct (src : Text) (c : Cursor Token Links) (valid : Inv g src c) :
     view g c = g.lex src := by
-  obtain ⟨tokens, links, live⟩ := c
+  obtain ⟨tokens, links, labels, live⟩ := c
   cases live with
   | closed => exact valid
-  | fence marker width header s =>
-    obtain ⟨before, body, rfl, cut, opener, isOpen, _, rfl⟩ := valid
-    exact (g.fence before tokens links marker width header body cut opener isOpen).symm
-  | rawHtml s =>
-    obtain ⟨before, body, rfl, cut, flush, opener, isOpen, rfl⟩ := valid
-    exact (g.rawHtml before tokens links body cut flush opener isOpen).symm
-  | htmlGap s =>
-    obtain ⟨before, body, rfl, cut, flush, opener, state⟩ := valid
-    obtain ⟨clean, rfl⟩ :=
-      (HtmlGap.full_open body (HtmlOpener.opener_angle body opener) s).mp state
-    exact (g.htmlGap before tokens links body cut flush opener clean).symm
-  | plain s =>
-    obtain ⟨before, body, rfl, cut, isLine, rfl⟩ := valid
-    exact (g.plainLine before tokens links body cut isLine).symm
-  | ascii raw s =>
-    obtain ⟨before, rfl, cut, isLine, rfl⟩ := valid
-    exact (g.asciiLine before tokens links raw cut isLine).symm
-  | heading marker s =>
-    obtain ⟨before, body, rfl, cut, isTitle, rfl⟩ := valid
-    simp only [view, Heading.shown]
-    exact (g.headingLine before tokens links marker body cut isTitle).symm
+  | tail tail =>
+    obtain ⟨before, rfl, cut, seen, known, none⟩ := valid
+    exact (Cut.read cut (Cut.Labels.free seen known none)).symm
+  | block b =>
+    obtain ⟨before, body, rfl, cut, seen, known, isOpen⟩ := valid
+    obtain ⟨shown, none, _⟩ := open_correct g isOpen links
+    simp only at cut seen known
+    rw [Cut.read cut (Cut.Labels.free seen known none), shown]
+    rfl
 
 abbrev Path (Token Links : Type) := Cursor Token Links → Text → Option (Cursor Token Links)
 
@@ -187,162 +205,181 @@ theorem guarded (p : Path Token Links) (sound : Sound g p)
   · exact sound src c chunk next valid accepted
   · contradiction
 
-def fencePath : Path Token Links := fun c chunk =>
+/-- A path that only looks at the open block. -/
+abbrev Append := Block → Text → Option Block
+
+/-- Its obligation does not mention the rest of the document. -/
+def Grows (p : Append) : Prop :=
+  ∀ body b chunk next, Open g body b → p b chunk = some next → Open g (body ++ chunk) next
+
+/-- Such a path can run after every cut if no label reaches across. -/
+def within (p : Append) : Path Token Links := fun c chunk =>
   match c.live with
-  | .fence marker width header s => (Fence.guardedWrite marker width s chunk).map fun next =>
-      { c with live := .fence marker width header next }
+  | .block b =>
+    let labels := c.labels.next chunk
+    if labels.known then (p b chunk).map fun next => { c with labels, live := .block next }
+    else none
   | _ => none
 
-def rawHtmlPath : Path Token Links := fun c chunk =>
-  match c.live with
-  | .rawHtml s => (RawHtml.write s chunk).map fun next => { c with live := .rawHtml next }
-  | _ => none
-
-def htmlGapPath : Path Token Links := fun c chunk =>
-  match c.live with
-  | .htmlGap s => (HtmlGap.write (some s) chunk).map fun next => { c with live := .htmlGap next }
-  | _ => none
-
-def plainPath (unicode : Plain.Unicode) : Path Token Links := fun c chunk =>
-  match c.live with
-  | .plain s => (Plain.write unicode s chunk).map fun next => { c with live := .plain next }
-  | _ => none
-
-def asciiPath : Path Token Links := fun c chunk =>
-  match c.live with
-  | .ascii raw s => (Tilde.step s chunk).map fun next =>
-      { c with live := .ascii (raw ++ chunk) next }
-  | _ => none
-
-def headingPath (unicode : Plain.Unicode) : Path Token Links := fun c chunk =>
-  match c.live with
-  | .heading marker s => (Heading.write unicode s chunk).map fun next =>
-      { c with live := .heading marker next }
-  | _ => none
-
-theorem fence_sound : Sound g (fencePath (Token := Token) (Links := Links)) := by
-  rintro src ⟨tokens, links, live⟩ chunk next valid accepted
+theorem within_sound (p : Append) (grows : Grows g p) :
+    Sound g (within (Token := Token) (Links := Links) p) := by
+  rintro src ⟨tokens, links, labels, live⟩ chunk next valid accepted
   cases live with
-  | closed | rawHtml | htmlGap | plain | ascii | heading => contradiction
+  | closed | tail => contradiction
+  | block b =>
+    obtain ⟨before, body, rfl, cut, seen, _, isOpen⟩ := valid
+    dsimp only [within] at accepted
+    split at accepted
+    · rename_i known
+      obtain ⟨after, hit, rfl⟩ := Option.map_eq_some_iff.mp accepted
+      exact ⟨before, body ++ chunk, by simp, Cut.extend cut chunk,
+        Cut.Labels.next_valid seen chunk, known, grows body b chunk after isOpen hit⟩
+    · contradiction
+
+def fenceAppend : Append
+  | .fence marker width header s, chunk =>
+    (Fence.guardedWrite marker width s chunk).map (.fence marker width header)
+  | _, _ => none
+
+def rawHtmlAppend : Append
+  | .rawHtml s, chunk => (RawHtml.write s chunk).map .rawHtml
+  | _, _ => none
+
+def htmlGapAppend : Append
+  | .htmlGap s, chunk => (HtmlGap.write (some s) chunk).map .htmlGap
+  | _, _ => none
+
+def plainAppend (unicode : Plain.Unicode) : Append
+  | .plain s, chunk => (Plain.write unicode s chunk).map .plain
+  | _, _ => none
+
+def asciiAppend : Append
+  | .ascii raw s, chunk => (Tilde.step s chunk).map (.ascii (raw ++ chunk))
+  | _, _ => none
+
+def headingAppend (unicode : Plain.Unicode) : Append
+  | .heading marker s, chunk => (Heading.write unicode s chunk).map (.heading marker)
+  | _, _ => none
+
+theorem fence_grows : Grows g fenceAppend := by
+  rintro body b chunk next isOpen accepted
+  cases b with
+  | rawHtml | htmlGap | plain | ascii | heading => contradiction
   | fence marker width header s =>
-    obtain ⟨before, body, rfl, cut, opener, isOpen, short, rfl⟩ := valid
-    simp only [fencePath, Fence.guardedWrite, Fence.whole, Option.map_map,
+    obtain ⟨inner, rfl, opener, still, short, rfl⟩ := isOpen
+    simp only [fenceAppend, Fence.guardedWrite, Fence.whole, Option.map_map,
       Option.map_eq_some_iff, Function.comp_apply] at accepted
     obtain ⟨count, hit, rfl⟩ := accepted
-    have still := FenceEnd.keeps_open marker width body chunk count short isOpen hit
-    have tail : count = Fence.trailing marker (body ++ chunk) ∧ count < width :=
-      FenceEnd.scan_count marker width body chunk count short hit
-    refine ⟨before, body ++ chunk, by simp, cut, opener, still, tail.1 ▸ tail.2, ?_⟩
+    have after := FenceEnd.keeps_open marker width inner chunk count short still hit
+    have tail : count = Fence.trailing marker (inner ++ chunk) ∧ count < width :=
+      FenceEnd.scan_count marker width inner chunk count short hit
+    refine ⟨inner ++ chunk, by simp, opener, after, tail.1 ▸ tail.2, ?_⟩
     rw [Fence.write_correct, tail.1]
     rfl
 
-theorem rawHtml_sound : Sound g (rawHtmlPath (Token := Token) (Links := Links)) := by
-  rintro src ⟨tokens, links, live⟩ chunk next valid accepted
-  cases live with
-  | closed | fence | htmlGap | plain | ascii | heading => contradiction
+theorem rawHtml_grows : Grows g rawHtmlAppend := by
+  rintro body b chunk next isOpen accepted
+  cases b with
+  | fence | htmlGap | plain | ascii | heading => contradiction
   | rawHtml s =>
-    obtain ⟨before, body, rfl, cut, flush, opener, isOpen, rfl⟩ := valid
-    simp only [rawHtmlPath, RawHtml.write_correct body chunk isOpen] at accepted
+    obtain ⟨opener, still, rfl⟩ := isOpen
+    simp only [rawHtmlAppend, RawHtml.write_correct body chunk still] at accepted
     split at accepted
-    · rename_i still
+    · rename_i after
       cases Option.some.inj accepted
-      have filled : body ≠ [] := by
-        obtain ⟨_, _, _, _, _, _, _, rfl⟩ := opener
-        simp
-      exact ⟨before, body ++ chunk, by simp, cut, flush_append before body chunk flush filled,
-        RawHtml.opener_append body chunk opener, still, rfl⟩
+      exact ⟨RawHtml.opener_append body chunk opener, after, rfl⟩
     · contradiction
 
-theorem htmlGap_sound : Sound g (htmlGapPath (Token := Token) (Links := Links)) := by
-  rintro src ⟨tokens, links, live⟩ chunk next valid accepted
-  cases live with
-  | closed | fence | rawHtml | plain | ascii | heading => contradiction
+theorem htmlGap_grows : Grows g htmlGapAppend := by
+  rintro body b chunk next isOpen accepted
+  cases b with
+  | fence | rawHtml | plain | ascii | heading => contradiction
   | htmlGap s =>
-    obtain ⟨before, body, rfl, cut, flush, opener, state⟩ := valid
-    simp only [htmlGapPath, Option.map_eq_some_iff] at accepted
+    obtain ⟨opener, state⟩ := isOpen
+    simp only [htmlGapAppend, Option.map_eq_some_iff] at accepted
     obtain ⟨after, hit, rfl⟩ := accepted
     rw [← state, HtmlGap.write_correct body chunk (HtmlOpener.opener_angle body opener)] at hit
-    have filled : body ≠ [] := ne_nil_of_mem (HtmlOpener.opener_angle body opener)
-    exact ⟨before, body ++ chunk, by simp, cut, flush_append before body chunk flush filled,
-      HtmlOpener.opener_append body chunk opener, hit⟩
+    exact ⟨HtmlOpener.opener_append body chunk opener, hit⟩
 
-theorem plain_sound : Sound g (plainPath (Token := Token) (Links := Links) g.unicode) := by
-  rintro src ⟨tokens, links, live⟩ chunk next valid accepted
-  cases live with
-  | closed | fence | rawHtml | htmlGap | ascii | heading => contradiction
+theorem plain_grows : Grows g (plainAppend g.unicode) := by
+  rintro body b chunk next isOpen accepted
+  cases b with
+  | fence | rawHtml | htmlGap | ascii | heading => contradiction
   | plain s =>
-    obtain ⟨before, body, rfl, cut, isLine, rfl⟩ := valid
-    simp only [plainPath, Option.map_eq_some_iff] at accepted
+    obtain ⟨isLine, rfl⟩ := isOpen
+    simp only [plainAppend, Option.map_eq_some_iff] at accepted
     obtain ⟨after, hit, rfl⟩ := accepted
-    obtain ⟨still, rfl⟩ := Plain.write_correct g.unicode body chunk after isLine hit
-    exact ⟨before, body ++ chunk, by simp, cut, still, rfl⟩
+    exact Plain.write_correct g.unicode body chunk after isLine hit
 
-theorem ascii_sound : Sound g (asciiPath (Token := Token) (Links := Links)) := by
-  rintro src ⟨tokens, links, live⟩ chunk next valid accepted
-  cases live with
-  | closed | fence | rawHtml | htmlGap | plain | heading => contradiction
+theorem ascii_grows : Grows g asciiAppend := by
+  rintro body b chunk next isOpen accepted
+  cases b with
+  | fence | rawHtml | htmlGap | plain | heading => contradiction
   | ascii raw s =>
-    obtain ⟨before, rfl, cut, isLine, rfl⟩ := valid
-    simp only [asciiPath, Tilde.step_exact raw chunk isLine, Option.map_eq_some_iff] at accepted
+    obtain ⟨rfl, isLine, rfl⟩ := isOpen
+    simp only [asciiAppend, Tilde.step_exact raw chunk isLine, Option.map_eq_some_iff] at accepted
     obtain ⟨after, hit, rfl⟩ := accepted
     split at hit
     · rename_i still
-      exact ⟨before, by simp, cut, still, (Option.some.inj hit).symm⟩
+      exact ⟨rfl, still, (Option.some.inj hit).symm⟩
     · contradiction
 
-theorem heading_sound : Sound g (headingPath (Token := Token) (Links := Links) g.unicode) := by
-  rintro src ⟨tokens, links, live⟩ chunk next valid accepted
-  cases live with
-  | closed | fence | rawHtml | htmlGap | plain | ascii => contradiction
+theorem heading_grows : Grows g (headingAppend g.unicode) := by
+  rintro body b chunk next isOpen accepted
+  cases b with
+  | fence | rawHtml | htmlGap | plain | ascii => contradiction
   | heading marker s =>
-    obtain ⟨before, body, rfl, cut, isTitle, rfl⟩ := valid
-    simp only [headingPath, Option.map_eq_some_iff] at accepted
+    obtain ⟨text, rfl, isTitle, rfl⟩ := isOpen
+    simp only [headingAppend, Option.map_eq_some_iff] at accepted
     obtain ⟨after, hit, rfl⟩ := accepted
-    obtain ⟨still, rfl⟩ := Heading.write_correct g.unicode marker body chunk after isTitle hit
-    exact ⟨before, body ++ chunk, by simp, cut, still, rfl⟩
+    obtain ⟨still, rfl⟩ := Heading.write_correct g.unicode marker text chunk after isTitle hit
+    exact ⟨text ++ chunk, by simp, still, rfl⟩
 
-/-- A fence can be opened at a cut if no complete run follows the first line. -/
-theorem open_fence (before : Text) (tokens : List Token) (links : Links) (marker : UInt16)
-    (width : Nat) (header body : Text) (cut : g.Cut before tokens links)
-    (opener : FenceOpener marker width header) (clean : ¬ replicate width marker <:+: body) :
-    Inv g (before ++ (header ++ body))
-      ⟨tokens, links, .fence marker width header (Fence.whole marker header body)⟩ :=
-  ⟨before, body, rfl, cut, opener, FenceEnd.clean_open marker width body clean,
-    FenceEnd.clean_short marker width body clean, rfl⟩
+variable [DecidableEq Links]
 
-theorem open_rawHtml (before : Text) (tokens : List Token) (links : Links) (body : Text)
-    (cut : g.Cut before tokens links) (flush : Flush before body) (opener : RawHtml.Opener body)
-    (isOpen : RawHtml.isOpen body = true) :
-    Inv g (before ++ body) ⟨tokens, links, .rawHtml (RawHtml.full body)⟩ :=
-  ⟨before, body, rfl, cut, flush, opener, isOpen, rfl⟩
+/-- Give the text after the last cut to Marked, without the text before it. -/
+def tailPath : Path Token Links := fun c chunk =>
+  let labels := c.labels.next chunk
+  let read (old : Text) :=
+    if labels.known && decide (g.defs (old ++ chunk) = g.empty) then
+      some { c with labels, live := .tail (old ++ chunk) }
+    else none
+  match c.live with
+  | .closed _ => none
+  | .tail old => read old
+  | .block b => read (b.shown g).1
 
-theorem open_htmlGap (before : Text) (tokens : List Token) (links : Links) (body : Text)
-    (cut : g.Cut before tokens links) (flush : Flush before body)
-    (opener : HtmlOpener.opener body = true)
-    (clean : ¬ HtmlGap.Gap body) :
-    Inv g (before ++ body) ⟨tokens, links, .htmlGap ⟨body, body, HtmlGap.pending body⟩⟩ :=
-  ⟨before, body, rfl, cut, flush, opener,
-    (HtmlGap.full_open body (HtmlOpener.opener_angle body opener) _).mpr ⟨clean, rfl⟩⟩
+theorem tail_sound : Sound g (tailPath g) := by
+  rintro src ⟨tokens, links, labels, live⟩ chunk next valid accepted
+  have all (before old : Text) (same : src = before ++ old)
+      (cut : Cut.Cut g.toReader labels.isSealed before old tokens links)
+      (seen : labels.Valid g.toReader src links)
+      (hit : (if (labels.next chunk).known && decide (g.defs (old ++ chunk) = g.empty) then
+          some (⟨tokens, links, labels.next chunk, .tail (old ++ chunk)⟩ : Cursor Token Links)
+        else none) = some next) : Inv g (src ++ chunk) next := by
+    split at hit
+    · rename_i ok
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at ok
+      cases Option.some.inj hit
+      exact ⟨before, by simp [same], Cut.extend cut chunk, Cut.Labels.next_valid seen chunk,
+        ok.1, ok.2⟩
+    · contradiction
+  cases live with
+  | closed => contradiction
+  | tail old =>
+    obtain ⟨before, same, cut, seen, _, _⟩ := valid
+    exact all before old same cut seen accepted
+  | block b =>
+    obtain ⟨before, body, same, cut, seen, _, isOpen⟩ := valid
+    dsimp only [tailPath] at accepted
+    rw [(open_correct g isOpen links).2.2] at accepted
+    exact all before body same cut seen accepted
 
-theorem open_plain (before : Text) (tokens : List Token) (links : Links) (body : Text)
-    (cut : g.Cut before tokens links) (isLine : Plain.line g.unicode body = true) :
-    Inv g (before ++ body) ⟨tokens, links, .plain (Plain.full body)⟩ :=
-  ⟨before, body, rfl, cut, isLine, rfl⟩
+/-- The last resort reads everything and starts without a cut. -/
+def fresh (src : Text) : Cursor Token Links :=
+  ⟨(g.lex src).1, (g.lex src).2, Cut.Labels.first src, .closed []⟩
 
-theorem open_ascii (before : Text) (tokens : List Token) (links : Links) (body : Text)
-    (cut : g.Cut before tokens links) (isLine : Tilde.valid body = true) :
-    Inv g (before ++ body) ⟨tokens, links, .ascii body (Tilde.cursor body)⟩ :=
-  ⟨before, rfl, cut, isLine, rfl⟩
-
-theorem open_heading (before : Text) (tokens : List Token) (links : Links) (marker body : Text)
-    (cut : g.Cut before tokens links) (isTitle : Heading.title g.unicode marker body = true) :
-    Inv g (before ++ (marker ++ body))
-      ⟨tokens, links, .heading marker (Heading.full marker body)⟩ :=
-  ⟨before, body, rfl, cut, isTitle, rfl⟩
-
-/-- The last resort reads everything and starts without an open block. -/
-def fresh (src : Text) : Cursor Token Links := ⟨(g.lex src).1, (g.lex src).2, .closed []⟩
-
+omit [DecidableEq Links] in
 theorem fresh_valid (src : Text) : Inv g src (fresh g src) := by
   simp [Inv, view, fresh]
 
@@ -350,7 +387,98 @@ theorem fresh_valid (src : Text) : Inv g src (fresh g src) := by
 def Settles (settle : Text → Cursor Token Links → Cursor Token Links) : Prop :=
   ∀ src c, Inv g src c → Inv g src (settle src c)
 
+/-- A document without definitions is itself a tail. -/
+def begin (src : Text) (c : Cursor Token Links) : Cursor Token Links :=
+  match c.live with
+  | .closed _ =>
+    if g.defs src = g.empty then ⟨[], g.empty, Cut.Labels.first src, .tail src⟩ else c
+  | _ => c
+
+theorem begin_settles : Settles g (begin g) := by
+  rintro src ⟨tokens, links, labels, live⟩ valid
+  cases live with
+  | tail | block => exact valid
+  | closed =>
+    dsimp only [begin]
+    split
+    · rename_i none
+      exact ⟨[], rfl, Cut.start g.toReader src, Cut.Labels.first_valid src,
+        by simp [Cut.Labels.known, Cut.Labels.first], none⟩
+    · exact valid
+
+/-- Move the cut behind the first `count` tokens of the tail, if the rules allow it. -/
+def moveCut (count : Text → Nat) (_ : Text) (c : Cursor Token Links) : Cursor Token Links :=
+  match c.live with
+  | .tail src =>
+    let first : List Token := (g.parse c.links src).take (count src)
+    let length := (Cut.raws g.raw first).length
+    let labels : Cut.Labels := { c.labels with
+      isSealed := c.labels.isSealed && Cut.closed (Cut.raws g.raw first) }
+    let tail : Text := src.drop length
+    if c.links = g.empty ∧ Cut.raws g.raw first <+: src ∧ Cut.Quiet (Cut.raws g.raw first) ∧
+        Cut.ends g.kind g.raw first tail = true ∧ labels.known = true ∧ g.defs tail = g.empty then
+      ⟨c.tokens ++ first, c.links, labels, .tail tail⟩
+    else c
+  | _ => c
+
+theorem moveCut_settles (count : Text → Nat) : Settles g (moveCut g count) := by
+  rintro src ⟨tokens, links, labels, live⟩ valid
+  cases live with
+  | closed | block => exact valid
+  | tail old =>
+    dsimp only [moveCut]
+    split
+    · rename_i ok
+      obtain ⟨rfl, starts, quiet, stop, known, none⟩ := ok
+      obtain ⟨before, rfl, cut, seen, _, whole⟩ := valid
+      have shown := (take_append_drop (count old) (g.parse g.empty old)).symm
+      generalize take (count old) (g.parse g.empty old) = first at *
+      obtain ⟨tail, rfl⟩ := starts
+      simp only [drop_left] at stop none ⊢
+      exact ⟨before ++ Cut.raws g.raw first, by simp,
+        Cut.advance cut whole quiet shown stop, by simpa [Cut.Labels.Valid] using seen,
+        known, none⟩
+    · exact valid
+
+/-- Recognize the only block of the tail. `find` can use any test, but the block
+has to be open. -/
+def enter (find : Text → Option Block) (_ : Text) (c : Cursor Token Links) : Cursor Token Links :=
+  match c.live with
+  | .tail src => match find src with
+    | some b => { c with live := .block b }
+    | none => c
+  | _ => c
+
+omit [DecidableEq Links] in
+theorem enter_settles (find : Text → Option Block)
+    (right : ∀ src b, find src = some b → Open g src b) : Settles g (enter find) := by
+  rintro src ⟨tokens, links, labels, live⟩ valid
+  cases live with
+  | closed | block => exact valid
+  | tail old =>
+    dsimp only [enter]
+    split
+    · rename_i b found
+      obtain ⟨before, same, cut, seen, known, _⟩ := valid
+      exact ⟨before, old, same, cut, seen, known, right old b found⟩
+    · exact valid
+
+omit [DecidableEq Links] in
+/-- A fence is open if no complete run follows the first line. -/
+theorem open_fence (marker : UInt16) (width : Nat) (header body : Text)
+    (opener : FenceOpener marker width header) (clean : ¬ replicate width marker <:+: body) :
+    Open g (header ++ body) (.fence marker width header (Fence.whole marker header body)) :=
+  ⟨body, rfl, opener, FenceEnd.clean_open marker width body clean,
+    FenceEnd.clean_short marker width body clean, rfl⟩
+
+omit [DecidableEq Links] in
+theorem open_htmlGap (body : Text) (opener : HtmlOpener.opener body = true)
+    (clean : ¬ HtmlGap.Gap body) :
+    Open g body (.htmlGap ⟨body, body, HtmlGap.pending body⟩) :=
+  ⟨opener, (HtmlGap.full_open body (HtmlOpener.opener_angle body opener) _).mpr ⟨clean, rfl⟩⟩
+
 section
+omit [DecidableEq Links]
 variable (settle : Text → Cursor Token Links → Cursor Token Links)
 variable (paths : List (Path Token Links))
 
@@ -457,31 +585,47 @@ theorem stream_correct (calls : List (Retry.Call (Cache Token Links))) (n : Nat)
 
 end
 
-/-- The six connected paths, before any others. What is still open is
-visible in the premises: `Settles` and `Sound` for each path in `rest`. -/
-theorem every_prefix (settle : Text → Cursor Token Links → Cursor Token Links)
-    (rest : List (Path Token Links)) (settles : Settles g settle)
+/-- The connected paths, before any others. -/
+def paths (rest : List (Path Token Links)) : List (Path Token Links) :=
+  within fenceAppend :: within rawHtmlAppend :: within htmlGapAppend ::
+    within (plainAppend g.unicode) :: within asciiAppend :: within (headingAppend g.unicode) ::
+    tailPath g :: rest
+
+/-- Start at the beginning, move the cut and look for an open block, then
+anything else. -/
+def settled (count : Text → Nat) (find : Text → Option Block)
+    (more : Text → Cursor Token Links → Cursor Token Links)
+    (src : Text) (c : Cursor Token Links) : Cursor Token Links :=
+  more src (enter find src (moveCut g count src (begin g src c)))
+
+/-- What is still open is visible in the premises: `Settles` for `more`, which
+stands for the other rules for cuts, and `Sound` for each path in `rest`. -/
+theorem every_prefix (count : Text → Nat) (find : Text → Option Block)
+    (more : Text → Cursor Token Links → Cursor Token Links) (rest : List (Path Token Links))
+    (right : ∀ src b, find src = some b → Open g src b) (settles : Settles g more)
     (sound : ∀ p ∈ rest, Sound g p)
     (calls : List (Retry.Call (Cache Token Links))) (n : Nat)
     (s : Retry.State (Cache Token Links))
     (run : s = (calls.take n).foldl
-      (Retry.step (parse g settle)
-        (extend g settle
-          (fencePath :: rawHtmlPath :: htmlGapPath :: plainPath g.unicode ::
-            asciiPath :: headingPath g.unicode :: rest)))
-      (Retry.reset (parse g settle))) (healthy : s.failed = false) :
+      (Retry.step (parse g (settled g count find more))
+        (extend g (settled g count find more) (paths g rest)))
+      (Retry.reset (parse g (settled g count find more)))) (healthy : s.failed = false) :
     view g s.cache.2 =
       g.lex (Normalize.whole ((calls.take n).foldl Retry.consume [])) := by
-  refine stream_correct g settle _ settles ?_ calls n s run healthy
-  intro p known
-  simp only [mem_cons] at known
-  rcases known with rfl | rfl | rfl | rfl | rfl | rfl | other
-  · exact fence_sound g
-  · exact rawHtml_sound g
-  · exact htmlGap_sound g
-  · exact plain_sound g
-  · exact ascii_sound g
-  · exact heading_sound g
-  · exact sound p other
+  refine stream_correct g _ _ ?_ ?_ calls n s run healthy
+  · intro src c valid
+    exact settles src _ (enter_settles g find right src _
+      (moveCut_settles g count src _ (begin_settles g src c valid)))
+  · intro p known
+    simp only [paths, mem_cons] at known
+    rcases known with rfl | rfl | rfl | rfl | rfl | rfl | rfl | other
+    · exact within_sound g _ (fence_grows g)
+    · exact within_sound g _ (rawHtml_grows g)
+    · exact within_sound g _ (htmlGap_grows g)
+    · exact within_sound g _ (plain_grows g)
+    · exact within_sound g _ (ascii_grows g)
+    · exact within_sound g _ (heading_grows g)
+    · exact tail_sound g
+    · exact sound p other
 
 end Incremental.Whole

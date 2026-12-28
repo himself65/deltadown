@@ -2,7 +2,7 @@ import Lean
 import Incremental.Whole
 
 open Lean Incremental
-open Whole (Text Cursor Path)
+open Whole (Text Cursor Path Block)
 
 private def utf16 (s : String) : Text := s.toList.flatMap fun c =>
   if c.toNat < 65536 then [c.val.toUInt16]
@@ -31,12 +31,14 @@ private def sequences (pieces : List String) : Nat → List (List String)
   | n + 1 => [] :: pieces.flatMap fun p => (sequences pieces n).map (p :: ·)
 
 /-- The connected paths. A cursor of this type can only show open blocks. -/
-private def paths : List (Path Unit Unit) := [Whole.fencePath, Whole.rawHtmlPath, Whole.htmlGapPath,
-  Whole.plainPath unicode, Whole.asciiPath, Whole.headingPath unicode]
+private def paths : List (Path Unit Unit) := [Whole.fenceAppend, Whole.rawHtmlAppend,
+  Whole.htmlGapAppend, Whole.plainAppend unicode, Whole.asciiAppend,
+  Whole.headingAppend unicode].map Whole.within
 
 private def shown (c : Cursor Unit Unit) : Option (Text × Text) :=
   match c.live with
-  | .closed _ => none
+  | .closed _ | .tail _ => none
+  | .block b => match b with
   | .fence _ _ _ s => some (s.token.raw, s.token.text)
   | .rawHtml s => some (s.raw, s.raw)
   | .htmlGap s => some (s.raw, s.text)
@@ -45,9 +47,9 @@ private def shown (c : Cursor Unit Unit) : Option (Text × Text) :=
   | .heading marker s => some (ListTail.heading marker s.tail)
 
 /-- Follow one open block until a path declines. -/
-private def emit (first : String) (start : Cursor Unit Unit) (chunks : List String) : IO Unit := do
+private def emit (first : String) (block : Block) (chunks : List String) : IO Unit := do
   let mut source := Normalize.reference (utf16 first)
-  let mut cursor := start
+  let mut cursor := ⟨[], (), Cut.Labels.first source.text, .block block⟩
   let mut steps := #[]
   for chunk in chunks do
     let next := Normalize.write source (utf16 chunk)
@@ -66,12 +68,12 @@ private def emit (first : String) (start : Cursor Unit Unit) (chunks : List Stri
 private def fence (marker : Char) (width : Nat) (info : String) (chunks : List String) : IO Unit := do
   let header := String.ofList (List.replicate width marker) ++ info ++ "\n"
   let unit := marker.val.toUInt16
-  emit header ⟨[], (), .fence unit width (utf16 header) (Fence.whole unit (utf16 header) [])⟩ chunks
+  emit header (.fence unit width (utf16 header) (Fence.whole unit (utf16 header) [])) chunks
 
 private def rawHtml (first : String) (chunks : List String) : IO Unit := do
   let start := Normalize.whole (utf16 first)
   unless RawHtml.isOpen start do throw (IO.userError "Not an open block")
-  emit first ⟨[], (), .rawHtml (RawHtml.full start)⟩ chunks
+  emit first (.rawHtml (RawHtml.full start)) chunks
 
 private def gapOpen (src : Text) : Bool :=
   HtmlOpener.opener src && (HtmlGap.scan false src).isSome
@@ -79,18 +81,18 @@ private def gapOpen (src : Text) : Bool :=
 private def htmlGap (first : String) (streams : List (List String)) : IO Unit := do
   let start := Normalize.whole (utf16 first)
   match HtmlOpener.opener start, HtmlGap.full start with
-  | true, some s => for chunks in streams do emit first ⟨[], (), .htmlGap s⟩ chunks
+  | true, some s => for chunks in streams do emit first (.htmlGap s) chunks
   | _, _ => throw (IO.userError s!"Not an open block: {first}")
 
 private def plain (first : String) (streams : List (List String)) : IO Unit := do
   unless Plain.line unicode (utf16 first) do throw (IO.userError s!"Not a plain line: {first}")
   for chunks in streams do
-    emit first ⟨[], (), .plain (Plain.full (utf16 first))⟩ chunks
+    emit first (.plain (Plain.full (utf16 first))) chunks
 
 private def ascii (first : String) (streams : List (List String)) : IO Unit := do
   unless Tilde.valid (utf16 first) do throw (IO.userError s!"Not an ASCII line: {first}")
   for chunks in streams do
-    emit first ⟨[], (), .ascii (utf16 first) (Tilde.cursor (utf16 first))⟩ chunks
+    emit first (.ascii (utf16 first) (Tilde.cursor (utf16 first))) chunks
 
 /-- One paragraph with one text token, by either of the two laws. -/
 private def isLine (src : Text) : Bool := Plain.line unicode src || Tilde.valid src
@@ -99,8 +101,8 @@ private def heading (marker text : String) (streams : List (List String)) : IO U
   unless Heading.title unicode (utf16 marker) (utf16 text) do
     throw (IO.userError s!"Not a plain heading: {marker}{text}")
   for chunks in streams do
-    emit (marker ++ text) ⟨[], (), .heading (utf16 marker)
-      (Heading.full (utf16 marker) (utf16 text))⟩ chunks
+    emit (marker ++ text) (.heading (utf16 marker)
+      (Heading.full (utf16 marker) (utf16 text))) chunks
 
 /-- Some split into a marker and a text is a plain heading. -/
 private def isHeading (src : Text) : Bool :=

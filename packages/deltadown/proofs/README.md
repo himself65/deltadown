@@ -82,7 +82,8 @@ The input is a sequence of UTF-16 units divided into any number of chunks. After
 | [HtmlOpener.opener_append, opener_angle](Incremental/HtmlOpener.lean) | Spells out how a type-6 or type-7 HTML block can start, with all names and attributes. More text never undoes an accepted opening | The rules are the ones of Marked. The first line of a type-7 block has its LF |
 | [Plain.every_append, www_append, literalTail_correct, write_correct](Incremental/Plain.lean) | A write that the literal alphabet accepts keeps a plain line plain. Three units of the old text decide about a split `www.` in any case | The classes of letters, marks and numbers are a parameter. The line starts with a letter and has at most one opening run |
 | [Heading.shown, write_correct](Incremental/Heading.lean) | A write that the literal alphabet accepts keeps a heading plain. The raw is the source, and the text loses only the spaces at its end. This joins the projection of List to the guard of Plain | As for Plain. The marker is one to six `#`, then a space or tab, then any white space without a line break |
-| [Whole.view_correct, guarded, fence_sound, rawHtml_sound, htmlGap_sound, plain_sound, ascii_sound, heading_sound, open_fence, open_rawHtml, open_htmlGap, open_plain, open_ascii, open_heading, fresh_valid, stream_correct, every_prefix](Incremental/Whole.lean) | One theorem for the complete stream with any list of paths, see [below](#paths-in-the-whole-stream-theorem) | `Grammar`, `Settles`, and `Sound` for each path that is not connected |
+| [Cut.start, extend, read, advance, Labels.next_valid, Labels.free](Incremental/Cut.lean) | After a cut, the text before it keeps its tokens and Marked can read the text after it alone, whatever follows. A cut can move behind a blank line or a finished line | `Reader`: the tokens of blocks that have ended do not depend on what follows, and there is no definition without `]:` |
+| [Whole.open_correct, view_correct, guarded, within_sound, fence_grows, rawHtml_grows, htmlGap_grows, plain_grows, ascii_grows, heading_grows, tail_sound, begin_settles, moveCut_settles, enter_settles, open_fence, open_htmlGap, fresh_valid, stream_correct, every_prefix](Incremental/Whole.lean) | One theorem for the complete stream with any list of paths, see [below](#paths-in-the-whole-stream-theorem) | `Grammar`, `Settles`, and `Sound` for each path that is not connected |
 
 Take a table as an example. Let C be the completed rows, p the unfinished row and d the new chunk. Splitting p + d at the last newline gives the newly completed rows D and the remainder q. The provisional row for p in the old snapshot is removed. The new snapshot keeps C, appends D, and then appends a provisional row only if q is nonempty. `scan_append` proves that this split is equivalent to scanning the whole body. `write_full` lifts the split to any fixed function that parses rows, and `stream_full` is an induction over the number of appends.
 
@@ -122,27 +123,32 @@ These results do not prove that the regular expressions of Marked correctly deci
 
 [Whole.every_prefix](Incremental/Whole.lean) is one theorem about the complete stream. It covers any list of paths in any order, any sequence of `write`, `update` and `reset`, a split CRLF, and exceptions. After every call that does not throw, the stream shows a fresh parse of its input. Three things are premises:
 
-- `Grammar`: six laws about stock Marked. After a cut, a fence without a closing line, a raw HTML block without an end tag and another HTML block without a blank line run to the end of the input, a line of plain text or of the ASCII text in Tilde is one paragraph, and a marker with such text is one heading. Only the first block may be indented (`Flush`), because a list would take an indented block. They speak about one complete input, not about chunks. The [consumer](../test/whole-model.ts) checks them against Marked.
-- `Settles`: looking for a cut and an open block keeps the cursor valid. `open_fence`, `open_rawHtml`, `open_htmlGap`, `open_plain`, `open_ascii` and `open_heading` prove this for a block that starts at a known cut. That a cut is safe is still an assumption.
-- `Sound`: every path that accepts a write gives a valid cursor. This is proved for the connected paths below and assumed for all others.
+- `Grammar`: laws about stock Marked. Six are about an input that is a single block: a fence without a closing line, a raw HTML block without an end tag and another HTML block without a blank line run to the end of the input, a line of plain text or of the ASCII text in Tilde is one paragraph, and a marker with such text is one heading. Two are about cuts: an input without `]:` has no definition, and the first tokens of an input stay the same if they have ended (`ends`) and no label is open. They speak about complete inputs, not about chunks. The [consumer](../test/whole-model.ts) of the blocks and [that of the cuts](../test/cut-model.ts) check them against Marked.
+- `Settles`: looking for a cut and an open block keeps the cursor valid. This is proved for the start of a document without definitions (`begin_settles`), for a cut behind a blank line or a finished line (`moveCut_settles`) and for an open block (`enter_settles`). The other rules for cuts are the parameter `more`.
+- `Sound`: every path that accepts a write gives a valid cursor. This is proved for the connected paths below and assumed for all others. A path that appends to one block only has to keep that block open (`Grows`).
+
+That a cut is safe is not an assumption. `Cut` defines it as an equation: for all text that can follow, the tokens of the document are the tokens before the cut and those of the text after it. An equal dictionary of links is not enough for this, because Marked adds a definition after a paragraph to that paragraph. So the text has no `]:`, or no label is open at the cut and the text after it defines nothing.
 
 A path may always decline, so additional guards at run time need no proof (`guarded`). A theorem in the table above does not connect a path by itself: its assumptions still have to follow from the shared invariant `Inv`.
 
 | Path | Kind or function | Status |
 | --- | --- | --- |
-| Append to an open code fence | `fence` | Connected: `fence_sound` |
-| Append to an open raw HTML block: script, pre, style, textarea | `html` | Connected: `rawHtml_sound` |
-| Append to other HTML blocks | `html-gap` | Connected: `htmlGap_sound` |
-| Append to one line of plain text | `plain` | Connected: `plain_sound` |
-| Append to one line of ASCII text with `~`, `_`, `/` or `&` | `ascii` | Connected: `ascii_sound` |
-| Append to a heading with plain text | `heading` | Connected: `heading_sound` |
+| Append to an open code fence | `fence` | Connected: `fence_grows` |
+| Append to an open raw HTML block: script, pre, style, textarea | `html` | Connected: `rawHtml_grows` |
+| Append to other HTML blocks | `html-gap` | Connected: `htmlGap_grows` |
+| Append to one line of plain text | `plain` | Connected: `plain_grows` |
+| Append to one line of ASCII text with `~`, `_`, `/` or `&` | `ascii` | Connected: `ascii_grows` |
+| Append to a heading with plain text | `heading` | Connected: `heading_grows` |
 | Append to a paragraph with inline syntax | `inline` | Not connected. Models: Rich, Continuation, ProseBreak |
 | Close a paragraph at a blank line | `closed` | Not connected. Model: Paragraph |
 | Append to a table | `table` | Not connected. Models: Table, Stream, TableExit |
 | Append to a list | `list` | Not connected. Models: List, ItemTail, ItemReopen, TightSibling |
 | Append to the body of an item or a quote | `item-body`, `quote` | Not connected. Models: ItemBody, QuoteLines |
 | Close a code fence, also provisionally | `closeFence`, `showCloser` | Not connected. Models: Fence, Closing |
-| Read only the text after the last cut | `lex(tail)`, `splitAt` | Not connected. Models: Boundary, BlockCuts |
+| Read only the text after the last cut | `lex(tail)` | Connected: `tail_sound` |
+| Cut behind a blank line, or behind a finished heading, rule or code fence | `splitAt` | Connected: `moveCut_settles`. The search itself is in Boundary |
+| Cut before a block that ends the one above it, or between two lists | `opensBlock`, `opensNumber`, `opensTable`, `separateLists` | Not connected. Model: Interrupt |
+| Cut after an anchor, or after text with `]:` | `opensAnchor`, `canResume` | Not connected. Models: Anchor, Label, MarkerOwnership |
 | Read simple blocks without Marked | `paragraphs`, `simpleBlocks` | Not connected. Models: Literal, Lines |
 | Continue a list after its last items | `resumeList`, `resumeNestedTasks`, `afterListBreak` | Not connected. Models: Siblings, Loose, Nested, Tasks |
 | Definitions and recovery | `rebind`, `definitionRun` | Not connected. Models: Rebind, Affected, DefinitionRun, Adopt |
@@ -166,6 +172,8 @@ The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.le
 [Affected vectors](AffectedVectors.lean) and the [consumer](../test/affected-model.ts) track dictionary changes at the actual inline input after block and table transformations. The model assumes a conservative read set and dictionary locality. Runtime tests cover case folding, whitespace, escaping, saved snapshots and affected table cells.
 
 [Continuation vectors](ContinuationVectors.lean) and the [consumer](../test/continuation-model.ts) replay 1,482 prefixes with LF and CRLF. The consumer checks exact tokens and HTML, the pending suffix, retained spans and delegation for possible block changes. The text of a paragraph drops the indentation of its lines, so the vectors remove it before a confirmed word and keep it in the raw. The wider TypeScript line-start grammar, including incomplete markers, is checked by differential tests. Extra cases exercise non-BMP letters and split surrogates.
+
+[Cut vectors](CutVectors.lean) and the [consumer](../test/cut-model.ts) read 300,000 random documents with Marked, and the model judges the tokens. After 36,151 cuts it allows, Marked reads 142,677 other texts as the law says, 26,990 of them with a `]:`. In 22,339 streams that then read a block, the bundled lexer reads no more than the text after the last cut of the model, and in 832 of them less, because it knows more rules.
 
 [Whole-stream vectors](WholeVectors.lean) and the [consumer](../test/whole-model.ts) check three things. Marked follows the laws of `Grammar` on 665,921 complete inputs, alone, after a heading and after a list, among them every type-6 name and tags in pieces. In the 225,050 of these inputs where the bundled lexer continues an open block, the premises of a law hold. The connected paths, tried in the order of the model, agree with the bundled lexer and Marked on 1,146,736 prefixes, including every pair of raw elements and end tags split at each unit. After a path declines, more text follows, because a block that ended too late looks right until then. The lexer declines 13,672 writes that the model accepts, because it makes no cut before an indented block.
 

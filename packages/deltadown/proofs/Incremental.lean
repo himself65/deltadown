@@ -27,6 +27,7 @@ import Incremental.Anchor
 import Incremental.MarkerOwnership
 import Incremental.Siblings
 import Incremental.BlockCuts
+import Incremental.Cut
 import Incremental.LabelEnd
 import Incremental.ItemTail
 import Incremental.ItemReopen
