@@ -1,5 +1,5 @@
 // Packs every package, checks the archives outside the repository and can keep them for a release.
-// Usage: node scripts/pack.mjs [output-directory] [--tag <release tag>]
+// Usage: node scripts/pack.mjs [output-directory] [--release]
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
@@ -16,47 +16,19 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { packages, unpublished } from './unpublished.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const installed = join(root, 'node_modules');
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { tag: { type: 'string' } },
+  options: { release: { type: 'boolean', default: false } },
 });
 const [output, ...extra] = positionals;
-assert(!extra.length, 'Usage: node scripts/pack.mjs [output-directory] [--tag <release tag>]');
+assert(!extra.length, 'Usage: node scripts/pack.mjs [output-directory] [--release]');
 
-// In the order of a release: a package comes after those it needs.
-const packages = [
-  'deltadown',
-  'dom',
-  'react',
-  'react-native',
-  'vue',
-  'svelte',
-  'solid',
-  'angular',
-].map((name) => ({
-  directory: join(root, 'packages', name),
-  manifest: JSON.parse(readFileSync(join(root, 'packages', name, 'package.json'), 'utf8')),
-}));
 const bundled = new Set(['@deltadown/svelte', '@deltadown/react-native']);
 const versions = new Map(packages.map(({ manifest }) => [manifest.name, manifest.version]));
-
-/** The version is on npm already. Any answer but "not found" stops the release. */
-async function published({ name, version }) {
-  const response = await fetch(`https://registry.npmjs.org/${name.replace('/', '%2f')}`);
-  if (response.status === 404) return false;
-  assert(response.ok, `npm answered ${response.status} for ${name}`);
-  return Object.hasOwn((await response.json()).versions, version);
-}
-
-if (values.tag !== undefined) {
-  const tags = packages.map(({ manifest: { name, version } }) =>
-    name === 'deltadown' ? `v${version}` : `${name}@${version}`,
-  );
-  assert(tags.includes(values.tag), `The tag ${values.tag} is none of ${tags.join(', ')}`);
-}
 
 const temp = mkdtempSync(join(tmpdir(), 'deltadown-packages-'));
 try {
@@ -147,13 +119,11 @@ try {
   run('run.js');
 
   if (output) {
-    const release = values.tag !== undefined;
-    const kept = [];
-    for (const item of packages) if (!release || !(await published(item.manifest))) kept.push(item);
+    const { release } = values;
+    const kept = release ? await unpublished() : packages;
     assert(kept.length, 'npm has all these versions already');
     for (const [i, { manifest }] of kept.entries()) {
-      const { name, version, filename } = manifest;
-      if (release) assert.notEqual(version, '0.0.0', `${name} has no version yet`);
+      const { version, filename } = manifest;
       // The number keeps the order. The folder is the dist-tag.
       const to = release
         ? join(output, version.includes('-') ? 'next' : 'latest', `${i + 1}-${filename}`)

@@ -43,4 +43,4 @@ This is a monorepo with pnpm workspaces and one lockfile: `packages/*` is publis
 - Use `pnpm run test:package` for exports and packaging. Keep React and browser-only code outside the runtime library. Generate declarations from TypeScript.
 - Use synthetic or public data only. See [BENCHMARK.md](packages/deltadown/BENCHMARK.md) before touching recorded results. Do not replace a multi-round dataset with smoke results.
 - One commit does one thing. Write its subject as `lexer: resume text at word boundaries`: a scope, then a verb in lowercase, at most 50 characters. The body says what changes and why, in lines of at most 72 characters. The title of a pull request follows the subject. `scripts/check-commits.mjs` has the scopes, and CI runs it.
-- For library changes add a [changeset](RELEASING.md). A local check or merge does not authorize staging on npm, publishing, deploying the demo or changing repository visibility.
+- For library changes add a [changeset](RELEASING.md). A local check or merge does not authorize approving a release, publishing, deploying the demo or changing repository visibility.
