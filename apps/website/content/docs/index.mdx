@@ -3,40 +3,56 @@ title: Introduction
 description: Parse and draw Markdown while a model is still writing it.
 ---
 
-Write each new piece of an answer to `deltadown`, and get the [Marked](https://marked.js.org) tokens of the whole text so far. `@deltadown/react` draws them, and there are [packages for other frameworks](./frameworks.mdx).
+A model sends its answer in small pieces. An ordinary Markdown parser needs the complete text, so with every piece it reads the whole answer again, and the page draws all of it again. The work grows with the answer. Until the closing marks arrive, the reader also sees `**bold` with its asterisks.
+
+`deltadown` is made for this case. It reads what is new and keeps the finished parts as they are. Its result is the token list that [Marked](https://marked.js.org) gives for the whole text so far. The components on top of it draw the tokens, and show `**bold` as bold before it is closed.
+
+In React, that is one component:
 
 ```tsx
-<Markdown parseIncompleteMarkdown={streaming}>{textSoFar}</Markdown> // React
-const tokens = stream.write(newText); // everything else
+<Markdown parseIncompleteMarkdown={streaming}>{textSoFar}</Markdown>
+```
+
+Without a component, you write each new piece to a stream and get the tokens of the whole text:
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+const stream = createIncrementalLexer();
+stream.write('# DNS\n\nIt turns a na');
+const tokens = stream.write('me into an address.');
+
+console.log(tokens.map((token) => token.type));
+```
+
+```txt title="Output"
+[ 'heading', 'space', 'paragraph' ]
 ```
 
 ## Where to start [#start]
 
-| You want to | Use | Page |
-| --- | --- | --- |
-| Show an answer in React | `<Markdown>` from `@deltadown/react` | [Quick start](./quick-start.mdx) |
-| Get a finished look, with buttons | `<StyledMarkdown>` from `@deltadown/react/ui` | [Styles and buttons](./ui.mdx) |
-| Color code, draw diagrams and formulas | One import for each | [Code colors, diagrams, formulas](./extras.mdx) |
-| Have a coding agent do it | A prompt and rules for the project | [For coding agents](./agents.mdx) |
-| Replace Streamdown | A list of all its props | [Coming from Streamdown](./streamdown.mdx) |
-| Show an answer in React Native | `<Markdown>` from `@deltadown/react-native` | [React Native](./frameworks.mdx#react-native) |
-| Use vanilla JavaScript, Vue, Svelte, Solid, Angular or Preact | A package for each | [Other frameworks](./frameworks.mdx) |
-| Draw the tokens yourself | `createIncrementalLexer` | [Your own renderer](./renderer.mdx) |
-| Get an HTML string | `new Marked(stream.extension)` | [HTML](./html.mdx) |
-| Draw tags from your prompt, such as `<stock>` | `tags` | [Your own tags](./tags.mdx) |
-| Fix bold text, `5~8` and links in Chinese or Japanese | Three options | [Chinese, Japanese and Korean](./cjk.mdx) |
+| You want to | Read |
+| --- | --- |
+| Show a first answer in React | [Quick start](./quick-start.mdx) |
+| Use another framework | [React Native](./react-native.mdx), or [vanilla JavaScript, Vue, Svelte, Solid, Angular and Preact](./frameworks.mdx) |
+| Work with tokens or an HTML string | [Core concepts](./concepts.mdx), then [Your own renderer](./renderer.mdx) or [HTML](./html.mdx) |
+| Replace Streamdown | [Coming from Streamdown](./streamdown.mdx) |
+
+If a coding agent does the work, give it the prompt from [For coding agents](./agents.mdx).
 
 ## Packages [#packages]
+
+All packages need `deltadown` and Marked 18.
 
 | Package | Runs in | What it does |
 | --- | --- | --- |
 | `deltadown` | Browsers, Node.js, React Native | Text in, Marked tokens out |
-| `@deltadown/react` | React 18 and newer, in browsers and on the server | Draws the answer as HTML elements |
-| `@deltadown/react-native` | React Native 0.79 and newer, with Expo or without | Draws the answer with native components |
-| `@deltadown/dom` | Browsers | The same without a framework |
-| `@deltadown/vue`, `/svelte`, `/solid`, `/angular` | [Each framework](./frameworks.mdx) | The same as a component. In beta |
+| `@deltadown/react` | React 18 and newer, in browsers and on the server | Draws the answer as HTML elements. `@deltadown/react/ui` adds [styles and buttons](./ui.mdx) |
+| `@deltadown/react-native` | React Native 0.79 and newer, with or without Expo | Draws the answer with native components |
+| `@deltadown/dom` | Browsers | Draws the answer without a framework |
+| `@deltadown/vue`, `/svelte`, `/solid`, `/angular` | [Each framework](./frameworks.mdx) | A component that draws the answer. In beta |
 
 ## When to use something else [#not]
 
-- **The text is already complete.** Use Marked.
-- **You need plugins that read the whole text, or another grammar.** Here it is GitHub Flavored Markdown as in Marked 18, plus [a few options](./reference/options.mdx).
+- **The text is already complete.** Use Marked. There is nothing to save when you parse a text once.
+- **You need another grammar, or plugins that read the whole text.** The grammar is GitHub Flavored Markdown as in Marked 18, plus [a few options](./reference/options.mdx). [Limits](./limits.mdx#syntax) lists what is missing.

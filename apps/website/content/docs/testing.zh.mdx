@@ -1,0 +1,148 @@
+---
+title: 用自己的文本测试
+description: 拿自己的回答和 Marked 逐步比对，再量一量每次更新要多久。
+---
+
+从你的应用里挑几段真实的回答，最好表格、列表、代码、链接都有，也就是你的模型平时会写的东西。切成小段重放一遍，先比对结果，再量时间。
+
+## 和 Marked 比对 [#compare]
+
+每写入一段，得到的 token 都应该和 Marked 读同样文字的结果相等：
+
+```ts twoslash
+import { deepStrictEqual } from 'node:assert';
+import { createIncrementalLexer } from 'deltadown';
+import { marked } from 'marked';
+
+function compare(text: string, size: number) {
+  const stream = createIncrementalLexer();
+  for (let at = 0; at < text.length; at += size) {
+    const tokens = stream.write(text.slice(at, at + size));
+    deepStrictEqual(tokens, marked.lexer(text.slice(0, at + size)));
+  }
+}
+
+const answer = `| 步骤 | 耗时 |
+| --- | ---: |
+| **DNS** | 2 ms |
+
+就[这些][1]。
+
+[1]: https://example.com`;
+
+for (const size of [1, 5, 40]) compare(answer, size);
+console.log('每一步都一样');
+```
+
+```txt title="输出"
+每一步都一样
+```
+
+- 有差别时，`deepStrictEqual` 会抛错，并列出最先不同的地方。它比较整棵树，存放链接定义的 `links` 属性也在内。
+- 多试几种长度。一次写一个字符，每个可能断开的位置就都试到了。
+- Marked 每一步都要重读全文，所以长的回答要跑一会儿。
+
+比对时用 stream 的 token，不要用组件画出来的页面。文字还在到的时候，组件会[补上没写完的标记](./concepts.mdx#open-marks)，本来就和 Marked 的结果不同。
+
+## 用了选项时 [#options]
+
+`marked` 本身不认识你的[选项](./reference/options.mdx)。另建一个 stream，把同样的文字一次写进去，和它比：
+
+```ts twoslash
+import { deepStrictEqual } from 'node:assert';
+import { createIncrementalLexer, type MarkdownOptions } from 'deltadown';
+
+const options: MarkdownOptions = { tags: { stock: {} }, math: true };
+
+function compare(text: string, size: number) {
+  const stream = createIncrementalLexer(options);
+  for (let at = 0; at < text.length; at += size) {
+    const tokens = stream.write(text.slice(at, at + size));
+    deepStrictEqual(tokens, createIncrementalLexer(options).write(text.slice(0, at + size)));
+  }
+}
+
+for (const size of [1, 5, 40]) compare('如果 $$p < 100$$，就买入 <stock>NVDA</stock>。', size);
+console.log('每一步都一样');
+```
+
+```txt title="输出"
+每一步都一样
+```
+
+这说明怎么切都不影响结果。选项的效果是不是你要的，还得另外看：挑几段回答，看看它们的 token。
+
+用 [HTML](./html.mdx) 的话，就比对字符串：
+
+```ts twoslash
+import { strictEqual } from 'node:assert';
+import { createIncrementalLexer, createMarkdownExtension, type MarkdownOptions } from 'deltadown';
+import { Marked } from 'marked';
+
+const options: MarkdownOptions = { tags: { stock: {} }, math: true };
+const once = new Marked(createMarkdownExtension(options));
+
+function compare(text: string, size: number) {
+  const parser = new Marked(createIncrementalLexer(options).extension);
+  for (let end = size; end < text.length + size; end += size) {
+    const soFar = text.slice(0, end);
+    strictEqual(parser.parse(soFar), once.parse(soFar));
+  }
+}
+
+for (const size of [1, 5, 40]) compare('如果 $$p < 100$$，就买入 <stock>NVDA</stock>。', size);
+console.log('每一步都一样');
+```
+
+```txt title="输出"
+每一步都一样
+```
+
+没有选项时，和 `marked.parse(soFar)` 比就行。
+
+## 量时间 [#speed]
+
+量的时候不要同时比对，不然大部分时间都花在 Marked 上。
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+function measure(text: string, size = 20) {
+  const stream = createIncrementalLexer();
+  const times: number[] = [];
+  for (let at = 0; at < text.length; at += size) {
+    const start = performance.now();
+    stream.write(text.slice(at, at + size));
+    times.push(performance.now() - start);
+  }
+  times.sort((a, b) => a - b);
+  const { lexUnits, full, fallback } = stream.stats;
+  return {
+    incremental: stream.incremental,
+    median: times[times.length >> 1],
+    slowest: times.at(-1),
+    length: text.length,
+    lexUnits,
+    full,
+    fallback,
+  };
+}
+
+const answer = '一段带**粗体**和 `代码` 的文字。\n\n'.repeat(200);
+for (let run = 0; run < 5; run++) measure(answer); // 前几遍会慢一些
+console.log(measure(answer));
+```
+
+| 看什么 | 说明什么 |
+| --- | --- |
+| `incremental` | 是 `false` 的话，每次写入都重读全文。[换一个快的 Marked 版本](./limits.mdx#marked) |
+| `slowest` | 读者可能感觉到的那次更新。和你的页面一帧能用的时间比一比 |
+| `lexUnits` | 为了分块交给 Marked 的字符数。如果是 `length` 的很多倍，说明有些文字在反复重读 |
+| `full` | 有多少次把全文一起交了出去 |
+| `fallback` | 有多少次写入带有链接定义，或者可能变成链接定义的内容 |
+
+全部计数器见[参考](./reference/lexer.mdx#stats)。
+
+想和现在用的解析器比，就给两边同样的分段、同样的活：token 对 token，或者 HTML 对 HTML。在读者用的浏览器里跑。画到页面上的时间和模型的时间都不算在内。
+
+这个项目自己的测量结果在[性能](./benchmarks.mdx)。

@@ -5,7 +5,7 @@ description: 让模型写出 <stock> 这类标签，一边到，一边用自己�
 
 import { sample } from '@/lib/samples';
 
-在提示词里说明标签，在这里声明，就能用自己的组件画：股票代码、来源、文件名都可以。
+有了标签，模型就能把你的组件放进回答里：股票价格、来源、文件名都可以。先在提示词里说明标签，再在代码里声明，然后画出来。
 
 <Lab locale="zh" samples={[{ id: 'tags', label: '带标签的回答', text: sample('tags', 'zh'), size: 8, grammar: true }]} />
 
@@ -33,7 +33,7 @@ import { sample } from '@/lib/samples';
 
 ## 用 React 画出来 [#react]
 
-`tags` 里写上名字，就是声明了这个标签。属性要在 `options` 里列出来。
+`tags` 里的每个键声明一个标签，值是它的组件。标签有属性的话，把要用的列在 `options` 里。
 
 ```tsx twoslash
 import { Markdown, type TagProps } from '@deltadown/react';
@@ -44,7 +44,7 @@ function Stock({ text, done }: TagProps) {
 }
 
 function Reference({ text, attributes, done }: TagProps) {
-  const url = URL.parse(attributes.url);
+  const url = URL.parse(attributes.url ?? '');
   if (!done || url?.protocol !== 'https:') return null;
   return <a href={url.href} title={text}>{url.hostname}</a>;
 }
@@ -52,14 +52,57 @@ function Reference({ text, attributes, done }: TagProps) {
 const options = { tags: { reference: { attributes: ['url'] } } };
 const tags = { stock: Stock, reference: Reference };
 
-export function Answer({ text }: { text: string }) {
-  return <Markdown options={options} tags={tags}>{text}</Markdown>;
+export function Answer({ text, streaming }: { text: string; streaming: boolean }) {
+  return (
+    <Markdown options={options} tags={tags} parseIncompleteMarkdown={streaming}>
+      {text}
+    </Markdown>
+  );
 }
 ```
 
-结束标签到达之前，`done` 是 false。要查数据，就等它变成 true：只到了 `NV` 就去查，查到的会是别的公司。
+`StyledMarkdown` 也用同样的 `options` 和 `tags`。Vanilla JavaScript、Vue、Svelte、Solid 和 Angular 见[其他框架](./frameworks.mdx)，手机应用见 [React Native](./react-native.mdx#tags)。
 
-## 或者直接读 token [#tokens]
+**要查数据，就等 `done` 变成 true。** 结束标签到达之前它一直是 false，`text` 还在变长。只到了 `NV` 就去查，查到的会是别的公司。如果模型一直没写结束标签，`done` 就一直是 false，所以这个状态下也要显示点看得懂的东西。
+
+**值要先检查再用。** 这些值是模型写的，而模型读过的网页可能会让它写出别的值。例子里检查网址的协议，就是这个原因。其他情况见[安全](./security.mdx#tags)。
+
+## 规则 [#rules]
+
+- **内容是纯文本。** 标签里的 Markdown 不会解析，文件名里有 `**` 也会原样留着。
+- **标签不能跨段落。** 里面可以换行。遇到空行，或者某一行开始了列表、标题这样的新块，段落就结束了，这个标签会当成普通的 HTML 处理。
+- **能写文字的地方都能用：** 段落、标题、列表项、表格单元格、粗体和链接里都行。写在代码里就还是代码。
+- **标签里不能再套同名的标签。** `<stock>A <stock>B</stock></stock>` 里只有内层算标签。
+- **没列出来的属性会被忽略。** 同名属性出现两次，以第一个为准。`attributes` 里的键都是小写：声明的是 `chartId`，拿到的是 `chartid`。
+- **`<stock/>`** 是一个完整的标签，文字为空。
+
+### 名字 [#names]
+
+名字以字母开头，后面可以是字母、数字、`-` 和 `_`。模型写大写小写都行，你拿到的是自己声明时的写法。`tags` 和 `options` 里的写法要一致，大小写不同会当成重复声明，抛出 `TypeError`。
+
+在 HTML 里会另起一块的名字不能用。有些看起来很适合当标签名，比如 `section`、`table`、`summary`、`title`、`link`、`search`：
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+try {
+  createIncrementalLexer({ tags: { section: {} } });
+} catch (error) {
+  console.log(String(error));
+}
+```
+
+```txt title="输出"
+TypeError: Invalid or reserved tag name: section
+```
+
+### 长内容 [#long]
+
+标签适合放短的值。像 `<thinking>` 这样自带段落和列表的内容，解析之前先把文字拆开，每一部分用[一个 stream](./concepts.mdx#one-stream)。
+
+## 不用组件 [#tokens]
+
+自己画 token 的话，创建 stream 时声明标签。`isTag` 能认出写完的和没写完的标签：
 
 ```ts twoslash
 import { createIncrementalLexer, isPendingTag, isTag } from 'deltadown';
@@ -93,39 +136,6 @@ for (const chunk of ['买入 <sto', 'ck>NV', 'DA</st', 'ock> 吧。']) {
 文字  吧。
 ```
 
-待定的 token，等下一段到了可能就变成标签。文字还在到的时候不要显示它；用 `@deltadown/react` 的话，它会替你藏起来。
+`isPendingTag` 认出的是还不完整的开头，比如 `<sto`。文字还在到的时候不要显示它，因为下一段到了，它可能就变成标签。如果回答到这里就结束了，就把它当普通文字显示。各个包的组件会替你藏起来，回答结束后也不显示。
 
-## 规则 [#rules]
-
-- **内容是纯文本。** 标签里的 Markdown 不会解析，所以股票代码或网址不会弄乱前后的文字。
-- **标签不能跨段落。** 里面可以换一次行；出现空行之后，它就不再是标签，而是普通的 HTML。
-- **能写文字的地方都能用：** 段落、标题、列表项、表格单元格、粗体和链接里都行。写在代码里就还是代码。
-- **没列出来的属性会被忽略。** 同名属性出现两次，以第一个为准。
-- **`<stock/>`** 是一个完整的标签，文字为空。
-- **名字**以字母开头，后面可以是字母、数字、`-` 和 `_`。不区分大小写，token 里用你声明时的写法。
-
-HTML 里会开始一个块的名字不能用，比如 `section`、`table`、`details`、`p`。声明的时候就会抛出 `TypeError`：
-
-```ts twoslash
-import { createIncrementalLexer } from 'deltadown';
-
-try {
-  createIncrementalLexer({ tags: { section: {} } });
-} catch (error) {
-  console.log(String(error));
-}
-```
-
-```txt title="输出"
-TypeError: Invalid or reserved tag name: section
-```
-
-标签适合放短的值。像 `<thinking>` 这样自带段落和列表的长内容，先把文字拆开，每一部分用一个 stream。
-
-## 检查标签里的值 [#check]
-
-这些值是模型写的，而模型读到的内容可能会让它写出别的值。当成陌生人的输入来处理：
-
-- 股票代码：在自己的列表里查一遍
-- 网址：检查协议，像上面的例子那样
-- 文字：限制长度
+全部字段见 [Token](./reference/tokens.mdx#tag)。

@@ -1,11 +1,13 @@
 ---
 title: 自己写渲染器
-description: 用任何框架画出 token，不用框架也行，只动变了的地方。
+description: 自己把 token 画出来，用不用框架都行，只动变了的块。
 ---
 
-`stream.write(newText)` 返回到目前为止全文的 Marked token。没变的块还是原来那个对象，比较一次就知道要画哪些。Vanilla JavaScript、Vue、Svelte、Solid、Angular 已经有[现成的包](./frameworks.mdx)。
+[现成的包](./index.mdx#packages)不支持你的框架，或者你要的输出不一样，就自己写渲染器。`stream.write(newText)` 返回到目前为止全文的 token，没变的块还是[原来那个对象](./concepts.mdx#unchanged)。把每个块和上次结果里同一位置的块比一下，不是同一个对象才重画。
 
 ## 不用框架 [#dom]
+
+下面这个渲染器给每个块留一个 `<div>`。文字里可能有 [HTML](./security.mdx#html)，`sanitize` 换成你用的 HTML 清理工具。
 
 ```ts twoslash norun
 declare function sanitize(html: string): string;
@@ -13,63 +15,82 @@ declare function sanitize(html: string): string;
 import { createIncrementalLexer } from 'deltadown';
 import { Marked, type Token } from 'marked';
 
-const html = new Marked();
-const stream = createIncrementalLexer();
-let shown: Token[] = [];
+export function createRenderer(root: HTMLElement) {
+  const stream = createIncrementalLexer();
+  const html = new Marked();
+  let shown: Token[] = [];
 
-export function write(newText: string, root: HTMLElement) {
-  const tokens = stream.write(newText);
-  for (const [i, token] of tokens.entries()) {
-    if (token === shown[i]) continue;
-    const block = document.createElement('div');
-    block.innerHTML = sanitize(html.parser([token]));
-    if (root.children[i]) root.children[i].replaceWith(block);
-    else root.append(block);
-  }
-  while (root.children.length > tokens.length) root.lastElementChild!.remove();
-  shown = tokens;
+  return function write(newText: string) {
+    const tokens = stream.write(newText);
+    for (const [i, token] of tokens.entries()) {
+      if (token === shown[i]) continue;
+      const block = document.createElement('div');
+      block.innerHTML = sanitize(html.parser([token]));
+      if (root.children[i]) root.children[i].replaceWith(block);
+      else root.append(block);
+    }
+    while (root.children.length > tokens.length) root.lastElementChild!.remove();
+    shown = tokens;
+  };
 }
 ```
 
+每条消息调用一次 `createRenderer`，传一个空元素。stream 有选项时，`html` 要写成 `new Marked(createMarkdownExtension(options))`，选项和 stream 的一样，这样 `parser` 才认识多出来的 token。
+
 ## 用组件 [#components]
 
-每个块一个组件，加上 `memo`，用位置当 key。React 可以直接用 [`@deltadown/react`](./react.mdx)，它在表格、列表和段落内部也是这么做的。
+每个块一个组件，加上 `memo`，用位置当 key。这里用的是 React。别的框架只要能在输入没变时跳过组件，写法也一样。
 
 ```tsx twoslash
 import type { Token } from 'marked';
 import { memo } from 'react';
 
+function Inline({ tokens = [] }: { tokens?: Token[] }) {
+  return tokens.map((token, i) => {
+    switch (token.type) {
+      case 'strong':
+        return <strong key={i}><Inline tokens={token.tokens} /></strong>;
+      case 'em':
+        return <em key={i}><Inline tokens={token.tokens} /></em>;
+      case 'codespan':
+        return <code key={i}>{token.text}</code>;
+      case 'text':
+      case 'escape':
+        return token.text;
+      default:
+        return token.raw;
+    }
+  });
+}
+
 const Block = memo(function Block({ token }: { token: Token }) {
   switch (token.type) {
+    case 'space':
+    case 'def':
+      return null;
     case 'heading':
-      return <h2>{token.text}</h2>;
+      return <h2><Inline tokens={token.tokens} /></h2>;
+    case 'paragraph':
+      return <p><Inline tokens={token.tokens} /></p>;
     case 'code':
       return <pre>{token.text}</pre>;
-    case 'space':
-      return null;
     default:
-      return <p>{token.raw}</p>;
+      return <pre>{token.raw}</pre>;
   }
 });
 
 export const Answer = ({ tokens }: { tokens: Token[] }) => tokens.map((token, i) => <Block key={i} token={token} />);
 ```
 
-每种 token 有哪些字段，见 [Token](./reference/tokens.mdx)。
-
-## 规则 [#rules]
-
-- **用新的列表替换旧的。** 每次的结果都是完整的，不要往上一次的后面追加。
-- **块的数量可能会变少。** 下一行到了，两个列表可能会合成一个。
-- **不要改动 token。** 后面的结果还要用它，要改就先复制。
-- **不要拿 token 当 key。** 表格里两个相同的单元格可能是同一个对象，用位置来区分。
-- **只留最后一次的结果。** 想保留历史，就保存原文。
-- **不要显示待定的标签。** 用了 [`tags`](./tags.mdx) 时，跳过 `isPendingTag(token)` 为 true 的 token。
+还没写 case 的种类会显示原文，所以慢慢补也不会丢字。所有种类和字段见 [Token](./reference/tokens.mdx)。画[链接](./security.mdx#links)和[图片](./security.mdx#pictures)之前，先检查网址。
 
 ## 看看哪些变了 [#changed]
 
+一个块变了，它里面的东西也可能没变：
+
 ```ts twoslash
 import { createIncrementalLexer } from 'deltadown';
+import type { Tokens } from 'marked';
 
 const stream = createIncrementalLexer();
 
@@ -77,6 +98,9 @@ const before = stream.write('# 端口\n\n常见的有：\n\n- 22 是 SSH\n- 53 �
 const after = stream.write('\n- 443 是 HTTPS');
 
 for (const [i, token] of after.entries()) console.log(token.type, token === before[i]);
+
+const items = (list: unknown) => (list as Tokens.List).items;
+console.log('第一项', items(after[4])[0] === items(before[4])[0]);
 ```
 
 ```txt title="输出"
@@ -85,6 +109,18 @@ space true
 paragraph true
 space true
 list false
+第一项 true
 ```
 
-列表多了一项，所以是新对象，但它的第一项还是原来那个。
+列表多了一项，所以是新对象。列表和表格很长时，列表项、行和单元格也可以这样比。
+
+## 规则 [#rules]
+
+- **用新的列表替换旧的。** 每次的结果都是完整的，不要往上一次的后面追加。
+- **多出来的块要删掉。** 块的数量可能会变少：`- a` 下一行只有一个 `+` 时是两个列表，等写成 `+1 项`，第二个就并进第一个，成了它的文字。
+- **没写完的标记要自己处理。** token 不做猜测：结尾的星号到之前，`**重` 就是带两个星号的文字。[现成的组件会先补上](./concepts.mdx#open-marks)。
+- **不要改动 token。** 后面的结果还要用它，要改就先复制。
+- **不要拿 token 当 key。** 表格里两个相同的单元格可能是同一个对象，用位置来区分。
+- **只留最后一次的结果。** 想保留历史，就保存原文。
+- **自己解码实体。** token 的文字里，`&amp;` 还是原来的写法。`parser` 输出的 HTML 能正确显示，组件要自己解码。
+- **文字还在到达时，不要显示待定的标签。** 用了 [`tags`](./tags.mdx) 时，跳过 [`isPendingTag(token)`](./reference/tokens.mdx#pending) 为 true 的 token。消息完整之后，把它当文字画出来。

@@ -1,70 +1,92 @@
 ---
 title: 给 agent 用
-description: 一段把活儿交出去的提示词，一份写进项目的规则，还有纯 Markdown 版的文档。
+description: agent 接入 deltadown 的步骤，一份写进项目的规则，还有纯 Markdown 版的文档。
 ---
 
-## 把接入交给它 [#prompt]
+如果你就是 agent，在当前项目里照下面的步骤做，做完把[规则](#rules)加进去。如果你要把活儿交出去，就把步骤发给 Claude Code、Codex、Cursor 或别的 agent。
 
-在你自己的项目里，把这段发给 Claude Code、Codex、Cursor 或别的 agent：
+## 步骤 [#prompt]
 
 ```txt title="提示词"
 这个项目里的流式 Markdown 改用 deltadown：
 https://github.com/himself65/deltadown
 
+以 apps/website/ 开头的路径都在上面那个仓库里，不在本项目里。
+哪一步提到了哪一页，先读那一页再动手。
+
 1. 找到模型输出变成 Markdown 的地方。记下用的是哪个库、什么版本、哪些插件，
-   以及代码收到的是新的一段，还是到目前为止的全文。
-   如果用到要读全文的 remark 或 rehype 插件，先停下来告诉我。
+   以及代码收到的是新到的文字，还是到目前为止的全文。
+   如果用到了要读全文的 remark 或 rehype 插件，或者 Marked 扩展，
+   或者本项目的 Marked 不是 18，先停下来告诉我。
 2. 按 apps/website/content/docs/quick-start.zh.mdx 安装，不要去 npm 上猜包名。
-3. 接入。React 里用 @deltadown/react 的 <Markdown>，传到目前为止的全文。
-   React Native、Vanilla JavaScript、Vue、Svelte、Solid、Angular 也有包，见
-   apps/website/content/docs/frameworks.zh.mdx。其他地方，每条消息用一个
-   createIncrementalLexer()，只写入新的文字。
-   原来的清理步骤、样式和组件都保留。原来的库自带样式的话，改用 <StyledMarkdown>，见
-   apps/website/content/docs/ui.zh.mdx。代码高亮、图表、公式和 HTML 见 apps/website/content/docs/extras.zh.mdx。
-4. 检查。拿几段我们真实的回答，每次喂 5 个字符，每喂一次就用 deepStrictEqual
-   把 token 和 marked.lexer(到目前为止的全文) 比对一遍。用了选项的话，改成和
-   new Marked(createMarkdownExtension(options)) 比对。
-5. 汇报：同样的回答，接入前后每次更新各要多久；还有哪些地方看起来不一样了。
+   npm 上没有的话，照那一页自己构建。
+   装好后确认 createIncrementalLexer().incremental 是 true；是 false 就装 marked 18.4.4。
+3. 接入。先读 apps/website/content/docs/concepts.zh.mdx，再读本项目对应的那一页：
+   - React：用 @deltadown/react 的 <Markdown>，传到目前为止的全文。
+     apps/website/content/docs/react.zh.mdx
+   - React，原来的库自带样式：用 <StyledMarkdown>。
+     apps/website/content/docs/ui.zh.mdx
+   - 原来用的是 Streamdown：apps/website/content/docs/streamdown.zh.mdx
+   - React Native：apps/website/content/docs/react-native.zh.mdx
+   - Vanilla JavaScript、Vue、Svelte、Solid、Angular、Preact：
+     apps/website/content/docs/frameworks.zh.mdx
+   - 项目要的是 HTML 字符串：apps/website/content/docs/html.zh.mdx
+   - 其他情况：每条消息一个 createIncrementalLexer()，write() 只传新到的文字。
+     apps/website/content/docs/renderer.zh.mdx
+   React 里的代码高亮、图表、公式和 HTML：apps/website/content/docs/extras.zh.mdx
+   原来的清理步骤、样式和组件都保留。
+4. 对照 apps/website/content/docs/security.zh.mdx，检查链接、图片、HTML 和标签。
+5. 按 apps/website/content/docs/testing.zh.mdx 测试。拿几段我们真实的回答，每次喂 5 个字符，
+   每喂一次就用 deepStrictEqual 把 token 和 marked.lexer(到目前为止的全文) 比对一遍。
+   用了选项的话，改成和 createIncrementalLexer(options).write(到目前为止的全文) 比对。
+6. 汇报：同样的回答，接入前后每次更新各要多久；哪些地方看起来不一样了；哪些步骤没做成。
 ```
 
 ## 写进项目的规则 [#rules]
 
-放进 `AGENTS.md` 或 `CLAUDE.md`，以后再改代码也会照着做：
+放进 `AGENTS.md` 或 `CLAUDE.md`，以后再改代码也会照着做。这份是按 React 写的，用不到的行删掉。
 
 ```md title="AGENTS.md"
 ## 流式 Markdown
 
 本项目用 `deltadown` 和 `@deltadown/react`。
 
-- React：`<Markdown parseIncompleteMarkdown={streaming}>{textSoFar}</Markdown>`。
-  传的总是到目前为止的全文。最后一次更新时 `streaming` 为 false。
-- 其他地方：每条消息一个 `createIncrementalLexer()`。`write()` 只传新的文字；
+- 传给组件的总是到目前为止的全文，不能只传新到的那一段。
+- 文字写完了要告诉组件，不然末尾的标记可能一直不显示：
+  `<Markdown parseIncompleteMarkdown={streaming}>{textSoFar}</Markdown>` 或
+  `<StyledMarkdown streaming={streaming}>{textSoFar}</StyledMarkdown>`。
+  最后一次更新时 `streaming` 为 false。
+- 不用组件时：每条消息一个 `createIncrementalLexer()`。`write()` 只传新到的文字；
   前面的文字也会变时，用 `update()` 传全文。
 - 两个方法返回的都是全文的 token。用它替换上一次的列表，不要往后追加。
 - token 只读。没变的 token 还是原来那个对象，用 `===` 判断。
+- `write()` 抛错，说明文字嵌套得太深。不要再写，直接显示原文。
 - `marked` 用 18，最好是 18.4.4。`marked.use()` 对 stream 不起作用，要改语法就用它的选项。
+- `components` 和 `tags` 里的组件，定义在渲染回答的组件外面。`createHighlight`、
+  `createDiagram`、`createFormula`、`createPlugins` 也在外面，只调用一次。
 - 标签在 `options.tags` 或 `tags` 里声明。里面的文字和属性是模型写的，用之前先检查。
 - `Marked` 输出的 HTML 要先清理。`<Markdown>` 把 HTML 显示成文字，不用清理；加了
   `@deltadown/react/html` 的 `html` 也一样。
-- `createHighlight`、`createDiagram`、`createFormula`、`createPlugins` 只在组件外面调用一次。
-- `write()` 抛错时，不要把同一段再写一遍，接着写下一段。
 ```
 
 ## 容易写错的地方 [#mistakes]
 
-| 错的 | 对的 |
-| --- | --- |
-| `stream.write(textSoFar)` | `stream.write(newText)` 或 `stream.update(textSoFar)` |
-| `tokens.push(...stream.write(newText))` | `tokens = stream.write(newText)` |
-| `<Markdown>{newText}</Markdown>` | `<Markdown>{textSoFar}</Markdown>` |
-| 所有消息共用一个 stream | 每条消息一个 stream |
-| `new Marked(stream.extension).lexer(text)` | `new Marked(stream.extension).parse(text)` |
-| `new Marked(stream.extension, { renderer })` | [另用一个 `Marked` 生成 HTML](./html.mdx#html-of-your-own) |
-| `key={token.raw}` | 用位置当 key |
-| 组件定义在渲染 `<Markdown>` 的组件里面 | 组件定义在外面 |
-| 用 `marked.use({ extensions })` 加自己的标签 | `createIncrementalLexer({ tags })` |
+| 错的 | 对的 | 原因 |
+| --- | --- | --- |
+| `<Markdown>{newText}</Markdown>` | `<Markdown>{textSoFar}</Markdown>` | 页面上会只剩最后一段 |
+| `<StyledMarkdown>` 没传 `streaming` | `<StyledMarkdown streaming={streaming}>` | 默认是 `false`，`**粗体` 写完之前会露出星号 |
+| `stream.write(textSoFar)` | `stream.write(newText)` 或 `stream.update(textSoFar)` | `write` 往后追加，前面的文字会重复 |
+| `tokens.push(...stream.write(newText))` | `tokens = stream.write(newText)` | 返回的是全部块，不只是新的 |
+| 所有消息共用一个 stream | 每条消息一个 stream | 几条消息的文字会连在一起 |
+| `key={token.raw}` | 用位置当 key | `raw` 每次都变，元素会不断重建 |
+| 组件定义在渲染 `<Markdown>` 的组件里面 | 组件定义在外面 | 每次都是新组件，全部内容会重画 |
+| 用 `marked.use({ extensions })` 加自己的标签 | `createIncrementalLexer({ tags })` | stream 不读 `marked` 的设置 |
+| `new Marked(stream.extension).lexer(text)` | `new Marked(stream.extension).parse(text)` | `lexer` 不经过 stream |
+| `new Marked(stream.extension, { renderer })` | [另用一个 `Marked` 生成 HTML](./html.mdx#html-of-your-own) | 加了渲染器或扩展，`Marked` 就不再用 stream |
 
 ## 纯文本的文档 [#text]
+
+网站上每一页都有按钮，可以复制成 Markdown。想一次拿多页，用这些地址：
 
 | 地址 | 内容 |
 | --- | --- |
@@ -72,4 +94,4 @@ https://github.com/himself65/deltadown
 | `/llms-full-zh.txt` | 全部页面，合在一个文件里 |
 | `/llms.txt`、`/llms-full.txt` | 英文版 |
 
-每一页也有按钮，可以复制成 Markdown。装好包以后，`node_modules/deltadown/dist/index.d.ts` 里的类型说明了每个方法和选项。
+装好包以后，`node_modules/deltadown/dist/index.d.ts` 里的类型说明了你这个版本的每个方法和选项。

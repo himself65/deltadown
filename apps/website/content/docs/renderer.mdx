@@ -1,11 +1,13 @@
 ---
 title: Your own renderer
-description: Draw the tokens with any framework, or without one, and touch only what changed.
+description: Draw the tokens yourself, with or without a framework, and touch only the blocks that changed.
 ---
 
-`stream.write(newText)` returns the Marked tokens of the whole text so far. An unchanged block is the same object as before, so one comparison tells you what to draw. For vanilla JavaScript, Vue, Svelte, Solid and Angular there is [a package](./frameworks.mdx) that does this.
+Write your own renderer if no [package](./index.mdx#packages) fits your framework or your output. `stream.write(newText)` returns the tokens of the whole text so far, and a block that did not change is [the same object](./concepts.mdx#unchanged) as before. Compare each block with the one at the same position in the last result, and draw it if it is a different object.
 
 ## Without a framework [#dom]
+
+This renderer keeps one `<div>` for each block. `sanitize` stands for your HTML sanitizer, because the text can contain [HTML](./security.mdx#html).
 
 ```ts twoslash norun
 declare function sanitize(html: string): string;
@@ -13,63 +15,82 @@ declare function sanitize(html: string): string;
 import { createIncrementalLexer } from 'deltadown';
 import { Marked, type Token } from 'marked';
 
-const html = new Marked();
-const stream = createIncrementalLexer();
-let shown: Token[] = [];
+export function createRenderer(root: HTMLElement) {
+  const stream = createIncrementalLexer();
+  const html = new Marked();
+  let shown: Token[] = [];
 
-export function write(newText: string, root: HTMLElement) {
-  const tokens = stream.write(newText);
-  for (const [i, token] of tokens.entries()) {
-    if (token === shown[i]) continue;
-    const block = document.createElement('div');
-    block.innerHTML = sanitize(html.parser([token]));
-    if (root.children[i]) root.children[i].replaceWith(block);
-    else root.append(block);
-  }
-  while (root.children.length > tokens.length) root.lastElementChild!.remove();
-  shown = tokens;
+  return function write(newText: string) {
+    const tokens = stream.write(newText);
+    for (const [i, token] of tokens.entries()) {
+      if (token === shown[i]) continue;
+      const block = document.createElement('div');
+      block.innerHTML = sanitize(html.parser([token]));
+      if (root.children[i]) root.children[i].replaceWith(block);
+      else root.append(block);
+    }
+    while (root.children.length > tokens.length) root.lastElementChild!.remove();
+    shown = tokens;
+  };
 }
 ```
 
+Call `createRenderer` once for each message, with an empty element. If the stream has options, use `new Marked(createMarkdownExtension(options))` with the same options, so that `parser` knows the additional tokens.
+
 ## With components [#components]
 
-One component per block, `memo`, and the position as the key. For React there is [`@deltadown/react`](./react.mdx), which also does this inside of tables, lists and paragraphs.
+Use one memoized component for each block and the position as the key. This is React. Any framework that can skip a component with unchanged input works the same way.
 
 ```tsx twoslash
 import type { Token } from 'marked';
 import { memo } from 'react';
 
+function Inline({ tokens = [] }: { tokens?: Token[] }) {
+  return tokens.map((token, i) => {
+    switch (token.type) {
+      case 'strong':
+        return <strong key={i}><Inline tokens={token.tokens} /></strong>;
+      case 'em':
+        return <em key={i}><Inline tokens={token.tokens} /></em>;
+      case 'codespan':
+        return <code key={i}>{token.text}</code>;
+      case 'text':
+      case 'escape':
+        return token.text;
+      default:
+        return token.raw;
+    }
+  });
+}
+
 const Block = memo(function Block({ token }: { token: Token }) {
   switch (token.type) {
+    case 'space':
+    case 'def':
+      return null;
     case 'heading':
-      return <h2>{token.text}</h2>;
+      return <h2><Inline tokens={token.tokens} /></h2>;
+    case 'paragraph':
+      return <p><Inline tokens={token.tokens} /></p>;
     case 'code':
       return <pre>{token.text}</pre>;
-    case 'space':
-      return null;
     default:
-      return <p>{token.raw}</p>;
+      return <pre>{token.raw}</pre>;
   }
 });
 
 export const Answer = ({ tokens }: { tokens: Token[] }) => tokens.map((token, i) => <Block key={i} token={token} />);
 ```
 
-[Tokens](./reference/tokens.mdx) lists the fields of every kind.
-
-## Rules [#rules]
-
-- **Replace the list.** Every result is complete. Do not append it to the one before.
-- **Expect fewer blocks.** Two lists can become one when the next line arrives.
-- **Do not change a token.** Later results share it. Copy it first.
-- **Do not use a token as a key.** Two equal cells of a table can be the same object. Use the position.
-- **Keep only the last result.** For a history, keep the text.
-- **Hide pending tags.** With [`tags`](./tags.mdx), leave out tokens for which `isPendingTag(token)` is true.
+A kind that has no case yet shows its source, so no text is lost while you add the rest. [Tokens](./reference/tokens.mdx) lists every kind with its fields. Check the address before you draw a [link](./security.mdx#links) or a [picture](./security.mdx#pictures).
 
 ## See what changed [#changed]
 
+Blocks inside a changed block can be unchanged, too:
+
 ```ts twoslash
 import { createIncrementalLexer } from 'deltadown';
+import type { Tokens } from 'marked';
 
 const stream = createIncrementalLexer();
 
@@ -77,6 +98,9 @@ const before = stream.write('# Ports\n\nThe common ones:\n\n- 22 is SSH\n- 53 is
 const after = stream.write('\n- 443 is HTTPS');
 
 for (const [i, token] of after.entries()) console.log(token.type, token === before[i]);
+
+const items = (list: unknown) => (list as Tokens.List).items;
+console.log('first item', items(after[4])[0] === items(before[4])[0]);
 ```
 
 ```txt title="Output"
@@ -85,6 +109,18 @@ space true
 paragraph true
 space true
 list false
+first item true
 ```
 
-The list has a new item, so it is a new object. Its first item is still the one from before.
+The list has a new item, so it is a new object. For long lists and tables, compare the items, rows and cells the same way.
+
+## Rules [#rules]
+
+- **Replace the list.** Every result is complete. Do not append it to the one before.
+- **Remove what is left over.** The number of blocks can go down: `- a` and a lone `+` on the next line are two lists, until `+1 more` turns the second into text of the first.
+- **Expect open marks.** Tokens do not guess: `**bo` is text with two asterisks until the closing marks arrive. [The components close such marks](./concepts.mdx#open-marks) by themselves.
+- **Do not change a token.** Later results share it. Copy it first.
+- **Do not use a token as a key.** Two equal cells of a table can be the same object. Use the position.
+- **Keep only the last result.** For a history, keep the text.
+- **Decode entities.** The text of a token has `&amp;` as it was written. HTML from `parser` shows it correctly, and a component has to decode it.
+- **Hide pending tags while text arrives.** With [`tags`](./tags.mdx), leave out tokens for which [`isPendingTag(token)`](./reference/tokens.mdx#pending) is true. Once the message is complete, draw them as text.

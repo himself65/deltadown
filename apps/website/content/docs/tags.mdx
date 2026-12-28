@@ -5,7 +5,7 @@ description: Ask the model for tags such as <stock>, and draw them with your own
 
 import { sample } from '@/lib/samples';
 
-Describe a tag in the prompt, declare it here, and your component draws it: a ticker, a source, the name of a file.
+A tag lets the model put one of your components into its answer: a stock price, a source, a file name. You describe the tag in the prompt, declare it in your code, and draw it.
 
 <Lab locale="en" samples={[{ id: 'tags', label: 'With tags', text: sample('tags', 'en'), size: 8, grammar: true }]} />
 
@@ -34,7 +34,7 @@ Apple <stock>AAPL</stock> publishes its results every quarter. <reference url="h
 
 ## Draw them with React [#react]
 
-A key in `tags` declares the tag. Attributes have to be listed in `options`.
+Each key in `tags` declares a tag and names its component. If a tag has attributes, list the ones you want in `options`.
 
 ```tsx twoslash
 import { Markdown, type TagProps } from '@deltadown/react';
@@ -45,7 +45,7 @@ function Stock({ text, done }: TagProps) {
 }
 
 function Reference({ text, attributes, done }: TagProps) {
-  const url = URL.parse(attributes.url);
+  const url = URL.parse(attributes.url ?? '');
   if (!done || url?.protocol !== 'https:') return null;
   return <a href={url.href} title={text}>{url.hostname}</a>;
 }
@@ -53,14 +53,57 @@ function Reference({ text, attributes, done }: TagProps) {
 const options = { tags: { reference: { attributes: ['url'] } } };
 const tags = { stock: Stock, reference: Reference };
 
-export function Answer({ text }: { text: string }) {
-  return <Markdown options={options} tags={tags}>{text}</Markdown>;
+export function Answer({ text, streaming }: { text: string; streaming: boolean }) {
+  return (
+    <Markdown options={options} tags={tags} parseIncompleteMarkdown={streaming}>
+      {text}
+    </Markdown>
+  );
 }
 ```
 
-`done` is false until the closing tag is there. Wait for it before you look something up: with `NV` you would ask for the wrong company.
+`StyledMarkdown` takes the same `options` and `tags`. For Vue, Svelte, Solid, Angular and vanilla JavaScript see [Other frameworks](./frameworks.mdx), and for native apps [React Native](./react-native.mdx#tags).
 
-## Or read the tokens [#tokens]
+**Wait for `done` before you look something up.** It is false until the closing tag is there, and `text` grows until then. With `NV` you would ask for the wrong company. If the model never closes the tag, `done` stays false, so draw something readable for that state.
+
+**Check the values before you use them.** The model writes them, and a page that it has read can make it write others. The sample checks the protocol of the address for this reason. [Security](./security.mdx#tags) has the rest.
+
+## Rules [#rules]
+
+- **The content is plain text.** Markdown inside a tag is not read, so `**` in a file name stays as it is.
+- **A tag stays inside its paragraph.** Line breaks are allowed. A blank line, or a line that starts a list, a heading or another block, ends the paragraph, and the tag is then treated like any other HTML.
+- **It works where text works:** in paragraphs, headings, list items, table cells, bold text and links. In code it stays code.
+- **A tag cannot contain itself.** In `<stock>A <stock>B</stock></stock>`, only the inner one is a tag.
+- **Attributes that you do not list are left out.** If a name appears twice, the first one counts. The keys of `attributes` are always in lower case: `chartId` arrives as `chartid`.
+- **`<stock/>`** is a complete tag with an empty text.
+
+### Names [#names]
+
+A name starts with a letter, followed by letters, digits, `-` and `_`. The model can write it in upper or lower case, and you get your own spelling. Use the same spelling in `tags` and in `options`, because two spellings count as a duplicate and throw a `TypeError`.
+
+Names that start a block in HTML are reserved. Some of them look like good names for a tag: `section`, `table`, `summary`, `title`, `link` and `search`.
+
+```ts twoslash
+import { createIncrementalLexer } from 'deltadown';
+
+try {
+  createIncrementalLexer({ tags: { section: {} } });
+} catch (error) {
+  console.log(String(error));
+}
+```
+
+```txt title="Output"
+TypeError: Invalid or reserved tag name: section
+```
+
+### Long content [#long]
+
+A tag is meant for a short value. For a part with paragraphs and lists of its own, such as `<thinking>`, split the text before you parse it, and use [one stream](./concepts.mdx#one-stream) for each part.
+
+## Without components [#tokens]
+
+If you draw the tokens yourself, declare the tags for the stream. `isTag` finds the finished and the open ones:
 
 ```ts twoslash
 import { createIncrementalLexer, isPendingTag, isTag } from 'deltadown';
@@ -94,39 +137,6 @@ tag     NVDA true
 text     today.
 ```
 
-A pending token may become an opening tag with the next piece. Do not show it while text is arriving. `@deltadown/react` hides it for you.
+`isPendingTag` finds the start of a tag that is not complete yet, such as `<sto`. Do not show it while text is arriving: the next piece can turn it into a tag. If the answer ends there, show it as ordinary text. The components of all packages hide it for you, also at the end of an answer.
 
-## Rules [#rules]
-
-- **The content is plain text.** Markdown inside a tag is not read, so a ticker or an address cannot break the text around it.
-- **A tag stays inside its paragraph.** One line break is allowed. After a blank line it is no longer a tag, but ordinary HTML.
-- **It works where text works:** in paragraphs, headings, list items, table cells, bold text and links. In code it stays code.
-- **Attributes that you do not list are left out.** The first one wins if a name appears twice.
-- **`<stock/>`** is a complete tag with an empty text.
-- **Names** start with a letter, followed by letters, digits, `-` and `_`. Upper and lower case are the same, and the token has your spelling.
-
-Names that open a block in HTML cannot be used, for example `section`, `table`, `details` or `p`. You get a `TypeError` as soon as you declare one:
-
-```ts twoslash
-import { createIncrementalLexer } from 'deltadown';
-
-try {
-  createIncrementalLexer({ tags: { section: {} } });
-} catch (error) {
-  console.log(String(error));
-}
-```
-
-```txt title="Output"
-TypeError: Invalid or reserved tag name: section
-```
-
-A tag is meant for a short value. For a long part with paragraphs and lists of its own, such as `<thinking>`, split the text first and use one stream for each part.
-
-## Check the values [#check]
-
-The model writes them, and text that the model has read can make it write others. Treat them like input from a stranger:
-
-- a ticker: look it up in your own list
-- an address: check the protocol, as in the sample above
-- a text: limit its length
+[Tokens](./reference/tokens.mdx#tag) lists all fields.

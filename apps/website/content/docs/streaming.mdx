@@ -1,11 +1,13 @@
 ---
-title: Streaming an answer
-description: From the SDK of the model to the page. One update per frame, and what to do when a stream breaks.
+title: Stream an answer
+description: Send the text from the model to your page, update once per frame, and handle a stream that breaks.
 ---
+
+An answer takes three steps to the screen: your server asks the model, a route passes the text on, and the page reads it and updates once per frame.
 
 ## Ask the model on your server [#server]
 
-Keep the key on the server and send only the text to the page.
+The key stays on the server. The page gets only the text.
 
 <Tabs items={['Claude', 'OpenAI']}>
 <Tab value="Claude">
@@ -55,7 +57,7 @@ export async function* ask(prompt: string) {
 </Tab>
 </Tabs>
 
-A route passes the text on as it arrives:
+The route sends each piece as it arrives:
 
 ```ts twoslash norun title="route.ts"
 declare function ask(prompt: string): AsyncGenerator<string, void>;
@@ -79,38 +81,92 @@ export async function POST(request: Request) {
 }
 ```
 
-## Write the text on the page [#page]
+If the model fails halfway, the response breaks off, and the page gets an error while it reads. If the reader leaves, `cancel` ends the generator.
 
-Create one stream for each message and write only what is new.
+## Read the text on the page [#page]
 
-```ts twoslash norun
-import type { TokensList } from 'marked';
-declare function draw(tokens: TokensList): void;
-declare const prompt: string;
-// ---cut---
-import { createIncrementalLexer } from 'deltadown';
-
-const response = await fetch('/api/answer', {
-  method: 'POST',
-  body: JSON.stringify({ prompt }),
-});
-const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
-const stream = createIncrementalLexer();
-
-for (;;) {
-  const { done, value } = await reader.read();
-  if (done) break;
-  draw(stream.write(value));
+```ts twoslash norun title="read.ts"
+export async function* read(prompt: string, signal?: AbortSignal) {
+  const response = await fetch('/api/answer', {
+    method: 'POST',
+    body: JSON.stringify({ prompt }),
+    signal,
+  });
+  if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    yield value;
+  }
 }
 ```
 
-- Use `TextDecoderStream`. It keeps a character together when its bytes arrive in two parts.
-- A piece can end anywhere: in the middle of a word, a link or a row of a table.
-- There is nothing to finish. The tokens after the last write are the final ones.
+`TextDecoderStream` keeps a character together when its bytes arrive in two parts. A piece can still end anywhere, in the middle of a word, a link or a table row. You do not have to repair it.
 
-## Write once per frame [#frame]
+What you do with a piece depends on what you draw with:
 
-A fast model sends several pieces between two frames. Collect them:
+| You use | With every update | At the end |
+| --- | --- | --- |
+| `Markdown` from `@deltadown/react` | Pass the complete text so far | `parseIncompleteMarkdown={false}` |
+| `StyledMarkdown`, React Native, Vue, Svelte, Solid, Angular | Pass the complete text so far | `streaming` is `false` |
+| [`createMarkdown`](./frameworks.mdx#vanilla) in vanilla JavaScript | `answer.write(piece)` | `answer.end()` |
+| [`createIncrementalLexer`](./reference/lexer.mdx) | `stream.write(piece)` | Nothing. The last tokens are the final ones |
+
+[The complete text or the new piece](./concepts.mdx#whole-or-new) explains the difference.
+
+## Update once per frame [#frame]
+
+A fast model sends several pieces between two frames. The screen shows only the last of these updates, so collect the pieces and update once.
+
+In React, set the state once per frame:
+
+```tsx twoslash norun title="chat.tsx"
+declare function read(prompt: string, signal?: AbortSignal): AsyncGenerator<string, void>;
+// ---cut---
+import { Markdown } from '@deltadown/react';
+import { useRef, useState } from 'react';
+
+export function Chat() {
+  const [{ text, streaming, failed }, show] = useState({ text: '', streaming: false, failed: false });
+  const request = useRef<AbortController>(null);
+
+  async function ask(prompt: string) {
+    const controller = new AbortController();
+    request.current = controller;
+    let text = '';
+    let failed = false;
+    let frame = 0;
+    show({ text, streaming: true, failed });
+    try {
+      for await (const piece of read(prompt, controller.signal)) {
+        text += piece;
+        frame ||= requestAnimationFrame(() => {
+          frame = 0;
+          show({ text, streaming: true, failed: false });
+        });
+      }
+    } catch {
+      failed = !controller.signal.aborted; // The reader pressed Stop.
+    }
+    cancelAnimationFrame(frame);
+    show({ text, streaming: false, failed });
+  }
+
+  return (
+    <>
+      <button type="button" disabled={streaming} onClick={() => ask('What is DNS?')}>Ask</button>
+      <button type="button" disabled={!streaming} onClick={() => request.current?.abort()}>Stop</button>
+      <Markdown parseIncompleteMarkdown={streaming}>{text}</Markdown>
+      {failed && <p role="alert">The answer broke off.</p>}
+    </>
+  );
+}
+```
+
+The last `show` runs outside of a frame. It has the whole text and turns `streaming` off, also after an error.
+
+If you draw the tokens yourself, collect the pieces before you write them:
 
 ```ts twoslash norun
 import type { TokensList } from 'marked';
@@ -121,68 +177,28 @@ import { createIncrementalLexer } from 'deltadown';
 const stream = createIncrementalLexer();
 let waiting = '';
 
-export function receive(chunk: string) {
+export function receive(piece: string) {
   if (!waiting) requestAnimationFrame(flush);
-  waiting += chunk;
+  waiting += piece;
 }
 
 function flush() {
-  draw(stream.write(waiting));
+  const piece = waiting;
   waiting = '';
+  draw(stream.write(piece));
 }
 ```
 
 A hidden tab gets no frames. The text waits, and is written in one piece when the tab comes back.
 
-In React, set the state that holds the text once per frame:
-
-```tsx twoslash norun
-import { Markdown } from '@deltadown/react';
-import { useState } from 'react';
-
-export function Chat() {
-  const [{ text, streaming }, show] = useState({ text: '', streaming: false });
-
-  async function ask(prompt: string) {
-    const response = await fetch('/api/answer', {
-      method: 'POST',
-      body: JSON.stringify({ prompt }),
-    });
-    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
-    let text = '';
-    let frame = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      text += value;
-      frame ||= requestAnimationFrame(() => {
-        frame = 0;
-        show({ text, streaming: true });
-      });
-    }
-    cancelAnimationFrame(frame);
-    show({ text, streaming: false });
-  }
-
-  return (
-    <>
-      <button type="button" onClick={() => ask('What is DNS?')}>Ask</button>
-      <Markdown parseIncompleteMarkdown={streaming}>{text}</Markdown>
-    </>
-  );
-}
-```
-
 ## When a stream breaks [#break]
 
-| What happened | What to do |
-| --- | --- |
-| The connection broke, and the model continues where it stopped | Keep writing to the same stream |
-| The answer starts over | `stream.reset()`, or a new stream |
-| `write` threw an error | Go on with the next piece. Do not write the same one again: the stream already has it |
+What to do depends on what arrives next:
 
-## In a worker [#worker]
+| What happened | With a component | With `write` |
+| --- | --- | --- |
+| The model continues where it stopped | Add to the same text | Keep writing to the same stream |
+| The answer starts over | Start again with an empty text | `stream.reset()`, or a new stream |
+| Nothing more arrives | Keep the text and turn `streaming` off, as in the sample above | Keep the last tokens |
 
-You do not need one for speed. `postMessage` copies all tokens with every update, and every copy is a new object.
-
-Use a worker if somebody could make the text [slow to read](./limits.mdx#long-text) on purpose. There it cannot block the page.
+If `write` itself throws an error, the text is [nested too deeply](./security.mdx#long-text). Do not write the same piece again, because the stream already has it. Later pieces fail too, because the nesting is still there. Stop writing and show the plain text. The same section shows how to catch the error in React.

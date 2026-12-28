@@ -136,8 +136,10 @@ The [benchmark page](https://deltadown.dev/en/docs/benchmarks/) explains the met
 | You want to | Read |
 | --- | --- |
 | Show a first answer | [Quick start](https://deltadown.dev/en/docs/quick-start/) |
+| Learn the rules that all packages share | [Core concepts](https://deltadown.dev/en/docs/concepts/) |
 | Connect a model SDK to the page | [Streaming an answer](https://deltadown.dev/en/docs/streaming/) |
 | Use your own React components | [React](https://deltadown.dev/en/docs/react/) |
+| Show an answer in React Native | [React Native](https://deltadown.dev/en/docs/react-native/) |
 | Use vanilla JavaScript, Vue, Svelte, Solid, Angular or Preact | [Other frameworks](https://deltadown.dev/en/docs/frameworks/) |
 | Change the finished look | [Styles and buttons](https://deltadown.dev/en/docs/ui/) |
 | Turn tags from your prompt into components | [Your own tags](https://deltadown.dev/en/docs/tags/) |
@@ -145,7 +147,8 @@ The [benchmark page](https://deltadown.dev/en/docs/benchmarks/) explains the met
 | Replace Streamdown | [Coming from Streamdown](https://deltadown.dev/en/docs/streamdown/) |
 | Let a coding agent do the work | [For coding agents](https://deltadown.dev/en/docs/agents/) |
 | Look up a function or an option | [Lexer](https://deltadown.dev/en/docs/reference/lexer/) · [Options](https://deltadown.dev/en/docs/reference/options/) · [Tokens](https://deltadown.dev/en/docs/reference/tokens/) · [React](https://deltadown.dev/en/docs/reference/react/) |
-| Check the syntax, browsers and long or untrusted text | [Limits](https://deltadown.dev/en/docs/limits/) |
+| Handle links, pictures, HTML and long text from a model | [Security](https://deltadown.dev/en/docs/security/) |
+| Check the syntax, browsers and versions | [Limits](https://deltadown.dev/en/docs/limits/) |
 
 ## License
 

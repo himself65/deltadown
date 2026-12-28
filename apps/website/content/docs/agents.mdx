@@ -1,74 +1,96 @@
 ---
 title: For coding agents
-description: A prompt that hands over the work, rules to keep in your project, and these pages as plain Markdown.
+description: Steps for an agent that adds deltadown to a project, rules to keep there, and these pages as plain Markdown.
 ---
 
-## Hand over the work [#prompt]
+If you are the agent, follow the steps below in the project you are working on, then add [the rules](#rules) to it. If you are handing over the work, paste the steps into Claude Code, Codex, Cursor or another agent.
 
-Paste this into Claude Code, Codex, Cursor or another agent, in your own project:
+## The steps [#prompt]
 
 ```txt title="Prompt"
 Use deltadown for the streaming Markdown in this project:
 https://github.com/himself65/deltadown
 
+Paths that start with apps/website/ are files in that repository, not in this project.
+Read a page before you do the step that names it.
+
 1. Find where model output becomes Markdown. Note the library, its version, its plugins,
-   and whether the code receives new pieces or the complete text so far. If it needs
-   remark or rehype plugins that read the whole text, stop and tell me first.
-2. Install the packages as apps/website/content/docs/quick-start.mdx says. Do not guess names on npm.
-3. Integrate. In React, use <Markdown> from @deltadown/react with the complete text so far.
-   React Native, vanilla JavaScript, Vue, Svelte, Solid and Angular have packages too:
-   apps/website/content/docs/frameworks.mdx. Anywhere else, use one createIncrementalLexer()
-   per message and write only the new text.
-   Keep the sanitizer, the styles and the components that are there. If the library that is
-   there has its own look, use <StyledMarkdown>: apps/website/content/docs/ui.mdx. For code colors,
-   diagrams, formulas and HTML see apps/website/content/docs/extras.mdx.
-4. Check. Feed some of our real answers in pieces of 5 characters, and compare the tokens
-   after every piece with marked.lexer(textSoFar), using deepStrictEqual. If you use options,
-   compare with new Marked(createMarkdownExtension(options)) instead.
-5. Report the time per update before and after for the same answers, and everything that
-   looks different.
+   and whether the code receives new pieces or the complete text so far.
+   Stop and tell me first if it needs remark or rehype plugins that read the whole text,
+   or extensions for Marked, or if this project uses a version of Marked other than 18.
+2. Install the packages as apps/website/content/docs/quick-start.mdx says. Do not guess
+   names on npm. If npm does not have them, build them as that page says.
+   Then check that createIncrementalLexer().incremental is true. If it is false,
+   install marked 18.4.4.
+3. Integrate. Read apps/website/content/docs/concepts.mdx, then the page for this project:
+   - React: <Markdown> from @deltadown/react, with the complete text so far.
+     apps/website/content/docs/react.mdx
+   - React, and the present library has its own look: <StyledMarkdown>.
+     apps/website/content/docs/ui.mdx
+   - Streamdown is in use: apps/website/content/docs/streamdown.mdx
+   - React Native: apps/website/content/docs/react-native.mdx
+   - Vanilla JavaScript, Vue, Svelte, Solid, Angular, Preact:
+     apps/website/content/docs/frameworks.mdx
+   - The project needs an HTML string: apps/website/content/docs/html.mdx
+   - Anything else: one createIncrementalLexer() per message, and write() only the new
+     text. apps/website/content/docs/renderer.mdx
+   Code colors, diagrams, formulas and HTML in React: apps/website/content/docs/extras.mdx
+   Keep the sanitizer, the styles and the components that are there.
+4. Check links, pictures, HTML and tags against apps/website/content/docs/security.mdx.
+5. Test as apps/website/content/docs/testing.mdx says. Feed some of our real answers in
+   pieces of 5 characters, and compare the tokens after every piece with
+   marked.lexer(textSoFar), using deepStrictEqual. If you use options, compare with
+   createIncrementalLexer(options).write(textSoFar) instead.
+6. Report the time per update before and after for the same answers, everything that
+   looks different, and every step you could not do.
 ```
 
 ## Rules for your project [#rules]
 
-Put these into `AGENTS.md` or `CLAUDE.md`, so that later changes keep to them:
+Put these into `AGENTS.md` or `CLAUDE.md`, so that later changes keep to them. They are written for React. Delete the lines you do not need.
 
 ```md title="AGENTS.md"
 ## Streaming Markdown
 
 This project uses `deltadown` and `@deltadown/react`.
 
-- React: `<Markdown parseIncompleteMarkdown={streaming}>{textSoFar}</Markdown>`. Always pass
-  the complete text so far. `streaming` is false in the last update.
-- Elsewhere: one `createIncrementalLexer()` per message. `write()` takes only the new text.
-  `update()` takes the complete text, for text that can change further up.
+- Always pass the complete text so far to a component, never only the new piece.
+- Tell the component when the text is complete, or marks at the end can stay hidden:
+  `<Markdown parseIncompleteMarkdown={streaming}>{textSoFar}</Markdown>` or
+  `<StyledMarkdown streaming={streaming}>{textSoFar}</StyledMarkdown>`.
+  `streaming` is false in the last update.
+- Without a component: one `createIncrementalLexer()` per message. `write()` takes only the
+  new text. `update()` takes the complete text, for text that can change further up.
 - Both return the tokens of the whole text. Replace the list from before, never append to it.
 - Tokens are read-only. A token that did not change is the same object: compare with `===`.
+- If `write()` throws, the text is nested too deeply. Do not write again, show the plain text.
 - `marked` stays at 18, best at 18.4.4. `marked.use()` has no effect on a stream. Use its options.
+- Define components for `components` and `tags` outside of the component that renders the answer.
+  Call `createHighlight`, `createDiagram`, `createFormula` and `createPlugins` once, outside too.
 - Tags are declared in `options.tags` or `tags`. Their text and attributes come from the
   model: check them before you use them.
 - HTML from `Marked` needs a sanitizer. `<Markdown>` shows HTML as text and needs none, also
   with `html` from `@deltadown/react/html`.
-- `createHighlight`, `createDiagram`, `createFormula` and `createPlugins` are called once, outside
-  of components.
-- If `write()` throws, do not write the same text again. Go on with the next piece.
 ```
 
 ## Common mistakes [#mistakes]
 
-| Wrong | Right |
-| --- | --- |
-| `stream.write(textSoFar)` | `stream.write(newText)` or `stream.update(textSoFar)` |
-| `tokens.push(...stream.write(newText))` | `tokens = stream.write(newText)` |
-| `<Markdown>{newText}</Markdown>` | `<Markdown>{textSoFar}</Markdown>` |
-| One stream for all messages | One stream for each message |
-| `new Marked(stream.extension).lexer(text)` | `new Marked(stream.extension).parse(text)` |
-| `new Marked(stream.extension, { renderer })` | [A second `Marked` for the HTML](./html.mdx#html-of-your-own) |
-| `key={token.raw}` | The position as the key |
-| Components defined inside the component that renders `<Markdown>` | Components defined outside of it |
-| `marked.use({ extensions })` for tags of your own | `createIncrementalLexer({ tags })` |
+| Wrong | Right | Why |
+| --- | --- | --- |
+| `<Markdown>{newText}</Markdown>` | `<Markdown>{textSoFar}</Markdown>` | Only the last piece would be shown |
+| `<StyledMarkdown>` without `streaming` | `<StyledMarkdown streaming={streaming}>` | It is `false` by default, and `**bold` shows its asterisks until the closing marks arrive |
+| `stream.write(textSoFar)` | `stream.write(newText)` or `stream.update(textSoFar)` | `write` adds to the text, so the start would repeat |
+| `tokens.push(...stream.write(newText))` | `tokens = stream.write(newText)` | The result holds all blocks, not only the new ones |
+| One stream for all messages | One stream for each message | The texts would run into each other |
+| `key={token.raw}` | The position as the key | `raw` changes with every piece, and the element would be built again |
+| Components defined inside the component that renders `<Markdown>` | Components defined outside of it | They are new each time, and everything is drawn again |
+| `marked.use({ extensions })` for tags of your own | `createIncrementalLexer({ tags })` | A stream does not read the settings of `marked` |
+| `new Marked(stream.extension).lexer(text)` | `new Marked(stream.extension).parse(text)` | `lexer` does not use the stream |
+| `new Marked(stream.extension, { renderer })` | [A second `Marked` for the HTML](./html.mdx#html-of-your-own) | With a renderer or an extension, `Marked` stops using the stream |
 
 ## These pages as text [#text]
+
+On this website, every page has a button that copies it as Markdown. These addresses hold more than one:
 
 | Address | What it holds |
 | --- | --- |
@@ -76,4 +98,4 @@ This project uses `deltadown` and `@deltadown/react`.
 | `/llms-full.txt` | All pages in one file |
 | `/llms-zh.txt`, `/llms-full-zh.txt` | The same in Chinese |
 
-Every page also has a button that copies it as Markdown. Inside a project, the types in `node_modules/deltadown/dist/index.d.ts` describe every method and option.
+After the install, the types in `node_modules/deltadown/dist/index.d.ts` describe every method and option of the version you have.

@@ -1,0 +1,174 @@
+---
+title: React Native
+description: Show an answer with native components while it arrives, in Expo or in plain React Native.
+---
+
+## Install [#install]
+
+```npm
+npm install marked@18 deltadown @deltadown/react-native
+```
+
+You need React Native 0.79 or newer and React 19. The package has no native code, so it changes nothing in your native build.
+
+<Unreleased>
+
+The packages are not on npm yet. [Quick start](./quick-start.mdx#install) shows how to build them.
+
+</Unreleased>
+
+## Show an answer [#first]
+
+This screen needs no server. A timer plays the part of the model and adds four characters at a time.
+
+```tsx title="App.tsx"
+import { Markdown } from '@deltadown/react-native';
+import { useEffect, useState } from 'react';
+import { ScrollView } from 'react-native';
+
+const answer = `## Day trip
+
+- **Train** at 9:10
+- Lunch by the [lake](https://www.openstreetmap.org)
+
+| Day | Weather |
+| --- | ---: |
+| Sat | 22° |
+| Sun | 18° |
+`;
+
+export default function App() {
+  const [length, setLength] = useState(0);
+  const streaming = length < answer.length;
+
+  useEffect(() => {
+    if (!streaming) return;
+    const timer = setTimeout(() => setLength(length + 4), 50);
+    return () => clearTimeout(timer);
+  }, [length, streaming]);
+
+  return (
+    <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 64 }}>
+      <Markdown streaming={streaming}>{answer.slice(0, length)}</Markdown>
+    </ScrollView>
+  );
+}
+```
+
+- The child is the [complete text so far](./concepts.mdx#whole-or-new), not the new piece.
+- Pass `streaming={false}` with the last text. Until then, a `**bold` that is not closed yet is already bold. `Markdown` from `@deltadown/react` calls this prop `parseIncompleteMarkdown`.
+- `Markdown` does not scroll. Put it in your own `ScrollView` or list, with one `Markdown` per message.
+- Readers cannot select the text until you pass `selectable`.
+
+Wide tables and long lines of code scroll to the side on their own.
+
+## Change the look [#styles]
+
+`styles` is added to the styles that are there, so you write only what differs. Colors follow the light or dark setting of the system. `colorScheme` sets one of them.
+
+```tsx
+import { Markdown, type MarkdownStyles } from '@deltadown/react-native';
+
+const styles: MarkdownStyles = {
+  root: { gap: 16 },
+  text: { fontSize: 17, lineHeight: 26 },
+  a: { color: '#2563eb' },
+  td: { width: 160 },
+};
+
+export const Answer = ({ text, streaming }: { text: string; streaming: boolean }) => (
+  <Markdown streaming={streaming} styles={styles}>{text}</Markdown>
+);
+```
+
+`root.gap` is the space between blocks. `text` applies to all text. `td.width` is the least width of a column: all columns have the same width, so a new row does not move the ones above it. A color that you set applies in light and dark. The [reference](./reference/frameworks.mdx#react-native-styles) lists all names.
+
+## Draw your own tags [#tags]
+
+Name the tag in `tags` and list its attributes in `options`. [Tell the model](./tags.mdx#prompt) about it in your prompt.
+
+```tsx
+import { Markdown, type TagProps } from '@deltadown/react-native';
+import { Text, View } from 'react-native';
+
+const Weather = ({ text, attributes }: TagProps) => (
+  <View style={{ padding: 16, borderRadius: 12, backgroundColor: '#fde68a' }}>
+    <Text>{attributes.day}</Text>
+    <Text style={{ fontSize: 28 }}>{text}</Text>
+  </View>
+);
+
+const Stock = ({ text, done }: TagProps) => (
+  <Text style={{ fontWeight: '600', opacity: done ? 1 : 0.5 }}>{text}</Text>
+);
+
+const options = { tags: { weather: { attributes: ['day'] } } };
+const tags = { weather: Weather, stock: Stock };
+
+export const Answer = ({ text, streaming }: { text: string; streaming: boolean }) => (
+  <Markdown streaming={streaming} options={options} tags={tags}>{text}</Markdown>
+);
+```
+
+- A tag that is alone in its paragraph can be as wide as the answer, like `<weather day="Sat">22°</weather>` on a line of its own.
+- A tag inside a sentence is part of the text. Draw it with `<Text>`.
+- `done` is false until the closing tag has arrived. Wait for it before you look something up.
+- Define the components outside of the component that draws `Markdown`. One that is written in place is a new component with every update, so it starts again each time.
+
+The values come from the model. [Check them](./security.mdx#tags) before you use them.
+
+## Open links [#links]
+
+By default a link opens with the system: the browser, the mail app or a call. A link without a protocol, such as `/docs`, is shown as text because the system cannot open it. `onLinkPress` replaces the default and gets those links too.
+
+```tsx
+import { Markdown } from '@deltadown/react-native';
+import { Alert, Linking } from 'react-native';
+
+function openLink(href: string) {
+  const url = /^[a-z]+:/i.test(href) ? href : `https://example.com/${href.replace(/^\/+/, '')}`;
+  Alert.alert('Open this link?', url, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Open', onPress: () => void Linking.openURL(url) },
+  ]);
+}
+
+export const Answer = ({ text, streaming }: { text: string; streaming: boolean }) => (
+  <Markdown streaming={streaming} onLinkPress={openLink}>{text}</Markdown>
+);
+```
+
+Links with other protocols, such as `javascript:`, are always text. [Security](./security.mdx#links) has the rule.
+
+## Show pictures [#pictures]
+
+A picture is shown as its text until you pass a component for `img`, because [its address can carry data to any server](./security.mdx#pictures). Load only from hosts that you trust.
+
+```tsx
+import { type ImageProps, Markdown } from '@deltadown/react-native';
+import { Image, Text } from 'react-native';
+
+const Picture = ({ src, alt }: ImageProps) =>
+  src.startsWith('https://images.example.com/') ? (
+    <Image source={{ uri: src }} accessibilityLabel={alt} style={{ width: 280, height: 180 }} />
+  ) : (
+    <Text>{alt}</Text>
+  );
+
+const components = { img: Picture };
+
+export const Answer = ({ text, streaming }: { text: string; streaming: boolean }) => (
+  <Markdown streaming={streaming} components={components}>{text}</Markdown>
+);
+```
+
+## What is not there [#missing]
+
+- **Code colors and copy buttons.** Code is plain text in a box. Pass a `codeBlock` component to draw it yourself.
+- **Formulas.** With `options={{ math: true }}` a formula is recognized and shown as its source. Pass a `math` component to draw it.
+- **Diagrams.** A `codeBlock` component gets the `language`, so it can draw `mermaid` blocks.
+- **Your own components for paragraphs, headings or lists.** Use `styles` for these.
+- **Jumps to footnotes.** With `options={{ footnotes: true }}` the notes are at the end and the numbers are raised, but they are not links.
+- **HTML**, until you pass the `html` function from this package. Then `<details>` is always open.
+
+[Props and types](./reference/frameworks.mdx#react-native) has every prop and what each component gets.
