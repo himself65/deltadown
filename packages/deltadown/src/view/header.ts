@@ -102,7 +102,7 @@ export interface OpenHeader {
 /** The header of a table, if the last line of this paragraph can be one. */
 export function openHeader(block: Tokens.Paragraph | Tokens.Text): OpenHeader | undefined {
   const { tokens } = block;
-  const source = block.raw.replace(/\n$/, '');
+  const source = block.raw.endsWith('\n') ? block.raw.slice(0, -1) : block.raw;
   const start = source.lastIndexOf('\n') + 1;
   if (!tokens || !startsRow.test(source.slice(start))) return;
   // The line above starts with a pipe too and was no header, so this one is hardly one either.
