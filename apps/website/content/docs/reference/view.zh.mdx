@@ -1,0 +1,114 @@
+---
+title: createView
+description: 把还在到达的文字变成任何框架都能画的元素。给别的框架写组件时用。
+---
+
+deltadown 里显示回答的包，都建立在 `deltadown/view` 上。要支持别的框架，就用它自己写一个。它给你的不是 Marked 的 token，而是元素、文字和你的标签：没写完的标记已经补全，地址检查过，实体也还原成了字符。
+
+```ts twoslash
+import { createView } from 'deltadown/view';
+
+const view = createView();
+
+const before = view.update('# Ports\n\nUse **22');
+const after = view.update('# Ports\n\nUse **22** for SSH.', false);
+
+console.log(JSON.stringify(before[1]));
+console.log(before[0] === after[0]);
+```
+
+```txt title="输出"
+{"kind":"element","name":"p","props":{},"children":[{"kind":"text","text":"Use "},{"kind":"element","name":"strong","props":{},"children":[{"kind":"text","text":"22"}]}]}
+true
+```
+
+返回一个空的 view。每条消息用一个。想直接处理 token、拿到每一部分的原文，见[自己写渲染器](../renderer.mdx)。
+
+## 设置 [#settings]
+
+都可以不传，创建之后不能再改。
+
+| 设置 | 类型 | 默认值 | |
+| --- | --- | --- | --- |
+| `options` | `MarkdownOptions` | 无 | 语法[选项](./options.mdx) |
+| `tags` | `string[]` | `[]` | [你的标签](../tags.mdx)的名字。要用属性，就写在 `options.tags` 里 |
+| `images` | `boolean` | `false` | 显示图片。不打开时只有替代文字，见[图片](../security.mdx#pictures) |
+| `html` | `(tokens: Token[]) => Token[]` | 无 | 读文字里的 HTML，传入 `deltadown/view` 的 [`html`](#helpers)。不传时，HTML 显示成文字 |
+| `id` | `string` | `''` | 脚注 id 的开头。同一页有多条消息时，每条用不同的值 |
+
+## update(text, streaming) [#update]
+
+传入到目前为止的全文，返回要画的全部内容，类型是 `View[]`。
+
+`streaming` 不传就是 `true`，这时文字的末尾会显示成[写完之后的样子](../concepts.mdx#open-marks)。**最后一次要传 `false`**，否则末尾的标记可能不显示。
+
+没变的部分还是原来那个对象，变了的部分里面也一样，画的时候可以跳过。不要改动这些对象，用位置作为 key。
+
+错误和 [stream 的错误](./lexer.mdx#errors)相同。
+
+## View [#view]
+
+`kind` 说明它是什么：
+
+| `kind` | 字段 | |
+| --- | --- | --- |
+| `text` | `text` | 文字，实体已经还原成字符，要由你的框架转义 |
+| `element` | `name`、`props`、`children` | HTML 元素 |
+| `tag` | `props`、`children` | 你的标签。`props` 是 [`TagProps`](./react.mdx#tag-props) |
+| `code` | `props`、`children` | 代码块。`props` 是 [`CodeBlockProps`](./react.mdx#code-block-props) |
+| `math` | `props`、`children` | 公式，要打开 `math` 选项。`props` 是 [`MathProps`](./react.mdx#math-props) |
+
+元素名来自固定的列表，不会直接取自文字。`props` 是 HTML 里的属性名，比如 `class` 和 `start`。值是 `true` 表示这个属性没有值。单元格的对齐方式写在 `style` 里，比如 `text-align:right`。
+
+`tag`、`code` 和 `math` 可以用组件来画，把 `props` 传给它。没有组件就画 `children`，里面是普通元素或文字。
+
+## 渲染器的例子 [#renderer]
+
+下面这个渲染器输出 HTML，并给一个标签准备了组件。在框架里，`draw` 返回的是节点，每个 view 是一个组件，view 还是同一个对象时就跳过。
+
+```ts twoslash
+import { createView, type View } from 'deltadown/view';
+
+const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const empty = new Set(['br', 'col', 'hr', 'img', 'input', 'wbr']);
+
+function draw(views: readonly View[]): string {
+  return views
+    .map((view) => {
+      if (view.kind === 'text') return escape(view.text);
+      if (view.kind === 'tag' && view.props.name === 'stock') return `<my-stock symbol="${escape(view.props.text)}"></my-stock>`;
+      if (view.kind !== 'element') return draw(view.children);
+      const props = Object.entries(view.props)
+        .map(([name, value]) => (value === true ? ` ${name}` : ` ${name}="${escape(String(value))}"`))
+        .join('');
+      const start = `<${view.name}${props}>`;
+      return empty.has(view.name) ? start : `${start}${draw(view.children)}</${view.name}>`;
+    })
+    .join('');
+}
+
+const view = createView({ tags: ['stock'] });
+console.log(draw(view.update('**Up:** <stock>AAPL</stock> & `a < b`', false)));
+```
+
+```txt title="输出"
+<p><strong>Up:</strong> <my-stock symbol="AAPL"></my-stock> &amp; <code>a &lt; b</code></p>
+```
+
+## 辅助函数 [#helpers]
+
+`deltadown/view` 也导出了它内部用的函数。自己画 token 时用得上：
+
+| 导出 | |
+| --- | --- |
+| `html(tokens)` | 把 token 里的 HTML 变成 `element` 类型的 token，只保留[安全的元素和属性](../extras.mdx#html)。传给 `html` 设置 |
+| `safe` | 正则表达式，匹配允许的地址：`http`、`https`、`mailto`、`tel`，以及不带协议的地址，包括 `//example.com` |
+| `decode(text)` | 把 `&amp;` 这类实体还原成字符 |
+| `plain(tokens)` | token 的文字，不含标记 |
+| `readCode(token)` | 代码块的 `code`、`language` 和 `meta` |
+| `isClosed(token)` | 代码块结尾的围栏到了没有。缩进写的代码始终是 `true` |
+| `ready(text, options)` | 现在能读到第几个字符。后面的标记要等下一个字符来了才能确定 |
+| `ends(tokens, rest)` | `ready` 留下的标记，是不是 `tokens` 末尾的代码或公式的结尾 |
+| `closeOpen(tokens, cjk)` | 补全最后一块里没写完的标记。返回新的 token，不改动原来的。`cjk` 对应 [`cjkEmphasis`](./options.mdx) 选项 |
+
+类型有 `View`、`TextView`、`ElementView`、`PartView`、`ViewSettings`、`MarkdownView`、`TagProps`、`CodeBlockProps`、`MathProps`、`ElementToken` 和 `Props`。

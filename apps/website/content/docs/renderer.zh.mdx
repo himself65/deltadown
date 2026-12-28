@@ -5,6 +5,8 @@ description: 自己把 token 画出来，用不用框架都行，只动变了的
 
 [现成的包](./index.mdx#packages)不支持你的框架，或者你要的输出不一样，就自己写渲染器。`stream.write(newText)` 返回到目前为止全文的 token，没变的块还是[原来那个对象](./concepts.mdx#unchanged)。把每个块和上次结果里同一位置的块比一下，不是同一个对象才重画。
 
+要给别的框架写组件，更省事的是 [`createView`](./reference/view.mdx)：没写完的标记、地址检查和实体，它都替你处理好了。
+
 ## 不用框架 [#dom]
 
 下面这个渲染器给每个块留一个 `<div>`。文字里可能有 [HTML](./security.mdx#html)，`sanitize` 换成你用的 HTML 清理工具。

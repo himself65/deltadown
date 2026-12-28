@@ -5,6 +5,8 @@ description: Draw the tokens yourself, with or without a framework, and touch on
 
 Write your own renderer if no [package](./index.mdx#packages) fits your framework or your output. `stream.write(newText)` returns the tokens of the whole text so far, and a block that did not change is [the same object](./concepts.mdx#unchanged) as before. Compare each block with the one at the same position in the last result, and draw it if it is a different object.
 
+To write a package for another framework, start with [`createView`](./reference/view.mdx) instead. It closes open marks, checks addresses and decodes entities for you.
+
 ## Without a framework [#dom]
 
 This renderer keeps one `<div>` for each block. `sanitize` stands for your HTML sanitizer, because the text can contain [HTML](./security.mdx#html).

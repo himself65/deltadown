@@ -88,6 +88,26 @@ The props of `codeBlock`, `highlight` and the components in `languages`:
 | `display` | `boolean` | True for a formula on lines of its own |
 | `done` | `boolean` | False until the end of the formula has arrived |
 
+## HighlightOptions [#highlight-options]
+
+What `createHighlight` from `@deltadown/react/code` takes. It returns a component for `highlight`: [Colors in code](../extras.mdx#code).
+
+| Option | Type | |
+| --- | --- | --- |
+| `themes` | `{ light: ThemeInput; dark: ThemeInput }` | A Shiki theme for light and one for dark pages. Both are needed |
+| `languages` | `Record<string, LanguageInput>` | Shiki languages, by the name after the fence. A function such as `() => import('shiki/langs/css.mjs')` is called when the first block needs the language |
+
+## PluginOptions [#plugin-options]
+
+What `createPlugins` from `@deltadown/react/plugins` takes. It returns a function for `block`: [Remark and rehype plugins](../extras.mdx#plugins).
+
+| Option | Type | Default | |
+| --- | --- | --- | --- |
+| `test` | `(source: string, token: Token) => boolean` | needed | Whether a block goes through the plugins. `source` is its Markdown |
+| `remarkPlugins` | `PluggableList` | `[]` | Run after `remark-gfm`, in this order. For options, write `[plugin, options]` |
+| `rehypePlugins` | `PluggableList` | `[]` | Run after `remark-rehype`, in this order |
+| `components` | `Partial<Components>` | none | Components for the elements that come out, as in `hast-util-to-jsx-runtime`. Pictures are text until there is an `img` |
+
 ## Types [#types]
 
-`@deltadown/react` exports `MarkdownProps`, `TokensProps`, `Components`, `TagProps`, `CodeBlockProps` and `MathProps`. `Looks` has the props that text and tokens share.
+`@deltadown/react` exports `MarkdownProps`, `TokensProps`, `Components`, `TagProps`, `CodeBlockProps` and `MathProps`. `Looks` has the props that text and tokens share. `HighlightOptions` comes from `@deltadown/react/code`, and `PluginOptions` from `@deltadown/react/plugins`.
