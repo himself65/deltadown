@@ -55,7 +55,7 @@ Streamdown 会保留写完的块，但在这些样例里，还没写完的表格
 
 <MemoryTable locale="zh" />
 
-分配过的内存都要回收，回收也要花时间，而且就发生在回答还在写的时候。写完后还占着的，四个库相差不大，deltadown 并不是最少的。
+分配过的内存都要回收，回收也要花时间，而且就发生在回答还在写的时候。没回收之前，它们一直占着地方：最高的时候，页面因为这份回答多占的内存，Streamdown 是 deltadown 的五到六倍。写完后还占着的，四个库相差不大，deltadown 并不是最少的。
 
 ## 体积 [#size]
 
@@ -102,7 +102,7 @@ Streamdown 会保留写完的块，但在这些样例里，还没写完的表格
 有几项用单独的脚本测：
 
 - **首页的曲线：`story.mjs`。** 一份带长表格的咖啡馆开店计划，从第一个字写到最后一个字，每次更新取五轮的中位数，图旁的数字是所有更新的总和。多数人的电脑没有这台快，所以这里让 Chromium 把 CPU 降到一半速度。咖啡馆是虚构的。
-- **内存：页面用 `memory.mjs`，测同一份计划；解析器用 `parser-memory.mjs`，在 Node.js 里测。** 都取三轮的中位数。分配量由 V8 的采样分析器估算；留存是回收垃圾之后，内存比开始前多出来的部分。原生代码用的内存不在这里面，所以 `satteri` 没有数字。
+- **内存：页面用 `memory.mjs`，测同一份计划；解析器用 `parser-memory.mjs`，在 Node.js 里测。** 都取三轮的中位数。分配量由 V8 的采样分析器估算；留存是回收垃圾之后，内存比开始前多出来的部分。峰值另用 `peak.mjs` 测：每 16 ms 更新一次，跑五轮，每轮换一个新浏览器，每次更新后看内存比开始前多了多少，还没回收的也算在内。原生代码用的内存不在这里面，所以 `satteri` 没有数字。
 - **代码高亮：`colors.mjs`。** 七轮，从第一次更新到全部上完色，页面做的事都算。
 
 ### 版本 [#versions]
@@ -111,13 +111,13 @@ Streamdown 2.8.4 加 @streamdown/code 2.0.2，react-markdown 10.1.0 加 remark-g
 
 ### 自己跑一遍 [#reproduce]
 
-脚本、文本和结果都在仓库的 [`bench/website`](https://github.com/himself65/deltadown/tree/main/bench/website) 里，每个脚本大约一分钟，`story.mjs` 大约两分钟：
+脚本、文本和结果都在仓库的 [`bench/website`](https://github.com/himself65/deltadown/tree/main/bench/website) 里，每个脚本大约一分钟，`story.mjs` 和 `peak.mjs` 大约两分钟：
 
 ```sh
 pnpm install && pnpm run build
 cd bench/website && pnpm install
 pnpm exec playwright install chromium
-node build.mjs && node react.mjs && node story.mjs && node memory.mjs && node colors.mjs
+node build.mjs && node react.mjs && node story.mjs && node memory.mjs && node peak.mjs && node colors.mjs
 node stays.mjs && node parsers.mjs && node parser-memory.mjs && node grammar.mjs
 node engines.mjs
 ```

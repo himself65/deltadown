@@ -55,7 +55,7 @@ The plan for a café from the first page, from the first to the last character, 
 
 <MemoryTable locale="en" />
 
-What is allocated has to be cleaned up again, and that takes time while the answer is written. What stays afterwards is close for all four, and there deltadown is not the smallest.
+What is allocated has to be cleaned up again, and that takes time while the answer is written. Until then it takes up space: at the peak, the answer adds five to six times as much to the page with Streamdown as with deltadown. What stays afterwards is close for all four, and there deltadown is not the smallest.
 
 ## Size [#size]
 
@@ -102,7 +102,7 @@ The comparison with React:
 Some figures have a script of their own:
 
 - **The chart on the first page: `story.mjs`.** A plan for a café with long tables, written from the first to the last character, median of five rounds. The numbers next to the chart are the sum of all updates. Chromium slows the processor down to half its speed there, because most computers are slower than this one. The café is made up.
-- **Memory: `memory.mjs` in the page, with the same plan, and `parser-memory.mjs` for the parsers in Node.js.** Each is the median of three rounds. What is allocated is an estimate of V8's sampling profiler. What stays is the size of the heap after a garbage collection, compared with before. Native code is not on this heap, so `satteri` has no value.
+- **Memory: `memory.mjs` in the page, with the same plan, and `parser-memory.mjs` for the parsers in Node.js.** Each is the median of three rounds. What is allocated is an estimate of V8's sampling profiler. What stays is the size of the heap after a garbage collection, compared with before. The peak has a script of its own, `peak.mjs`: an update every 16 ms, a new browser for each of five rounds, and the size of the heap after every update, compared with before. It includes what is not cleaned up yet. Native code is not on this heap, so `satteri` has no value.
 - **Colors in code: `colors.mjs`.** Seven rounds, all work of the page from the first update until everything is colored.
 
 ### Versions [#versions]
@@ -111,13 +111,13 @@ Streamdown 2.8.4 with @streamdown/code 2.0.2, react-markdown 10.1.0 with remark-
 
 ### Run it yourself [#reproduce]
 
-The scripts, the texts and the results are in the repository, in [`bench/website`](https://github.com/himself65/deltadown/tree/main/bench/website). Each script takes about a minute, and `story.mjs` about two:
+The scripts, the texts and the results are in the repository, in [`bench/website`](https://github.com/himself65/deltadown/tree/main/bench/website). Each script takes about a minute, and `story.mjs` and `peak.mjs` about two:
 
 ```sh
 pnpm install && pnpm run build
 cd bench/website && pnpm install
 pnpm exec playwright install chromium
-node build.mjs && node react.mjs && node story.mjs && node memory.mjs && node colors.mjs
+node build.mjs && node react.mjs && node story.mjs && node memory.mjs && node peak.mjs && node colors.mjs
 node stays.mjs && node parsers.mjs && node parser-memory.mjs && node grammar.mjs
 node engines.mjs
 ```

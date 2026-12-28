@@ -11,6 +11,7 @@ import {
   memory,
   parserMemory,
   parsers,
+  peak,
   react,
   result,
   stays,
@@ -145,6 +146,11 @@ export function memoryTable(locale: string): Results {
     head: [pick(locale, { en: 'For the whole plan', zh: '写完整份计划' }), ...found.map(({ library }) => libraryNames[library as Library])],
     rows: [
       row(pick(locale, { en: 'allocated while it is written', zh: '过程中一共分配' }), found.map(({ created }) => created), megabytes),
+      row(
+        pick(locale, { en: 'at the peak', zh: '最高时占着' }),
+        found.map(({ library }) => must(peak.results.find((result) => result.library === library && result.locale === found[0]?.locale)).peak),
+        megabytes,
+      ),
       row(pick(locale, { en: 'kept afterwards', zh: '写完后还占着' }), found.map(({ kept }) => kept), megabytes),
     ],
   };
