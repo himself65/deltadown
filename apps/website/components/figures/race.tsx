@@ -1,6 +1,6 @@
 import { pick } from '@/lib/i18n';
 import { racers } from '@/lib/race';
-import { characters, libraryNames, react, result, type TextName, textLabel } from '@/lib/results';
+import { characters, download, libraryNames, react, result, type TextName, textLabel } from '@/lib/results';
 import { RaceTrack } from './race-track';
 
 const texts: TextName[] = ['answer', 'paragraph', 'code', 'list', 'table'];
@@ -8,7 +8,7 @@ const texts: TextName[] = ['answer', 'paragraph', 'code', 'list', 'table'];
 /** All updates of one answer, added up: how long each library works on them. */
 export function Race({ locale }: { locale: string }) {
   const { about } = react;
-  const sizes = racers.map((library) => about.sizes[library].gzip);
+  const sizes = racers.map((library) => download(about.sizes[library]));
   return (
     <RaceTrack
       locale={locale}

@@ -3,6 +3,7 @@ import { count, digits } from './format';
 import { pick } from './i18n';
 import {
   characters,
+  download,
   engines,
   grammar,
   type Library,
@@ -57,8 +58,9 @@ export const sizeTable = (locale: string): Results => {
   return {
     head: [pick(locale, { en: 'Kilobytes, minified', zh: 'KB，压缩后的代码' }), ...names],
     rows: [
-      row('gzip', sizes.map(({ gzip }) => gzip / 1000), (kB) => kB.toFixed(1)),
-      row(pick(locale, { en: 'not compressed', zh: '不经 gzip' }), sizes.map(({ minified }) => Math.round(minified / 1000))),
+      row(pick(locale, { en: 'gzip, at first', zh: 'gzip，首次加载' }), sizes.map(({ gzip }) => gzip / 1000), (kB) => kB.toFixed(1)),
+      row(pick(locale, { en: 'gzip, with what loads later', zh: 'gzip，加上之后加载的' }), sizes.map((size) => download(size) / 1000), (kB) => kB.toFixed(1)),
+      row(pick(locale, { en: 'not compressed, at first', zh: '不经 gzip，首次加载' }), sizes.map(({ minified }) => Math.round(minified / 1000))),
     ],
   };
 };
@@ -96,7 +98,7 @@ export function parserTable(locale: string): Results {
   const native = (id: Parser) => !(id in sizes);
   const values = (id: Parser) => [
     ...cases.map((at) => p95(id, at)),
-    ...(native(id) ? [Infinity, Infinity, Infinity] : [parserMemory.results[id].created, parserMemory.results[id].kept, sizes[id as keyof typeof sizes].gzip]),
+    ...(native(id) ? [Infinity, Infinity, Infinity] : [parserMemory.results[id].created, parserMemory.results[id].kept, download(sizes[id as keyof typeof sizes])]),
   ];
   const cells = (id: Parser) =>
     values(id).map((value, i) => {

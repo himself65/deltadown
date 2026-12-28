@@ -59,7 +59,7 @@ What is allocated has to be cleaned up again, and that takes time while the answ
 
 ## Size [#size]
 
-What each library adds to a page that already has React. Highlighting, diagrams and formulas come on top, for Streamdown and here.
+What each library adds to a page that already has React. Highlighting, diagrams and formulas come on top, for Streamdown and here. In a browser, deltadown loads a part of the parser [in the background](./reference/lexer.mdx#loading), after the first download.
 
 <SizeTable locale="en" />
 
@@ -71,7 +71,7 @@ If you draw the text yourself, only the parser counts. This is the time for one 
 
 The parsers are in two groups, because some leave work to the application. In the first group, the parser itself knows whether a link is defined further down, and how a table column is aligned. The second leaves out one or both: `@incremark/core` turns `arr[i][j]` into a link, and `@lezer/markdown` and `streaming-markdown` report neither. `grammar.mjs` checks this. The results are also different things: tokens, syntax trees, positions in the text, or HTML.
 
-Memory is for all writes of the text of 33,200 characters. "Allocated" is everything created on the way, and most of it is freed again. "Kept" is what stays afterwards with the last result.
+Memory is for all writes of the text of 33,200 characters. "Allocated" is everything created on the way, and most of it is freed again. "Kept" is what stays afterwards with the last result. The size counts everything, also what `deltadown` loads later.
 
 ## Parsing time by JavaScript engine [#engines]
 

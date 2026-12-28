@@ -31,6 +31,14 @@ export const parsers = parserResults;
 export const stays = stayResults;
 export const story = storyResults;
 
+interface Size {
+  gzip: number;
+  later?: { gzip: number };
+}
+
+/** What a library loads at first and later by itself, compressed, in bytes. */
+export const download = (size: Size) => size.gzip + (size.later?.gzip ?? 0);
+
 export function result(text: TextName, library: Library) {
   const found = react.results.find((r) => r.text === text && r.library === library);
   if (!found) throw new Error(`No result for ${text} and ${library}`);
