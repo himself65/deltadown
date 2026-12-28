@@ -6,12 +6,13 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } fro
 import { availableParallelism, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
+import { verifiedVersions } from '../src/versions.ts';
 
 const run = promisify(execFile);
 const root = resolve(import.meta.dirname, '..');
 const modules = resolve(root, '../../node_modules');
 // Versions that have to stay on the fast paths. The others only have to be right.
-const incremental = new Set(['18.4.3', '18.4.4']);
+const incremental = new Set(verifiedVersions());
 const suites = [
   ['adversarial.ts', '184', '3000'],
   ['table-edges.ts', '184', '3000'],

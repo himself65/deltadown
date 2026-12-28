@@ -3,13 +3,38 @@
 import assert from 'node:assert/strict';
 import { createIncrementalLexer, createMarkdownExtension } from 'deltadown';
 import { Lexer, Marked, marked, type TokensList } from 'marked';
-import { beforeAll, test } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 beforeAll(() => {
   // The rule for headings of a grammar in which a heading needs no space.
   const rules = Lexer.rules;
   for (const block of Object.values(rules.block))
     Object.assign(block, { heading: /^ {0,3}(#{1,6})(?=[^#\n])([^\n]*)(?:\n+|$)/ });
+});
+
+beforeEach(() => {
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+// These two come first: the message appears once for all streams.
+test('an unknown version gives no message in production', () => {
+  vi.stubEnv('NODE_ENV', 'production');
+  assert.equal(createIncrementalLexer().incremental, false);
+  expect(console.warn).not.toHaveBeenCalled();
+});
+
+test('an unknown version gives one message in development', () => {
+  vi.stubEnv('NODE_ENV', 'development');
+  for (const options of [undefined, { math: true, footnotes: true }])
+    createIncrementalLexer(options).write('a[^1]\n\n[^1]: b');
+  expect(console.warn).toHaveBeenCalledOnce();
+  expect(console.warn).toHaveBeenCalledWith(
+    expect.stringMatching(/not known \([a-z0-9]+\).*Install marked 18\.4\.3 or 18\.4\.4\./),
+  );
 });
 
 const text =

@@ -3,9 +3,7 @@ import { Lexer } from 'marked';
 // Marked does not export its version, but almost every version changes a rule. These are the
 // fingerprints of the versions that the fast paths have been checked with. test/versions.ts prints
 // that of a new version, and tests also those that change only code.
-const verified = new Set([
-  '1ofuskp', // 18.4.3 and 18.4.4
-]);
+const verified = new Map([['1ofuskp', ['18.4.3', '18.4.4']]]);
 
 // Engines differ in how they write a slash or a line feed in the source of a rule.
 function canonical({ source, flags }: RegExp): string {
@@ -38,6 +36,11 @@ let known: string | undefined;
 export function markedFingerprint(): string {
   known ??= fingerprint();
   return known;
+}
+
+/** The versions of Marked that the fast paths know. */
+export function verifiedVersions(): string[] {
+  return [...verified.values()].flat();
 }
 
 /** Whether the fast paths read text like the installed Marked. */

@@ -26,6 +26,16 @@ Marked 18 的每个版本，结果都是对的，但只有一部分是快的：
 
 deltadown 要先认识某个版本的规则，才知道哪些文字可以跳过。不认识的话，就把全文交给 Marked，文字越长，更新越慢。现在是哪一种，看 [`stream.incremental`](./reference/lexer.mdx#incremental)。
 
+开发环境下，如果每次更新都要重读全文，控制台会提醒一次；生产环境不提醒。想在升级 Marked 时及时发现，可以加一个测试：
+
+```js
+import { createIncrementalLexer } from 'deltadown';
+
+test('Marked 的版本支持增量解析', () => {
+  expect(createIncrementalLexer().incremental).toBe(true);
+});
+```
+
 所以 Marked 刚出的新版本，可能要慢一阵子，等 deltadown 认识了才快。每天都有测试拿最新的 Marked 18 和 deltadown 比对。
 
 ## 浏览器和版本 [#versions]

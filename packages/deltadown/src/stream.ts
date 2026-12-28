@@ -5,6 +5,7 @@ import { extensionFor } from './hook.js';
 import { createSmallStream } from './small.js';
 import type { IncrementalLexer } from './types.js';
 import { supportsMarked } from './versions.js';
+import { warnAboutMarked } from './warn.js';
 
 let fast: CreateEngine | undefined;
 let loading: Promise<void> | undefined;
@@ -27,7 +28,10 @@ function load(): void {
 }
 
 export function createStream(grammar?: Grammar): IncrementalLexer {
-  if (!supportsMarked()) return createCompleteStream(grammar?.extension);
+  if (!supportsMarked()) {
+    warnAboutMarked();
+    return createCompleteStream(grammar?.extension);
+  }
   let small = fast ? undefined : createSmallStream(grammar);
   let engine: Engine = small ?? createFast();
   if (small) load();

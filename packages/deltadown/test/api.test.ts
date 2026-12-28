@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createIncrementalLexer, type IncrementalLexer, type LexerStats } from 'deltadown';
 import { Hooks, Marked, type MarkedExtension, marked, type Token, type TokensList } from 'marked';
-import { expectTypeOf, test } from 'vitest';
+import { expect, expectTypeOf, test, vi } from 'vitest';
 import { tokenAt } from './tokens.js';
 
 const head = 'A | B\n:--- | ---:\n';
@@ -10,6 +10,14 @@ const rows = '| a | one |\n| b | **two** |\n';
 const assertSnapshot = (tokens: TokensList, text: string) => {
   assert.deepStrictEqual(tokens, marked.lexer(text));
 };
+
+test('a version of Marked with fast paths gives no message', () => {
+  const warn = vi.spyOn(console, 'warn');
+  assert.equal(createIncrementalLexer().incremental, true);
+  createIncrementalLexer({ math: true }).write('$$a$$');
+  expect(warn).not.toHaveBeenCalled();
+  warn.mockRestore();
+});
 
 test('reuse completed rows and keep older snapshots readable', () => {
   const stream = createIncrementalLexer();
