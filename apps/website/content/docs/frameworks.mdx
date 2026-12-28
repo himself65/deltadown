@@ -285,6 +285,7 @@ export const part: DrawPart = (part) =>
 - Vanilla JavaScript and Vue return what they drew. In Svelte, Solid and Angular the function returns a component, which stays while its part grows.
 - `draw` is for what is inside of the part. In vanilla JavaScript, give it an element that nothing else changes.
 - `part` comes before `tags` and `components`. Define the function outside of the component.
+- Pictures are text, also here, until `components` has an `img`. `{ img: 'img' }` is enough.
 
 Addresses in a part are [already checked](./security.mdx#links). In React, the prop is [`token`](./react.mdx#token), and React Native has [its own `part`](./react-native.mdx#part).
 

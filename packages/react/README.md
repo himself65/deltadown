@@ -78,7 +78,8 @@ A component gets what is already drawn. `token` gets the content itself, at any 
 ```tsx
 const token: DrawToken = (token, draw) => {
   if (token.type !== 'link') return undefined; // drawn as usual
-  const { href, text } = token as Tokens.Link;
+  const { text } = token as Tokens.Link;
+  const href = decode((token as Tokens.Link).href); // from deltadown/view
   if (!/^\d+$/.test(text) || !href.startsWith('https://')) return undefined;
   return <a className="source" href={href}>{href.split('/')[2]}</a>;
 };

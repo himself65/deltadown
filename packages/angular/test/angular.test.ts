@@ -8,10 +8,15 @@ import {
   Box,
   Chip,
   CodeView,
+  FoldBox,
+  IfBox,
+  Live,
   log,
   MathView,
+  opened,
   Plain,
   Reference,
+  ShadowBox,
   Stock,
   TagView,
 } from './components.js';
@@ -190,4 +195,47 @@ test('draws any part your way, keeps what is in it, and destroys it at the end',
   expect(log).toEqual(['box destroyed']);
   ref.destroy();
   expect(app.viewCount).toBe(0);
+});
+
+const quotes =
+  (type: Type<unknown>): DrawPart =>
+  (part) =>
+    part.kind === 'element' && part.name === 'blockquote' ? type : undefined;
+
+test('draws all of your parts at once, however deep', async () => {
+  const { element, update } = mount(Markdown, { part: quotes(Box) });
+  await update(`${'>'.repeat(60)} deep`);
+  expect(element.querySelectorAll('aside')).toHaveLength(60);
+  expect(element.textContent).toBe('deep');
+  await update(`${'>'.repeat(60)} deeper`);
+  expect(element.textContent).toBe('deeper');
+});
+
+test.each([ShadowBox, FoldBox, IfBox])('keeps what is in %o, until it is gone', async (type) => {
+  opened.set(false);
+  const { ref, element, update } = mount(Markdown, { part: quotes(type), tags: { live: Live } });
+  await update('> q <live>D</live>');
+  opened.set(true);
+  await app.whenStable();
+  const box = element.firstElementChild;
+  expect((box?.shadowRoot ?? box)?.querySelector('live-tag')?.textContent).toBe('D');
+  expect(app.viewCount).toBe(3);
+  expect(log).toEqual([]);
+  opened.set(false);
+  await app.whenStable();
+  expect(log).toEqual(type === IfBox ? ['live destroyed'] : []);
+  await update('q');
+  expect(log).toEqual(['live destroyed']);
+  expect(app.viewCount).toBe(1);
+  ref.destroy();
+  expect(app.viewCount).toBe(0);
+});
+
+test('draws what your function left out before', async () => {
+  const part: DrawPart = (part) => (part.kind === 'code' && !part.props.done ? null : undefined);
+  const { element, update } = mount(Markdown, { part, components: { codeBlock: CodeView } });
+  await update('```js\na');
+  expect(element.innerHTML).toBe('');
+  await update('```js\na\n```');
+  expect(element.textContent).toBe('js||a|true');
 });

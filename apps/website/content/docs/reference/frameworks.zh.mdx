@@ -70,7 +70,7 @@ description: React Native、Vanilla JavaScript、Vue、Svelte、Solid 和 Angula
 | Solid | `(part) => Component<PartProps> \| null \| undefined` | 组件拿到 `part` 和组件 `draw`，`draw` 接收 `parts` |
 | Angular | `(part) => Type<unknown> \| null \| undefined` | 组件拿到 input `part`，再用 `Parts` 画：`<deltadown-parts [parts]="…" />` |
 
-没变的部分不会再问一次。`kind` 是 `text` 的 `Part` 没有 `children`。
+没变的部分不会每次更新都再问一遍，但也可能再问，比如脚注到达的时候，所以返回什么只应该取决于这个部分。`kind` 是 `text` 的 `Part` 没有 `children`。`components` 里有 `img` 时，图片才会作为一个部分传进来。
 
 ## React Native [#react-native]
 
@@ -99,7 +99,7 @@ import { html, Markdown } from '@deltadown/react-native';
 
 | 名字 | 画什么 | Props |
 | --- | --- | --- |
-| `a` | 行内的链接，没有协议的链接也会给它 | `LinkProps`：`href`、`title`、`text` 和 `children` |
+| `a` | 行内的链接，没有协议的链接也会给它 | `LinkProps`：`href`、`title`、`text`、`children`，还有用来打开链接的 `onPress` |
 | `table` | 整个表格 | `TableProps`：`header` 是一行单元格，`rows` 是很多行。没变的那一行，还是原来的对象 |
 | `text` | 所有文字，用来代替 `Text` | `TextProps`：`children`、`style`、`selectable`、`onPress`、`accessibilityRole` 和 `nested`，套在另一段文字里时 `nested` 是 true |
 | `codeBlock`、`math` | 代码块和公式 | 见[上面](#components) |

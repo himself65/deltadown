@@ -285,6 +285,7 @@ export const part: DrawPart = (part) =>
 - Vanilla JavaScript 和 Vue 返回画好的内容。在 Svelte、Solid 和 Angular 里返回一个组件，内容变长时组件不会重建。
 - `draw` 用来画里面的内容。在 Vanilla JavaScript 里，传给它的元素不要再由别的代码改动。
 - `part` 优先于 `tags` 和 `components`。函数要定义在组件外面。
+- 图片在这里也只是文字，要在 `components` 里加上 `img` 才会收到，写 `{ img: 'img' }` 就行。
 
 这里拿到的地址[已经检查过](./security.mdx#links)。React 里对应的是 [`token`](./react.mdx#token)，React Native 有[自己的 `part`](./react-native.mdx#part)。
 

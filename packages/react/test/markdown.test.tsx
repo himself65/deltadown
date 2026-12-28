@@ -222,3 +222,19 @@ test('asks for a finished token once', () => {
     );
   expect(asked.filter((raw) => raw === '**a**')).toHaveLength(1);
 });
+
+test('asks for the items of a list and for notes too', () => {
+  const token: DrawToken = (token, draw) => {
+    if (token.type === 'list_item')
+      return token.raw.includes('b') ? null : <dd>{draw(token.tokens ?? [])}</dd>;
+    return token.type === 'footnote' ? <dt>{draw(token.tokens ?? [])}</dt> : undefined;
+  };
+  const text = '- a\n- b\n\nc[^1]\n\n[^1]: d';
+  const drawn = html(
+    <Markdown token={token} options={{ footnotes: true }}>
+      {text}
+    </Markdown>,
+  );
+  expect(drawn).toContain('<ul><dd>a</dd></ul>');
+  expect(drawn).toContain('<ol><dt><p>d');
+});

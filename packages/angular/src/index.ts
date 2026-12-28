@@ -67,8 +67,13 @@ interface Mounted {
   values: Map<string, unknown>;
 }
 
-/** Draws into an element of the text around it. */
-const DRAW = new InjectionToken<DrawParts>('deltadown-parts');
+/** The text around it. `add` is for an element that is drawn into, and returns what removes it. */
+interface Around {
+  draw: DrawParts;
+  add: (root: Element) => () => void;
+}
+
+const AROUND = new InjectionToken<Around>('deltadown-parts');
 
 /** Draws parts as usual, inside of a component from `part`: `[parts]="part().children"`. */
 @Component({
@@ -84,7 +89,8 @@ export class Parts {
 
   constructor() {
     const root = inject<ElementRef<Element>>(ElementRef).nativeElement;
-    const draw = inject(DRAW);
+    const { draw, add } = inject(AROUND);
+    inject(DestroyRef).onDestroy(add(root));
     effect(() => {
       const parts = this.parts();
       untracked(() => {
@@ -129,6 +135,10 @@ export class Markdown {
     elementInjector: inject(Injector),
   };
   readonly #mounted = new Map<Element, Mounted>();
+  /** Where components can be. Those of `Parts` may be in a shadow root, or off the page for now. */
+  readonly #roots = new Set([this.#root]);
+  /** Whether something is drawn or destroyed. */
+  #busy = false;
 
   /** Templates make new objects in place, so they are compared by what is in them. */
   readonly #settings = computed<Settings>(
@@ -155,12 +165,15 @@ export class Markdown {
           last = settings;
           renderer = this.#create(settings);
         }
-        renderer.update(text, streaming);
-        this.#sweep();
+        const { update } = renderer;
+        this.#run(() => {
+          update(text, streaming);
+        });
       });
     });
     inject(DestroyRef).onDestroy(() => {
-      this.#destroy(() => true);
+      this.#roots.clear();
+      this.#run(() => undefined);
     });
   }
 
@@ -203,31 +216,60 @@ export class Markdown {
       values.set(name, value);
       ref.setInput(name, value);
     }
+    // Now, and not one level with each pass: Angular stops after ten.
+    if (draw) ref.changeDetectorRef.detectChanges();
     return ref.location.nativeElement as Element;
   }
 
   /** For components that draw what is in their part. */
   #inside(draw: DrawParts) {
     const { environmentInjector, elementInjector: parent } = this.#injectors;
-    const useValue: DrawParts = (into, parts) => {
-      draw(into, parts);
-      this.#sweep();
+    const useValue: Around = {
+      draw: (into, parts) => {
+        this.#run(() => {
+          draw(into, parts);
+        });
+      },
+      add: (root) => {
+        this.#roots.add(root);
+        return () => {
+          this.#run(() => {
+            this.#roots.delete(root);
+          });
+        };
+      },
     };
-    const providers = [{ provide: DRAW, useValue }];
+    const providers = [{ provide: AROUND, useValue }];
     return { environmentInjector, elementInjector: Injector.create({ parent, providers }) };
   }
 
-  /** Destroys the components that have left the page. */
-  #sweep(): void {
-    this.#destroy((element) => !this.#root.contains(element));
+  /** Draws, and destroys the components that are in none of the roots after that. */
+  #run(work: () => void): void {
+    if (this.#busy) {
+      work();
+      return;
+    }
+    this.#busy = true;
+    try {
+      work();
+      // A component that is destroyed can have others in it.
+      let before: number;
+      do {
+        before = this.#roots.size;
+        for (const [element, { ref }] of this.#mounted) {
+          if (this.#isThere(element)) continue;
+          this.#mounted.delete(element);
+          ref.destroy();
+        }
+      } while (this.#roots.size < before);
+    } finally {
+      this.#busy = false;
+    }
   }
 
-  #destroy(gone: (element: Element) => boolean): void {
-    for (const [element, { ref }] of this.#mounted) {
-      if (!gone(element)) continue;
-      this.#mounted.delete(element);
-      ref.destroy();
-    }
+  #isThere(element: Element): boolean {
+    for (const root of this.#roots) if (root.contains(element)) return true;
+    return false;
   }
 }
 

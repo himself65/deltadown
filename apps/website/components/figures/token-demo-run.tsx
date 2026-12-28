@@ -1,6 +1,7 @@
 'use client';
 /* oxlint-disable @eslint-react/no-array-index-key -- Rows and cells keep their place. */
 import { type DrawToken, Markdown } from '@deltadown/react';
+import { decode } from 'deltadown/view';
 import type { Tokens } from 'marked';
 import { useEffect, useState } from 'react';
 import { pick } from '@/lib/i18n';
@@ -8,7 +9,8 @@ import { pick } from '@/lib/i18n';
 /** The sample on the page for React has the same function. */
 const token: DrawToken = (token, draw) => {
   if (token.type === 'link') {
-    const { href, text } = token as Tokens.Link;
+    const { text } = token as Tokens.Link;
+    const href = decode((token as Tokens.Link).href);
     // Only links such as [1](https://…) are sources.
     if (!/^\d+$/.test(text) || !href.startsWith('https://')) return undefined;
     return <a className="source" href={href}>{href.split('/')[2]}</a>;
@@ -20,7 +22,7 @@ const token: DrawToken = (token, draw) => {
         {rows.map((cells, i) => (
           <li key={i}>
             {cells.map((cell, j) => (
-              <p key={j}><small>{header[j]?.text}</small> {draw(cell.tokens)}</p>
+              <p key={j}><small>{draw(header[j]?.tokens ?? [])}</small> {draw(cell.tokens)}</p>
             ))}
           </li>
         ))}

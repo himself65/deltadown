@@ -221,24 +221,29 @@ const Blocks = memo(function Blocks({ tokens, open = false }: { tokens: Token[];
 function NoteList({ notes }: { notes: FootnoteToken[] }) {
   const looks = useContext(LooksContext);
   const { id } = useContext(NotesContext);
-  const Li = looks.components?.li ?? 'li';
   const Ol = looks.components?.ol ?? 'ol';
   const sorted = [...notes].sort((a, b) => a.number - b.number);
   return (
     <section data-footnotes="">
       <Ol>
         {sorted.map((note) => (
-          <Li key={note.number} id={`${id}note-${String(note.number)}`} value={note.number}>
-            <Note tokens={note.tokens} />
-          </Li>
+          <Note key={note.number} note={note} id={id} />
         ))}
       </Ol>
     </section>
   );
 }
 
-const Note = memo(function Note({ tokens }: { tokens: Token[] }) {
-  return draw(tokens, useContext(LooksContext));
+const Note = memo(function Note({ note, id }: { note: FootnoteToken; id: string }): ReactNode {
+  const looks = useContext(LooksContext);
+  const own = looks.token?.(note, (inside) => draw(inside, looks));
+  if (own !== undefined) return own;
+  const Li = looks.components?.li ?? 'li';
+  return (
+    <Li id={`${id}note-${String(note.number)}`} value={note.number}>
+      {draw(note.tokens, looks)}
+    </Li>
+  );
 });
 
 function NoteLink({ label, number, raw }: { label: string; number: number; raw: string }) {
@@ -396,8 +401,10 @@ const Part = memo(function Part({ token }: { token: Token }): ReactNode {
   }
 });
 
-const Item = memo(function Item({ item }: { item: Tokens.ListItem }) {
+const Item = memo(function Item({ item }: { item: Tokens.ListItem }): ReactNode {
   const looks = useContext(LooksContext);
+  const own = looks.token?.(item, (inside) => draw(inside, looks));
+  if (own !== undefined) return own;
   const Li = looks.components?.li ?? 'li';
   return <Li className={item.task ? 'task-list-item' : undefined}>{draw(item.tokens, looks)}</Li>;
 });

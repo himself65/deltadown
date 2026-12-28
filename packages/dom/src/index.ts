@@ -72,8 +72,8 @@ interface Drawn {
   view: View;
   node: ChildNode;
   children: Drawn[];
-  /** The element, if it is from `part`. */
-  own?: Element;
+  /** What `part` returned, if it drew this: `null` for nothing. */
+  own?: Element | null;
 }
 
 /** Draws Markdown that is still arriving into an element. What did not change is not touched. */
@@ -160,14 +160,17 @@ export function createMarkdown(root: Element, settings: MarkdownSettings = {}): 
   /** What the application draws for a view, if anything. It is asked once for each object. */
   const ask = (view: View, old: Drawn | undefined): Drawn | undefined => {
     if (!part || usual.has(view)) return undefined;
+    // Two texts in a row become a new one with every update.
+    const again = old?.view.kind === 'text' && view.kind === 'text' && old.view.text === view.text;
+    if (again && old.own !== undefined) return { ...old, view };
     const same = old?.own && old.view.kind === view.kind && nameOf(old.view) === nameOf(view);
-    const node = part(view, drawInto, same ? old.own : undefined);
+    const node = part(view, drawInto, same ? (old.own ?? undefined) : undefined);
     if (node === undefined) {
       usual.add(view);
       return undefined;
     }
     // Nothing still has a place, so that the views after it keep theirs.
-    if (!node) return { view, node: page.createTextNode(''), children: [] };
+    if (!node) return { view, node: page.createTextNode(''), children: [], own: null };
     return { view, node, children: [], own: node };
   };
 
@@ -191,7 +194,7 @@ export function createMarkdown(root: Element, settings: MarkdownSettings = {}): 
           view.children.forEach(place);
           return;
         }
-        if (asked || !old || old.own || !change(old, view)) {
+        if (asked || !old || old.own !== undefined || !change(old, view)) {
           const made = asked ?? make(view);
           if (!old) parent.appendChild(made.node);
           else if (old.node !== made.node) old.node.replaceWith(made.node);

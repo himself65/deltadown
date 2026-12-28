@@ -5,6 +5,7 @@ import {
   computed,
   createVNode,
   defineComponent,
+  Fragment,
   h,
   type PropType,
   Text,
@@ -103,6 +104,8 @@ const One: Component = defineComponent({
   setup: (props) => () => {
     const { view, own } = props;
     const node = own.part?.(view, (parts) => draw(parts, own));
+    // The server puts words next to each other in one text, so words of yours get marks around them.
+    if (typeof node === 'string' || typeof node === 'number') return h(Fragment, [node]);
     if (node !== undefined) return node;
     if (view.kind === 'text') return view.text;
     if (view.kind !== 'element') {

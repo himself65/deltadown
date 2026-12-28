@@ -80,7 +80,7 @@ The reference lists [all names and their props](./reference/react.mdx#components
 
 ### Any other part [#token]
 
-A component gets what is already drawn. If you need the content itself, use `token`. The function gets every token at every depth, and what it returns replaces that part. For `undefined`, the part is drawn as usual.
+A component gets what is already drawn. If you need the content itself, use `token`. The function gets every token at every depth, also the items of a list (`list_item`) and footnotes (`footnote`), and what it returns replaces that part. For `undefined`, the part is drawn as usual.
 
 Here the model names its sources as `[1](https://…)` and compares two things in a table. The function turns the sources into labels and the rows into cards. Turn it off to see the same text without it:
 
@@ -90,11 +90,13 @@ This is the function:
 
 ```tsx twoslash
 import { type DrawToken, Markdown } from '@deltadown/react';
+import { decode } from 'deltadown/view';
 import type { Tokens } from 'marked';
 
 const token: DrawToken = (token, draw) => {
   if (token.type === 'link') {
-    const { href, text } = token as Tokens.Link;
+    const { text } = token as Tokens.Link;
+    const href = decode((token as Tokens.Link).href);
     // Only links such as [1](https://…) are sources.
     if (!/^\d+$/.test(text) || !href.startsWith('https://')) return undefined;
     return <a className="source" href={href}>{href.split('/')[2]}</a>;
@@ -106,7 +108,7 @@ const token: DrawToken = (token, draw) => {
         {rows.map((cells, i) => (
           <li key={i}>
             {cells.map((cell, j) => (
-              <p key={j}><small>{header[j]?.text}</small> {draw(cell.tokens)}</p>
+              <p key={j}><small>{draw(header[j]?.tokens ?? [])}</small> {draw(cell.tokens)}</p>
             ))}
           </li>
         ))}
@@ -124,7 +126,7 @@ export const Answer = ({ text }: { text: string }) => <Markdown token={token}>{t
 - Define the function outside of the component, like the components above.
 - It also gets tokens that you [added yourself](./renderer.mdx) and pass as `tokens`. Without `token`, a type that is not known is not drawn.
 
-The addresses in a token are what the model wrote. If you draw links or pictures here, [check them](./security.mdx#links) first.
+A token has what the model wrote. For its text and addresses, `decode` from `deltadown/view` turns `&amp;` into `&`. If you draw links or pictures here, [check the address](./security.mdx#links) first.
 
 ### Links and pictures [#safety]
 

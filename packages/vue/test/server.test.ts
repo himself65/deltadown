@@ -11,7 +11,7 @@ Buy <stock>A&amp;B</stock> or <other>C</other> now[^1]. <kbd>K</kbd> \\(x\\)
 
 <details open><summary>S</summary>T</details>
 
-~~gone~~
+~~gone~~ and <s>x</s> next to others
 
 > A *quote*
 
@@ -21,6 +21,7 @@ Buy <stock>A&amp;B</stock> or <other>C</other> now[^1]. <kbd>K</kbd> \\(x\\)
 const part: DrawPart = (part, draw) => {
   if (part.kind !== 'element') return undefined;
   if (part.name === 'del') return null;
+  if (part.name === 's') return 'words';
   return part.name === 'blockquote' ? h('aside', draw(part.children)) : undefined;
 };
 const settings = {

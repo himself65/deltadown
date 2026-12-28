@@ -70,7 +70,7 @@ The function in `part` gets a `Part`, which is a [view](./view.mdx#view). For `u
 | Solid | `(part) => Component<PartProps> \| null \| undefined` | The component gets `part` and the component `draw`, which takes `parts` |
 | Angular | `(part) => Type<unknown> \| null \| undefined` | The component gets the input `part`, and uses `Parts`: `<deltadown-parts [parts]="…" />` |
 
-A part that did not change is not asked for again. A `Part` of the kind `text` has no `children`.
+The function is not called with every update for a part that did not change. It can be called again, such as when a footnote arrives, so what it returns should depend only on the part. A `Part` of the kind `text` has no `children`. Pictures are only parts if `components` has an `img`.
 
 ## React Native [#react-native]
 
@@ -99,7 +99,7 @@ import { html, Markdown } from '@deltadown/react-native';
 
 | Name | Draws | Props |
 | --- | --- | --- |
-| `a` | A link, inside of a line. It also gets links without a protocol | `LinkProps`: `href`, `title`, `text` and `children` |
+| `a` | A link, inside of a line. It also gets links without a protocol | `LinkProps`: `href`, `title`, `text`, `children`, and `onPress`, which opens the link |
 | `table` | A whole table | `TableProps`: `header`, a list of cells, and `rows`, a list of such lists. The list of a row that did not change is the same object as before |
 | `text` | All text, in place of `Text` | `TextProps`: `children`, `style`, `selectable`, `onPress`, `accessibilityRole`, and `nested`, which is true inside of another text |
 | `codeBlock`, `math` | Blocks of code and formulas | The values [above](#components) |

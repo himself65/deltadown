@@ -157,3 +157,61 @@ test('keeps what is in your part, and asks for a finished one once', () => {
   markdown.write(' more');
   expect(asked.filter((name) => name === 'h1')).toHaveLength(1);
 });
+
+test('draws what your function left out before', () => {
+  const Code = ({ code }: CodeBlockProps, last?: Element) => {
+    const node = last ?? document.createElement('pre');
+    node.setAttribute('title', code);
+    return node;
+  };
+  const cases: [DrawPart, string, string][] = [
+    [(part) => (part.kind === 'text' && part.text === 'a' ? null : undefined), 'a', 'a b'],
+    [
+      (part) => (part.kind === 'code' && !part.props.done ? null : undefined),
+      '```\na',
+      '```\na\n```',
+    ],
+    [
+      (part) => (part.kind === 'tag' && !part.props.done ? null : undefined),
+      '<stock>D',
+      '<stock>D</stock>',
+    ],
+    [
+      (part) =>
+        part.kind === 'element' && part.name === 'ul' && part.children.length < 2
+          ? null
+          : undefined,
+      '- a',
+      '- a\n- b\n- c',
+    ],
+  ];
+  for (const [part, before, text] of cases)
+    for (const components of [{}, { codeBlock: Code }]) {
+      const root = document.createElement('div');
+      const markdown = createMarkdown(root, { part, tags, components });
+      markdown.update(before);
+      expect(root.textContent).toBe('');
+      markdown.update(text, false);
+      const fresh = document.createElement('div');
+      createMarkdown(fresh, { part, tags, components }).update(text, false);
+      expect(root.innerHTML).toBe(fresh.innerHTML);
+      expect(root.innerHTML).not.toBe('');
+      markdown.update(before);
+      expect(root.textContent).toBe('');
+    }
+});
+
+test('keeps your element for words that did not change', () => {
+  const root = document.createElement('div');
+  const asked = vi.fn<DrawPart>((part) =>
+    part.kind === 'text' && part.text === '$A ' ? element('mark', 'A') : undefined,
+  );
+  const markdown = createMarkdown(root, { part: asked });
+  markdown.write('\\$A **b** c');
+  const mark = root.querySelector('mark');
+  markdown.write(' d');
+  expect(root.querySelector('mark')).toBe(mark);
+  expect(
+    asked.mock.calls.filter(([part]) => part.kind === 'text' && part.text === '$A '),
+  ).toHaveLength(1);
+});
