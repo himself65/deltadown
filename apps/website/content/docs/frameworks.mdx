@@ -7,6 +7,7 @@ Find your framework, copy the first sample and pass it your text. These rules ho
 
 - **Text:** give the component the [complete text so far](./concepts.mdx#whole-or-new) with every update. Vanilla JavaScript can take the new piece instead.
 - **End:** pass `streaming={false}` with the last text. Until then, a `**bold` that is not closed yet is already bold. Only `Markdown` from `@deltadown/react` calls this prop `parseIncompleteMarkdown`.
+- **Speed:** only [some versions of Marked 18](./limits.mdx#marked) are fast. Copy the short test there to notice when you have another one.
 - **Messages:** use one component per message.
 - **Pictures:** only their text is shown until `components` has an `img`, because [the address of a picture can carry data away](./security.mdx#pictures).
 - **Look:** the output is plain elements. The styles are optional and apply inside an element with the class `deltadown`. [Its variables](./ui.mdx#look) change lines, backgrounds and fonts.

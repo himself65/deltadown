@@ -31,6 +31,16 @@ It needs Angular 22 or later. Install it with `deltadown` and Marked 18:
 npm install marked@18 deltadown @deltadown/angular
 ```
 
+Marked 18.4.3 and 18.4.4 are fast. With any other Marked 18 the result is the same, but every update reads the complete text again. In development a message on the console says so. To notice it when Marked is updated, add this to your tests:
+
+```js
+import { createIncrementalLexer } from 'deltadown';
+
+test('Marked is a version that deltadown reads incrementally', () => {
+  expect(createIncrementalLexer().incremental).toBe(true);
+});
+```
+
 ## Inputs
 
 | Input | What it does |

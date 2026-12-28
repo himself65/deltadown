@@ -7,6 +7,7 @@ description: 在 Vanilla JavaScript、Vue、Svelte、Solid、Angular 和 Preact 
 
 - **文字：** 每次更新都传[到目前为止的全文](./concepts.mdx#whole-or-new)。Vanilla JavaScript 也可以只传新到的那一段。
 - **结束：** 最后一次更新时传 `streaming={false}`。在那之前，没写完的 `**粗体` 就已经是粗体。只有 `@deltadown/react` 的 `Markdown` 把这个 prop 叫作 `parseIncompleteMarkdown`。
+- **速度：** 只有[部分 Marked 18 版本](./limits.mdx#marked)是快的。把那里的小测试抄过来，装到别的版本时就会发现。
 - **消息：** 一条消息用一个组件。
 - **图片：** `components` 里没有 `img` 时只显示替代文字，因为[图片地址可以把数据带出去](./security.mdx#pictures)。
 - **样式：** 输出的是普通元素。自带的样式用不用都行，只在 class 是 `deltadown` 的元素里生效。线条、背景和字体可以用[变量](./ui.mdx#look)改。

@@ -26,6 +26,16 @@ Every version of Marked 18 gives the right result. Only some are fast:
 
 deltadown needs to know the rules of a version before it can skip text. If it does not know them, it hands everything to Marked, and an update takes longer as the text grows. [`stream.incremental`](./reference/lexer.mdx#incremental) tells you which of the two you have.
 
+In development, a message on the console says once if every update reads the whole text. In production there is none. To notice it when Marked is updated, add a test:
+
+```js
+import { createIncrementalLexer } from 'deltadown';
+
+test('Marked is a version that deltadown reads incrementally', () => {
+  expect(createIncrementalLexer().incremental).toBe(true);
+});
+```
+
 A new release of Marked can therefore be slow until deltadown knows it. A test compares the newest Marked 18 with deltadown every day.
 
 ## Browsers and versions [#versions]
