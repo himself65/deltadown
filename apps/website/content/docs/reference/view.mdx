@@ -1,0 +1,114 @@
+---
+title: createView
+description: Turns text that is still arriving into elements that any framework can draw. For your own framework package.
+---
+
+All packages of deltadown that draw an answer are built on `deltadown/view`. Use it to write one for another framework. You get elements, text and your tags in place of Marked tokens: open marks are closed, addresses are checked and entities are decoded.
+
+```ts twoslash
+import { createView } from 'deltadown/view';
+
+const view = createView();
+
+const before = view.update('# Ports\n\nUse **22');
+const after = view.update('# Ports\n\nUse **22** for SSH.', false);
+
+console.log(JSON.stringify(before[1]));
+console.log(before[0] === after[0]);
+```
+
+```txt title="Output"
+{"kind":"element","name":"p","props":{},"children":[{"kind":"text","text":"Use "},{"kind":"element","name":"strong","props":{},"children":[{"kind":"text","text":"22"}]}]}
+true
+```
+
+Returns a view of an empty text. Use one for each message. [Your own renderer](../renderer.mdx) shows how to work with the tokens instead, which gives you the source of every part.
+
+## Settings [#settings]
+
+All of them can be left out, and cannot be changed later.
+
+| Setting | Type | Default | |
+| --- | --- | --- | --- |
+| `options` | `MarkdownOptions` | none | The [options](./options.mdx) for the grammar |
+| `tags` | `string[]` | `[]` | The names of [your tags](../tags.mdx). For attributes, use `options.tags` |
+| `images` | `boolean` | `false` | Shows pictures. Without it, only their text is there: [Pictures](../security.mdx#pictures) |
+| `html` | `(tokens: Token[]) => Token[]` | none | Reads HTML in the text. Pass [`html`](#helpers) from `deltadown/view`. Without it, HTML is shown as text |
+| `id` | `string` | `''` | The start of the ids of footnotes. Set a different one for each message on a page |
+
+## update(text, streaming) [#update]
+
+Takes the whole text so far and returns everything there is to draw, as `View[]`.
+
+`streaming` is `true` if you leave it out. The end of the text is then shown [the way it will look](../concepts.mdx#open-marks) when the rest arrives. **Pass `false` with the last text**, or the last marks can be missing.
+
+A part that did not change is the same object as before, also inside of a changed one. Skip it when you draw. Do not change the objects, and use the position as the key.
+
+The errors are [those of the stream](./lexer.mdx#errors).
+
+## View [#view]
+
+`kind` says what a view is:
+
+| `kind` | Fields | |
+| --- | --- | --- |
+| `text` | `text` | Text, with entities decoded. Your framework has to escape it |
+| `element` | `name`, `props`, `children` | An HTML element |
+| `tag` | `props`, `children` | One of your tags. `props` are [`TagProps`](./react.mdx#tag-props) |
+| `code` | `props`, `children` | A block of code. `props` are [`CodeBlockProps`](./react.mdx#code-block-props) |
+| `math` | `props`, `children` | A formula, with the option `math`. `props` are [`MathProps`](./react.mdx#math-props) |
+
+The name of an element comes from a fixed list, never from the text. Its `props` are attributes by their names in HTML, such as `class` and `start`. The value `true` is an attribute without a value. The alignment of a cell is a `style`, such as `text-align:right`.
+
+For `tag`, `code` and `math`, draw a component with `props`. If you have none, draw `children`, which are plain elements or text.
+
+## A renderer [#renderer]
+
+This one writes HTML and has a component for one tag. In a framework, `draw` returns nodes, and each view is a component that is skipped while its view is the same object.
+
+```ts twoslash
+import { createView, type View } from 'deltadown/view';
+
+const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const empty = new Set(['br', 'col', 'hr', 'img', 'input', 'wbr']);
+
+function draw(views: readonly View[]): string {
+  return views
+    .map((view) => {
+      if (view.kind === 'text') return escape(view.text);
+      if (view.kind === 'tag' && view.props.name === 'stock') return `<my-stock symbol="${escape(view.props.text)}"></my-stock>`;
+      if (view.kind !== 'element') return draw(view.children);
+      const props = Object.entries(view.props)
+        .map(([name, value]) => (value === true ? ` ${name}` : ` ${name}="${escape(String(value))}"`))
+        .join('');
+      const start = `<${view.name}${props}>`;
+      return empty.has(view.name) ? start : `${start}${draw(view.children)}</${view.name}>`;
+    })
+    .join('');
+}
+
+const view = createView({ tags: ['stock'] });
+console.log(draw(view.update('**Up:** <stock>AAPL</stock> & `a < b`', false)));
+```
+
+```txt title="Output"
+<p><strong>Up:</strong> <my-stock symbol="AAPL"></my-stock> &amp; <code>a &lt; b</code></p>
+```
+
+## Helpers [#helpers]
+
+`deltadown/view` also exports the parts it is made of. They are useful if you draw tokens yourself:
+
+| Export | |
+| --- | --- |
+| `html(tokens)` | Turns HTML in tokens into tokens of the type `element`, only with [safe names and attributes](../extras.mdx#html). For the setting `html` |
+| `safe` | A regular expression for the addresses that are allowed: `http`, `https`, `mailto`, `tel`, and those without a protocol. That includes `//example.com` |
+| `decode(text)` | Replaces entities such as `&amp;` with their characters |
+| `plain(tokens)` | The text of tokens, without marks |
+| `readCode(token)` | `code`, `language` and `meta` of a block of code |
+| `isClosed(token)` | Whether the closing fence of a block of code is there. Always `true` for indented code |
+| `ready(text, options)` | How many characters of a text can be read already. The marks after them wait for the next character |
+| `ends(tokens, rest)` | Whether the marks that `ready` left out end the code or the formula at the end of `tokens` |
+| `closeOpen(tokens, cjk)` | Closes the open marks in the last block. Returns new tokens and leaves yours unchanged. `cjk` is the option [`cjkEmphasis`](./options.mdx) |
+
+The types are `View`, `TextView`, `ElementView`, `PartView`, `ViewSettings`, `MarkdownView`, `TagProps`, `CodeBlockProps`, `MathProps`, `ElementToken` and `Props`.

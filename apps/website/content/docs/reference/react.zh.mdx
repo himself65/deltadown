@@ -88,6 +88,26 @@ import { Markdown } from '@deltadown/react';
 | `display` | `boolean` | 单独成行的公式是 true |
 | `done` | `boolean` | 公式的结尾到达之前是 false |
 
+## HighlightOptions [#highlight-options]
+
+`@deltadown/react/code` 的 `createHighlight` 接收的选项。它返回一个传给 `highlight` 的组件，见[代码高亮](../extras.mdx#code)。
+
+| 选项 | 类型 | |
+| --- | --- | --- |
+| `themes` | `{ light: ThemeInput; dark: ThemeInput }` | 浅色和深色页面各用一个 Shiki 主题，两个都要传 |
+| `languages` | `Record<string, LanguageInput>` | Shiki 的语言，键是围栏后面的语言名。写成 `() => import('shiki/langs/css.mjs')` 这样的函数，第一次遇到这种语言时才会调用 |
+
+## PluginOptions [#plugin-options]
+
+`@deltadown/react/plugins` 的 `createPlugins` 接收的选项。它返回一个传给 `block` 的函数，见 [remark 和 rehype 插件](../extras.mdx#plugins)。
+
+| 选项 | 类型 | 默认值 | |
+| --- | --- | --- | --- |
+| `test` | `(source: string, token: Token) => boolean` | 必填 | 这一块要不要交给插件。`source` 是它的 Markdown |
+| `remarkPlugins` | `PluggableList` | `[]` | 在 `remark-gfm` 之后按顺序运行。要传选项就写 `[plugin, options]` |
+| `rehypePlugins` | `PluggableList` | `[]` | 在 `remark-rehype` 之后按顺序运行 |
+| `components` | `Partial<Components>` | 无 | 代替输出元素的组件，写法和 `hast-util-to-jsx-runtime` 一样。没有 `img` 组件时，图片显示成文字 |
+
 ## 类型 [#types]
 
-`@deltadown/react` 导出 `MarkdownProps`、`TokensProps`、`Components`、`TagProps`、`CodeBlockProps` 和 `MathProps`。`Looks` 是传文字和传 token 时共有的 props。
+`@deltadown/react` 导出 `MarkdownProps`、`TokensProps`、`Components`、`TagProps`、`CodeBlockProps` 和 `MathProps`。`Looks` 是传文字和传 token 时共有的 props。`HighlightOptions` 从 `@deltadown/react/code` 导出，`PluginOptions` 从 `@deltadown/react/plugins` 导出。
