@@ -2,6 +2,7 @@ import Lean
 import Incremental.Siblings
 
 open Lean Incremental.Siblings
+open Incremental.TightSibling (Input Step)
 open Incremental.Checkpoint (Text)
 
 private def bmp (s : String) : Text := s.toList.map (fun c => c.val.toUInt16)
@@ -39,6 +40,25 @@ private def emitCase (left right first head more : String) (oldBlank newBlank : 
     ("rows", toJson (block.items.map fun item => units item.1)),
     ("modes", toJson (block.items.map Prod.snd))]).compress
 
+-- Same normalized source with a pause either immediately after the LF
+-- or after the next bare bullet. The lexer must receive the marker once.
+private def boundary (bullet : String) (held : Bool) (more : String)
+    (accepted : Bool) (earlier : List Text := []) : IO Unit := do
+  let marker := bmp (bullet ++ " ")
+  let src : Input := ⟨earlier, bmp "**Price** now"⟩
+  let before := src.source marker ++ [10] ++ (if held then [] else bmp bullet)
+  let old : List Row := if held then [] else [⟨bmp bullet, false⟩]
+  let offset := rewind old before.length
+  let input := before ++ bmp ((if held then bullet else "") ++ more)
+  if accepted then
+    let step : Step := ⟨⟨0, [], []⟩, (bmp more).drop 1⟩
+    unless input == (Incremental.TightSibling.advance src step).source marker &&
+        input.drop offset == marker ++ step.next do
+      throw (IO.userError "Invalid split marker")
+  IO.println (Json.mkObj [
+    ("before", units before), ("source", units input), ("offset", toJson offset),
+    ("held", toJson held), ("accepted", toJson accepted)]).compress
+
 def main : IO Unit := do
   for (left, right) in [("-", "-"), ("+", "+"), ("*", "*"), ("7.", "9."), ("7)", "9)")] do
     for (head, more) in [("[", "Beta](/b)"), ("`b", "eta`"), ("**B", "eta**"),
@@ -57,3 +77,10 @@ def main : IO Unit := do
   -- A nonadjacent retained witness still counts. Promote only direct
   -- children, never the tight nested list.
   emitCase "-" "-" "Alpha" "Beta" " words\n  - Child" true false "" false true
+  for bullet in ["-", "+", "*"] do
+    for held in [false, true] do
+      for more in [" **成本**", " Revenue", " **Q", " 7", " 原因 "] do
+        boundary bullet held more true
+      boundary bullet held " **Next** words" true [bmp "First"]
+      for more in ["joined", " **", " __", "\tword", " [x] task", " [ref]: /x"] do
+        boundary bullet held more false

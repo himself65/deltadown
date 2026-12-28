@@ -160,6 +160,7 @@ export function extendTable(
   links: Links,
   stats: LexerStats,
   tags: boolean,
+  independent: boolean,
 ): { tokens: TokensList; next?: OpenTable } | undefined {
   const tail = state.pending + chunk;
   // With literal tags, let the configured block tokenizer split the
@@ -171,6 +172,25 @@ export function extendTable(
   // text with dot, so Unicode line separators still require its rule.
   if (!markup && tail.startsWith('|') && !/[\u2028\u2029]|\n(?!\||$)/.test(tail)) {
     return continueTable(state, chunk, tail, inline, links);
+  }
+  // The final pipe row and a following blank separator can arrive
+  // together. Finish only that row and start the block lexer after
+  // the gap. Any markup, ambiguous whitespace or extra row falls back.
+  if (independent && !markup && state.pending.startsWith('|')) {
+    const lf = chunk.indexOf('\n');
+    if (
+      lf >= 0 &&
+      chunk[lf + 1] === '\n' &&
+      /\S/.test(chunk.charAt(lf + 2)) &&
+      !/[\u2028\u2029]/.test(tail) &&
+      !state.token.raw.includes('<')
+    ) {
+      const row = state.pending + chunk.slice(0, lf);
+      const table = continueTable(state, chunk.slice(0, lf), row, inline, links);
+      const tokens = lex(chunk.slice(lf + 2));
+      tokens.unshift(table.next.token, { type: 'space', raw: '\n\n' });
+      return { tokens };
+    }
   }
   if (blankRow.test(tail)) return;
   // For other lines check the entire suffix under a fixed valid header.

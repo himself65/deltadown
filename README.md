@@ -45,7 +45,7 @@ For another framework, replace `@deltadown/react`:
 
 For tokens or HTML, `deltadown` alone is enough.
 
-Every version of Marked 18 works. Only [18.4.3 and 18.4.4 are fast](https://deltadown.dev/docs/limits#marked).
+Marked 18.4.3 and 18.4.4 enable incremental parsing. Other Marked 18 releases reparse the full text for compatibility. Check `createIncrementalLexer().incremental` in your bundle.
 
 ## Use it
 
@@ -109,6 +109,12 @@ const html = parser.parse('Read **carefully**.');
 As with Marked itself, [sanitize the HTML](https://deltadown.dev/en/docs/html/) before you show it.
 
 ## Benchmarks
+
+### Streaming parser
+
+Across six synthetic AI answer replays, the parser took **19.4–32.6% less time** than the previous baseline. The comparison covers JavaScriptCore, Hermes, V8, WebKit and Firefox. The [per-engine report](packages/deltadown/results/streaming-engines.md) includes slower writes, memory allocation and reproduction steps. It measures token generation with Marked 18.4.4.
+
+### React and DOM updates
 
 The time for all updates of one answer, added up, from the text to the DOM. Lower is better.
 

@@ -1,5 +1,9 @@
 # Incremental Marked benchmark
 
+[Streaming AI answers on five runtimes](streaming-engines.md) · [中文报告](streaming-engines.zh-CN.md) · [Raw paired samples](streaming-engines.json)
+
+The tables below describe an earlier build. With the current library, Marked 18.1.2 uses the compatibility path. Use the pinned historical checkout to reproduce these tables.
+
 Node v26.15.1 on Apple M5 Max, darwin arm64. Stock Marked 18.1.2, 20 measured streams per case and implementation. All input is synthetic. See the [method and limits](../BENCHMARK.md) before comparing different output contracts.
 
 [Mixed Markdown and chunk-size analysis](../BENCHMARK.md#mixed-markdown) · [P7 vs P6](phase.md) · [Full-source controls](cross-project.md) · [Public READMEs](readmes.md) · [19 additional packages](unseen.md) · [14 other documents](other-docs.md) · [Other output contracts](grammars.md) · [WebAgent adapter](webagent.md) · [MangoStudio](mango.md) · [Iris](iris.md) · [Retained heap](retained.md)

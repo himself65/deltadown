@@ -6,7 +6,7 @@ Fast streaming Markdown for AI chat. Write each new piece of an answer, and get 
 npm install marked@18 deltadown
 ```
 
-Create one stream for each message and write only the new text.
+Create one stream per message. Use `write(chunk)` for appended text and `update(fullText)` when earlier text can change. Marked 18.4.3 and 18.4.4 enable incremental parsing in this build. Other Marked 18 versions use full lexing. Check `stream.incremental` in your application bundle.
 
 ```ts
 import { createIncrementalLexer } from 'deltadown';

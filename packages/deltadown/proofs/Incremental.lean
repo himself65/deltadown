@@ -12,6 +12,7 @@ import Incremental.Rebind
 import Incremental.Render
 import Incremental.Rich
 import Incremental.Stream
+import Incremental.TableExit
 import Incremental.Tasks
 import Incremental.Loose
 import Incremental.Nested
@@ -28,6 +29,8 @@ import Incremental.Siblings
 import Incremental.BlockCuts
 import Incremental.LabelEnd
 import Incremental.ItemTail
+import Incremental.ItemReopen
+import Incremental.TightSibling
 import Incremental.Affected
 import Incremental.Continuation
 import Incremental.HtmlGap
@@ -45,9 +48,13 @@ import Incremental.Shortcut
 import Incremental.Interrupt
 import Incremental.Tilde
 import Incremental.TextHead
+import Incremental.InlineReplay
 import Incremental.Tag
 import Incremental.Dialect
 import Incremental.TagPipes
 import Incremental.TagMask
+import Incremental.FlatTags
 import Incremental.TagCursor
+import Incremental.TagEdit
 import Incremental.Rewind
+import Incremental.ListEdit

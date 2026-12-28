@@ -20,9 +20,22 @@ import {
 import { createCompleteStream, noStats } from './complete.js';
 import { compileGrammar, type Grammar, type MarkdownOptions } from './grammar.js';
 import { extensionFor } from './hook.js';
-import { classifyInline, continueParagraph, extendInline, type OpenInline } from './inline.js';
+import {
+  classifyInline,
+  continueParagraph,
+  editTagBody,
+  extendInline,
+  type OpenInline,
+} from './inline.js';
 import { classifyItemBody, extendItemBody, type OpenItemBody } from './item-body.js';
-import { classifyList, extendList, type OpenList } from './item-tail.js';
+import {
+  afterListBreak,
+  appendSibling,
+  classifyList,
+  extendList,
+  type OpenList,
+  spacedList,
+} from './item-tail.js';
 import { resumeList, resumeNestedTasks } from './list.js';
 import {
   classifyLiteral,
@@ -36,7 +49,7 @@ import { labelsClosed, rebind, startsLocally } from './references.js';
 import { appendPrefix, detach, isToken, type Prose, retain, withLinks } from './snapshot.js';
 import { BlockLexer, simpleBlocks } from './spans.js';
 import { classifyTable, extendTable, type OpenTable } from './table.js';
-import { inlineReader } from './tag-inline.js';
+import { flatTags, inlineReader } from './tag-inline.js';
 import type { IncrementalLexer, LexerStats } from './types.js';
 import { supportsMarked } from './versions.js';
 import { syntaxExtension, syntaxOf, withSyntax } from './with-syntax.js';
@@ -161,10 +174,14 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
   }
 
   function lexInline(text: string): Token[] {
+    const tags = !links && grammar?.tags && text.includes('<') ? grammar.tags : undefined;
+    if (tags) {
+      const spans = flatTags(tags, text, true);
+      if (spans) return spans;
+    }
     stats.inlineCalls++;
     stats.inlineUnits += text.length;
-    if (!links && grammar?.tags && text.includes('<'))
-      return inlineReader(grammar.tags, text, options);
+    if (tags) return inlineReader(tags, text, options);
     if (!links) return Lexer.lexInline(text, options);
     const lexer = new Lexer(options);
     Object.assign(lexer.tokens.links, links);
@@ -197,6 +214,21 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
     return snapshot;
   }
 
+  // Only consult old labels on an actual boundary. A closed link in a
+  // settled block cannot reach through a bracket-free tail. Definitions
+  // are handled by recovery before this path can run.
+  function independentExit(chunk: string, gap: string): boolean {
+    if (parent || links) return false;
+    if (firstBracket === Infinity) return true;
+    return (
+      count > 0 &&
+      chunk.includes(gap) &&
+      !chunk.includes('[') &&
+      !tail.includes('[') &&
+      labelsClosed(snapshot, count)
+    );
+  }
+
   function extend(
     state: OpenBlock,
     chunk: string,
@@ -218,6 +250,10 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
     }
     if (state.kind === 'list') {
       const result = extendList(state, chunk, snapshot.links, lexInline);
+      if (!result && independentExit(chunk, '\n')) {
+        const tokens = appendSibling(state, chunk, snapshot.links, lex, lexInline);
+        if (tokens) return { tokens };
+      }
       if (result && !state.inline) stats.literals++;
       return result;
     }
@@ -230,6 +266,7 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
         snapshot.links,
         stats,
         !!grammar?.tags,
+        independentExit(chunk, '\n\n'),
       );
       if (result) stats.tables++;
       return result;
@@ -411,7 +448,15 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
       const first = snapshot[count];
       const list = isToken(first, 'list') ? first : undefined;
       if (list && !list.items[0]?.task) {
-        local = resumeList(list, tail, lex);
+        if (
+          !parent &&
+          !closed &&
+          firstBracket === Infinity &&
+          list.raw.endsWith('\n') &&
+          list.raw.length + chunk.length === tail.length
+        )
+          local = afterListBreak(list, chunk, lex);
+        if (!local && stats.lexCalls === initialCalls) local = resumeList(list, tail, lex);
       } else {
         if (top) local = paragraphs(tail, closed !== undefined);
         if (local) stats.paragraphs++;
@@ -485,10 +530,39 @@ function createStream(parent?: Parent, grammar?: Grammar): IncrementalLexer {
       snapshot.length === count + 1 && last?.raw === tail
         ? classify(last, links, grammar)
         : undefined;
+    if (!open && !links && tail.endsWith(' '))
+      open = spacedList(snapshot, count, tail, grammar?.cjk);
   }
 
   function replace(input: string): TokensList {
-    if (!count || failed || recovering || links || !preservesCut(source, tail, input)) {
+    if (
+      !parent &&
+      !failed &&
+      !recovering &&
+      !links &&
+      firstBracket === Infinity &&
+      grammar?.tags &&
+      open?.kind === 'inline'
+    ) {
+      const next = editTagBody(open, source, input);
+      if (next) {
+        const tokens = snapshot.slice();
+        tokens[count] = next.token;
+        snapshot = withLinks(tokens, snapshot.links);
+        stats.writes++;
+        normalizedLength += input.length - source.length;
+        open = next;
+        tail = next.token.raw;
+        return snapshot;
+      }
+    }
+    if (
+      !count ||
+      failed ||
+      recovering ||
+      links ||
+      !preservesCut(source, tail, input, isToken(snapshot[count], 'list'))
+    ) {
       reset();
       return write(input);
     }

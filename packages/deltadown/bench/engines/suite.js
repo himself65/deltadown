@@ -1,0 +1,204 @@
+import * as before from 'engine-base';
+import * as after from 'engine-head';
+import { Marked } from 'marked';
+
+import { options, raw, web } from './streams.json';
+
+// Synthetic replies from the paired snapshot replay. Preserve empty
+// snapshots, speculative closers and the original fragment boundaries.
+function replayInputs(streams, method) {
+  return streams.map(({ name, edits }) => {
+    let source = '';
+    const inputs = edits.map(([back, append]) => {
+      if (method === 'write') {
+        if (back !== 0) throw Error('unexpected edit in append stream');
+        return append;
+      }
+      source = source.slice(0, source.length - back) + append;
+      return source;
+    });
+    return [method + '-' + name, method, inputs];
+  });
+}
+
+const rows = Array.from({ length: 22 }, (_, i) => '| 地区 ' + i + ' | ' + (100 + i) + '% |');
+const list = Array.from({ length: 14 }, (_, i) => '- **指标 ' + (i + 1) + '** 含 tax 与成本');
+const table = ['| Area | 比例 |', '| --- | ---: |', ...rows].join('\n');
+const prose = '预期**改善**，follow-up 仍需确认。数据为 ~5，详见 https://example.org。';
+const cite = '<reference title="Example" url="https://example.org">';
+const closed = '</reference>';
+const quote = '引文 **不加粗**，across chunks';
+const lead = '观察 <stock>ABC</stock> ' + cite;
+const cuts = (text) => text.match(/[\s\S]{1,8}/g);
+const edits = [
+  lead + closed,
+  ...Array.from(quote, (_, i) => lead + quote.slice(0, i + 1) + closed),
+];
+const deck = [
+  ...replayInputs(raw, 'write'),
+  ...replayInputs(web, 'update'),
+  [
+    'mixed',
+    'write',
+    cuts(
+      [prose.repeat(5), lead + quote + closed, '`<stock>raw</stock>`', lead + '未闭合'].join(
+        '\n\n',
+      ),
+    ),
+  ],
+  [
+    'lists',
+    'write',
+    [list[0], ...list.slice(1).flatMap((s) => ['\n' + s.slice(0, 5), s.slice(5, 9), s.slice(9)])],
+  ],
+  ['table', 'write', [...cuts(table.slice(0, -1)), '|\n\n#', ' 总结', '\n\n1. **A', '** 示例']],
+  [
+    'edits',
+    'update',
+    [...edits, ...['A', 'AB', 'ABC', 'ABC 中文'].map((s) => table + '\n\n1. **' + s + '**')],
+  ],
+  ['prose', 'write', cuts('**消息** 这是中英文段落的内容与一些变化，包含许多细节'.repeat(32))],
+];
+
+function same(a, b) {
+  if (Object.is(a, b)) return true;
+  if (
+    !a ||
+    !b ||
+    typeof a !== 'object' ||
+    typeof b !== 'object' ||
+    Array.isArray(a) !== Array.isArray(b) ||
+    (Array.isArray(a) && a.length !== b.length)
+  )
+    return false;
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((k) => Object.prototype.hasOwnProperty.call(b, k) && same(a[k], b[k]))
+  );
+}
+
+function verify(lib, name, method, inputs) {
+  const full = new Marked(lib.createMarkdownExtension(options));
+  const stream = lib.createIncrementalLexer(options);
+  if (!stream.incremental) throw Error('inactive fast paths');
+  const renderer = new Marked(lib.createIncrementalLexer(options).extension);
+  const saved = [];
+  let source = '';
+  for (const input of inputs) {
+    source = method === 'write' ? source + input : input;
+    const got = stream[method](input);
+    const expected = full.lexer(source);
+    if (!same(got, expected) || renderer.parse(source) !== full.parse(source))
+      throw Error('prefix ' + name + ' #' + saved.length);
+    saved.push([got, expected]);
+  }
+  const { lexUnits, inlineUnits, tableUnits, fallback } = stream.stats;
+  stream.reset();
+  if (!saved.every(([got, expected]) => same(got, expected))) throw Error('history ' + name);
+  return { count: inputs.length, lexUnits, inlineUnits, tableUnits, fallback };
+}
+
+// Use work to catch regressions deterministically, even on coarse browser clocks.
+function checkBudget() {
+  for (const [start, delta, units] of [
+    ['- **摘要** 说明', '\n- **风险', 6],
+    [table.slice(0, -1), '|\n\n#', 1],
+  ]) {
+    const stream = after.createIncrementalLexer(options);
+    stream.write(start);
+    const first = stream.stats.lexUnits;
+    stream.write(delta);
+    if (stream.stats.lexUnits - first > units) throw Error('repeated block work on ' + delta);
+  }
+  const stream = after.createIncrementalLexer(options);
+  const prefix = table + '\n\n1. **';
+  const prev = stream.update(prefix + 'A**');
+  if (stream.update(prefix + 'AI**')[0] !== prev[0]) throw Error('lost settled table');
+}
+
+const now = globalThis.__now || (() => performance.now());
+let sink = 0;
+function timed(lib, method, inputs, repeats) {
+  const t0 = now();
+  for (let n = 0; n < repeats; n++) {
+    const stream = lib.createIncrementalLexer(options);
+    for (const input of inputs) sink += stream[method](input).length;
+  }
+  return (now() - t0) / repeats;
+}
+// Keep timer calls and sorting out of the throughput pairs. Browser
+// precision varies by context, so report per-write tails on hosts only.
+function tails(lib, method, inputs, batch) {
+  const samples = [];
+  for (let n = 0; n < batch; n++) {
+    const stream = lib.createIncrementalLexer(options);
+    for (const input of inputs) {
+      const start = now();
+      const tokens = stream[method](input);
+      const end = now();
+      sink += tokens.length;
+      samples.push((end - start) * 1000);
+    }
+  }
+  samples.sort((a, b) => a - b);
+  return [0.95, 0.99].map((q) => samples[Math.ceil(q * samples.length) - 1]);
+}
+checkBudget();
+const result = {};
+for (const [name, method, inputs] of deck) {
+  const head = verify(after, name, method, inputs);
+  let base;
+  try {
+    base = verify(before, name, method, inputs);
+  } catch (error) {
+    // A grammar upgrade or a bug fix can invalidate the old implementation.
+    // Never time a fallback or an incorrect implementation as a peer.
+    result[name] = { head, incompatible: String(error) };
+    continue;
+  }
+  const runs = [];
+  const measure = (lib, n) => timed(lib, method, inputs, n);
+  // Warm both functions and amortize reduced clock precision over a batch.
+  for (let i = 0; i < 4; i++) {
+    measure(before, 4);
+    measure(after, 4);
+  }
+  const batch = Math.min(256, Math.max(2, Math.ceil(100 / Math.max(0.01, measure(after, 5)))));
+  for (let r = 0; r < 12; r++) {
+    if (r % 4 === 0 || r % 4 === 3) runs.push([measure(before, batch), measure(after, batch)]);
+    else {
+      const b = measure(after, batch);
+      runs.push([measure(before, batch), b]);
+    }
+  }
+  const tail = [];
+  if (typeof document === 'undefined') {
+    const count = Math.ceil(1000 / inputs.length);
+    for (let i = 0; i < 8; i++) {
+      if (i % 4 === 0 || i % 4 === 3)
+        tail.push([tails(before, method, inputs, count), tails(after, method, inputs, count)]);
+      else {
+        const b = tails(after, method, inputs, count);
+        tail.push([tails(before, method, inputs, count), b]);
+      }
+    }
+  }
+  const allocated = [];
+  if (globalThis.__allocated) {
+    const bytes = (lib) => {
+      const start = globalThis.__allocated();
+      timed(lib, method, inputs, 10);
+      return (globalThis.__allocated() - start) / 10;
+    };
+    for (let i = 0; i < 12; i++) {
+      if (i % 4 === 0 || i % 4 === 3) allocated.push([bytes(before), bytes(after)]);
+      else {
+        const b = bytes(after);
+        allocated.push([bytes(before), b]);
+      }
+    }
+  }
+  result[name] = { base, head, batch, runs, tail, allocated };
+}
+globalThis.__report = JSON.stringify({ result, sink });

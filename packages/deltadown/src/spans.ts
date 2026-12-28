@@ -34,6 +34,11 @@ const afterPhrase = /[ .,!?;]/;
 // supplies the missing closer. Never commit that token as a stable span.
 const pending = /(?:(?:\*\*?|~~|\x60)[a-zA-Z0-9 ]*|\[[a-zA-Z0-9 ]*(?:\](?:\([a-zA-Z0-9/-]*)?)?)$/y;
 
+/** A nonempty literal gap between two protected atoms on one line. */
+export function plainSpan(src: string): Tokens.Text | undefined {
+  return hasMarker.test(src) ? undefined : literal(src);
+}
+
 /** Table cells can inherit links. Only plain text skips their inline pass. */
 export function plainSpans(src: string): Token[] | undefined {
   if (hasMarker.test(src)) return;

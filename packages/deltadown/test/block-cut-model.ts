@@ -41,10 +41,21 @@ function replay({ kind, raw, tail, cut }: Example, newline: string) {
   const current = stream.write(chunk);
   assert.deepStrictEqual(current, marked.lexer(first + chunk), first);
   assert.deepStrictEqual(prior, expected, first);
-  const length = (cut ? 0 : raw.length) + tail.length + delta.length;
+  // The first write cannot seal a list at its own bare bullet. The
+  // second write confirms a sibling instead (Siblings.bare_correct).
+  // That retains the first item, whereas a block cut retains the list.
+  const sibling = kind === 'list' && !cut && tail.replace(/ +$/, '') === raw[0];
+  const length = (cut || sibling ? 0 : raw.length) + tail.length + delta.length;
   assert.equal(stream.stats.lexUnits - stats.lexUnits, length, first);
-  assert.equal(stream.stats.full - stats.full, Number(!cut), first);
+  assert.equal(stream.stats.full - stats.full, Number(!cut && !sibling), first);
   if (cut) assert.strictEqual(current[0], prior[0], first);
+  if (sibling) {
+    const old = tokenAt(prior, 0, 'list');
+    const next = tokenAt(current, 0, 'list');
+    assert.equal(old.items.at(-1)?.raw, raw[0]);
+    assert.notStrictEqual(next, old);
+    assert.strictEqual(next.items[0], old.items[0]);
+  }
 }
 
 const rows = vectors.trim().split('\n');

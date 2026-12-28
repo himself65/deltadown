@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict';
+import { createIncrementalLexer, createMarkdownExtension, isTag } from 'deltadown';
+import { Marked, Parser, Renderer, type TokensList } from 'marked';
+import { test, vi } from 'vitest';
+import { tokenAt } from './tokens.ts';
+
+const settings = {
+  tags: { stock: {}, reference: { attributes: ['url'] } },
+  cjkEmphasis: true,
+  singleTilde: false,
+  cjkUrlBoundary: true,
+};
+const reader = new Marked(createMarkdownExtension(settings));
+const start = '## Sample\n\n按 `(x - y) / y`，本期为 `20%`。<reference url="a>b">';
+const close = '</reference>';
+
+function editHistory(inputs: string[]) {
+  const stream = createIncrementalLexer(settings);
+  const html = new Marked(createIncrementalLexer(settings).extension);
+  const history: [TokensList, TokensList][] = [];
+  for (const input of inputs) {
+    const actual = stream.update(input);
+    const expected = reader.lexer(input);
+    assert.deepStrictEqual(actual, expected, input);
+    assert.equal(html.parse(input), reader.parse(input), input);
+    history.push([actual, expected]);
+  }
+  stream.reset();
+  for (const [actual, expected] of history) assert.deepStrictEqual(actual, expected);
+}
+
+test('updates only a final literal body and keeps code spans, attributes and older snapshots', () => {
+  const stream = createIncrementalLexer(settings);
+  const first = stream.update(start + close);
+  const before = tokenAt(first, -1, 'paragraph');
+  const original = before.tokens.at(-1);
+  assert.ok(original && isTag(original));
+  const cost = stream.stats;
+  for (const text of ['季度末', '原文 **literal** & symbols', '🙂', '']) {
+    const source = start + text + close;
+    const updated = stream.update(source);
+    assert.deepStrictEqual(updated, reader.lexer(source));
+    assert.strictEqual(updated[0], first[0]);
+    const paragraph = tokenAt(updated, -1, 'paragraph');
+    assert.notStrictEqual(paragraph, before);
+    for (const [i, token] of before.tokens.slice(0, -1).entries()) {
+      assert.strictEqual(paragraph.tokens[i], token);
+    }
+    const tag = paragraph.tokens.at(-1);
+    assert.ok(tag && isTag(tag));
+    assert.notStrictEqual(tag, original);
+    assert.strictEqual(tag.attributes, original.attributes);
+    assert.strictEqual(stream.update(source), updated);
+  }
+  assert.deepStrictEqual(stream.stats, { ...cost, writes: cost.writes + 4 });
+  assert.deepStrictEqual(first, reader.lexer(start + close));
+  assert.deepStrictEqual(stream.write(' **next**'), reader.lexer(start + close + ' **next**'));
+});
+
+test('a cached paragraph cannot conceal an edited last tag, even across skipped renders', () => {
+  const stream = createIncrementalLexer(settings);
+  const html = new Marked(stream.extension);
+  const original = start + 'original' + close;
+  const revised = start + 'a & b' + close;
+  assert.equal(html.parse(original), reader.parse(original));
+  const expected = reader.parse(revised + ' now');
+  const code = vi.spyOn(Renderer.prototype, 'codespan');
+  try {
+    stream.update(revised);
+    assert.equal(html.parse(revised + ' now'), expected);
+    assert.equal(code.mock.calls.length, 0);
+  } finally {
+    code.mockRestore();
+  }
+  editHistory([original, revised, start + close, original, original + '\n\nNext']);
+});
+
+test('a tag rejoins the HTML cache once text follows it', () => {
+  const html = new Marked(createIncrementalLexer(settings).extension);
+  const original = start + 'a & b' + close;
+  const expected = reader.parse(original + ' new');
+  assert.equal(html.parse(original), reader.parse(original));
+  assert.equal(html.parse(original + ' n'), reader.parse(original + ' n'));
+  const inline = vi.spyOn(Parser.prototype, 'parseInline');
+  try {
+    assert.equal(html.parse(original + ' new'), expected);
+    assert.equal(
+      inline.mock.calls.some(([spans]) => spans.some(isTag)),
+      false,
+    );
+  } finally {
+    inline.mockRestore();
+  }
+});
+
+test('changes to context, competing syntax or a different block use normal snapshot parsing', () => {
+  for (const [left, right] of [
+    ['p <stock>A</stock>', 'p <stock>A</stock>!'],
+    ['p <stock/>', 'p <stock>new</stock>'],
+    ['p <stock>old</stock>', 'q <stock>new</stock>'],
+    ['p <stock>old</stock>', 'p <stock>new</STOCK>'],
+    ['p <stock>old</stock>', 'p <stock>new'],
+    ['p <stock>old</stock>', 'p <stock>new <stock>B</stock>'],
+    ['p <stock>old</stock>', 'p <stock>new\n\n# Next</stock>'],
+    ['p `code <stock>A</stock>', 'p `code <stock>`</stock>'],
+    ['[a\n\np <stock>A</stock>', '[a\n\np <stock>]: /url</stock>'],
+    ['- p <stock>A</stock>', '- p <stock>B</stock>'],
+    ['> p <stock>A</stock>', '> p <stock>B</stock>'],
+    ['a|b\n-|-\np|<stock>A</stock>', 'a|b\n-|-\np|<stock>B|C</stock>'],
+    ['[id]: /x\n\np <stock>A</stock>', '[id]: /x\n\np <stock>B</stock>'],
+    [start + close, start.replace('a>b', 'other') + 'new' + close],
+  ] as const) {
+    editHistory([left, right, right + ' *text*', right + '\n\n[label]: /url', left]);
+  }
+});

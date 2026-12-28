@@ -45,7 +45,7 @@ npm install marked@18 deltadown @deltadown/react
 
 只要 token 或 HTML，装 `deltadown` 就够了。
 
-Marked 18 的所有版本都能用，其中 [18.4.3 和 18.4.4 是快的](https://deltadown.dev/zh/docs/limits#marked)。
+Marked 18.4.3 和 18.4.4 支持增量解析。其余 Marked 18 版本会重新解析全文以保持兼容。可以在打包产物中检查 `createIncrementalLexer().incremental`。
 
 ## 使用
 
@@ -109,6 +109,12 @@ const html = parser.parse('今天的**观察**记录');
 和直接用 Marked 一样，显示之前要先[清理 HTML](https://deltadown.dev/zh/docs/html/)。
 
 ## 性能
+
+### 流式解析
+
+在六组模拟 AI 回答中，优化后的解析耗时合计比基线下降了 **19.4%–32.6%**。测试覆盖 JavaScriptCore、Hermes、V8、WebKit 和 Firefox，统一使用 Marked 18.4.4，计时到生成 token 为止。[分引擎报告](packages/deltadown/results/streaming-engines.zh-CN.md)列出了单次写入变慢的场景、分配量和复现方法。
+
+### React 和 DOM 更新
 
 一个回答从头到尾，所有更新的时间加起来，从拿到文字算到写进 DOM。越小越好。
 

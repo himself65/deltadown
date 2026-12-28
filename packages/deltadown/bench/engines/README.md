@@ -1,0 +1,23 @@
+# Streaming across engines
+
+Run these from the repository root after `npm ci`. Pick a revision with the same stream API and the same Marked grammar support. The PR workflow uses its base SHA. The default local base is HEAD, which gives an A/A noise check in a clean checkout.
+
+```sh
+npm run test:engines -w deltadown -- node 87242ab
+npx playwright install firefox webkit
+npm run test:engines -w deltadown -- firefox 87242ab
+npm run test:engines -w deltadown -- webkit 87242ab
+# Apple Silicon Mac with Xcode command-line tools
+npm run test:engines -w deltadown -- jsc 87242ab
+npm run test:engines -w deltadown -- hermes 87242ab
+```
+
+The runner bundles both revisions from source with Vite, one installed Marked peer and the same ES2020 target. It reads the reference source from local Git. The Hermes job downloads the matching public compiler and release VM archives, verifies their checksums and builds a small JSI host. The `jsc` job uses the macOS shell. Playwright tests its builds of Firefox and WebKit. Neither the shell nor Playwright measures Safari on a phone.
+
+The six streams in [streams.json](streams.json) reproduce the synthetic append and snapshot workloads from the earlier paired replay at `10b89c2`. They cover 199 appended chunks and 317 snapshots, including identical successive inputs. Five additional patterns exercise bilingual text, a split stock tag, closed and unfinished references, table exits, sibling items, rewritten snapshots and long formatted prose. For each revision the gate checks the active fast path, every token graph including links, HTML and old tokens after reset against fresh parsing with that revision's grammar. The candidate also has deterministic limits on block lexer input and must keep a completed table across a label edit. A failure in the candidate stops the job. A baseline that fails these parity checks or lacks the active grammar is marked unavailable. Its timings are omitted.
+
+Timing covers creating a stream and producing tokens. It excludes the full-reference checks, HTML rendering, UI, startup and network. Each case has four warmups per arm followed by twelve paired batches in alternating ABBA order. The table shows separate medians and the median paired percent change. Negative changes are faster. A median slowdown above 10% in a case where the head loses at least nine pairs produces a warning for review. Shared runners make small timing changes unreliable.
+
+On hosts with high-resolution clocks, eight separate pairs each time at least 1,000 writes per arm. The reported p95 and p99 are medians of the eight nearest-rank quantiles in microseconds. The browser jobs only time batches. Set `ENGINE_OUT` to a JSON file path to keep the paired samples and counters. Inspect changes per case and per engine. The jobs use different machines, so their absolute numbers cannot rank engines.
+
+When available, the Node job reports V8 cumulative allocation deltas separately from timing. Each of 12 pairs uses ten replays per arm. The counters include short-lived objects, harness overhead and engine activity. They do not measure retained heap, RSS or allocation on another engine.

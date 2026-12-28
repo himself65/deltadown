@@ -162,7 +162,7 @@ export function splitAt(tokens: TokensList, src: string): Boundary {
 // Otherwise keep the complete opening line and, when present, the next
 // complete line: a GFM delimiter can interrupt the paragraph above it.
 // A table cut in splitAt requires the LF ending that second line.
-export function preservesCut(source: string, tail: string, input: string): boolean {
+export function preservesCut(source: string, tail: string, input: string, list = false): boolean {
   const offset = source.length - tail.length;
   if (source.includes('\r')) return false;
   // After a blank gap the *new* opener suffices. Exclude > because
@@ -174,6 +174,13 @@ export function preservesCut(source: string, tail: string, input: string): boole
     (head !== '>' || !source.includes('<'))
   )
     return input.startsWith(source.slice(0, offset));
+  // A snapshot can move a temporary closer inside the first list
+  // label. The exact marker and first word character still follow the
+  // same blank gap, so the preceding block sees the same list opener.
+  if (list && source.endsWith('\n\n', offset)) {
+    const marker = /^(?:[-*+]|\d{1,9}[.)]) (?:\*\*)?[\p{L}\p{N}]/u.exec(tail);
+    if (marker && input.startsWith(source.slice(0, offset + marker[0].length))) return true;
+  }
   const first = tail.indexOf('\n') + 1;
   if (!first) return false;
   const width = tail.indexOf('\n', first) + 1 || first;
