@@ -1,6 +1,6 @@
 {
   "name": "@deltadown/react-native",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Draws streaming Markdown with native components. Only what changed is drawn again.",
   "license": "MIT",
   "author": "Alex Yang (himself65)",
