@@ -89,7 +89,7 @@ const tags = { weather: Weather };
 | `img` | `src`, `alt`, `title` |
 | `a` | `href`, `title`, `text`, `children`, `onPress` |
 | `table` | `header` and `rows` with cells: `text`, `align`, `span`, `children`, `block` |
-| `text`, in place of `Text` | `children`, `style`, `selectable`, `onPress`, `accessibilityRole`, `nested` |
+| `text`, in place of `Text` | `children`, `style`, `selectable`, `onPress`, `accessibilityRole`, `nested`, and `lines` in joined text |
 
 A tag that is alone in its paragraph can be as wide as the answer. A tag inside a sentence is part of the text: use `<Text>` there. Check `attributes` before you use them: they come from the model.
 

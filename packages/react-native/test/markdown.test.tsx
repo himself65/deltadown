@@ -11,6 +11,7 @@ import {
   type MarkdownProps,
   type TableProps,
   type TagProps,
+  type TextLine,
   type TextProps,
 } from '../src/index.js';
 import { system, Text, View } from './native.js';
@@ -40,6 +41,17 @@ function mount(props: Omit<MarkdownProps, 'children'> = {}) {
 
 const once = (text: string, props: Omit<MarkdownProps, 'children'> = {}) =>
   mount({ streaming: false, ...props }).draw(text);
+
+/** Parts of a text without the text around them. */
+function drawAlone(children: readonly ReactNode[]) {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  roots.push(root);
+  act(() => {
+    root.render(children);
+  });
+  return { container };
+}
 
 const styleOf = (element: Element | null | undefined) =>
   JSON.parse(element?.getAttribute('data-style') ?? '{}') as Record<string, unknown>;
@@ -379,6 +391,72 @@ test('joins text, so that a selection can go across blocks', () => {
   expect(drawn.querySelectorAll('[data-selectable]')).toHaveLength(3);
   expect(drawn.querySelector('[role=header]')?.textContent).toBe('Title');
   expect(styleOf(find(drawn, 'Title'))).toMatchObject({ fontSize: 24 });
+});
+
+test('tells your text where its lines are', () => {
+  const seen: { lines: readonly TextLine[]; element: Element }[] = [];
+  const Lines = ({ lines, ...props }: TextProps): ReactNode => (
+    <span
+      ref={(element) => {
+        if (element && lines) seen.push({ lines, element });
+      }}
+    >
+      <Text {...props} />
+    </span>
+  );
+  const part: DrawPart = (part) =>
+    part.kind === 'element' && part.name === 'strong' ? <Text>drawn</Text> : undefined;
+  const props = { joinText: true, components: { text: Lines }, part };
+  const stream = mount(props);
+  const text = '# A\n\nb **c**\n\n3. d\n\n   e\n   - [x] f\n4. g\n\n> - h\n> - i';
+  const shape = (lines: readonly TextLine[]) =>
+    lines.map(({ breaks, space, prefix, heading }) => [breaks, space, prefix, heading]);
+  for (let end = 1; end <= text.length; end++) {
+    seen.length = 0;
+    stream.draw(text.slice(0, end));
+    for (const { lines, element } of seen) {
+      const words = lines.map((line) => {
+        const { container } = drawAlone(line.children);
+        return line.breaks + line.prefix + container.textContent;
+      });
+      expect(words.join(''), text.slice(0, end)).toBe(element.textContent);
+    }
+  }
+  seen.length = 0;
+  once(text, props);
+  expect(seen.map(({ lines }) => shape(lines))).toEqual([
+    [
+      ['', 0, '', 'h1'],
+      ['\n\n', 12, '', undefined],
+      ['\n\n', 12, '3. ', undefined],
+      ['\n\n', 6, '   ', undefined],
+      ['\n\n', 6, '   ☑ ', undefined],
+      ['\n\n', 6, '4. ', undefined],
+    ],
+    [
+      ['', 0, '• ', undefined],
+      ['\n\n', 6, '• ', undefined],
+    ],
+  ]);
+});
+
+test('keeps the lines that did not change', () => {
+  const seen: (readonly TextLine[])[] = [];
+  const Lines = ({ lines, ...props }: TextProps): ReactNode => {
+    if (lines) seen.push(lines);
+    return <Text {...props} />;
+  };
+  const stream = mount({ joinText: true, components: { text: Lines } });
+  stream.draw('a\n\n- b\n- c\n- d');
+  stream.draw('a\n\n- b\n- c\n- d more');
+  const [before, after] = [seen[0], seen.at(-1)];
+  expect(after).toHaveLength(4);
+  expect(after?.map((line, i) => line === before?.[i])).toEqual([true, true, true, false]);
+});
+
+test('gives `Text` no lines', () => {
+  const drawn = once('a\n\nb', { joinText: true });
+  expect(drawn.querySelector('[lines]')).toBe(null);
 });
 
 test('keeps the space between joined blocks', () => {

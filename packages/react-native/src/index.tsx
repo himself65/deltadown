@@ -87,6 +87,20 @@ export interface TableProps {
   rows: readonly (readonly TableCell[])[];
 }
 
+/** A line of a text that several blocks share. The text is `breaks`, `prefix` and `children` of each. */
+export interface TextLine {
+  /** The line breaks in front of it. The second one is an empty line as space between blocks. */
+  breaks: '' | '\n' | '\n\n';
+  /** The height of that empty line, or 0. */
+  space: number;
+  /** The indent and the marker in front of the words, such as `   • `. */
+  prefix: string;
+  /** The name of a heading. */
+  heading: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | undefined;
+  /** The words: strings and elements, with what `part` returned in fragments. */
+  children: readonly ReactNode[];
+}
+
 /** What a component for text gets. */
 export interface TextProps
   extends Pick<
@@ -95,6 +109,11 @@ export interface TextProps
   > {
   /** Whether it is a part of another text. */
   nested: boolean;
+  /**
+   * The lines in `children`, only for a text that `joinText` made. For native views that need to
+   * know where a line or its words begin. A line that did not change is the same object as before.
+   */
+  lines?: readonly TextLine[] | undefined;
 }
 
 /** Your components in place of the ones that are there. */
@@ -173,6 +192,8 @@ interface Settings {
   cells: (row: ElementView) => TableCell[];
   /** The lines of blocks that can share a text. */
   join: ((part: Part | Part[]) => JoinedLine[] | null) | undefined;
+  /** A line as it is drawn. */
+  line: (line: JoinedLine, first: boolean, gap: ViewStyle['gap']) => TextLine;
 }
 
 const SettingsContext = createContext<Settings | null>(null);
@@ -219,6 +240,7 @@ export function Markdown(props: MarkdownProps): ReactNode {
       styles[name] = { ...styles[name], ...style };
     const drawn = new WeakMap<Part, { node: ReactNode | undefined }>();
     const rows = new WeakMap<ElementView, TableCell[]>();
+    const lines = new WeakMap<readonly Part[], TextLine>();
     const ownPart = (one: Part) => {
       if (!part) return undefined;
       let known = drawn.get(one);
@@ -256,6 +278,20 @@ export function Markdown(props: MarkdownProps): ReactNode {
             (one) => isAlone(one, tags, components),
           )
         : undefined,
+      line: (line, first, gap) => {
+        const next = readLine(line, first, gap ?? settings.look.root.gap, settings);
+        const last = lines.get(line.parts);
+        if (
+          last?.prefix === next.prefix &&
+          last.breaks === next.breaks &&
+          last.space === next.space &&
+          last.heading === next.heading
+        )
+          return last;
+        const made = { ...next, children: last?.children ?? inline(line.parts, settings) };
+        lines.set(line.parts, made);
+        return made;
+      },
     };
     return settings;
   }, [dark, own, tags, components, selectable, opensAll, open, joinText, part]);
@@ -331,18 +367,22 @@ interface LinesProps {
 /** Several blocks in one text. */
 const Lines = memo(
   function Lines({ lines, gap }: LinesProps): ReactNode {
-    const { look, selectable, Words } = useSettings();
+    const { look, selectable, Words, line } = useSettings();
     // Screen readers may not look for headings inside of a text.
     const title = lines.length === 1 && Boolean(lines[0]?.heading);
+    const shown = lines.map((one, i) => line(one, i === 0, gap));
+    // `Text` would hand them to the native side.
+    const own = Words !== Text && { lines: shown };
     return (
       <Words
         style={look.text}
         selectable={selectable}
         nested={false}
+        {...own}
         {...(title && { accessibilityRole: 'header' })}
       >
-        {lines.map((line, i) => (
-          <OneLine key={i} {...line} first={i === 0} title={title} gap={gap} />
+        {shown.map((one, i) => (
+          <OneLine key={i} line={one} title={title} />
         ))}
       </Words>
     );
@@ -350,40 +390,45 @@ const Lines = memo(
   (last, next) => last.gap === next.gap && sameEntries(last.lines, next.lines),
 );
 
-interface OneLineProps extends JoinedLine {
-  first: boolean;
-  /** The text around it is already a heading. */
-  title: boolean;
-  gap: ViewStyle['gap'];
+/** What is around the words of a line. */
+function readLine(
+  { heading, marker, depth, close }: JoinedLine,
+  first: boolean,
+  gap: ViewStyle['gap'],
+  { look }: Settings,
+): Omit<TextLine, 'children'> {
+  const height = close ? look.list.gap : gap;
+  const space = !first && typeof height === 'number' && height > 0 ? height : 0;
+  const indent = '   '.repeat(Math.max(0, depth - (marker === undefined ? 0 : 1)));
+  return {
+    breaks: first ? '' : space ? '\n\n' : '\n',
+    space,
+    prefix: marker === undefined ? indent : `${indent}${marker} `,
+    heading,
+  };
 }
 
-const OneLine = memo(function OneLine({
-  parts,
-  heading,
-  marker,
-  depth,
-  close,
-  first,
-  title,
-  gap,
-}: OneLineProps): ReactNode {
-  const settings = useSettings();
-  const { look, Words } = settings;
-  const space = close ? look.list.gap : (gap ?? look.root.gap);
-  // A text has no space between its paragraphs, but an empty line is as high as its text asks.
-  const empty = { fontSize: 1, lineHeight: typeof space === 'number' ? space : 0 };
-  const indent = '   '.repeat(Math.max(0, depth - (marker === undefined ? 0 : 1)));
+interface OneLineProps {
+  line: TextLine;
+  /** The text around it is already a heading. */
+  title: boolean;
+}
+
+const OneLine = memo(function OneLine({ line, title }: OneLineProps): ReactNode {
+  const { look, Words } = useSettings();
+  const { breaks, space, prefix, heading, children } = line;
   return (
     <>
-      {!first && <Words nested>{'\n'}</Words>}
-      {!first && empty.lineHeight > 0 && (
-        <Words style={empty} nested>
+      {breaks && <Words nested>{'\n'}</Words>}
+      {space > 0 && (
+        // A text has no space between its paragraphs, but an empty line is as high as its text asks.
+        <Words style={{ fontSize: 1, lineHeight: space }} nested>
           {'\n'}
         </Words>
       )}
-      {depth > 0 && (
+      {prefix && (
         <Words style={look.marker} nested>
-          {marker === undefined ? indent : `${indent}${marker} `}
+          {prefix}
         </Words>
       )}
       <Words
@@ -391,7 +436,7 @@ const OneLine = memo(function OneLine({
         nested
         {...(heading && !title && { accessibilityRole: 'header' as const })}
       >
-        {inline(parts, settings)}
+        {children}
       </Words>
     </>
   );
