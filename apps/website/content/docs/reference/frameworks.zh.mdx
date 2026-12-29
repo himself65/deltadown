@@ -103,7 +103,7 @@ import { html, Markdown } from '@deltadown/react-native';
 | --- | --- | --- |
 | `a` | 行内的链接，没有协议的链接也会给它 | `LinkProps`：`href`、`title`、`text`、`children`，还有用来打开链接的 `onPress` |
 | `table` | 整个表格 | `TableProps`：`header` 是一行单元格，`rows` 是很多行。没变的那一行，还是原来的对象 |
-| `text` | 所有文字，用来代替 `Text` | `TextProps`：`children`、`style`、`selectable`、`onPress`、`accessibilityRole` 和 `nested`，套在另一段文字里时 `nested` 是 true |
+| `text` | 所有文字，用来代替 `Text` | `TextProps`：`children`、`style`、`selectable`、`onPress`、`accessibilityRole` 和 `nested`，套在另一段文字里时 `nested` 是 true。[合并的文字](../react-native.mdx#select)还有 `lines`：`breaks`、`space`、`prefix`、`heading`、`children` |
 | `codeBlock`、`math` | 代码块和公式 | 见[上面](#components) |
 | `img` | 图片 | `ImageProps`：`src`、`alt` 和 `title` |
 

@@ -194,6 +194,7 @@ Each paragraph is a text of its own, and a selection ends with its text. With `j
 - Screen readers may not find headings and tasks inside of a joined text. A task is `☑` or `☐` there.
 - The items of a list are lines with a marker, so a long item continues below its marker and not beside it.
 - On iOS, `Text` copies only as a whole. For handles, pass a `text` component that draws a native text view. It gets everything that `Text` would get, and `nested` for the parts inside of another text.
+- A joined text also gets `lines`. Each line has the line `breaks` in front of it, its `prefix` with the indent and the marker, and its words as `children`, together the same text as the `children` of the component. With them a native text view can start the wrapped lines of an item beside its marker. A line that did not change is the same object as before.
 
 ## Draw any part [#part]
 

@@ -103,7 +103,7 @@ import { html, Markdown } from '@deltadown/react-native';
 | --- | --- | --- |
 | `a` | A link, inside of a line. It also gets links without a protocol | `LinkProps`: `href`, `title`, `text`, `children`, and `onPress`, which opens the link |
 | `table` | A whole table | `TableProps`: `header`, a list of cells, and `rows`, a list of such lists. The list of a row that did not change is the same object as before |
-| `text` | All text, in place of `Text` | `TextProps`: `children`, `style`, `selectable`, `onPress`, `accessibilityRole`, and `nested`, which is true inside of another text |
+| `text` | All text, in place of `Text` | `TextProps`: `children`, `style`, `selectable`, `onPress`, `accessibilityRole`, `nested`, which is true inside of another text, and `lines` in [joined text](../react-native.mdx#select): `breaks`, `space`, `prefix`, `heading`, `children` |
 | `codeBlock`, `math` | Blocks of code and formulas | The values [above](#components) |
 | `img` | A picture | `ImageProps`: `src`, `alt` and `title` |
 
