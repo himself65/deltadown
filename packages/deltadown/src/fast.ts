@@ -24,11 +24,12 @@ import {
   afterListBreak,
   appendSibling,
   classifyList,
+  editSibling,
   extendList,
   type OpenList,
   spacedList,
 } from './item-tail.js';
-import { resumeList, resumeNestedTasks } from './list.js';
+import { resumeList, resumeTightTasks } from './list.js';
 import {
   classifyLiteral,
   closeFence,
@@ -39,7 +40,15 @@ import {
 import { classifyQuote, extendQuote, type OpenQuote } from './quote.js';
 import { labelsClosed, rebind, startsLocally } from './references.js';
 import { definitionRun, preservesCut } from './resume.js';
-import { appendPrefix, detach, isToken, type Prose, retain, withLinks } from './snapshot.js';
+import {
+  appendPrefix,
+  detach,
+  hasPrefix,
+  isToken,
+  type Prose,
+  retain,
+  withLinks,
+} from './snapshot.js';
 import { BlockLexer, lexWhole, sharedAllowance } from './spans.js';
 import { classifyTable, extendTable, type OpenTable } from './table.js';
 import { flatTags, inlineReader } from './tag-inline.js';
@@ -250,17 +259,24 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
 
   function write(chunk: string): TokensList {
     if (typeof chunk !== 'string') throw new TypeError('Expected a string chunk');
+    return append(chunk, source + chunk);
+  }
+
+  // A snapshot already owns its full raw text. Install it before the
+  // lexer can throw, without concatenating a second copy of the source.
+  function append(chunk: string, input: string, edited?: Tokens.List): TokensList {
     // A failed lex may have changed the tail without moving the cut.
     // Replay the raw source, including the failed chunk and any split CRLF.
     // Keep the last good snapshot and cumulative counters until a retry succeeds.
     const retry = failed;
     if (retry) {
-      chunk = source + chunk;
+      chunk = input;
       clearCursor();
     }
+    source = input;
     if (!chunk) return snapshot;
     try {
-      return apply(chunk, retry);
+      return apply(chunk, retry, edited);
     } catch (error) {
       failed = true;
       if (parent || error !== sharedAllowance) throw error;
@@ -271,11 +287,9 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
     }
   }
 
-  function apply(chunk: string, retry: boolean): TokensList {
+  function apply(chunk: string, retry: boolean, edited?: Tokens.List): TokensList {
     if (!parent) stats.writes++;
-    // Match Marked's normalization before using offsets. Keep the raw
-    // source separately for update() and document-wide recovery.
-    source += chunk;
+    // Match Marked's normalization before using offsets.
     if (previousCR && chunk.startsWith('\n')) chunk = chunk.slice(1);
     previousCR = chunk.endsWith('\r');
     if (!chunk) return snapshot;
@@ -397,6 +411,9 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
       local = result?.tokens;
       tail = closed ? chunk.slice(skip) : tail + chunk;
     }
+    // A replacement clears the old cursor. Its list can still supply
+    // completed siblings when the new tail confirms their boundary.
+    if (edited && !recovering && firstBracket === Infinity) local = editSibling(edited, tail, lex);
     if (!local && !recovering && !links && stats.lexCalls === initialCalls) {
       const first = snapshot[count];
       const list = isToken(first, 'list') ? first : undefined;
@@ -414,8 +431,10 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
         if (top) local = paragraphs(tail, closed !== undefined);
         if (local) stats.paragraphs++;
         else if (top) local = simpleBlocks(tail, lex, lexInline, first);
-        if (!local && list && stats.lexCalls === initialCalls)
-          local = resumeNestedTasks(list, tail, lex);
+        // A parent may need its own replay if a blank line changes the
+        // enclosing list. Leave that pass available in a child stream.
+        if (!local && list && !parent && stats.lexCalls === initialCalls)
+          local = resumeTightTasks(list, tail, lex);
       }
     }
     local ??= lex(tail);
@@ -504,6 +523,7 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
         snapshot = withLinks(tokens, snapshot.links);
         stats.writes++;
         normalizedLength += input.length - source.length;
+        source = input;
         open = next;
         tail = next.token.raw;
         return snapshot;
@@ -520,22 +540,23 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
       return write(input);
     }
 
-    // Re-enter the normal write path at a neutral block boundary. Discard
-    // every tentative object, including list and table cursors. The prefix
+    // Re-enter the normal write path at a neutral block boundary. Clear
+    // both cursors and keep the old list only for verification. The prefix
     // ends with LF, so it cannot carry a CR or a pending closing bracket.
+    const old = snapshot[count];
+    const edited = isToken(old, 'list') && old.raw === tail ? old : undefined;
     const offset = source.length - tail.length;
     snapshot = withLinks(snapshot.slice(0, count), snapshot.links);
-    source = input.slice(0, offset);
     normalizedLength = offset;
     if (firstBracket >= offset) firstBracket = Infinity;
     tail = '';
     open = provisional = undefined;
     bracket = false;
     try {
-      return write(detach(input.slice(offset)));
+      return append(detach(input.slice(offset)), input, edited);
     } catch (error) {
       // A replacement failure must never expose a partial snapshot.
-      // write() already recorded the new source for the next full retry.
+      // append() already recorded the new source for the next full retry.
       snapshot = new Lexer(options).tokens;
       throw error;
     }
@@ -543,13 +564,9 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
 
   function update(input: string): TokensList {
     if (typeof input !== 'string') throw new TypeError('Expected a string snapshot');
-    const result = input.startsWith(source)
-      ? write(source.length ? detach(input.slice(source.length)) : input)
-      : replace(input);
-    // Keep the caller's complete string. Reconstructing it from substrings
-    // can otherwise force a second flatten on the next startsWith().
-    source = input;
-    return result;
+    if (!hasPrefix(input, source)) return replace(input);
+    if (input.length === source.length && !failed) return snapshot;
+    return append(source.length ? detach(input.slice(source.length)) : input, input);
   }
 
   reset();

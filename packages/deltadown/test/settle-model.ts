@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { registerHooks } from 'node:module';
-import { Lexer, marked, type Token, type Tokens } from 'marked';
+import { Lexer, Marked, marked, type Token, type Tokens } from 'marked';
 import type { OpenInline } from '../src/inline.ts';
 
 // The cut is not visible in the bundle, so read it from the source.
@@ -12,6 +12,7 @@ registerHooks({
   },
 });
 const { classifyInline, continueParagraph, extendInline } = await import('../src/inline.ts');
+const { compileGrammar } = await import('../src/grammar.ts');
 const { hasLinkCursor } = await import('../src/link-run.ts');
 
 const pieces = [
@@ -102,6 +103,7 @@ interface Search {
   paragraph: Tokens.Paragraph;
   start: Place;
   found: Place | undefined;
+  rules?: [boolean, boolean, boolean];
 }
 const searches: Search[] = [];
 
@@ -146,6 +148,54 @@ for (let i = 0; i < 60_000; i++) {
     open = next;
   }
 }
+// Follow a chain of configured cuts. Each new write must resume to exactly
+// the tokens produced by a full parse with the same options.
+const stock = searches.length;
+const cases = [
+  ...Array.from('。．，、？！：；（）【】「」『』〈〉《》“”‘’［］～…—', (mark) => [
+    `~5，see https://x.y${mark}`,
+    '猫',
+    ' **b**',
+  ]),
+  ['~', '~later', '~~ end'],
+  ['~5 cat', '~', ' end'],
+  ['\\~5 cat', '~', ' end'],
+  ['猫_x ~5 cat', '_', ' end'],
+  ['https://x.y', '。', 'www.x.y'],
+  ['HTTP://x.y。', 'x', '@y.z'],
+  ['https://x.y).。', 'x', ' end'],
+  ['https://x.y/_z。', 'x', ' end'],
+  ['www.x.y。', 'x', '@y.z'],
+  ['x@y.z。', 'x', '@y.z'],
+];
+for (const cjk of [false, true]) {
+  for (const doubleTilde of [false, true]) {
+    for (const cjkUrlBoundary of [false, true]) {
+      const grammar = compileGrammar({
+        cjkEmphasis: cjk,
+        singleTilde: !doubleTilde,
+        cjkUrlBoundary,
+      });
+      const reader = new Marked(grammar.extension);
+      const inline = (raw: string) => Lexer.lexInline(raw, reader.defaults);
+      for (const pieces of cases) {
+        let source = 'p **x** ';
+        let open: OpenInline | undefined;
+        for (const piece of pieces) {
+          const start = open ? placeOf(open) : zero;
+          source += piece;
+          const paragraph = reader.lexer(source)[0] as Tokens.Paragraph;
+          assert.equal(paragraph.type, 'paragraph');
+          open = open ? extendInline(open, piece, inline) : classifyInline(paragraph, grammar);
+          assert.ok(open, source);
+          assert.deepStrictEqual(open.token, paragraph, source);
+          const rules: [boolean, boolean, boolean] = [cjk, doubleTilde, cjkUrlBoundary];
+          searches.push({ source, paragraph, start, found: placeOf(open), rules });
+        }
+      }
+    }
+  }
+}
 const rows = execFileSync(
   'lake',
   ['env', 'lean', '-DwarningAsError=true', '--run', 'SettleVectors.lean'],
@@ -153,8 +203,9 @@ const rows = execFileSync(
     cwd: new URL('../proofs/', import.meta.url),
     encoding: 'utf8',
     input: searches
-      .map(({ source, paragraph, start }) =>
+      .map(({ source, paragraph, start, rules }) =>
         JSON.stringify({
+          rules,
           index: start.index,
           head: units(start.head),
           cut: start.cut,
@@ -184,6 +235,7 @@ for (const [i, { source, paragraph, start, found }] of searches.entries()) {
   const place = { index, head: paragraph.text.slice(cut - size, cut), cut };
   if (found) {
     assert.deepStrictEqual(found, place, message);
+    if (i >= stock) continue;
     counts[i < single ? 'first' : 'later']++;
     const again = i < single ? undefined : classifyInline(paragraph);
     if (again && placeOf(again).cut < cut) counts.past++;
@@ -201,6 +253,7 @@ for (const [i, { source, paragraph, start, found }] of searches.entries()) {
   }
 }
 assert.deepStrictEqual(counts, { first: 174_263, later: 119_601, past: 1_928, resumed: 344_168 });
+assert.equal(searches.length - stock, cases.length * 8 * 3);
 console.log(
   'Lean and the lexer find the same 293864 cuts in paragraphs, and Marked keeps the spans before them in 344168 longer ones.',
 );

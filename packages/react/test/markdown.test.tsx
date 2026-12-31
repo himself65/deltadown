@@ -238,3 +238,56 @@ test('asks for the items of a list and for notes too', () => {
   expect(drawn).toContain('<ul><dd>a</dd></ul>');
   expect(drawn).toContain('<ol><dt><p>d');
 });
+
+test('reused blocks follow changes to their position, component and custom renderer', () => {
+  const view = mount();
+  const tokens = new Marked().lexer('First\n\nSecond');
+  const first = tokens[0];
+  const last = tokens.at(-1);
+  if (!first || !last) throw Error('Expected two paragraphs');
+  const block = vi.fn<(token: Token) => ReactNode | undefined>();
+  view.draw(<Markdown tokens={tokens} block={block} />);
+  const node = view.element.querySelector('p');
+  block.mockClear();
+  view.draw(<Markdown tokens={[...tokens]} block={block} />);
+  expect(block).toHaveBeenCalledWith(first);
+  expect(view.element.querySelector('p')).toBe(node);
+  view.draw(<Markdown tokens={[...tokens]} block={block} components={{ p: 'aside' }} />);
+  expect(view.element.innerHTML).toBe('<aside>First</aside><aside>Second</aside>');
+  view.draw(<Markdown tokens={[last, first, first]} block={block} />);
+  expect(view.element.innerHTML).toBe('<p>Second</p><p>First</p><p>First</p>');
+  block.mockImplementation((token) => (token === first ? <b>custom</b> : undefined));
+  view.draw(<Markdown tokens={[last, first]} block={block} />);
+  expect(view.element.innerHTML).toBe('<p>Second</p><b>custom</b>');
+});
+
+test('custom token renderers see spaces and definitions even after a plain render', () => {
+  const view = mount();
+  const tokens = new Marked().lexer('First\n\n[id]: /url');
+  view.draw(<Markdown tokens={tokens} />);
+  expect(view.element.innerHTML).toBe('<p>First</p>');
+  const show: DrawToken = (token) =>
+    token.type === 'space' || token.type === 'def' ? <i>{token.type}</i> : undefined;
+  view.draw(<Markdown tokens={tokens} token={show} />);
+  expect(view.element.innerHTML).toBe('<p>First</p><i>space</i><i>def</i>');
+  view.draw(<Markdown tokens={tokens} />);
+  expect(view.element.innerHTML).toBe('<p>First</p>');
+});
+
+test('a settled paragraph sees a footnote become available and disappear', () => {
+  const view = mount();
+  const source = 'Claim[^note]\n\nEnd';
+  const draw = (text: string) => {
+    view.draw(<Markdown options={{ footnotes: true }}>{text}</Markdown>);
+  };
+  draw(source);
+  const first = view.element.querySelector('p');
+  expect(first?.textContent).toBe('Claim[^note]');
+  draw(source + '\n\n[^note]: explanation');
+  expect(view.element.querySelector('p')).toBe(first);
+  const id = view.element.querySelector('li')?.id;
+  if (!id) throw Error('Expected a footnote');
+  expect(first?.querySelector('sup a')?.getAttribute('href')).toBe(`#${id}`);
+  draw(source);
+  expect(view.element.querySelector('p')?.textContent).toBe('Claim[^note]');
+});

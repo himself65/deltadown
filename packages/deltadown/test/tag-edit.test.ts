@@ -57,6 +57,55 @@ test('updates only a final literal body and keeps code spans, attributes and old
   assert.deepStrictEqual(stream.write(' **next**'), reader.lexer(start + close + ' **next**'));
 });
 
+test('editing the last literal keeps earlier closed tags and reads no Markdown again', () => {
+  const lead = '观察 <stock>ABC</stock> <reference url="x">';
+  const quote = '原文 **literal** & 🙂';
+  const stream = createIncrementalLexer(settings);
+  const first = stream.update(lead + close);
+  const stock = tokenAt(first, 0, 'paragraph').tokens[1];
+  assert.ok(stock && isTag(stock));
+  const before = stream.stats;
+  const inputs = [lead + close];
+  for (let i = 1; i <= quote.length; i++) {
+    const source = lead + quote.slice(0, i) + close;
+    inputs.push(source);
+    const result = stream.update(source);
+    assert.deepStrictEqual(result, reader.lexer(source), source);
+    assert.strictEqual(tokenAt(result, 0, 'paragraph').tokens[1], stock);
+  }
+  assert.deepStrictEqual(stream.stats, { ...before, writes: before.writes + quote.length });
+  const final = lead + quote + close;
+  editHistory([...inputs, final + ' [id]', final + ' [id]\n\n[id]: /late']);
+});
+
+test('other earlier markup, changed siblings or unsafe literal bodies use the lexer', () => {
+  const fixed = 'See <stock>ABC</stock> ';
+  const ref = '<reference url="x">';
+  for (const [lead, next, text] of [
+    ...[
+      'See <b>ABC</b> ',
+      'See <stock/> ',
+      'See <stock id="a">ABC</stock> ',
+      'See <stock>miq0</stock> ',
+      'See <stock><b>ABC</b></stock> ',
+      'See <stock>ABC</stock> `code` ',
+      'See \\<stock>ABC</stock> ',
+    ].map((gap) => [gap, gap, 'new'] as const),
+    [fixed, fixed.replace('ABC', 'XYZ'), 'new'],
+    [fixed, fixed, 'a <stock>B</stock>'],
+    [fixed, fixed, 'miq0'],
+    [fixed, fixed, 'a\nb'],
+  ] as const) {
+    const old = lead + ref + close;
+    const fresh = next + ref + text + close;
+    const stream = createIncrementalLexer(settings);
+    stream.update(old);
+    assert.deepStrictEqual(stream.update(fresh), reader.lexer(fresh), fresh);
+    assert.equal(stream.stats.writes, 1, fresh);
+    editHistory([old, fresh, fresh + ' **next**', old]);
+  }
+});
+
 test('a cached paragraph cannot conceal an edited last tag, even across skipped renders', () => {
   const stream = createIncrementalLexer(settings);
   const html = new Marked(stream.extension);

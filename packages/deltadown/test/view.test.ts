@@ -97,3 +97,48 @@ test('has the tag at the same place from the end of its name on', () => {
   }
 });
 const isTag = (view: View) => view.kind === 'tag';
+
+function children(view: View | undefined) {
+  if (view?.kind !== 'element') throw Error('Expected an element');
+  return view.children;
+}
+
+test('keeps settled items and rows, including the header, when the last text changes', () => {
+  for (const source of [
+    '- [x] 确认 **设备**\n- [ ] Check prices',
+    '| A | B |\n| - | - |\n| C | D |\n| E | F',
+  ]) {
+    const view = createView();
+    const before = view.update(source);
+    const old = children(before[0]);
+    const next = children(view.update(source + '!')[0]);
+    expect(next[0]).toBe(old[0]);
+    expect(next[1]).not.toBe(old[1]);
+    if (source.startsWith('|')) expect(children(next[1])[0]).toBe(children(old[1])[0]);
+    expect(before).toEqual(createView().update(source));
+  }
+});
+
+test('a note appearing and disappearing invalidates cached cells and items', () => {
+  const settings = { options: { footnotes: true } };
+  const view = createView(settings);
+  const source = '- Check[^n]\n- next\n\n| A |\n| - |\n| Cell[^n] |';
+  const before = view.update(source);
+  const defined = source + '\n\n[^n]: note';
+  const after = view.update(defined);
+  expect(after).toEqual(createView(settings).update(defined));
+  expect(textOf(after)).not.toContain('[^n]');
+  expect(textOf(before)).toContain('Cell[^n]');
+  expect(view.update(source)).toEqual(before);
+});
+
+test('an ignored mark does not move the cursor for later tokens or nested marks', () => {
+  const input = 'snake_case **bold** *open [label';
+  const view = createView();
+  const before = view.update(input);
+  const last = children(before[0]).at(-1);
+  expect(last).toMatchObject({ kind: 'element', name: 'em' });
+  expect(textOf(before)).toBe('snake_case bold open label');
+  expect(view.update(input + '](/url)*')).toEqual(read(input + '](/url)*'));
+  expect(view.update(input)).toEqual(before);
+});

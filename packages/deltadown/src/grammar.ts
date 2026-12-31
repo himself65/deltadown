@@ -67,6 +67,8 @@ export interface Grammar {
   extension: MarkedExtension;
   tags?: TagGrammar;
   cjk?: boolean;
+  doubleTilde?: boolean;
+  urlBreak?: RegExp;
 }
 
 export function compileGrammar(options: MarkdownOptions): Grammar {
@@ -75,13 +77,17 @@ export function compileGrammar(options: MarkdownOptions): Grammar {
   const grammar: Grammar = { extension, cjk: !!cjkEmphasis };
   const tokenizer: TokenizerObject = cjkEmphasis ? { ...markedCjkFriendly().tokenizer } : {};
   if (singleTilde === false) {
+    grammar.doubleTilde = true;
     const underlying = tokenizer.del;
     tokenizer.del = function (src, masked, before) {
       if (src.startsWith('~') && src[1] !== '~') return;
       return underlying ? underlying.call(this, src, masked, before) : false;
     };
   }
-  if (cjkUrlBoundary) Object.assign(tokenizer, { url, inlineText });
+  if (cjkUrlBoundary) {
+    grammar.urlBreak = punctuation;
+    Object.assign(tokenizer, { url, inlineText });
+  }
   if (options.tags) {
     const tags = new TagGrammar(options.tags);
     if (tags.names.size) {

@@ -14,6 +14,12 @@ open List
 
 abbrev Text := List UInt16
 
+/-- Inline options fixed for the entire chain of cuts. -/
+structure Rules where
+  cjk : Bool := false
+  doubleTilde : Bool := false
+  cjkUrlBoundary : Bool := false
+
 inductive Kind where
   | text | em | strong | del | code | escape | br | html | link | image | other
   deriving DecidableEq
@@ -59,8 +65,22 @@ def bracket (before : UInt16) : Text → Option Nat
     else none
   | [] => none
 
+/-- The first tilde has a known successor that cannot make it a pair. -/
+def skipTilde (rules : Rules) (rest : Text) : Bool :=
+  rules.doubleTilde && rest.head?.any (· != 126)
+
+/-- The configured deletion tokenizer rejects this opener even after more writes. -/
+theorem single_not_del {rules : Rules} {rest : Text} (skip : skipTilde rules rest)
+    (more : Text) : rules.doubleTilde = true ∧ (rest ++ more).head? ≠ some 126 ∧
+    skipTilde rules (rest ++ more) = true := by
+  cases rest with
+  | nil => simp [skipTilde] at skip
+  | cons u rest =>
+    simp [skipTilde] at skip
+    simp [skipTilde, skip.1, skip.2]
+
 /-- How many units at the start cannot open a span, whatever follows. Zero if one can. -/
-def inert (before : Option UInt16) : Text → Nat
+def inert (rules : Rules) (before : Option UInt16) : Text → Nat
   | [] => 0
   | u :: rest =>
     let run := (rest.takeWhile (· == u)).length + 1
@@ -68,18 +88,19 @@ def inert (before : Option UInt16) : Text → Nat
     if !opens u then 1
     else if u == 95 && wordUnit unicode before && next.any (· != 42) then run
     else if (u == 42 || u == 95 || u == 126) && next.any BlockCuts.space then run
+    else if u == 126 && skipTilde rules rest then 1
     else if u == 92 && afterSlash unicode rest then 1
     else if u == 60 && rest.head? == some 32 then 1
     else if u == 91 then ((bracket unicode u rest).map (· + 1)).getD 0
     else 0
 
 /-- Position of the first unit that could still open a span, or the length. -/
-def firstOpener : Nat → Option UInt16 → Text → Nat
+def firstOpener (rules : Rules) : Nat → Option UInt16 → Text → Nat
   | 0, _, _ => 0
   | fuel + 1, before, raw =>
-    match inert unicode before raw with
+    match inert unicode rules before raw with
     | 0 => 0
-    | n => n + firstOpener fuel (raw.take n).getLast? (raw.drop n)
+    | n => n + firstOpener rules fuel (raw.take n).getLast? (raw.drop n)
 
 /-- Two units with the start of a word between them. -/
 def word (u v : UInt16) : Bool :=
@@ -147,6 +168,42 @@ def spaced : Text → Bool
   | u :: 32 :: _ => mark u
   | _ => false
 
+def urlMark (u : UInt16) : Bool :=
+  "。．，、？！：；（）【】「」『』〈〉《》“”‘’［］～…—".toList.any (·.toNat == u.toNat)
+
+def http (raw : Text) : Bool :=
+  let start := (raw.take 8).map (fun u => if 65 ≤ u && u ≤ 90 then u + 32 else u)
+  start.take 7 == [104, 116, 116, 112, 58, 47, 47] ||
+    start == [104, 116, 116, 112, 115, 58, 47, 47]
+
+/-- Only applied to an already self-contained bare link after the address check. -/
+def urlEnds (rules : Rules) (raw : Text) (kind : Kind) (next : Text) : Bool :=
+  rules.cjkUrlBoundary && kind == .text && next.head?.any urlMark && http raw
+
+/-- The substring sent to the stock URL tokenizer by the punctuation rule. -/
+def urlInput (xs : Text) := xs.takeWhile (fun u => !urlMark u)
+
+private theorem stop_at_mark (raw : Text) {u : UInt16} (mark : urlMark u) (rest : Text) :
+    urlInput (raw ++ u :: rest) = urlInput raw := by
+  unfold urlInput
+  induction raw with
+  | nil => simp [mark]
+  | cons v raw ih => simp [List.takeWhile_cons, ih]
+
+/-- Appending to the candidate cannot move the configured punctuation cut. No assertion
+is made about a backpedaled suffix between the link and the first following mark. -/
+theorem url_input_stable {rules : Rules} {raw next : Text} {kind : Kind}
+    (ok : urlEnds rules raw kind next) (more : Text) :
+    rules.cjkUrlBoundary = true ∧ kind = .text ∧ http raw = true ∧
+      urlInput (raw ++ next ++ more) = urlInput (raw ++ next) := by
+  cases next with
+  | nil => simp [urlEnds] at ok
+  | cons u rest =>
+    simp only [urlEnds, Bool.and_eq_true, beq_iff_eq, List.head?_cons, Option.any_some] at ok
+    obtain ⟨⟨⟨enabled, text⟩, mark⟩, scheme⟩ := ok
+    exact ⟨enabled, text, scheme, by rw [List.append_assoc, List.cons_append,
+      stop_at_mark raw mark, stop_at_mark raw mark]⟩
+
 /-- A complete character that opens nothing. -/
 def solid : Text → Bool
   | u :: rest => (Plain.high u && rest.head?.any Plain.low) ||
@@ -173,31 +230,33 @@ structure Place where
 
 /-- `advance` from the span with this index, which starts at this offset. `known` is the
 settled start of the first span, if this is a text. -/
-def advance (index offset : Nat) (known : Text) (found : Place) : List Span → Place
+def advance (rules : Rules) (index offset : Nat) (known : Text) (found : Place) : List Span → Place
   | [] => found
   | s :: rest =>
     if s.kind == .text then
       let raw := s.raw.drop known.length
-      let limit := firstOpener unicode raw.length none raw
+      let scan := if rules.cjk then raw.takeWhile (· != 95) else raw
+      let limit := firstOpener unicode rules scan.length none scan
       let word := if s.text == s.raw then lastWord raw (min limit (raw.length - 1)) else 0
       let found := if word = 0 then found else ⟨index, known ++ raw.take word, offset + word⟩
       if limit < raw.length then found
-      else advance (index + 1) (offset + raw.length) [] found rest
+      else advance rules (index + 1) (offset + raw.length) [] found rest
     else match rest with
       | [] => found
       | next :: _ =>
         let ended := offset + s.raw.length
         if !selfContained s || (s.raw.getLast?.any address && next.raw.head?.any address) then found
-        else if if s.kind == .link && s.autolink then spaced next.raw else settles next.raw then
-          advance (index + 1) ended [] ⟨index + 1, [], ended⟩ rest
-        else if s.kind == .html then advance (index + 1) ended [] found rest
+        else if if s.kind == .link && s.autolink then
+            spaced next.raw || urlEnds rules s.raw next.kind next.raw else settles next.raw then
+          advance rules (index + 1) ended [] ⟨index + 1, [], ended⟩ rest
+        else if s.kind == .html then advance rules (index + 1) ended [] found rest
         else found
 
 /-- The start of the paragraph. -/
 def Place.zero : Place := ⟨0, [], 0⟩
 
 /-- The last cut in these spans of the whole paragraph. The search starts at an earlier one. -/
-def Place.next (p : Place) (spans : List Span) : Place :=
-  advance unicode p.index p.cut p.head p (spans.drop p.index)
+def Place.next (p : Place) (rules : Rules) (spans : List Span) : Place :=
+  advance unicode rules p.index p.cut p.head p (spans.drop p.index)
 
 end Incremental.Settle

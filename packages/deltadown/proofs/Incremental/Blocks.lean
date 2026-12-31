@@ -62,7 +62,7 @@ def childLine (unicode : Plain.Unicode) : Text → Bool
       !text.any fun u => u == 60 || u == 91
   | _ => false
 
-/-- `nestedParent` in src/list.ts, or one line with a blank line after it. -/
+/-- `taskParent` in src/list.ts, or one line with a blank line after it. -/
 def parent (unicode : Plain.Unicode) (raw : Text) : Bool :=
   match raw.splitOn 10 with
   | [] => false
@@ -143,6 +143,60 @@ structure Laws {Token Links Row Item : Type} (g : Grammar Token Links)
 variable {Token Links Row Item : Type} [DecidableEq Links]
 variable (g : Grammar Token Links) (parts : Quick.Parts g Row) (lists : Lists.Laws g Item)
 variable (p : Laws g parts lists)
+
+/-! ## One provisional line before a possible table delimiter
+
+This reader checks the entire uncommitted tail, with no inherited links.
+It is not a `Piece` since it cannot use the blank-line or final-LF laws. -/
+
+/-- The inline markers in `plainSpan`. The angle bracket is already
+excluded by `Pipes.allowed`, along with the non-LF line separators. -/
+def pipeMarker (raw : Text) : Bool :=
+  raw.any (fun u => [92, 96, 42, 95, 91, 126, 64, 38].contains u) ||
+    Plain.www raw || decide ([58, 47, 47] <:+: raw)
+
+def pipeLine (raw : Text) : Bool :=
+  raw.head? == some 124 && raw.all (fun u => u != 10 && Pipes.allowed u) && !pipeMarker raw
+
+def pipe : Whole.Quick Token Links := fun links old _ chunk =>
+  let raw := old ++ chunk
+  if links = g.empty ∧ pipeLine raw = true then some [g.plain raw] else none
+
+/-- A local law for an isolated line. Nothing is assumed about how
+Marked parses the same line when another line follows. -/
+theorem pipe_reads (single : ∀ raw : Text, raw.head? = some 124 → Pipes.clean raw →
+    pipeMarker raw = false →
+    g.parse g.empty raw = [g.plain raw] ∧ g.defs raw = g.empty) :
+    Reads g (pipe g) := by
+  intro links old chunk out _ found
+  unfold pipe at found
+  dsimp only at found
+  split at found
+  · rename_i ok
+    obtain ⟨rfl, pass⟩ := ok
+    cases found
+    simp only [pipeLine, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at pass
+    obtain ⟨⟨first, units⟩, plain⟩ := pass
+    have clean : Pipes.clean (old ++ chunk) := by
+      intro u mem
+      simpa using List.all_eq_true.mp units u mem
+    obtain ⟨read, empty⟩ := single _ first clean plain
+    exact ⟨read.symm, empty⟩
+  · contradiction
+
+/-- Even a bare LF invalidates the shortcut. In particular, a delimiter
+row must be parsed together with the header, never appended to its text. -/
+theorem pipe_reopen (links : Links) (old : Text) (prior : List Token) (more rest : Text)
+    (sep : UInt16) (lineBreak : sep ∈ [10, 13, 0x2028, 0x2029]) :
+    pipe g links old prior (more ++ sep :: rest) = none := by
+  have reject : ((old ++ (more ++ sep :: rest)).all
+      (fun u => u != 10 && Pipes.allowed u)) = false := by
+    apply Bool.eq_false_iff.mpr
+    intro ok
+    have := List.all_eq_true.mp ok sep (by simp)
+    simp at lineBreak
+    rcases lineBreak with rfl | rfl | rfl | rfl <;> simp [Pipes.allowed] at this
+  simp [pipe, pipeLine, reject]
 
 /-! ## Blocks between blank lines -/
 
@@ -321,7 +375,7 @@ theorem simple_reads (cut : Text → List Piece × End) : Reads g (simple g part
 
 /-! ## Lists of tasks -/
 
-/-- resumeNestedTasks and pendingTask: Marked reads the list again from a later task. -/
+/-- resumeTightTasks and pendingTask: Marked reads the list again from a later task. -/
 def resumeTasks (rows : Text → Option (Lists.Rows Token Links)) : Whole.Quick Token Links :=
   fun links old _ chunk => match rows old with
     | some r =>

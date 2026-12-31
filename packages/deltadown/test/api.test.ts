@@ -79,6 +79,30 @@ test('append and replace full snapshots, validate input and handle empty deltas'
   assert.throws(() => stream.update(42), TypeError);
 });
 
+test('compare the whole raw prefix before appending a snapshot', () => {
+  const lead = '正文 '.repeat(256);
+  const tail = ' still here'.repeat(64);
+  const first = `${lead}A${tail}`;
+  const changed = `${lead}B${tail}`;
+  for (const options of [undefined, { math: true, footnotes: true }]) {
+    const stream = createIncrementalLexer(options);
+    const original = stream.write(first);
+    for (const src of [
+      first,
+      `${changed}!`,
+      changed,
+      `${changed}\r`,
+      `${changed}\r\n\ud83d`,
+      `${changed}\r\n😀`,
+      `${changed}\r\n😁`,
+      '',
+    ]) {
+      assertSnapshot(stream.update(src), src);
+    }
+    assertSnapshot(original, first);
+  }
+});
+
 test('an equal raw field is insufficient when an indent changes meaning', () => {
   const stream = createIncrementalLexer();
   const initial = '\n]]>\n  \tcode\n';

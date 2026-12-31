@@ -76,8 +76,8 @@ for (const source of [
   'Intro\n\n- [x] a\n- [ ] b\n- [x]\n\n# End',
 ])
   check(source.split(''));
-assert.equal(exact, 28);
-assert.equal(double, 4);
+assert.equal(exact, 32);
+assert.equal(double, 6);
 console.log(
   `Checked block input bounds on ${String(prefixes)} prefixes, including ${String(exact)} Lean predictions and ${String(double)} two-call recoveries.`,
 );

@@ -39,10 +39,20 @@ def main : IO Unit := do
       "看~~旧方案~~，再读**新 方案**。", "测试*한국어*를", "保持**Café 42**继续",
       "文章：**七**、*甲*；~~冗余~~！", "记录[编号 示意](/album/labels?lang=zh)完成",
       "开始**数字 12**，*条目*，`p03-A`，看[图](/path?lang=zh)。", "看[图例](/map)？",
-      "猫*庭*カ"] do
+      "猫*庭*カ", "Read **state-of-the-art** again", "比较*一对-多*结果",
+      "提示：~~pre-2025 方案~~！", "Mix **Café-42** now"] do
     emit line true
   for line in [
       "从** 中间**开始", "看*一  二*。", "测试~~未闭合", "看` 开头`字", "看`a-`字",
       "看[图](map)", "看[图](/map?k=)", "看[图](/map?k=v&x=y)", "看[图](/map",
-      "A**中间**字", "中**一**Z", "看**加*粗*。"] do
+      "A**中间**字", "中**一**Z", "看**加*粗*。", "Read **-word**", "Read **word-**",
+      "看*a--b*。", "看**a -b**。", "看~~a- b~~。", "Read [a-b](/docs)"] do
     emit line false
+  -- The old text remains provisional, including the opening run.
+  for lead in ["从", "庭の", "カ", "한국", "提示：", "Read "] do
+    let left := lead.toList.map (·.val.toUInt16)
+    for k in [Kind.strong, .em, .del, .code] do
+      for word in ["消息", "花", "한국", "Café 42", "東-西"] do
+        let body := word.toList.map (·.val.toUInt16)
+        let some t := preview left k body | throw (IO.userError "missing provisional text")
+        IO.println (Json.mkObj [("preview", spanJson t), ("close", units (closing k))]).compress

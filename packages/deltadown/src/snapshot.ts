@@ -31,6 +31,14 @@ function attachLinks(
   tokens.links = links;
 }
 
+// Updates usually share the entire previous source. On V8, equality on a
+// temporary slice is faster than startsWith for these long matches.
+// Compare the raw UTF-16 strings, including a possible final CR or high surrogate.
+export function hasPrefix(input: string, previous: string): boolean {
+  // oxlint-disable-next-line typescript/prefer-string-starts-ends-with -- Avoid the long startsWith scan on V8.
+  return input.length >= previous.length && input.slice(0, previous.length) === previous;
+}
+
 /** A substring keeps its whole parent alive in V8. Copy text that outlives this write. */
 export function detach(text: string): string {
   return ` ${text}`.slice(1);

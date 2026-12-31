@@ -128,20 +128,27 @@ export function createView(settings: ViewSettings = {}): MarkdownView {
   let labels = new Set<string>();
   let open = true;
 
-  const keep = (key: object, make: () => View[]): readonly View[] => {
-    let views = known.get(key);
-    if (!views) {
-      views = make();
-      known.set(key, views);
+  const all = (tokens: Token[]): View[] => {
+    const views: View[] = [];
+    for (const token of html?.(tokens) ?? tokens) {
+      let parts = known.get(token);
+      if (!parts) {
+        parts = draw(token);
+        known.set(token, parts);
+      }
+      for (const view of parts) add(views, view);
     }
     return views;
   };
 
-  const all = (tokens: Token[]): View[] => {
-    const views: View[] = [];
-    for (const token of html?.(tokens) ?? tokens)
-      for (const view of keep(token, () => draw(token))) add(views, view);
-    return views;
+  // Unlike a token, each item, row or cell always produces one view.
+  // Pass the renderer itself so a cache hit needs no per-item closure.
+  const one = <T extends object>(key: T, make: (input: T) => ElementView): View => {
+    const cached = known.get(key)?.[0];
+    if (cached) return cached;
+    const view = make(key);
+    known.set(key, [view]);
+    return view;
   };
 
   const draw = (token: Token): View[] => {
@@ -227,11 +234,7 @@ export function createView(settings: ViewSettings = {}): MarkdownView {
           ? { class: 'contains-task-list' }
           : {};
         if (t.ordered && t.start !== 1) props.start = Number(t.start);
-        const items = t.items.flatMap((item) =>
-          keep(item, () => [
-            element('li', item.task ? { class: 'task-list-item' } : {}, all(item.tokens)),
-          ]),
-        );
+        const items = t.items.map((item) => one(item, drawItem));
         return [element(t.ordered ? 'ol' : 'ul', props, items)];
       }
       case 'checkbox': {
@@ -240,38 +243,38 @@ export function createView(settings: ViewSettings = {}): MarkdownView {
         return [element('input', props), { kind: 'text', text: ' ' }];
       }
       case 'table': {
-        const head = keep(t.header, () => [element('thead', {}, [row(t.header)])]);
-        const rows = t.rows.flatMap((cells) => keep(cells, () => [row(cells)]));
-        const body = rows.length ? [element('tbody', {}, rows)] : [];
-        return [element('table', {}, [...head, ...body])];
+        const head = one(t.header, drawHead);
+        const rows = t.rows.map((cells) => one(cells, row));
+        const children = rows.length ? [head, element('tbody', {}, rows)] : [head];
+        return [element('table', {}, children)];
       }
       default:
         return []; // blank lines and link definitions
     }
   };
 
+  const drawItem = (item: Tokens.ListItem) =>
+    element('li', item.task ? { class: 'task-list-item' } : {}, all(item.tokens));
+
+  const drawCell = (cell: Tokens.TableCell) => {
+    const props: Props = cell.align ? { style: `text-align:${cell.align}` } : {};
+    return element(cell.header ? 'th' : 'td', props, all(cell.tokens));
+  };
   const row = (cells: Tokens.TableCell[]) =>
     element(
       'tr',
       {},
-      cells.flatMap((cell) =>
-        keep(cell, () => {
-          const props: Props = cell.align ? { style: `text-align:${cell.align}` } : {};
-          return [element(cell.header ? 'th' : 'td', props, all(cell.tokens))];
-        }),
-      ),
+      cells.map((cell) => one(cell, drawCell)),
     );
+  const drawHead = (cells: Tokens.TableCell[]) => element('thead', {}, [row(cells)]);
 
   const noteId = (number: number) => `${id}note-${String(number)}`;
+  const drawNote = (note: FootnoteToken) => {
+    const props = { id: noteId(note.number), value: note.number };
+    return element('li', props, all(note.tokens));
+  };
   const list = (notes: FootnoteToken[]) => {
-    const items = [...notes]
-      .sort((a, b) => a.number - b.number)
-      .flatMap((note) =>
-        keep(note, () => {
-          const props = { id: noteId(note.number), value: note.number };
-          return [element('li', props, all(note.tokens))];
-        }),
-      );
+    const items = [...notes].sort((a, b) => a.number - b.number).map((note) => one(note, drawNote));
     return element('section', { 'data-footnotes': '' }, [element('ol', {}, items)]);
   };
 
@@ -315,7 +318,7 @@ const title = (title: string | null | undefined): Props => (title ? { title: dec
 
 /** Text next to text becomes one, as it is in HTML. */
 function add(views: View[], view: View): void {
-  const last = views.at(-1);
+  const last = views[views.length - 1];
   if (view.kind === 'text' && last?.kind === 'text')
     views[views.length - 1] = { kind: 'text', text: last.text + view.text };
   else views.push(view);

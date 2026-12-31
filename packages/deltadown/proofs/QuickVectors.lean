@@ -1,5 +1,5 @@
 import Lean
-import Incremental.Quick
+import Incremental.Blocks
 
 /-! The premises of the laws in `Quick.Parts` on complete inputs. -/
 open Lean Incremental
@@ -66,7 +66,10 @@ def main : IO Unit := do
       if Quick.prose unicode units then
         let gap := Quick.prose unicode (units ++ [10]) && !units.contains 60 && units.getLast? != some 10
         lines := lines.push (first ++ s, string? (Quick.text units), gap)
-      else other := other.push (first ++ s)
+      else
+        -- Outside prose, the whole suffix can still be a provisional pipe
+        -- line. The consumer appends a literal x to test the next read.
+        other := other.push (first ++ s, Blocks.pipeLine (units ++ [120]))
     emit "prose" [("lines", toJson lines), ("other", toJson other), ("rests", toJson rests)]
   for header in ["|a|b|\n|-|-|\n", "a\n:-:|\n", "a | *b*\n--|:--\n"] do
     let bodies := (texts ["|", "x", "\n", "\\", " ", "**y**", "`", "- ", "\u00a0"] 4).map fun s =>

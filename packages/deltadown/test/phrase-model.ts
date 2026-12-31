@@ -63,10 +63,38 @@ function replay({ input, spans }: PhraseVector) {
   assert.deepStrictEqual(direct, expected, source);
 }
 
+interface Preview {
+  preview: NonNullable<PhraseVector['spans']>[number];
+  close: number[];
+}
+
+function checkPreview({ preview, close }: Preview) {
+  const source = decode(preview.raw);
+  const stream = createIncrementalLexer();
+  const prior = stream.write(source);
+  const expected = marked.lexer(source);
+  assert.deepStrictEqual(prior, expected, source);
+  assert.deepStrictEqual(tokenAt(prior, 0, 'paragraph').tokens, [
+    { type: preview.type, raw: source, text: decode(preview.text), escaped: false },
+  ]);
+  assert.equal(stream.stats.lexCalls + stream.stats.inlineCalls, 0, source);
+  const suffix = decode(close);
+  assert.deepStrictEqual(stream.write(suffix), marked.lexer(source + suffix), source);
+  assert.deepStrictEqual(prior, expected, source);
+}
+
+let previews = 0;
 const rows = vectors.trim().split('\n');
-for (const row of rows) replay(JSON.parse(row) as Parameters<typeof replay>[0]);
-assert.equal(rows.length, 132);
-assert.equal(accepted, 120);
+for (const row of rows) {
+  const vector = JSON.parse(row) as PhraseVector | Preview;
+  if ('preview' in vector) {
+    checkPreview(vector);
+    previews++;
+  } else replay(vector);
+}
+assert.equal(previews, 120);
+assert.equal(rows.length - previews, 142);
+assert.equal(accepted, 124);
 console.log(
-  `Lean / bundled JS / Marked agree on ${String(rows.length)} phrase cases (${String(accepted)} accepted), ${String(prefixes)} prefixes of ${String(streams)} streams.`,
+  `Lean / bundled JS / Marked agree on ${String(previews)} provisional phrases and ${String(rows.length - previews)} phrase cases (${String(accepted)} accepted), ${String(prefixes)} prefixes of ${String(streams)} streams.`,
 );

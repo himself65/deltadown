@@ -31,3 +31,5 @@ def main : IO Unit := do
   let row := "A|B\n"
   emit [(header ++ row ++ "C|D", .single 0), ("\n\n# next", .probe header.length row.length none)]
   emit [("A\r", .fast), ("\n", .fast), ("", .fast), ("\nB", .fast)]
+  -- Dedent three lines by two spaces. No speculative sibling pass remains.
+  emit [("- - [x] A\n  - [ ] B", .single 0), ("\n\n  C", childReplay 6)]

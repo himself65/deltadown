@@ -10,7 +10,7 @@ type Law =
   | {
       law: 'prose';
       lines: [line: string, [text: string, gap: boolean]][];
-      other: string[];
+      other: [text: string, pipe: boolean][];
       rests: Rests;
     }
   | {
@@ -30,7 +30,7 @@ const vectors = execFileSync(
   },
 );
 
-const inputs = { fence: 0, prose: 0, table: 0, gaps: 0, other: 0, splits: 0 };
+const inputs = { fence: 0, prose: 0, table: 0, gaps: 0, other: 0, pipes: 0, splits: 0 };
 const rule = Lexer.rules.block.gfm.table;
 const space: Token = { type: 'space', raw: '\n\n' };
 
@@ -76,16 +76,23 @@ for (const line of vectors.trim().split('\n')) {
         );
       inputs.prose++;
     }
-    // The bundled lexer keeps no other paragraph open for more text. One that starts like a
-    // definition is an exception. The model leaves all of those out.
-    for (const text of row.other) {
+    // Outside prose, only a provisional pipe line can skip the block read.
+    // As before, the model leaves out potential definitions.
+    for (const [text, pipe] of row.other) {
       const [first, second] = marked.lexer(text);
       if (first?.type !== 'paragraph' || second || /^ *\[[^]*\]:/.test(text)) continue;
       const stream = createIncrementalLexer();
-      stream.write(text);
+      const previous = stream.write(text);
       const before = stream.stats.lexCalls;
-      stream.write('x');
-      assert.ok(stream.stats.lexCalls > before, JSON.stringify(text));
+      const next = stream.write('x');
+      if (pipe) {
+        assert.equal(stream.stats.lexCalls, before, JSON.stringify(text));
+        assert.deepStrictEqual(previous, marked.lexer(text));
+        assert.deepStrictEqual(next, marked.lexer(`${text}x`));
+        inputs.pipes++;
+      } else {
+        assert.ok(stream.stats.lexCalls > before, JSON.stringify(text));
+      }
       inputs.other++;
     }
   } else {
@@ -200,6 +207,7 @@ assert.deepStrictEqual(inputs, {
   table: 15057,
   gaps: 162492,
   other: 53913,
+  pipes: 307,
   splits: 175560,
 });
 console.log(

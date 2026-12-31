@@ -4,7 +4,8 @@ import Incremental.Normalize
 # Block lexer input per write
 
 The dispatch assumption is one optional probe before the final pass.
-A child write can replace the parent path, never add to it. Lengths
+A child either replaces the parent path or spends the one probe
+before an enclosing list changes shape and must be replayed. Lengths
 count normalized UTF-16 units passed to the block lexer. Inline jobs,
 table recognition regexes and the cost of processing a unit are outside
 this model.
@@ -34,6 +35,14 @@ def recovery (tail : Nat) (failedSibling : Option Nat) (rejectLocal : Bool) : Tr
   match failedSibling with
   | some skip => .probe 0 skip (some 0)
   | none => .probe 0 tail (if rejectLocal then some 0 else none)
+
+/-- Changing the outer list from tight to loose spends the final pass.
+The projected child gets one pass over its dedented input. -/
+def childReplay (removed : Nat) : Trace := .probe 0 removed (some 0)
+
+theorem childReplay_reads (n removed : Nat) :
+    reads n (childReplay removed) = [n - removed, n] := by
+  simp [childReplay, reads]
 
 theorem write_bound (n : Nat) (t : Trace) :
     (reads n t).length ≤ 2 ∧ (∀ k ∈ reads n t, k ≤ n) ∧ (reads n t).sum ≤ 2 * n := by

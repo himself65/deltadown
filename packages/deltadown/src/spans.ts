@@ -21,16 +21,17 @@ const eastAsian = /[\u3041-\u3096\u30a1-\u30fa\u3400-\u9fff\uac00-\ud7a3，。�
 const phrase =
   /(?:(\*\*?|~~|\x60)([a-zA-Z0-9]+(?: [a-zA-Z0-9]+)*)\1|\[([a-zA-Z0-9]+(?: [a-zA-Z0-9]+)*)\]\((\/[a-zA-Z0-9/-]*)\))(?=[ .,!?;]|$)/y;
 
-// Use the wider grammar only if the ASCII path missed. Relative link
-// targets are deliberately small and do not require entity decoding.
+// For emphasis and deletion, words can also be joined by one hyphen.
+// Relative links keep the narrower label grammar and need no entity decoding.
 const widePhrase =
-  /(?:(\*\*?|~~)([\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*)\1|\[([\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*)\]\((\/[a-zA-Z0-9/-]*(?:\?[a-zA-Z0-9]+=[a-zA-Z0-9]+)?)\)|(\x60)([\p{L}\p{N}](?:[\p{L}\p{N} ×-]*[\p{L}\p{N}])?)\5)/uy;
+  /(?:(\*\*?|~~)([\p{L}\p{N}]+(?:[ -][\p{L}\p{N}]+)*)\1|\[([\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*)\]\((\/[a-zA-Z0-9/-]*(?:\?[a-zA-Z0-9]+=[a-zA-Z0-9]+)?)\)|(\x60)([\p{L}\p{N}](?:[\p{L}\p{N} ×-]*[\p{L}\p{N}])?)\5)/uy;
 const afterPhrase = /[ .,!?;]/;
 
-// At the end of a write these incomplete delimiters enclose no other
-// syntax. They are part of the final text token until a later write
-// supplies the missing closer. Never commit that token as a stable span.
-const pending = /(?:(?:\*\*?|~~|\x60)[a-zA-Z0-9 ]*|\[[a-zA-Z0-9 ]*(?:\](?:\([a-zA-Z0-9/-]*)?)?)$/y;
+// A write may stop inside a Unicode word or at a hyphen. No body
+// character can close its opener. Keep this text provisional until
+// the next write checks the entire span, including any new delimiter.
+const pending =
+  /(?:(?:\*\*?|~~|\x60)[\p{L}\p{N} -]*|\[[a-zA-Z0-9 ]*(?:\](?:\([a-zA-Z0-9/-]*)?)?)$/uy;
 
 /** A nonempty literal gap between two protected atoms on one line. */
 export function plainSpan(src: string): Tokens.Text | undefined {
@@ -143,6 +144,17 @@ export function simpleSpans(src: string): Token[] | undefined {
       }
     }
     if (!hit) {
+      // At the start of a whole job, two stars without a closer are
+      // literal. One closer pairs with the second star. Keep the first
+      // star as text so the next write can reopen the entire run.
+      if (!start && opener === '*' && src[1] === '*') {
+        const partial = /^\*\*([\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*)(\*?)$/u.exec(src);
+        if (partial?.[1]) {
+          if (!partial[2]) return [literal(src)];
+          const text = partial[1];
+          return [literal('*'), { type: 'em', raw: src.slice(1), text, tokens: [literal(text)] }];
+        }
+      }
       pending.lastIndex = start;
       // An unresolved reference at offset zero can produce a text token
       // without 'escaped'. Only append to an existing literal text run.

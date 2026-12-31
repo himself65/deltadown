@@ -34,8 +34,7 @@ def read (tail : Text) : Head :=
   let body := tail.drop (mark.length + 1)
   let bold := [42, 42].isPrefixOf body
   let word := if bold then body.drop 2 else body
-  let pair := word.head?.any (fun u => 0xd800 ≤ u && u ≤ 0xdbff)
-  ⟨mark, bold, word.take (if pair then 2 else 1)⟩
+  ⟨mark, bold, Rewind.firstScalar word⟩
 
 def keep (letter : Text → Bool) (valid list : Bool) (fixed tail input : Text) : Bool :=
   let head := read tail

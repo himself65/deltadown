@@ -59,10 +59,10 @@ for (const line of streams) {
   replay(steps, '\r\n');
   prefixes += 2 * steps.length;
 }
-assert.equal(streams.length, 9);
-assert.equal(prefixes, 72);
+assert.equal(streams.length, 18);
+assert.equal(prefixes, 144);
 console.log(
-  `Lean / bundled JS / Marked agree on ${String(prefixes)} prefixes of ${String(2 * streams.length)} nested task lists.`,
+  `Lean / bundled JS / Marked agree on ${String(prefixes)} prefixes of ${String(2 * streams.length)} flat and nested task lists.`,
 );
 
 // A partial child marker can retokenize the last task as a Setext

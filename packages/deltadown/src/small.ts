@@ -2,7 +2,7 @@ import { getDefaults, type Links, Marked, type MarkedOptions, type TokensList } 
 import { canResume, splitAt } from './boundaries.js';
 import { type Engine, noStats, type StreamState } from './engine.js';
 import type { Grammar } from './grammar.js';
-import { appendPrefix, detach, equal, isToken, retain } from './snapshot.js';
+import { appendPrefix, detach, equal, hasPrefix, isToken, retain } from './snapshot.js';
 import { BlockLexer, lexWhole, sharedAllowance } from './spans.js';
 import type { LexerStats } from './types.js';
 
@@ -124,7 +124,7 @@ export function createSmallStream(grammar?: Grammar): Engine & { state(): Stream
 
   function update(input: string): TokensList {
     if (typeof input !== 'string') throw new TypeError('Expected a string snapshot');
-    if (input.startsWith(source)) write(source ? detach(input.slice(source.length)) : input);
+    if (hasPrefix(input, source)) write(source ? detach(input.slice(source.length)) : input);
     else {
       const before = snapshot;
       reset();

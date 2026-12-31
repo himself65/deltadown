@@ -2,7 +2,7 @@ import Incremental.ItemTail
 import Incremental.MarkerPrefix
 
 /-!
-# Finishing one tight item and starting its sibling in a single write
+# Starting a tight sibling or replacing the last item
 
 The caller identifies a top-level tight list, one normalized LF, a fixed
 bullet followed by one space, and two ordinary one-line bodies. The new
@@ -89,6 +89,53 @@ theorem splice (marker : Text) (lex : Text → List α) (src : Input) (step : St
       out.spacer = fresh.spacer ∧ out.child = fresh.child := by
   simp [snapshot, full, ItemTail.snapshot, advance, Input.source, List.flatMap_map,
     List.append_assoc]
+
+/-- The old list ends exactly at the last item's raw. The previous
+siblings already own their line feeds. -/
+def beforeLast (old : ItemTail.Snapshot (Child α) α) : Text :=
+  old.raw.take (old.raw.length - old.itemRaw.length)
+
+/-- After a stable block cut the replacement must preserve every UTF-16
+unit through the previous sibling's LF. Parse the last line in isolation
+and keep its own trailing spacer, even when that spacer changes length. -/
+def replaceLast (prior marker : Text) (lex : Text → List α)
+    (old : ItemTail.Snapshot (Child α) α) (input : Text) :
+    Option (ItemTail.Snapshot (Child α) α) :=
+  let kept := beforeLast old
+  let line := input.drop (prior.length + kept.length)
+  if (prior ++ kept).isPrefixOf input && marker.isPrefixOf line then
+    let fresh := snapshot marker (full marker lex ⟨[], line.drop marker.length⟩)
+    some { fresh with raw := kept ++ fresh.raw, siblings := old.siblings }
+  else none
+
+theorem edit_partition (prior marker : Text) (lex : Text → List α) (src : Input) (next : Text)
+    (clear : (ListTail.full src.active).spaces = []) :
+    let old := snapshot marker (full marker lex src)
+    let kept := beforeLast old
+    let input := prior ++ (Input.mk src.closed next).source marker
+    old.raw = kept ++ old.itemRaw ∧
+      input = prior ++ kept ++ (marker ++ next) ∧
+      input.drop (prior.length + kept.length) = marker ++ next := by
+  have body := restore src.active
+  rw [clear, List.append_nil] at body
+  have visible : (ListTail.visible (ListTail.full src.active)).1 = src.active := by
+    simp [ListTail.visible, clear, body]
+  simp [beforeLast, snapshot, full, ItemTail.snapshot, ItemTail.full, Input.source,
+    List.flatMap_map, List.append_assoc, visible, body]
+
+/-- The old and new documents have the same closed items, with arbitrary
+inline parses of their bodies. Only the final body needs a fresh parse. -/
+theorem edit_correct (prior marker : Text) (lex : Text → List α) (src : Input) (next : Text)
+    (clear : (ListTail.full src.active).spaces = []) :
+    let old := snapshot marker (full marker lex src)
+    let revised := Input.mk src.closed next
+    replaceLast prior marker lex old (prior ++ revised.source marker) =
+      some (snapshot marker (full marker lex revised)) := by
+  obtain ⟨_, shared, line⟩ := edit_partition prior marker lex src next clear
+  dsimp only [replaceLast]
+  rw [line, shared]
+  simp [List.isPrefixOf_iff_prefix, beforeLast, snapshot, full, ItemTail.snapshot,
+    ItemTail.full, ListTail.visible, clear, List.append_assoc]
 
 variable (raw : α → Text) (read : Text → Text → Option α)
     (reference : Text → Text → List α)

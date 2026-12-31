@@ -36,6 +36,13 @@ export function simpleBlocks(
   inline: (source: string) => Token[],
   previous?: Token,
 ): TokensList | undefined {
+  // A leading pipe alone cannot establish a GFM table. Leave this
+  // paragraph provisional so the first line feed reopens the full header.
+  if (src.startsWith('|') && !/[\r\n\u2028\u2029]/.test(src)) {
+    const span = plainSpan(src);
+    if (!span) return;
+    return withLinks([{ type: 'paragraph', raw: src, text: src, tokens: [span] }], noLinks());
+  }
   if (!/^[![#>~\x60*+\p{L}-]/u.test(src)) return;
   const tokens: Token[] = [];
   let start = 0;

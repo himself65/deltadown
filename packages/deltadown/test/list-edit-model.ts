@@ -23,6 +23,7 @@ let retained = 0;
 let rejected = 0;
 let prefixes = 0;
 let labels = 0;
+let strong = 0;
 for (const options of [
   undefined,
   {
@@ -52,9 +53,11 @@ for (const options of [
     const tokens = check(fixed + edit);
     assert.equal(stream.stats.writes, kept ? 2 : 1, row);
     if (kept) {
-      const list = tokenAt(tokens, -1, 'list');
-      assert.notStrictEqual(list, tokenAt(prior, -1, 'list'));
-      assert.equal(list.raw, edit);
+      const kind = tail.startsWith('**') ? 'paragraph' : 'list';
+      const block = tokenAt(tokens, -1, kind);
+      assert.notStrictEqual(block, tokenAt(prior, -1, kind));
+      assert.equal(block.raw, edit);
+      if (kind === 'paragraph') strong++;
       for (const [index, token] of prior.slice(0, -1).entries()) {
         assert.strictEqual(tokens[index], token, row);
       }
@@ -76,9 +79,9 @@ for (const options of [
   }
 }
 assert.deepStrictEqual(
-  [vectors.length, retained, rejected, labels, prefixes],
-  [96, 96, 96, 4, 768],
+  [vectors.length, retained, rejected, labels, strong, prefixes],
+  [118, 114, 122, 4, 18, 944],
 );
 console.log(
-  `Lean / JS / Marked agree on ${String(prefixes)} list edit prefixes with ${String(retained)} retained and ${String(rejected)} discarded cuts.`,
+  `Lean / JS / Marked agree on ${String(prefixes)} list and strong edit prefixes with ${String(retained)} retained and ${String(rejected)} discarded cuts.`,
 );

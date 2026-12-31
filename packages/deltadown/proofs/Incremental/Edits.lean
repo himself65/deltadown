@@ -89,14 +89,33 @@ def spansEnd (opening : Text) : Nat → Text → Bool
       | none => (closes n (opening.length + 1) opening).isNone && spansEnd opening fuel more
     else spansEnd opening fuel rest
 
-/-- One line of prose without indentation, a `[` or an earlier tag, then an opening tag with a
-declared name, and its closing tag. The last backslash does not escape the tag, and a
-code span cannot end inside it. -/
-def tagged (unicode : Plain.Unicode) (names : List Text) (lead opening close : Text) : Bool :=
+/-- The original single-tag guard. The last backslash does not escape
+the tag, and a code span cannot end inside it. -/
+private def proseLead (unicode : Plain.Unicode) (lead opening : Text) : Bool :=
   Quick.prose unicode (lead ++ [60]) && lead.head? != some 32 &&
     !lead.any (fun u => ([60, 91, 10, 13, 0x2028, 0x2029] : Text).contains u) &&
     (lead.reverse.takeWhile (· == 92)).length % 2 == 0 &&
-    spansEnd opening lead.length lead &&
+    spansEnd opening lead.length lead
+
+/-- Split at every '<'. Each earlier pair has a bare opening, a literal
+body, the exact close and a literal gap before the next opening. -/
+private def pairs (names : List Text) : List Text → Bool
+  | [] => true
+  | [_] => false
+  | first :: last :: more =>
+    let name := first.takeWhile (· != 62)
+    let close := 47 :: name ++ [62]
+    names.contains name && first[name.length]? == some 62 &&
+      literal (first.drop (name.length + 1)) && close.isPrefixOf last &&
+      literal (last.drop close.length) && pairs names more
+
+def tagged (unicode : Plain.Unicode) (names : List Text) (lead opening close : Text) : Bool :=
+  let earlier := match lead.splitOn 60 with
+    | gap :: first :: rest =>
+        (gap.isEmpty || (Quick.prose unicode (gap ++ [60]) && gap.head? != some 32)) &&
+          literal gap && pairs names (first :: rest)
+    | _ => false
+  (proseLead unicode lead opening || earlier) &&
     names.any fun name => opens name opening && close == [60, 47] ++ name ++ [62]
 
 structure Laws {Token Links : Type} (g : Grammar Token Links) where

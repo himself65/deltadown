@@ -309,6 +309,7 @@ export function Markdown(props: MarkdownProps): ReactNode {
 /** Keeps the previous object while its entries are the same. */
 function useSame<T extends object | undefined>(next: T): T {
   const lastRef = useRef(next);
+  if (next === lastRef.current) return next;
   const before = Object.entries(lastRef.current ?? {});
   const now = new Map<string, unknown>(Object.entries(next ?? {}));
   if (before.length !== now.size || before.some(([key, value]) => now.get(key) !== value))
@@ -323,6 +324,25 @@ const isAlone = (part: Part, tags: Settings['tags'], components: Settings['compo
     ? Boolean(tags?.[part.props.name])
     : part.kind === 'element' && part.name === 'img' && Boolean(components?.img);
 
+/**
+ * Reuse the elements at unchanged positions, including their keys. Each parent keeps just its
+ * last mapping. Return a fresh array because React or the application can still hold the old one.
+ */
+function mapChildren<T, U>(draw: (one: T, i: number) => U, same = (a: T, b: T) => a === b) {
+  let before: readonly T[] = [];
+  let previous: U[] = [];
+  return (next: readonly T[]): U[] => {
+    const now = next.map((one, i) => {
+      const last = before[i];
+      const child = previous[i];
+      return last !== undefined && child !== undefined && same(last, one) ? child : draw(one, i);
+    });
+    before = next;
+    previous = now;
+    return now;
+  };
+}
+
 interface BlocksProps {
   parts: readonly Part[];
   /** The space between them, if it is not that of the answer. */
@@ -332,12 +352,32 @@ interface BlocksProps {
 /** Blocks one below the other. Parts between them that can stand in a line share one. */
 function Blocks({ parts, gap }: BlocksProps): ReactNode {
   const settings = useSettings();
-  const { own, join } = settings;
-  const drawn: (Part | Part[] | { lines: JoinedLine[]; length: number })[] = [];
-  for (const one of group(parts)) {
-    const lines = join?.(one);
-    if (!lines) drawn.push(one);
-    for (const line of lines ?? []) {
+  const { join } = settings;
+  type BlockGroup = Part | Part[] | { lines: JoinedLine[]; length: number };
+  const show = useMemo(
+    () =>
+      mapChildren<BlockGroup, ReactNode>((one, i) => {
+        if (Array.isArray(one)) return <Line key={i} parts={one} />;
+        if ('lines' in one) return <Lines key={i} lines={one.lines} gap={gap} />;
+        const node = settings.own(one);
+        return node === undefined ? (
+          <Block key={i} part={one} />
+        ) : (
+          <Fragment key={i}>{inPlace(node, settings)}</Fragment>
+        );
+      }),
+    [gap, settings],
+  );
+  const groups = group(parts);
+  if (!join) return show(groups);
+  const drawn: BlockGroup[] = [];
+  for (const one of groups) {
+    const lines = join(one);
+    if (!lines) {
+      drawn.push(one);
+      continue;
+    }
+    for (const line of lines) {
       const last = drawn.at(-1);
       if (last && 'lines' in last && last.length + line.length <= joinLimit) {
         last.lines.push(line);
@@ -347,16 +387,7 @@ function Blocks({ parts, gap }: BlocksProps): ReactNode {
       }
     }
   }
-  return drawn.map((one, i) => {
-    if (Array.isArray(one)) return <Line key={i} parts={one} />;
-    if ('lines' in one) return <Lines key={i} lines={one.lines} gap={gap} />;
-    const node = own(one);
-    return node === undefined ? (
-      <Block key={i} part={one} />
-    ) : (
-      <Fragment key={i}>{inPlace(node, settings)}</Fragment>
-    );
-  });
+  return show(drawn);
 }
 
 interface LinesProps {
@@ -370,9 +401,17 @@ const Lines = memo(
     const { look, selectable, Words, line } = useSettings();
     // Screen readers may not look for headings inside of a text.
     const title = lines.length === 1 && Boolean(lines[0]?.heading);
-    const shown = lines.map((one, i) => line(one, i === 0, gap));
+    const show = useMemo(
+      () =>
+        mapChildren((one: JoinedLine, i) => {
+          const shown = line(one, i === 0, gap);
+          return { line: shown, node: <OneLine key={i} line={shown} title={title} /> };
+        }),
+      [line, gap, title],
+    );
+    const shown = show(lines);
     // `Text` would hand them to the native side.
-    const own = Words !== Text && { lines: shown };
+    const own = Words !== Text && { lines: shown.map((one) => one.line) };
     return (
       <Words
         style={look.text}
@@ -381,9 +420,7 @@ const Lines = memo(
         {...own}
         {...(title && { accessibilityRole: 'header' })}
       >
-        {shown.map((one, i) => (
-          <OneLine key={i} line={one} title={title} />
-        ))}
+        {shown.map((one) => one.node)}
       </Words>
     );
   },
@@ -567,19 +604,23 @@ function Pre({ children }: { children: string }): ReactNode {
 
 function List({ list }: { list: ElementView }): ReactNode {
   const settings = useSettings();
-  const { look, own } = settings;
-  return (
-    <View style={look.list}>
-      {readList(list).map(({ item, marker }, i) => {
-        const node = own(item);
-        return node === undefined ? (
-          <Item key={i} item={item} marker={marker} />
-        ) : (
-          <Fragment key={i}>{inPlace(node, settings)}</Fragment>
-        );
-      })}
-    </View>
+  const { look } = settings;
+  const show = useMemo(
+    () =>
+      mapChildren(
+        ({ item, marker }: { item: Part; marker: string }, i) => {
+          const node = settings.own(item);
+          return node === undefined ? (
+            <Item key={i} item={item} marker={marker} />
+          ) : (
+            <Fragment key={i}>{inPlace(node, settings)}</Fragment>
+          );
+        },
+        (a, b) => a.item === b.item && a.marker === b.marker,
+      ),
+    [settings],
   );
+  return <View style={look.list}>{show(readList(list))}</View>;
 }
 
 const Item = memo(function Item({ item, marker }: { item: Part; marker: string }): ReactNode {
@@ -617,32 +658,39 @@ const tick: TextStyle = { fontSize: 11, lineHeight: 13, fontWeight: '700' };
 
 /** Wide tables scroll to the side. All columns have the same width, so new rows move nothing. */
 function Table({ table }: { table: ElementView }): ReactNode {
-  const { look, components, cells } = useSettings();
+  const { components, cells } = useSettings();
   const sections = table.children.filter(isElement);
   const caption = sections.find(({ name }) => name === 'caption');
   const rows = sections.flatMap(({ children }) =>
     children.filter(isElement).filter(({ name }) => name === 'tr'),
   );
   const Own = components?.table;
-  const heads = rows[0]?.children.filter(isElement).every(({ name }) => name === 'th') ? 1 : 0;
+  const header =
+    Own && rows[0]?.children.every((cell) => !isElement(cell) || cell.name === 'th')
+      ? rows[0]
+      : undefined;
   return (
     <>
       {caption && <Blocks parts={caption.children} />}
       {Own ? (
         <Own
-          header={rows.slice(0, heads).flatMap((row) => cells(row))}
-          rows={rows.slice(heads).map((row) => cells(row))}
+          header={header ? cells(header) : []}
+          rows={(header ? rows.slice(1) : rows).map(cells)}
         />
       ) : (
-        <ScrollView horizontal contentContainerStyle={grow}>
-          <View style={look.table}>
-            {rows.map((row, i) => (
-              <Row key={i} row={row} />
-            ))}
-          </View>
-        </ScrollView>
+        <Rows rows={rows} />
       )}
     </>
+  );
+}
+
+function Rows({ rows }: { rows: readonly ElementView[] }): ReactNode {
+  const { look } = useSettings();
+  const show = useMemo(() => mapChildren((row: ElementView, i) => <Row key={i} row={row} />), []);
+  return (
+    <ScrollView horizontal contentContainerStyle={grow}>
+      <View style={look.table}>{show(rows)}</View>
+    </ScrollView>
   );
 }
 
@@ -692,6 +740,7 @@ function inline(parts: readonly Part[], settings: Settings): ReactNode[] {
   return parts.flatMap((part, i) => {
     const own = settings.own(part);
     const nodes = own === undefined ? words(part, settings) : own;
+    if (typeof nodes === 'string') return nodes;
     if (nodes === undefined) return [<Inside key={i} part={part} />];
     // oxlint-disable-next-line @eslint-react/no-children-to-array -- Strings have to stay apart.
     return Children.toArray(nodes).map((child, j) =>

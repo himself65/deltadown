@@ -256,10 +256,11 @@ private theorem common_three (old tail other : Text) :
         · simp [again]
       · simp [same]
 
-/-- A list marker, at most two stars and the first letter. -/
+/-- A list label or a double asterisk, through the first letter or number. -/
 def head (letter : Text → Bool) (text : Text) : Bool :=
   let h := ListEdit.read text
-  h.raw == text && h.valid letter && !text.contains 10 && !text.contains 60
+  ((h.raw == text && h.valid letter) || Rewind.strong letter text) &&
+    !text.contains 10 && !text.contains 60
 
 def listHead (letter : Text → Bool) (text : Text) : Bool :=
   (range (text.length + 1)).any fun n => head letter (text.take n)
@@ -298,7 +299,7 @@ private theorem listHead_line {a b : Text} (pre : a <+: b) (past : 1 ≤ a.count
 private theorem listHead_filled {text : Text} (h : listHead letter text = true) : text ≠ [] := by
   rintro rfl
   revert h
-  simp [listHead, head, ListEdit.read, ListEdit.Head.valid, ListEdit.validMarker]
+  simp [listHead, head, ListEdit.read, ListEdit.Head.valid, ListEdit.validMarker, Rewind.strong]
 
 /-- The rules of preservesCut for text that replaces the tail. It continues the
 tail, or keeps its first two lines, or a blank line stands before the cut and the
@@ -318,6 +319,29 @@ private theorem follows_iff (fixed tail other : Text) :
       ([10, 10] <:+ fixed ∧ ((∃ u, other.head? = some u ∧ Rewind.simple fixed u = true) ∨
         listHead letter (common tail other) = true)) := by
   simp [follows, or_assoc, Option.any_eq_true]
+
+/-- This guarded replacement is an admissible edit of the existing cut.
+A Unicode letter or number contains neither LF nor a tag opener. -/
+theorem follows_strong {fixed tail input : Text} {valid list : Bool}
+    (ok : Rewind.keepStrong letter valid list fixed tail input = true)
+    (clean : ∀ w, letter w = true → 10 ∉ w ∧ 60 ∉ w) :
+    follows letter fixed tail (input.drop fixed.length) = true := by
+  obtain ⟨_, _, _, gap, hit, old, _, fresh⟩ := Rewind.strong_shared ok
+  rw [follows_iff]
+  refine .inr (.inr (.inr (.inr ⟨gap, .inr ?_⟩)))
+  rw [listHead_iff]
+  refine ⟨Rewind.strongHead tail, ?_, ?_⟩
+  · have shared {h a b : Text} (x : h <+: a) (y : h <+: b) : h <+: common a b := by
+      obtain ⟨_, rfl⟩ := x
+      obtain ⟨_, rfl⟩ := y
+      rw [common_append]
+      exact prefix_append ..
+    exact shared old fresh
+  · have word := hit
+    simp only [Rewind.strong, Bool.and_eq_true] at word
+    have safe := clean _ word.2
+    simp [head, hit]
+    simpa [Rewind.strongHead] using safe
 
 /-- A stream that was longer allows no more than a shorter one. -/
 theorem follows_shorter (fixed tail chunk other : Text)

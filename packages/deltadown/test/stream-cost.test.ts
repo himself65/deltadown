@@ -29,6 +29,57 @@ function replay(parts: string[]) {
   return stream;
 }
 
+test('hyphenated phrases and unfinished words can skip the inline lexer', () => {
+  for (const parts of [
+    ['Read **pre-order** now'],
+    ['Read **pre-', 'order** now'],
+    ['Try *state-of-the-ar', 't* tools'],
+    ['读**东-西**，', '继续'],
+    ['看~~pre-2025 方案~~。'],
+    ['Mix **Café-42** now'],
+    ['Text `pre-', 'order` ok'],
+  ]) {
+    const { stats } = replay(parts);
+    assert.equal(stats.lexCalls + stats.inlineCalls, 0, parts.join(''));
+  }
+});
+
+test('an unfinished Unicode word stays literal until its delimiter arrives', () => {
+  for (const parts of [
+    ['提示：**消', '息', '**。'],
+    ['从*東-', '西*到'],
+    ['看~~旧版', '~~。'],
+    ['看`한국', '`后'],
+    ['Read **𝒳', '42** now'],
+  ]) {
+    const { stats } = replay(parts);
+    assert.equal(stats.inlineCalls + stats.lexCalls, 0, parts.join(''));
+  }
+  for (const parts of [
+    ['看**消', '息*'],
+    ['Read **中', '文@example.com**'],
+    ['提示：**东', '_西**'],
+    ['看~~旧', '[方案](/x)~~'],
+  ]) {
+    assert.ok(replay(parts).stats.inlineCalls > 0, parts.join(''));
+  }
+});
+
+test('a hyphen in a label or a change in inline context still uses the grammar', () => {
+  for (const parts of [
+    ['A **x--y**'],
+    ['A **x-**'],
+    ['A **-x**'],
+    ['中**a-b**end'],
+    ['See [a-b](/go)'],
+    ['See [**pre-', 'order**](/go)'],
+    ['Read **pre-', 'order@example.com**'],
+    ['Try **re-', 'order**', '@domain.org'],
+  ]) {
+    assert.ok(replay(parts).stats.inlineCalls > 0, parts.join(''));
+  }
+});
+
 test('adjacent literal and pending tags in plain prose skip the masked inline parse', () => {
   const src = '看<stock>A</stock><reference url="test">**x** & y</reference>。<sto';
   const expected = full.lexer(src);
@@ -202,5 +253,85 @@ test('a withheld bullet can arrive just after a list line feed', () => {
     ]) {
       replay(['- **A** body' + end, part, ' x', '\n\nend']);
     }
+  }
+});
+
+test('a list edit must verify the whole prefix and the sibling boundary', () => {
+  const start = 'Intro.\n\n- **First** one\n- **Se**';
+  for (const tail of [
+    '- **Fresh** one\n- **Second**',
+    '- **First** one\n+ **Second**',
+    '- **First** one\n- - -',
+    '- **First** one\n- [x] Second',
+    '- **First** one\n- Second <stock>A</stock>',
+    '- **First** one\n- Second [label]',
+    '- **First** one\n- Second\n  - nested',
+    '- **First** one\n\n- Second',
+    '- **First** one\n- Second\r\n# Heading',
+  ]) {
+    const stream = createIncrementalLexer(settings);
+    const earlier = stream.update(start);
+    const before = stream.stats;
+    const input = 'Intro.\n\n' + tail;
+    const snapshot = stream.update(input);
+    assert.deepStrictEqual(snapshot, full.lexer(input));
+    assert.ok(stream.stats.lexUnits - before.lexUnits > tail.length - tail.indexOf('\n') - 1, tail);
+    const suffix = '\n\n[label]: /later';
+    assert.deepStrictEqual(stream.write(suffix), full.lexer(input + suffix));
+    assert.deepStrictEqual(snapshot, full.lexer(input));
+    assert.deepStrictEqual(earlier, full.lexer(start));
+  }
+});
+
+test('a failed list edit retries the full replacement even with an identical snapshot', () => {
+  const stream = createIncrementalLexer(settings);
+  const original = 'Intro.\n\n- First\n- **Tw**';
+  const updated = 'Intro.\n\n- First\n- **Two**';
+  const earlier = stream.update(original);
+  const fault = vi.spyOn(Lexer.prototype, 'lex').mockImplementationOnce(() => {
+    throw new Error('interrupted');
+  });
+  try {
+    assert.throws(() => stream.update(updated), /interrupted/);
+    assert.equal(fault.mock.calls[0]?.[0], '- **Two**');
+  } finally {
+    fault.mockRestore();
+  }
+  assert.deepStrictEqual(stream.update(updated), full.lexer(updated));
+  assert.deepStrictEqual(stream.write(' more'), full.lexer(updated + ' more'));
+  assert.deepStrictEqual(earlier, full.lexer(original));
+});
+
+test('moving a bold closer after a gap keeps the preceding paragraph', () => {
+  const first = '先看 <stock>ABC</stock>。\n\n';
+  const stream = createIncrementalLexer(settings);
+  const saved = stream.update(first + '**交**');
+  for (const text of ['**交付**', '**交付金额**', '**交付金额。** 下一步']) {
+    const before = stream.stats;
+    const actual = stream.update(first + text);
+    assert.deepStrictEqual(actual, full.lexer(first + text));
+    assert.strictEqual(actual[0], saved[0]);
+    assert.equal(stream.stats.writes, before.writes + 1);
+    assert.ok(stream.stats.lexUnits - before.lexUnits <= text.length);
+  }
+  assert.deepStrictEqual(saved, full.lexer(first + '**交**'));
+  for (const text of ['* new', '***', '**另**', '** A', '**交** [x]\n\n[x]: /url']) {
+    stream.update(first + '**交**');
+    assert.deepStrictEqual(stream.update(first + text), full.lexer(first + text));
+  }
+});
+
+test('a plain pipe header stays provisional until the delimiter row', () => {
+  const line = ['|', ' 名称 ', '|', ' Value', ' |'];
+  const stream = replay(line);
+  assert.equal(stream.stats.lexCalls, 0);
+  const old = stream.end();
+  const delimiter = '\n|---|---:|\n| A | 3 |';
+  const table = stream.write(delimiter);
+  assert.deepStrictEqual(table, full.lexer(line.join('') + delimiter));
+  assert.equal(table[0]?.type, 'table');
+  assert.deepStrictEqual(old, full.lexer(line.join('')));
+  for (const part of ['**value**', 'a\\|b', '<stock>A</stock>', '[key]', 'www.example.org']) {
+    replay(['| ', part, ' | Next', ' |\r', '\n|---|---|', '\n| A | B |', '\n\n[key]: /label']);
   }
 });

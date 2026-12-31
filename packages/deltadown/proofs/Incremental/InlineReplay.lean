@@ -70,6 +70,17 @@ def conflict (s : State) : List Span → Bool
   | .text first :: _ => first.text != first.raw && s.head.contains 38
   | _ => false
 
+/-- The cut in `advance` saves a literal head, represented by a single
+sequence of units. A literal suffix can reuse the entire raw result. -/
+def merge (s : State) (first : TextHead.Run) : TextHead.Run :=
+  let raw := s.head ++ first.raw
+  let text := if first.text = first.raw then raw else s.head ++ first.text
+  ⟨raw, text, s.escaped⟩
+
+theorem merge_correct (s : State) (first : TextHead.Run) :
+    merge s first = ⟨s.head ++ first.raw, s.head ++ first.text, s.escaped⟩ := by
+  by_cases same : first.text = first.raw <;> simp [merge, same]
+
 def replay (old : List Span) (index : Nat) (head : Option State)
     (suffix : List Span) : Option (List Span) :=
   let out := (old.take index).toArray
@@ -79,8 +90,7 @@ def replay (old : List Span) (index : Nat) (head : Option State)
     if conflict s suffix then none else
       match suffix with
       | .text first :: _ =>
-        let run := TextHead.Run.mk (s.head ++ first.raw) (s.head ++ first.text) s.escaped
-        some (appendFrom (out.push (.text run)) suffix 1)
+        some (appendFrom (out.push (.text (merge s first))) suffix 1)
       | _ => some (appendFrom (out.push (.text ⟨s.head, s.head, s.escaped⟩)) suffix 0)
 
 /-- Empty and atom-led suffixes keep the head separate. A text-led
@@ -100,7 +110,7 @@ theorem replay_correct (old : List Span) (index : Nat) (head : Option State)
     | nil => simp [replay, append_correct, TextHead.resume]
     | cons first rest =>
       cases first with
-      | text => simp [replay, append_correct, TextHead.resume_text]
+      | text => simp [replay, append_correct, merge_correct, TextHead.resume_text]
       | atom => simp [replay, append_correct, TextHead.resume]
 
 theorem coalesce_correct (old : List Span) (index : Nat) (s : State)

@@ -81,11 +81,12 @@ export function createJoin(own: (part: Part) => boolean, alone: (part: Part) => 
 
   return (one: Part | Part[]): JoinedLine[] | null => {
     // Parts between blocks are a new list each time.
-    const parts = Array.isArray(one) ? one : [one];
-    const [key] = parts;
+    const key = Array.isArray(one) ? one[0] : one;
     if (!key) return [];
     const last = known.get(key);
-    if (last && sameEntries(last.parts, parts)) return last.lines;
+    if (last && (Array.isArray(one) ? sameEntries(last.parts, one) : last.parts.length === 1))
+      return last.lines;
+    const parts = Array.isArray(one) ? one : [one];
     const lines = read(parts, 0);
     const [first] = lines ?? [];
     // The space before a list is that of a block.

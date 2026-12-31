@@ -52,6 +52,7 @@ private def ascii (u : UInt16) : Bool :=
 
 private def word (u : UInt16) := ascii u || eastAsian u || u == 0xe9
 private def words (u : UInt16) := word u || u == 32
+private def joined (u : UInt16) := words u || u == 45
 private def ordinary (u : UInt16) := word u || boundary u
 private def code (u : UInt16) := words u || u == 45 || u == 215
 private def path (u : UInt16) := ascii u || u == 47 || u == 45
@@ -67,6 +68,38 @@ private def destination (href : Text) : Bool :=
 private def phrase (body : Text) : Bool :=
   !body.isEmpty && body.all words && (body.splitOn 32).all (fun w => !w.isEmpty)
 
+private def canPreview : Kind → Bool
+  | .strong | .em | .del | .code => true
+  | _ => false
+
+/-- A provisional ending after ordinary text on the same line. It must
+stay in the preceding text token. Links have a separate, narrower rule. -/
+def preview (left : Text) (k : Kind) (body : Text) : Option Span :=
+  if canPreview k && left.all ordinary && left.getLast?.any boundary && body.all joined then
+    some ⟨.text, left ++ opening k ++ body⟩
+  else none
+
+/-- The entire original suffix is available for the next write. -/
+theorem preview_raw {left body : Text} {k : Kind} {s : Span}
+    (ok : preview left k body = some s) (more : Text) :
+    s.kind = .text ∧ s.raw ++ more = left ++ opening k ++ (body ++ more) := by
+  unfold preview at ok
+  split at ok
+  · cases ok
+    simp [Span.raw, opening, closing]
+  · contradiction
+
+/-- Even part of a closing run invalidates the literal preview. -/
+theorem preview_reopen (left body more : Text) (k : Kind) {u : UInt16}
+    (mark : u ∈ closing k) : preview left k (body ++ u :: more) = none := by
+  cases k <;> simp [closing, opening] at mark
+  all_goals try subst u
+  all_goals simp [preview, canPreview, joined, words, word, ascii, eastAsian]
+
+/-- Normalize hyphens only for checking the words in formatted text. -/
+def wordSeparators (body : Text) : Text :=
+  body.map (fun u => if u == 45 then 32 else u)
+
 def eligible (left rest : Text) (s : Span) : Bool :=
   match s.kind with
   | .text => !s.body.isEmpty && s.body.all ordinary
@@ -76,15 +109,23 @@ def eligible (left rest : Text) (s : Span) : Bool :=
     match k with
     | .code => s.body.head?.any word && s.body.getLast?.any word && s.body.all code
     | .link href => phrase s.body && destination href
-    | _ => phrase s.body
+    | _ => phrase (wordSeparators s.body)
+
+/-- A leading, repeated or trailing separator would give an empty word. -/
+theorem joined_words {left rest : Text} {s : Span}
+    (kind : s.kind = .strong ∨ s.kind = .em ∨ s.kind = .del)
+    (ok : eligible left rest s = true) :
+    ∀ w ∈ (wordSeparators s.body).splitOn 32, w ≠ [] := by
+  rcases kind with k | k | k <;> simp [eligible, k, phrase] at ok
+  all_goals exact ok.2.2
 
 -- Proposal alone is insufficient. The raw check below checks the exact
 -- delimiter, label punctuation and destination against the original units.
 private def propose (src : Text) : Span :=
   match src with
-  | 42 :: 42 :: xs => ⟨.strong, xs.takeWhile words⟩
-  | 42 :: xs => ⟨.em, xs.takeWhile words⟩
-  | 126 :: 126 :: xs => ⟨.del, xs.takeWhile words⟩
+  | 42 :: 42 :: xs => ⟨.strong, xs.takeWhile joined⟩
+  | 42 :: xs => ⟨.em, xs.takeWhile joined⟩
+  | 126 :: 126 :: xs => ⟨.del, xs.takeWhile joined⟩
   | 96 :: xs => ⟨.code, xs.takeWhile code⟩
   | 91 :: xs =>
     let label := xs.takeWhile words
@@ -120,5 +161,62 @@ theorem resolve_correct (reference : Text → Text → List Span)
     (law : Rich.LocalLaw Span.raw next reference) (src : Text) :
     Rich.resolve Span.raw next reference [] src = reference [] src :=
   Rich.resolve_correct Span.raw next reference law [] src
+
+/-- A complete inline job with a leading double star and zero or one
+closing star. A single closer pairs only with the second opening star. -/
+def leading (src : Text) : Option (List Span) :=
+  let body := (src.drop 2).takeWhile words
+  if phrase body then
+    if src = [42, 42] ++ body then some [⟨.text, src⟩]
+    else if src = [42, 42] ++ body ++ [42] then some [⟨.text, [42]⟩, ⟨.em, body⟩]
+    else none
+  else none
+
+/-- The first literal retains an opener. Re-reading the whole job can
+therefore recover the exact source, including the provisional emphasis. -/
+theorem leading_exact {src : Text} {ts : List Span} (ok : leading src = some ts) :
+    ts.flatMap Span.raw = src ∧ ∃ tail rest, ts = ⟨.text, 42 :: tail⟩ :: rest := by
+  unfold leading at ok
+  dsimp only at ok
+  split at ok <;> try contradiction
+  split at ok
+  · rename_i eq
+    cases ok
+    exact ⟨by simp [Span.raw, opening, closing], by rw [eq]; exact ⟨_, _, rfl⟩⟩
+  · split at ok <;> try contradiction
+    rename_i eq
+    cases ok
+    exact ⟨by simpa [Span.raw, opening, closing] using eq.symm, ⟨_, _, rfl⟩⟩
+
+/-- Both unfinished shapes become the same strong span when the missing
+stars arrive. The body contains only nonempty, space-separated words. -/
+theorem leading_finish {src : Text} {ts : List Span} (ok : leading src = some ts) :
+    ∃ body, (∀ w ∈ body.splitOn 32, w ≠ []) ∧
+      ((ts = [⟨.text, src⟩] ∧ src ++ [42, 42] = (⟨.strong, body⟩ : Span).raw) ∨
+       (ts = [⟨.text, [42]⟩, ⟨.em, body⟩] ∧ src ++ [42] = (⟨.strong, body⟩ : Span).raw)) := by
+  unfold leading at ok
+  dsimp only at ok
+  split at ok <;> try contradiction
+  rename_i valid
+  simp [phrase] at valid
+  refine ⟨_, valid.2, ?_⟩
+  split at ok
+  · rename_i eq
+    cases ok
+    exact .inl ⟨rfl, congrArg (· ++ [42, 42]) eq⟩
+  · split at ok <;> try contradiction
+    rename_i eq
+    cases ok
+    exact .inr ⟨rfl, by simpa [Span.raw, opening, closing] using congrArg (· ++ [42]) eq⟩
+
+private def leadingVectors (body : Text) : Bool :=
+  let openJob := [42, 42] ++ body
+  decide (leading openJob = some [⟨.text, openJob⟩]) &&
+  decide (leading (openJob ++ [42]) = some [⟨.text, [42]⟩, ⟨.em, body⟩]) &&
+  (leading (openJob ++ [42, 42])).isNone
+
+#guard [[65], [0x4e2d, 32, 49], [0xe9], [0x30ab, 0xac00]].all leadingVectors
+#guard [[], [32, 65], [65, 32], [65, 32, 32, 66], [65, 64, 66], [91, 65, 93]].all
+  (fun body => (leading ([42, 42] ++ body)).isNone)
 
 end Incremental.Phrases

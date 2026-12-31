@@ -79,6 +79,11 @@ assert.equal(interrupted.size, 62);
 assert.deepStrictEqual(interrupted.blocks, [42, 62]);
 replay(start, `${'z'.repeat(4096)}\n\n[q]: /u`);
 
+// A gap makes the outer list loose. The task list inside it has only
+// one pass left, so it must not probe the last sibling first.
+assert.deepStrictEqual(replay('- - [x] A\n  - [ ] B', '\n\n  C').blocks, [18, 24]);
+assert.deepStrictEqual(replay('- - [x] A\n  - [ ] B\n    - Child', '\n\n  C').blocks, [28, 36]);
+
 // A five-unit header lets the table probe and interrupting block pass
 // each see an input as long as the entire normalized document.
 const table = replay('x\n:-\n', '# heading');

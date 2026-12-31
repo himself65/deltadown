@@ -33,6 +33,38 @@ def accept (valid : Bool) (fixed tail input : Text) : Bool :=
   valid && !(fixed ++ tail).contains 13 && (apart fixed tail input || n != 0) &&
     (fixed ++ tail.take n).isPrefixOf input
 
+/-- The caller classifies the complete Unicode scalar and rejects a
+malformed surrogate pair. List labels use the same UTF-16 width. -/
+def firstScalar (word : Text) : Text :=
+  let pair := word.head?.any (fun u => 0xd800 ≤ u && u ≤ 0xdbff)
+  word.take (if pair then 2 else 1)
+
+def strongHead (tail : Text) : Text := [42, 42] ++ firstScalar (tail.drop 2)
+
+def strong (letter : Text → Bool) (text : Text) : Bool :=
+  text == strongHead text && !(text.drop 2).isEmpty && letter (text.drop 2)
+
+/-- A temporary closing pair may move. Only the opening pair and its
+first letter or number must stay identical after a verified gap. -/
+def keepStrong (letter : Text → Bool) (valid list : Bool) (fixed tail input : Text) : Bool :=
+  let h := strongHead tail
+  valid && !list && !(fixed ++ tail).contains 13 && [10, 10].isSuffixOf fixed &&
+    strong letter h && h.isPrefixOf tail && (fixed ++ h).isPrefixOf input
+
+theorem strong_shared {letter : Text → Bool} {valid list : Bool} {fixed tail input : Text}
+    (ok : keepStrong letter valid list fixed tail input = true) :
+    let h := strongHead tail
+    valid = true ∧ list = false ∧ 13 ∉ fixed ++ tail ∧ [10, 10] <:+ fixed ∧
+      strong letter h = true ∧ h <+: tail ∧
+      fixed ++ input.drop fixed.length = input ∧ h <+: input.drop fixed.length := by
+  simp only [keepStrong, Bool.and_eq_true, Bool.not_eq_true',
+    List.isSuffixOf_iff_suffix, List.isPrefixOf_iff_prefix] at ok
+  obtain ⟨⟨⟨⟨⟨⟨v, l⟩, cr⟩, gap⟩, h⟩, old⟩, extra, eq⟩ := ok
+  have rest : input.drop fixed.length = strongHead tail ++ extra :=
+    (congrArg (List.drop fixed.length) eq.symm).trans (by simp [List.append_assoc])
+  exact ⟨v, l, by simpa using cr, gap, h, old, by rw [rest, ← List.append_assoc, eq],
+    by rw [rest]; exact List.prefix_append ..⟩
+
 theorem no_opener (old : Text) (u : UInt16) (rest : Text) (ok : simple old u = true) :
     ¬ Opener (u :: rest) ∧ (u = 62 → 60 ∉ old) := by
   simp [simple] at ok

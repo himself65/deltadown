@@ -84,7 +84,10 @@ export function closeOpen(tokens: Token[], cjk = false, pending?: ReadPending): 
     case 'text': {
       const table = openTable(last, cjk, pending);
       if (table) return [...tokens.slice(0, -1), ...table];
-      if (last.tokens) shown = { ...last, tokens: closeInline(last.tokens, cjk, pending) };
+      if (last.tokens) {
+        const tokens = closeInline(last.tokens, cjk, pending);
+        if (tokens !== last.tokens) shown = { ...last, tokens };
+      }
       break;
     }
     case 'blockquote':
@@ -140,7 +143,6 @@ function openTable(
 const withTokens = <T extends { tokens: Token[] }>(token: T, tokens: Token[]): T =>
   tokens === token.tokens ? token : { ...token, tokens };
 
-const marks = /(`+)|\*+|_+|~~|!?\[(?!\^)|</g;
 const word = /[\p{L}\p{N}_]/u;
 const han =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff00-\uffef]/u;
@@ -155,14 +157,20 @@ const partialAddress = /^\]\(\S*(?:\s+(?:"[^"]*"?|'[^']*'?)?)?$/;
 
 /** Finds the first open mark and closes it at the end. */
 function closeInline(tokens: Token[], cjk: boolean, pending?: ReadPending): Token[] {
-  for (const [i, token] of tokens.entries()) {
+  // Keep the cursor local to this call. A failed exec resets it before
+  // the next token, and nested marks have their own cursor.
+  const marks = /(`+)|\*+|_+|~~|!?\[(?!\^)|</g;
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (!token) continue;
     if (isPendingTag(token)) {
       const tag = pending?.(token);
       return tag ? [...tokens.slice(0, i), tag] : tokens;
     }
     if (token.type !== 'text') continue;
     const source = (token as Tokens.Text).text;
-    for (const { 0: mark, 1: tick, index } of source.matchAll(marks)) {
+    for (let hit = marks.exec(source); hit; hit = marks.exec(source)) {
+      const { 0: mark, 1: tick, index } = hit;
       const end = index + mark.length;
       const before = index ? source.charAt(index - 1) : (tokens[i - 1]?.raw.at(-1) ?? '');
       const after = source.charAt(end) || (tokens[i + 1]?.raw.charAt(0) ?? '');

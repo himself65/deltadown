@@ -22,6 +22,8 @@ export interface OpenInline {
   proseTail?: string;
   /** Emphasis follows the CJK rules, which let more underscores open a span. */
   cjk?: boolean;
+  /** Additional paragraph rules. List items only carry the emphasis flag. */
+  grammar?: Grammar;
   /** An open literal at the very end, possibly followed by part of its closer. */
   literal?: { tag: TagToken; held: string };
 }
@@ -41,13 +43,19 @@ const live =
   /(?<=[\p{L}\p{N}])(?<![\u{10000}-\u{10ffff}])_+(?![_*]|$)|(?:\*+|_+|~+)(?=\s)|\\(?=[\p{L}\p{N} ])|<(?= )|\[(?:[^[\]\\\x60*_~<]|(?<=[\p{L}\p{N}])(?<![\u{10000}-\u{10ffff}])_)*\](?=[^([])|([\\\x60[*_~<])/gu;
 
 /** Position of the first character that could still open a span, or the length. */
-function firstOpener(raw: string, cjk?: boolean): number {
+function firstOpener(raw: string, cjk?: boolean, doubleTilde?: boolean): number {
   if (!opener.test(raw)) return raw.length;
   // After a CJK letter an underscore can open a span before punctuation.
   const underscore = cjk ? raw.indexOf('_') : -1;
   if (underscore >= 0) raw = raw.slice(0, underscore);
   live.lastIndex = 0;
-  for (let hit = live.exec(raw); hit; hit = live.exec(raw)) if (hit[1]) return hit.index;
+  for (let hit = live.exec(raw); hit; hit = live.exec(raw)) {
+    if (!hit[1]) continue;
+    // A trailing tilde can still become a pair on the next write.
+    if (doubleTilde && hit[1] === '~' && hit.index + 1 < raw.length && raw[hit.index + 1] !== '~')
+      continue;
+    return hit.index;
+  }
   return raw.length;
 }
 
@@ -115,8 +123,7 @@ function selfContained(token: Token): boolean {
   }
   if (isToken(token, 'link') || isToken(token, 'image')) {
     if (token.type === 'link' && token.autolink) {
-      // With whitespace already present the URL/email cannot grow. Do
-      // not allow openers of code, link or HTML masks in the URL.
+      // Do not allow openers of code, link or HTML masks in the URL.
       return !opener.test(token.raw);
     }
     // Require a simple label and literal destination, optionally one
@@ -141,15 +148,28 @@ function selfContained(token: Token): boolean {
 const settles =
   /^(?:[.,!?;:]? |\n?(?:[^\s\\\x60[*_~<\ud800-\udfff]|[\ud800-\udbff][\udc00-\udfff]))/;
 
+// The configured URL tokenizer reads only up to its first punctuation mark.
+// Require that mark immediately after the link, with no backpedaled suffix
+// in between. Keep the mark in the pending text for the next inline job.
+function bareEnds(raw: string, next: Token, grammar?: Grammar): boolean {
+  return (
+    /^[.,!?;:]? /.test(next.raw) ||
+    (!!grammar?.urlBreak &&
+      isToken(next, 'text') &&
+      grammar.urlBreak.test(next.raw.charAt(0)) &&
+      /^https?:\/\//i.test(raw))
+  );
+}
+
 // Only cut after a non-text token. This preserves delimiter flanking and
-// avoids merging with an earlier text token. A bare URL or an address ends
-// at white space only.
+// avoids merging with an earlier text token.
 function advance(
   token: Prose,
   index: number,
   pending: string,
   head?: Tokens.Text,
   cjk?: boolean,
+  grammar?: Grammar,
 ): OpenInline | undefined {
   const { tokens } = token;
   let offset = 0;
@@ -161,7 +181,7 @@ function advance(
     if (!span) break;
     if (isToken(span, 'text')) {
       const raw = known ? span.raw.slice(known) : span.raw;
-      const limit = firstOpener(raw, cjk);
+      const limit = firstOpener(raw, cjk, grammar?.doubleTilde);
       const at = span.text === span.raw ? lastWord(raw, limit) : 0;
       if (at) {
         const text = span.raw.slice(0, known + at);
@@ -188,6 +208,7 @@ function advance(
             pending: pending.slice(cut),
             head,
             cjk,
+            grammar,
             literal: { tag: span, held: '' },
           };
         }
@@ -205,7 +226,7 @@ function advance(
     if (/[A-Za-z0-9._+@-]$/.test(span.raw) && /^[A-Za-z0-9._+@-]/.test(next.raw)) break;
     offset += span.raw.length;
     const bare = isToken(span, 'link') && span.autolink;
-    if (bare ? /^[.,!?;:]? /.test(next.raw) : settles.test(next.raw)) {
+    if (bare ? bareEnds(span.raw, next, grammar) : settles.test(next.raw)) {
       index = i + 1;
       head = undefined;
       cut = offset;
@@ -214,7 +235,7 @@ function advance(
     }
   }
   if (!index && !head) return;
-  return { kind: 'inline', token, index, pending: pending.slice(cut), head, cjk };
+  return { kind: 'inline', token, index, pending: pending.slice(cut), head, cjk, grammar };
 }
 
 // Marked joins adjacent text, so a settled start and the text after it are one
@@ -223,14 +244,17 @@ function resume(state: OpenInline, suffix: Token[]): Token[] | undefined {
   const { head } = state;
   const first = suffix[0];
   const merge = head && isToken(first, 'text') && !isPendingTag(first);
-  if (merge && first.text !== first.raw && head.raw.includes('&')) return;
+  const decoded = merge && first.text !== first.raw;
+  if (decoded && head.raw.includes('&')) return;
   // Only the prefix copy is new. Avoid copying it again for concat
   // and keep the argument count bounded for large inline suffixes.
   const tokens = state.token.tokens.slice(0, state.index);
-  if (head)
-    tokens.push(
-      merge ? { ...head, raw: head.raw + first.raw, text: head.text + first.text } : head,
-    );
+  if (merge) {
+    // advance only saves literal heads. Share their joined value so
+    // the next advance need not compare two growing strings.
+    const raw = head.raw + first.raw;
+    tokens.push({ ...head, raw, text: decoded ? head.text + first.text : raw });
+  } else if (head) tokens.push(head);
   for (let i = merge ? 1 : 0; i < suffix.length; i++) {
     const token = suffix[i];
     if (token) tokens.push(token);
@@ -263,7 +287,14 @@ function pendingBreak(text: string): boolean {
 // open: a Setext underline or a table row always returns to Marked.
 function settleLines(state: OpenInline): OpenInline {
   if (state.proseTail !== undefined) return state;
-  const next = advance(state.token, state.index, state.pending, state.head, state.cjk);
+  const next = advance(
+    state.token,
+    state.index,
+    state.pending,
+    state.head,
+    state.cjk,
+    state.grammar,
+  );
   if (!next || next.pending.length === state.pending.length) return state;
   const proseTail = literalTail('', next.pending.replaceAll('\n', ' '));
   return { ...next, lines: true, held: state.held, proseTail };
@@ -298,10 +329,11 @@ export function classifyInline(token: Token, grammar?: Grammar): OpenInline | un
       pending: token.text,
       proseTail,
       cjk: grammar?.cjk,
+      grammar,
     });
   }
   if (token.raw.includes('\r') || separated(token, token.raw)) return;
-  return advance(token, 0, token.text, undefined, grammar?.cjk);
+  return advance(token, 0, token.text, undefined, grammar?.cjk, grammar);
 }
 
 // Snapshot producers sometimes emit a complete pair before filling the
@@ -328,7 +360,24 @@ export function editTagBody(
   if (!last || !isTag(last) || !last.done) return;
   const close = `</${last.name}>`;
   const at = token.raw.length - last.raw.length;
-  if (token.raw.indexOf('<') !== at || !last.raw.endsWith(close) || !input.endsWith(close)) return;
+  if (!last.raw.endsWith(close) || !input.endsWith(close)) return;
+  // Earlier literal pairs already occupy separate, fixed markers. Reject
+  // any other '<' and any span that could hide or escape a delimiter.
+  if (token.raw.indexOf('<') !== at) {
+    for (let i = 0; i < state.index - 1; i++) {
+      const span = token.tokens[i];
+      if (!span) return;
+      if (isTag(span)) {
+        if (
+          !span.done ||
+          unsafeBody.test(span.text) ||
+          span.raw !== `<${span.name}>${span.text}</${span.name}>`
+        )
+          return;
+      } else if (!isToken(span, 'text') || span.text !== span.raw || unsafeBody.test(span.raw))
+        return;
+    }
+  }
 
   // Only the single-line tail uses raw offsets. Earlier CRLFs can make
   // its position in the full input differ from the normalized cursor.
@@ -390,7 +439,15 @@ function appendTag(
   const tokens = state.token.tokens.slice();
   tokens[tokens.length - 1] = tag;
   const token = { ...state.token, raw, text: state.token.text + chunk, tokens };
-  if (done) return { kind: 'inline', token, index: tokens.length, pending: '', cjk: state.cjk };
+  if (done)
+    return {
+      kind: 'inline',
+      token,
+      index: tokens.length,
+      pending: '',
+      cjk: state.cjk,
+      grammar: state.grammar,
+    };
   return { ...state, token, pending: state.pending + chunk, literal: { tag, held } };
 }
 
@@ -429,6 +486,7 @@ export function extendInline(
     pending,
     state.head,
     state.cjk,
+    state.grammar,
   );
 }
 
@@ -549,5 +607,6 @@ export function continueParagraph(
     head,
     proseTail,
     cjk: grammar?.cjk,
+    grammar,
   });
 }
