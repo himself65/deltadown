@@ -9,6 +9,7 @@ import {
   type LinkProps,
   Markdown,
   type MarkdownProps,
+  type Part,
   type TableProps,
   type TagProps,
   type TextLine,
@@ -454,6 +455,39 @@ test('keeps the lines that did not change', () => {
   expect(after?.map((line, i) => line === before?.[i])).toEqual([true, true, true, false]);
 });
 
+test('keeps joined elements without changing earlier snapshots', () => {
+  const seen: { lines: readonly TextLine[]; children: readonly unknown[] }[] = [];
+  const Lines = ({ lines, ...props }: TextProps): ReactNode => {
+    if (lines && Array.isArray(props.children)) seen.push({ lines, children: props.children });
+    return <Text {...props} />;
+  };
+  const stream = mount({ joinText: true, components: { text: Lines } });
+  stream.draw('# Title\n\nfirst\n\nsecond');
+  const before = seen.at(-1);
+  stream.draw('# Title\n\nfirst\n\nsecond half');
+  const after = seen.at(-1);
+  expect(after?.children.map((child, i) => child === before?.children[i])).toEqual([
+    true,
+    true,
+    false,
+  ]);
+  expect(before?.lines[2]?.children).toEqual(['second']);
+  expect(after?.lines[2]?.children).toEqual(['second half']);
+  stream.draw('# Title\n\nfirst\n\nsecond half', { styles: { root: { gap: 24 } } });
+  expect(seen.at(-1)?.lines[1]?.space).toBe(24);
+  expect(before?.lines[1]?.space).toBe(12);
+  expect(before?.children).toHaveLength(3);
+});
+
+test('moves the heading role when another line joins it', () => {
+  const stream = mount({ joinText: true });
+  for (const text of ['# Title', '# Title\n\nmore', '# Title\n\n> quote']) {
+    const element = stream.draw(text);
+    expect(element.querySelectorAll('[role=header]')).toHaveLength(1);
+    expect(element.querySelector('[role=header]')?.textContent).toBe('Title');
+  }
+});
+
 test('gives `Text` no lines', () => {
   const drawn = once('a\n\nb', { joinText: true });
   expect(drawn.querySelector('[lines]')).toBe(null);
@@ -556,7 +590,9 @@ test('draws your tables, with the same row while it does not change', () => {
     ['b', 'right'],
   ]);
   expect(now?.rows).toHaveLength(2);
+  expect(now?.header).toBe(before?.header);
   expect(now?.rows[0]).toBe(before?.rows[0]);
+  expect(before?.rows).toHaveLength(1);
   once('<table><tr><td colspan="2"><p>w</p></td></tr></table>', {
     components: { table: Own },
     html,
@@ -581,6 +617,41 @@ test.each([false, true])('draws any part your way, joined: %s', (joinText) => {
   });
   check(drawn, 'parts');
   expect(lines(drawn)).toEqual(['a b  [A]', 'q', '•', 'd', 'own item']);
+});
+
+test('uses the new marker even for the same custom list items', () => {
+  let items: readonly Part[] | undefined;
+  const part: DrawPart = (one, draw) => {
+    if (one.kind !== 'element' || one.name !== 'ol') return undefined;
+    items ??= one.children;
+    return draw(items);
+  };
+  const stream = mount({ part });
+  expect(lines(stream.draw('2. one\n3. two'))).toEqual(['2.', 'one', '3.', 'two']);
+  expect(lines(stream.draw('7. seven'))).toEqual(['7.', 'one', '8.', 'two']);
+});
+
+test.each([false, true])('uses current settings in reused blocks, joined: %s', (joinText) => {
+  const [before, after] = [vi.fn(), vi.fn()];
+  const quote =
+    (words: string): DrawPart =>
+    (part) =>
+      part.kind === 'element' && part.name === 'blockquote' ? words : undefined;
+  const stream = mount({ joinText, onLinkPress: before, part: quote('old') });
+  const source = '> note\n\n[read](/a)\n\nend';
+  stream.draw(source);
+  const element = stream.draw(source + 'ing', { onLinkPress: after });
+  act(() => element.querySelector<HTMLElement>('[role=link]')?.click());
+  expect(before).not.toHaveBeenCalled();
+  expect(after).toHaveBeenCalledExactlyOnceWith('/a');
+  const part = quote('new');
+  stream.draw(source + 'ing', { part });
+  expect(lines(element)[0]).toBe('new');
+  const styles = { text: { fontSize: 21 } };
+  stream.draw(source + 'ing', { part, styles });
+  expect(styleOf(find(element, 'new'))).toMatchObject({ fontSize: 21 });
+  stream.draw(source + 'ing', { part, styles, onLinkPress: undefined });
+  expect(element.querySelector('[role=link]')).toBeNull();
 });
 
 test('asks for a part once, and again only when it changes', () => {
