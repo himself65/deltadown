@@ -148,6 +148,8 @@ run_cmd do
     ``Incremental.Phrases.joined_words,
     ``Incremental.Phrases.preview_raw,
     ``Incremental.Phrases.preview_reopen,
+    ``Incremental.Phrases.leading_exact,
+    ``Incremental.Phrases.leading_finish,
     ``Incremental.Phrases.body_owned,
     ``Incremental.Phrases.resolve_correct,
     ``Incremental.Tasks.parse_correct,

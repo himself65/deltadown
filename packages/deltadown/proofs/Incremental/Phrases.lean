@@ -162,4 +162,61 @@ theorem resolve_correct (reference : Text → Text → List Span)
     Rich.resolve Span.raw next reference [] src = reference [] src :=
   Rich.resolve_correct Span.raw next reference law [] src
 
+/-- A complete inline job with a leading double star and zero or one
+closing star. A single closer pairs only with the second opening star. -/
+def leading (src : Text) : Option (List Span) :=
+  let body := (src.drop 2).takeWhile words
+  if phrase body then
+    if src = [42, 42] ++ body then some [⟨.text, src⟩]
+    else if src = [42, 42] ++ body ++ [42] then some [⟨.text, [42]⟩, ⟨.em, body⟩]
+    else none
+  else none
+
+/-- The first literal retains an opener. Re-reading the whole job can
+therefore recover the exact source, including the provisional emphasis. -/
+theorem leading_exact {src : Text} {ts : List Span} (ok : leading src = some ts) :
+    ts.flatMap Span.raw = src ∧ ∃ tail rest, ts = ⟨.text, 42 :: tail⟩ :: rest := by
+  unfold leading at ok
+  dsimp only at ok
+  split at ok <;> try contradiction
+  split at ok
+  · rename_i eq
+    cases ok
+    exact ⟨by simp [Span.raw, opening, closing], by rw [eq]; exact ⟨_, _, rfl⟩⟩
+  · split at ok <;> try contradiction
+    rename_i eq
+    cases ok
+    exact ⟨by simpa [Span.raw, opening, closing] using eq.symm, ⟨_, _, rfl⟩⟩
+
+/-- Both unfinished shapes become the same strong span when the missing
+stars arrive. The body contains only nonempty, space-separated words. -/
+theorem leading_finish {src : Text} {ts : List Span} (ok : leading src = some ts) :
+    ∃ body, (∀ w ∈ body.splitOn 32, w ≠ []) ∧
+      ((ts = [⟨.text, src⟩] ∧ src ++ [42, 42] = (⟨.strong, body⟩ : Span).raw) ∨
+       (ts = [⟨.text, [42]⟩, ⟨.em, body⟩] ∧ src ++ [42] = (⟨.strong, body⟩ : Span).raw)) := by
+  unfold leading at ok
+  dsimp only at ok
+  split at ok <;> try contradiction
+  rename_i valid
+  simp [phrase] at valid
+  refine ⟨_, valid.2, ?_⟩
+  split at ok
+  · rename_i eq
+    cases ok
+    exact .inl ⟨rfl, congrArg (· ++ [42, 42]) eq⟩
+  · split at ok <;> try contradiction
+    rename_i eq
+    cases ok
+    exact .inr ⟨rfl, by simpa [Span.raw, opening, closing] using congrArg (· ++ [42]) eq⟩
+
+private def leadingVectors (body : Text) : Bool :=
+  let openJob := [42, 42] ++ body
+  decide (leading openJob = some [⟨.text, openJob⟩]) &&
+  decide (leading (openJob ++ [42]) = some [⟨.text, [42]⟩, ⟨.em, body⟩]) &&
+  (leading (openJob ++ [42, 42])).isNone
+
+#guard [[65], [0x4e2d, 32, 49], [0xe9], [0x30ab, 0xac00]].all leadingVectors
+#guard [[], [32, 65], [65, 32], [65, 32, 32, 66], [65, 64, 66], [91, 65, 93]].all
+  (fun body => (leading ([42, 42] ++ body)).isNone)
+
 end Incremental.Phrases

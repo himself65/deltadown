@@ -96,6 +96,17 @@ export function simpleSpans(src: string): Token[] | undefined {
       }
     }
     if (!hit) {
+      // At the start of a whole job, two stars without a closer are
+      // literal. One closer pairs with the second star. Keep the first
+      // star as text so the next write can reopen the entire run.
+      if (!start && opener === '*' && src[1] === '*') {
+        const partial = /^\*\*([\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*)(\*?)$/u.exec(src);
+        if (partial?.[1]) {
+          if (!partial[2]) return [literal(src)];
+          const text = partial[1];
+          return [literal('*'), { type: 'em', raw: src.slice(1), text, tokens: [literal(text)] }];
+        }
+      }
       pending.lastIndex = start;
       // An unresolved reference at offset zero can produce a text token
       // without 'escaped'. Only append to an existing literal text run.
