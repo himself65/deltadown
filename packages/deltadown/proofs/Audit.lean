@@ -313,6 +313,7 @@ run_cmd do
     ``Incremental.InlineReplay.window,
     ``Incremental.InlineReplay.last_correct,
     ``Incremental.InlineReplay.append_correct,
+    ``Incremental.InlineReplay.merge_correct,
     ``Incremental.InlineReplay.replay_correct,
     ``Incremental.InlineReplay.coalesce_correct,
     ``Incremental.Tag.project_iff,

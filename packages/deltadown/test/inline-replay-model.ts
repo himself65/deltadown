@@ -12,6 +12,7 @@ interface Window {
 interface Replay extends Window {
   chunk: number[];
   tags: boolean;
+  sameText: boolean | null;
   output: { kind: string; raw: number[]; text?: number[]; escaped?: boolean }[] | null;
 }
 
@@ -54,6 +55,8 @@ const readers = [new Marked(), new Marked(createMarkdownExtension(config))];
 let cuts = 0;
 let checks = 0;
 let declines = 0;
+let literal = 0;
+let decoded = 0;
 for (const line of vectors) {
   const example = JSON.parse(line) as Window | Replay;
   const raw = decode(example.src);
@@ -79,6 +82,14 @@ for (const line of vectors) {
       assert.deepStrictEqual(current.map(project), example.output, line);
       assert.strictEqual(current[0], prior[0], line);
       assert.equal(stream.stats.lexCalls, before.lexCalls, line);
+      if (example.sameText !== null) {
+        // The settled head after **Hold** is literal. Only the first suffix
+        // run can make the merged text differ from its raw spelling.
+        const merged = tokenAt(current, 1, 'text');
+        assert.equal(merged.text === merged.raw, example.sameText, line);
+        if (example.sameText) literal++;
+        else decoded++;
+      }
       if (!example.tags) {
         // The detected cut is observable through the size of the inline job.
         const at = sliced(raw, raw.length);
@@ -97,7 +108,8 @@ for (const line of vectors) {
     checks++;
   }
 }
-assert.deepStrictEqual([vectors.length, cuts, checks, declines], [383, 4088, 350, 2]);
+assert.deepStrictEqual([vectors.length, cuts, checks, declines], [385, 4102, 354, 2]);
+assert.deepStrictEqual([literal, decoded], [345, 2]);
 console.log(
-  `Lean / JS agree on ${String(cuts)} sliced word cuts and ${String(checks)} bundled Marked replays, including ${String(declines)} entity conflicts.`,
+  `Lean / JS agree on ${String(cuts)} sliced word cuts and ${String(checks)} bundled Marked replays, including ${String(literal)} literal merges, ${String(decoded)} decoded merges and ${String(declines)} entity conflicts.`,
 );

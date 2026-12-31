@@ -29,8 +29,12 @@ private def emit (src : Text) (tail : Text → List Span) (tags := false) : IO U
     throw (IO.userError "Unrelated suffix fixture")
   let old := [Span.atom "strong" (bmp "**Hold**"), text src]
   let output := replay old 1 head suffix
+  let sameText : Option Bool := match head, suffix, output with
+    | some _, .text first :: _, some _ => some (first.text == first.raw)
+    | _, _, _ => none
   IO.println (Json.mkObj (cuts src ++ [
     ("chunk", units (input.drop pending.length)), ("tags", toJson tags),
+    ("sameText", toJson sameText),
     ("output", toJson (output.map (·.map encode)))])).compress
 
 private def mixed (pending : Text) : List Span :=
@@ -50,6 +54,9 @@ def main : IO Unit := do
   emit (bmp ":start") mixed
   emit (bmp " reader") fun pending => [.atom "link" (pending ++ bmp "@example.org")]
   for src in [" a b", " A & b"] do
+    -- Before the semicolon the reference is literal even with an ampersand
+    -- in the head. Completing it requires decoding or declining the replay.
+    emit (bmp src) fun pending => [text (pending ++ bmp " &#65")]
     emit (bmp src) fun pending =>
       [.text ⟨pending ++ bmp " &#65;", pending ++ bmp " A", some false⟩]
   emit (bmp " Access <") (fun pending => [.atom "pending" (pending ++ bmp "refer")]) true

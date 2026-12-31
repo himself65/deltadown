@@ -223,14 +223,17 @@ function resume(state: OpenInline, suffix: Token[]): Token[] | undefined {
   const { head } = state;
   const first = suffix[0];
   const merge = head && isToken(first, 'text') && !isPendingTag(first);
-  if (merge && first.text !== first.raw && head.raw.includes('&')) return;
+  const decoded = merge && first.text !== first.raw;
+  if (decoded && head.raw.includes('&')) return;
   // Only the prefix copy is new. Avoid copying it again for concat
   // and keep the argument count bounded for large inline suffixes.
   const tokens = state.token.tokens.slice(0, state.index);
-  if (head)
-    tokens.push(
-      merge ? { ...head, raw: head.raw + first.raw, text: head.text + first.text } : head,
-    );
+  if (merge) {
+    // advance only saves literal heads. Share their joined value so
+    // the next advance need not compare two growing strings.
+    const raw = head.raw + first.raw;
+    tokens.push({ ...head, raw, text: decoded ? head.text + first.text : raw });
+  } else if (head) tokens.push(head);
   for (let i = merge ? 1 : 0; i < suffix.length; i++) {
     const token = suffix[i];
     if (token) tokens.push(token);
