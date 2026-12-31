@@ -331,7 +331,24 @@ export function editTagBody(
   if (!last || !isTag(last) || !last.done) return;
   const close = `</${last.name}>`;
   const at = token.raw.length - last.raw.length;
-  if (token.raw.indexOf('<') !== at || !last.raw.endsWith(close) || !input.endsWith(close)) return;
+  if (!last.raw.endsWith(close) || !input.endsWith(close)) return;
+  // Earlier literal pairs already occupy separate, fixed markers. Reject
+  // any other '<' and any span that could hide or escape a delimiter.
+  if (token.raw.indexOf('<') !== at) {
+    for (let i = 0; i < state.index - 1; i++) {
+      const span = token.tokens[i];
+      if (!span) return;
+      if (isTag(span)) {
+        if (
+          !span.done ||
+          unsafeBody.test(span.text) ||
+          span.raw !== `<${span.name}>${span.text}</${span.name}>`
+        )
+          return;
+      } else if (!isToken(span, 'text') || span.text !== span.raw || unsafeBody.test(span.raw))
+        return;
+    }
+  }
 
   // Only the single-line tail uses raw offsets. Earlier CRLFs can make
   // its position in the full input differ from the normalized cursor.

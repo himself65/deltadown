@@ -354,6 +354,7 @@ run_cmd do
     ``Incremental.TagCursor.stable_prefix,
     ``Incremental.TagCursor.begin_exact,
     ``Incremental.TagEdit.first_close,
+    ``Incremental.TagEdit.earlier_close,
     ``Incremental.TagEdit.same_layout,
     ``Incremental.TagEdit.replace_correct,
     ``Incremental.TagEdit.raw_correct,

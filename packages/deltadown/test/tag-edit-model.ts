@@ -19,15 +19,16 @@ const rows = execFileSync(
   .trim()
   .split('\n');
 
-const settings = { tags: { ref: {}, reference: { attributes: ['url'] } } };
+const settings = { tags: { stock: {}, ref: {}, reference: { attributes: ['url'] } } };
 const reader = new Marked(createMarkdownExtension(settings));
 let edits = 0;
 let blocks = 0;
 let siblings = 0;
 let code = 0;
+let tags = 0;
 
 for (const line of rows) {
-  const steps = JSON.parse(line) as Step[];
+  const { steps, earlier } = JSON.parse(line) as { steps: Step[]; earlier: TagToken[] };
   const stream = createIncrementalLexer(settings);
   const renderer = new Marked(createIncrementalLexer(settings).extension);
   const history: [TokensList, TokensList][] = [];
@@ -41,11 +42,18 @@ for (const line of rows) {
 
     // Independent check of the atomic marker and the unchanged outer job.
     const spans = Lexer.lexInline(masked);
-    assert.equal(tokenAt(spans, -1, 'html').raw, '<miq0>', source);
+    assert.equal(tokenAt(spans, -1, 'html').raw, `<miq${String(earlier.length)}>`, source);
+    let slot = 0;
+    const restored = spans.slice(0, -1).map((span) => {
+      if (span.type !== 'html') return span;
+      assert.equal(span.raw, `<miq${String(slot)}>`, source);
+      return earlier[slot++];
+    });
+    assert.equal(slot, earlier.length, source);
     const paragraph = tokenAt(actual, -1, 'paragraph');
     assert.equal(paragraph.raw, raw, source);
     assert.equal(paragraph.text, raw, source);
-    assert.deepStrictEqual(paragraph.tokens, [...spans.slice(0, -1), tag], source);
+    assert.deepStrictEqual(paragraph.tokens, [...restored, tag], source);
     assert.equal(paragraph.tokens.map((token) => token.raw).join(''), raw, source);
 
     if (previous) {
@@ -63,6 +71,7 @@ for (const line of rows) {
       for (const [index, token] of prior.tokens.slice(0, -1).entries()) {
         assert.strictEqual(paragraph.tokens[index], token, source);
         if (token.type === 'codespan') code++;
+        if (token.type === 'tag') tags++;
         siblings++;
       }
       edits++;
@@ -74,7 +83,10 @@ for (const line of rows) {
   stream.reset();
   for (const [old, expected] of history) assert.deepStrictEqual(old, expected, line);
 }
-assert.deepStrictEqual([rows.length, edits, blocks, siblings, code], [18, 126, 168, 378, 126]);
+assert.deepStrictEqual(
+  [rows.length, edits, blocks, siblings, code, tags],
+  [36, 252, 336, 798, 126, 210],
+);
 console.log(
   `Lean / JS / configured Marked agree on ${String(edits)} closed tag edits with ${String(blocks)} retained blocks and ${String(siblings)} retained inline siblings, including ${String(code)} code spans.`,
 );

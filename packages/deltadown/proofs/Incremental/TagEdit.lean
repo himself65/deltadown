@@ -3,7 +3,7 @@ import Incremental.Tag
 /-!
 # Replacing the body of the last closed literal tag
 
-The caller supplies a fixed block context, paragraph prefix, fresh marker,
+The caller supplies a fixed block context, raw and masked prefix, fresh marker,
 recognized opening with projected attributes, and exact closing delimiter.
 The masked paragraph parser returns the earlier blocks and inline siblings
 as an opaque value. The final marker must be a separate HTML leaf.
@@ -16,6 +16,7 @@ open Tag (Text)
 structure Frame where
   before : Text
   lead : Text
+  maskedLead : Text
   marker : Text
   opening : Text
   afterLt : Text
@@ -60,8 +61,16 @@ theorem first_close (body : Text) (safe : 60 ∉ body) :
       simp [Frame.close, Ne.symm safe.1]
     rw [List.cons_append, Tag.split, ite_eq_right miss, ite_eq_right past, ih safe.2]
 
+/-- Each earlier tag closes before any following text, even another
+tag of the same name whose body is being replaced. -/
+theorem earlier_close (body rest : Text) (safe : 60 ∉ body) :
+    Tag.split f.close (body ++ f.close ++ rest) = ⟨body, [], some rest⟩ := by
+  have done := first_close f body safe
+  rw [Tag.closed_stable _ _ _ (by simp [done]), done]
+  simp
+
 def masked (body : Text) : Text :=
-  f.lead ++ f.marker ++ (Tag.split f.close (body ++ f.close)).rest.getD []
+  f.maskedLead ++ f.marker ++ (Tag.split f.close (body ++ f.close)).rest.getD []
 
 theorem same_layout (old body : Text) (was : 60 ∉ old) (safe : 60 ∉ body) :
     masked f old = masked f body := by
