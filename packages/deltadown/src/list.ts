@@ -81,13 +81,13 @@ interface Cut {
   count: number;
   offset: number;
 }
-const nestedCuts = new WeakMap<Tokens.List, Cut>();
+const taskCuts = new WeakMap<Tokens.List, Cut>();
 
-// Only allow parents with plain text and children without a checkbox.
+// Allow inline formatting, but no links, HTML or child checkboxes.
 // A partial indented '-' can still turn the last child into a Setext heading.
-const nestedParent = /^[-+*] \[[ xX]\] \p{L}[^\n<[]*(?:\n {2}[-+*] \p{L}[^\n<[]*)*\n?$/u;
+const taskParent = /^[-+*] \[[ xX]\] \p{L}[^\n<[]*(?:\n {2}[-+*] \p{L}[^\n<[]*)*\n?$/u;
 
-function nestedCut(list: Tokens.List): Cut | undefined {
+function taskCut(list: Tokens.List): Cut | undefined {
   if (list.loose || list.ordered) return;
   let cursor = 0;
   let cut: Cut | undefined;
@@ -98,7 +98,7 @@ function nestedCut(list: Tokens.List): Cut | undefined {
       if (i !== list.items.length - 1 || !incomplete.test(item.raw)) return;
       break;
     }
-    if (!nestedParent.test(item.raw) || item.tokens[0]?.type !== 'checkbox') return;
+    if (!taskParent.test(item.raw) || item.tokens[0]?.type !== 'checkbox') return;
     cut = { count: i, offset: cursor };
     cursor += item.raw.length;
   }
@@ -108,27 +108,29 @@ function nestedCut(list: Tokens.List): Cut | undefined {
 // Both the stored list and the newly parsed suffix must be tight.
 // A single eligible replacement token suffices for the splice. Longer
 // outputs or changes in checkbox ownership require a complete list pass.
-export function resumeNestedTasks(
+export function resumeTightTasks(
   list: Tokens.List,
   src: string,
   lex: (text: string) => TokensList,
 ): TokensList | undefined {
-  if (list.items.length < 2 || !list.raw.includes('\n  ')) return;
-  const cut = nestedCuts.get(list) ?? nestedCut(list);
+  // A formatted task without children has the same checkbox ownership
+  // as a parent with children. Re-read the last confirmed task in both.
+  if (list.items.length < 2) return;
+  const cut = taskCuts.get(list) ?? taskCut(list);
   if (!cut?.count || src[cut.offset - 1] !== '\n') return;
   const prefix = list.raw.slice(0, cut.offset);
   if (!src.startsWith(prefix)) return;
   const tail = lex(detach(src.slice(cut.offset)));
   const next = tail[0];
   if (tail.length !== 1 || !isToken(next, 'list')) return;
-  const fresh = nestedCut(next);
+  const fresh = taskCut(next);
   if (!fresh) return;
   const merged = {
     ...next,
     raw: prefix + next.raw,
     items: list.items.slice(0, cut.count).concat(next.items),
   };
-  nestedCuts.set(merged, { count: cut.count + fresh.count, offset: cut.offset + fresh.offset });
+  taskCuts.set(merged, { count: cut.count + fresh.count, offset: cut.offset + fresh.offset });
   tail[0] = merged;
   return tail;
 }

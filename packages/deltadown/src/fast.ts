@@ -28,7 +28,7 @@ import {
   type OpenList,
   spacedList,
 } from './item-tail.js';
-import { resumeList, resumeNestedTasks } from './list.js';
+import { resumeList, resumeTightTasks } from './list.js';
 import {
   classifyLiteral,
   closeFence,
@@ -419,7 +419,7 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
         if (local) stats.paragraphs++;
         else if (top) local = simpleBlocks(tail, lex, lexInline, first);
         if (!local && list && stats.lexCalls === initialCalls)
-          local = resumeNestedTasks(list, tail, lex);
+          local = resumeTightTasks(list, tail, lex);
       }
     }
     local ??= lex(tail);

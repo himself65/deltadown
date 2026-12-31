@@ -58,7 +58,7 @@ def childLine (unicode : Plain.Unicode) : Text → Bool
       !text.any fun u => u == 60 || u == 91
   | _ => false
 
-/-- `nestedParent` in src/list.ts, or one line with a blank line after it. -/
+/-- `taskParent` in src/list.ts, or one line with a blank line after it. -/
 def parent (unicode : Plain.Unicode) (raw : Text) : Bool :=
   match raw.splitOn 10 with
   | [] => false
@@ -317,7 +317,7 @@ theorem simple_reads (cut : Text → List Piece × End) : Reads g (simple g part
 
 /-! ## Lists of tasks -/
 
-/-- resumeNestedTasks and pendingTask: Marked reads the list again from a later task. -/
+/-- resumeTightTasks and pendingTask: Marked reads the list again from a later task. -/
 def resumeTasks (rows : Text → Option (Lists.Rows Token Links)) : Whole.Quick Token Links :=
   fun links old _ chunk => match rows old with
     | some r =>

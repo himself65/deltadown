@@ -138,6 +138,7 @@ run_cmd do
     ``Incremental.Nested.reuse_prefix,
     ``Incremental.Nested.guarded_splice,
     ``Incremental.Nested.reverse_queue,
+    ``Incremental.Nested.flat_jobs,
     ``Incremental.Phrases.partition,
     ``Incremental.Phrases.guarded,
     ``Incremental.Phrases.body_owned,

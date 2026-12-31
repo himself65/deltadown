@@ -31,3 +31,11 @@ def main : IO Unit := do
       let steps := [← step bullet [a, b] c, ← step bullet [a, b] d,
         ← step bullet [a, b, d] e, ← step bullet [a, b, d] { e with children := [bmp "More words"] }]
       IO.println (toJson steps).compress
+      let first : Parent := ⟨⟨mark, bmp "确认 **设备**"⟩, []⟩
+      let second : Parent := ⟨⟨.upper, bmp "Read `code`"⟩, []⟩
+      let third : Parent := ⟨⟨.blank, bmp "Check *price"⟩, []⟩
+      let done : Parent := ⟨⟨.blank, bmp "Check *price*"⟩, []⟩
+      let last : Parent := ⟨⟨.lower, bmp "Buy ~~more~~"⟩, []⟩
+      let flat := [← step bullet [first] second, ← step bullet [first, second] third,
+        ← step bullet [first, second] done, ← step bullet [first, second, done] last]
+      IO.println (toJson flat).compress

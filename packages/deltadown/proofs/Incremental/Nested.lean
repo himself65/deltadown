@@ -1,7 +1,7 @@
 import Incremental.Tasks
 
 /-!
-# Resuming a tight list of tasks with nested bullets
+# Resuming a tight list of tasks with or without nested bullets
 
 The caller validates the unindented parents, child lines and tightly
 partitioned suffix. A complete parent owns its following LF. Exactly one
@@ -111,5 +111,17 @@ theorem reverse_queue (jobs earlier : List (Job α)) (tasks : Nat)
       simp [cleared]
     · rw [List.countP_cons, ite_eq_left h, List.cons_append, run, consume, ite_eq_left h, bypass, ih]
       simp
+
+/-- A flat suffix has no child jobs. Formatting inside the body is
+opaque here. The recognizer must check that every row owns a checkbox. -/
+theorem flat_jobs (rows : List α) (earlier : List (Job α)) :
+    run rows.length (rows.map (Job.mk true) ++ earlier) =
+      rows.map (Job.mk false) ++ earlier := by
+  induction rows with
+  | nil => rfl
+  | cons row rows ih =>
+    rw [List.length_cons, List.map_cons, List.cons_append, run, consume,
+      ite_eq_left rfl, bypass, ih]
+    rfl
 
 end Incremental.Nested

@@ -474,6 +474,34 @@ test('tight checkbox lists keep exact separators until a loose or nested item ar
   }
 });
 
+test('formatted tasks keep completed items until the list shape changes', () => {
+  const tasks = '- [x] 确认 **设备**\r\n- [ ] Check *price';
+  const { snapshots } = replay([
+    tasks,
+    '*',
+    '\n-',
+    ' [',
+    'X',
+    '] ',
+    'Read `code`',
+    '\n\n- [x] End',
+  ]);
+  const lists = snapshots.map((tokens) => tokenAt(tokens, 0, 'list'));
+  const first = lists[0]?.items[0];
+  for (const list of lists.slice(1, -1)) assert.equal(list.items[0], first);
+  assert.equal(lists.at(-1)?.loose, true);
+  assert.notEqual(lists.at(-1)?.items[0], first);
+  for (const next of [
+    '\n  -',
+    '\n- [x] See [ref]\n\n[ref]: /url',
+    '\n- [x] See <a>',
+    '\n- plain',
+    '\n+ [ ] Mixed',
+    '\n  - [ ] Nested',
+  ])
+    replay([tasks, '*', next, ' end']);
+});
+
 test('only the last task can gain a separator when a sibling arrives', () => {
   const { snapshots } = replay([
     '## Heading\n\n- [X] First\n- [ ] Second',
