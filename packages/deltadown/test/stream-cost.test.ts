@@ -299,3 +299,18 @@ test('moving a bold closer after a gap keeps the preceding paragraph', () => {
     assert.deepStrictEqual(stream.update(first + text), full.lexer(first + text));
   }
 });
+
+test('a plain pipe header stays provisional until the delimiter row', () => {
+  const line = ['|', ' 名称 ', '|', ' Value', ' |'];
+  const stream = replay(line);
+  assert.equal(stream.stats.lexCalls, 0);
+  const old = stream.end();
+  const delimiter = '\n|---|---:|\n| A | 3 |';
+  const table = stream.write(delimiter);
+  assert.deepStrictEqual(table, full.lexer(line.join('') + delimiter));
+  assert.equal(table[0]?.type, 'table');
+  assert.deepStrictEqual(old, full.lexer(line.join('')));
+  for (const part of ['**value**', 'a\\|b', '<stock>A</stock>', '[key]', 'www.example.org']) {
+    replay(['| ', part, ' | Next', ' |\r', '\n|---|---|', '\n| A | B |', '\n\n[key]: /label']);
+  }
+});
