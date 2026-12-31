@@ -258,6 +258,7 @@ run_cmd do
     ``Incremental.DefinitionRun.no_title,
     ``Incremental.DefinitionRun.first_wins,
     ``Incremental.DefinitionRun.suffix_links,
+    ``Incremental.ReadBudget.childReplay_reads,
     ``Incremental.ReadBudget.write_bound,
     ``Incremental.ReadBudget.stream_bound,
     ``Incremental.QuoteLines.scan_append,

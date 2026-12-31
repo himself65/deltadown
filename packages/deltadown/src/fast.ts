@@ -418,7 +418,9 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
         if (top) local = paragraphs(tail, closed !== undefined);
         if (local) stats.paragraphs++;
         else if (top) local = simpleBlocks(tail, lex, lexInline, first);
-        if (!local && list && stats.lexCalls === initialCalls)
+        // A parent may need its own replay if a blank line changes the
+        // enclosing list. Leave that pass available in a child stream.
+        if (!parent && !local && list && stats.lexCalls === initialCalls)
           local = resumeTightTasks(list, tail, lex);
       }
     }
