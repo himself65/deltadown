@@ -208,20 +208,37 @@ function Stream(props: MarkdownProps) {
   return <Blocks tokens={tokens} open={parseIncompleteMarkdown} />;
 }
 
+// Reuse the keyed element, never the result of a user-supplied block
+// callback. Context changes still reach Part and its descendants.
+function createBlocks(block: Looks['block'], ownToken: DrawToken | undefined) {
+  const known = new WeakMap<Token, { index: number; part: JSX.Element }>();
+  return (token: Token, index: number) => {
+    const own = block?.(token);
+    if (own !== undefined) return <Fragment key={index}>{own}</Fragment>;
+    if (!ownToken && (token.type === 'space' || token.type === 'def')) return null;
+    const cached = known.get(token);
+    if (cached?.index === index) return cached.part;
+    const part = <Part key={index} token={token} />;
+    known.set(token, { index, part });
+    return part;
+  };
+}
+
 const Blocks = memo(function Blocks({ tokens, open = false }: { tokens: Token[]; open?: boolean }) {
   const looks = useContext(LooksContext);
   const notes = tokens.filter(isFootnote);
   const id = useId();
-  const key = JSON.stringify(notes.map((note) => note.label));
+  const key = notes.length ? JSON.stringify(notes.map((note) => note.label)) : '[]';
   const context = useMemo<Notes>(
     () => ({ id, labels: new Set(JSON.parse(key) as string[]), open }),
     [id, key, open],
   );
-  const { block } = looks;
+  const { block, token: ownToken } = looks;
+  const render = useMemo(() => createBlocks(block, ownToken), [block, ownToken]);
   const text = notes.length ? tokens.filter((token) => !isFootnote(token)) : tokens;
   return (
     <NotesContext.Provider value={context}>
-      {draw(text, looks, block && ((token) => block(token)))}
+      {draw(text, looks, render)}
       {notes.length > 0 && <NoteList notes={notes} />}
     </NotesContext.Provider>
   );
@@ -272,6 +289,7 @@ function NoteLink({ label, number, raw }: { label: string; number: number; raw: 
 /** Keeps the previous object while its entries are the same. */
 function useSame<T extends object | undefined>(next: T): T {
   const lastRef = useRef(next);
+  if (next === lastRef.current) return next;
   const [before, now] = [lastRef.current, next].map(
     (object) => new Map(Object.entries(object ?? {})),
   );
@@ -287,7 +305,7 @@ function useSame<T extends object | undefined>(next: T): T {
 function draw(
   tokens: Token[],
   looks: Looks,
-  block?: (token: Token) => ReactNode | undefined,
+  render?: (token: Token, index: number) => ReactNode,
 ): ReactNode {
   const { html, components, token: ownToken } = looks;
   const Text = components?.text;
@@ -300,8 +318,7 @@ function draw(
       const text = isPendingTag(token) ? '' : decode((token as Tokens.Text).text);
       return Text ? <Text key={i}>{text}</Text> : text;
     }
-    const own = block?.(token);
-    return own === undefined ? <Part key={i} token={token} /> : <Fragment key={i}>{own}</Fragment>;
+    return render ? render(token, i) : <Part key={i} token={token} />;
   });
 }
 
