@@ -68,6 +68,42 @@ theorem sliced_update (s : State α) (src : Text) (failure : Option α) :
      else write parse extend (reset parse) src failure) = update parse extend s src failure := by
   simp only [update, slicedPrefix_iff]
 
+/-- Keep the caller's raw string on a verified append, even if parsing
+throws. Only a healthy stream may skip an identical snapshot. -/
+def directUpdate (s : State α) (src : Text) (failure : Option α) : State α :=
+  if !s.failed && src == s.source then s
+  else if slicedPrefix src s.source then
+    let out := if s.failed then Normalize.write Normalize.initial src
+      else Normalize.write ⟨[], s.previousCR⟩ (src.drop s.source.length)
+    if out.text.isEmpty && !s.failed then { s with source := src, previousCR := out.previousCR }
+    else match failure with
+      | some stale => ⟨src, out.previousCR, true, stale⟩
+      | none => ⟨src, out.previousCR, false,
+          if s.failed then parse out.text else extend s.cache out.text⟩
+  else write parse extend (reset parse) src failure
+
+theorem healthy_repeat (s : State α) (healthy : s.failed = false) (failure : Option α) :
+    directUpdate parse extend s s.source failure = s := by
+  simp [directUpdate, healthy]
+
+/-- A prefix followed by its raw suffix reconstructs the supplied source.
+This holds before normalization and does not assume a valid cache. -/
+theorem direct_update (s : State α) (src : Text) (failure : Option α) :
+    directUpdate parse extend s src failure = update parse extend s src failure := by
+  unfold directUpdate
+  split
+  · rename_i same
+    simp at same
+    rw [same.2]
+    simp [update, write, input, same.1, Normalize.write]
+    rw [← same.1]
+  · rw [← sliced_update]
+    split
+    · rename_i yes
+      have rebuild := List.prefix_iff_eq_append.mp ((slicedPrefix_iff ..).mp yes)
+      simp only [write, input, rebuild]
+    · rfl
+
 theorem failed_write (s : State α) (chunk : Text) (stale : α)
     (attempt : (input s chunk).text ≠ [] ∨ s.failed) :
     write parse extend s chunk (some stale) =
@@ -81,6 +117,14 @@ theorem retry_correct (s : State α) (failed : s.failed) (chunk : Text) :
       ⟨s.source ++ chunk, Normalize.endsCR (s.source ++ chunk), false,
         parse (Normalize.whole (s.source ++ chunk))⟩ := by
   simp [write, replay s failed, Normalize.reference, failed]
+
+theorem direct_retry (s : State α) (failed : s.failed) (src : Text)
+    (appends : slicedPrefix src s.source) :
+    directUpdate parse extend s src none =
+      ⟨src, Normalize.endsCR src, false, parse (Normalize.whole src)⟩ := by
+  have kept := (slicedPrefix_iff ..).mp appends
+  rw [direct_update, update, ite_eq_left kept, retry_correct parse extend s failed,
+    List.prefix_iff_eq_append.mp kept]
 
 theorem repeated_update (s : State α) (failed : s.failed) :
     update parse extend s s.source none =

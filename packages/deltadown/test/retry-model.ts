@@ -9,6 +9,7 @@ interface Step {
   arg: string;
   retry: boolean;
   failed: boolean;
+  unchanged: boolean;
   source: string;
   normalized: string;
 }
@@ -33,15 +34,26 @@ function checkPrefix({ pad, prior, src, appends }: Prefix) {
   assert.equal(input.startsWith(before), appends);
   assert.equal(hasPrefix(input, before), appends);
   const stream = createIncrementalLexer();
-  const parser = new Marked(createIncrementalLexer().extension);
+  const html = createIncrementalLexer();
+  const parser = new Marked(html.extension);
   const saved = stream.update(before);
   assert.equal(parser.parse(before), marked.parse(before));
+  const rendered = html.end();
+  const stats = stream.stats;
   assert.deepStrictEqual(stream.update(input), marked.lexer(input));
   assert.equal(parser.parse(input), marked.parse(input));
+  if (input === before) {
+    assert.strictEqual(stream.end(), saved);
+    assert.strictEqual(html.end(), rendered);
+    assert.deepStrictEqual(stream.stats, stats);
+  }
   assert.deepStrictEqual(saved, marked.lexer(before));
   // A single open block has no cut to rewind to. Only an actual
   // extension of a nonempty input can leave two writes on the counter.
   assert.equal(stream.stats.writes, appends && before && input !== before ? 2 : Number(!!input));
+  // An identical snapshot ending in CR must still absorb the next LF.
+  assert.deepStrictEqual(stream.write('\n!'), marked.lexer(input + '\n!'));
+  assert.equal(parser.parse(input + '\n!'), marked.parse(input + '\n!'));
 }
 
 // Isolate the fault to a single synchronous call. Record exactly what the
@@ -67,10 +79,12 @@ function observe(step: Step, run: () => void) {
     Object.assign(Lexer.prototype, { lex, inlineTokens });
   }
   if (step.retry) assert.deepStrictEqual(inputs, [step.normalized], step.source);
+  if (step.unchanged) assert.deepStrictEqual(inputs, [], step.source);
 }
 
 let failures = 0;
 let retries = 0;
+let unchanged = 0;
 let successes = 0;
 
 function replay(steps: Step[]) {
@@ -93,6 +107,11 @@ function replay(steps: Step[]) {
       else assert.equal(parser.parse(step.source), expected, step.source);
     });
     if (step.retry) retries++;
+    if (step.unchanged) {
+      assert.strictEqual(stream.end(), before);
+      assert.strictEqual(html.end(), prior);
+      unchanged++;
+    }
     if (step.failed) {
       assert.strictEqual(stream.end(), before);
       assert.strictEqual(html.end(), prior);
@@ -122,11 +141,13 @@ for (const row of rows) {
     prefixes++;
   }
 }
-assert.equal(prefixes, 32);
+assert.equal(prefixes, 40);
 assert.equal(rows.length - prefixes, 84);
 assert.equal(failures, 120);
 assert.equal(retries, 96);
+assert.equal(unchanged, 12);
+assert.equal(successes, 324);
 console.log(
   `Lean / bundled JS / Marked agree on ${String(prefixes)} prefix checks and ${String(rows.length - prefixes)} recovery streams with ${String(failures)} injected failures, ` +
-    `${String(retries)} full retries and ${String(successes)} successful operations per API.`,
+    `${String(retries)} full retries, ${String(unchanged)} healthy repeats and ${String(successes)} successful operations per API.`,
 );

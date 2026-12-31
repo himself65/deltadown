@@ -258,14 +258,21 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
 
   function write(chunk: string): TokensList {
     if (typeof chunk !== 'string') throw new TypeError('Expected a string chunk');
+    return append(chunk, source + chunk);
+  }
+
+  // A snapshot already owns its full raw text. Install it before the
+  // lexer can throw, without concatenating a second copy of the source.
+  function append(chunk: string, input: string): TokensList {
     // A failed lex may have changed the tail without moving the cut.
     // Replay the raw source, including the failed chunk and any split CRLF.
     // Keep the last good snapshot and cumulative counters until a retry succeeds.
     const retry = failed;
     if (retry) {
-      chunk = source + chunk;
+      chunk = input;
       clearCursor();
     }
+    source = input;
     if (!chunk) return snapshot;
     try {
       return apply(chunk, retry);
@@ -277,9 +284,7 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
 
   function apply(chunk: string, retry: boolean): TokensList {
     if (!parent) stats.writes++;
-    // Match Marked's normalization before using offsets. Keep the raw
-    // source separately for update() and document-wide recovery.
-    source += chunk;
+    // Match Marked's normalization before using offsets.
     if (previousCR && chunk.startsWith('\n')) chunk = chunk.slice(1);
     previousCR = chunk.endsWith('\r');
     if (!chunk) return snapshot;
@@ -510,6 +515,7 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
         snapshot = withLinks(tokens, snapshot.links);
         stats.writes++;
         normalizedLength += input.length - source.length;
+        source = input;
         open = next;
         tail = next.token.raw;
         return snapshot;
@@ -531,17 +537,16 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
     // ends with LF, so it cannot carry a CR or a pending closing bracket.
     const offset = source.length - tail.length;
     snapshot = withLinks(snapshot.slice(0, count), snapshot.links);
-    source = input.slice(0, offset);
     normalizedLength = offset;
     if (firstBracket >= offset) firstBracket = Infinity;
     tail = '';
     open = provisional = undefined;
     bracket = false;
     try {
-      return write(detach(input.slice(offset)));
+      return append(detach(input.slice(offset)), input);
     } catch (error) {
       // A replacement failure must never expose a partial snapshot.
-      // write() already recorded the new source for the next full retry.
+      // append() already recorded the new source for the next full retry.
       snapshot = new Lexer(options).tokens;
       throw error;
     }
@@ -549,13 +554,9 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
 
   function update(input: string): TokensList {
     if (typeof input !== 'string') throw new TypeError('Expected a string snapshot');
-    const result = hasPrefix(input, source)
-      ? write(source.length ? detach(input.slice(source.length)) : input)
-      : replace(input);
-    // Keep the caller's complete string. Reconstructing it from substrings
-    // can otherwise force a second flatten on the next prefix check.
-    source = input;
-    return result;
+    if (!hasPrefix(input, source)) return replace(input);
+    if (input.length === source.length && !failed) return snapshot;
+    return append(source.length ? detach(input.slice(source.length)) : input, input);
   }
 
   reset();
