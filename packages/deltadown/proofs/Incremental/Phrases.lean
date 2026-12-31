@@ -68,6 +68,34 @@ private def destination (href : Text) : Bool :=
 private def phrase (body : Text) : Bool :=
   !body.isEmpty && body.all words && (body.splitOn 32).all (fun w => !w.isEmpty)
 
+private def canPreview : Kind → Bool
+  | .strong | .em | .del | .code => true
+  | _ => false
+
+/-- A provisional ending after ordinary text on the same line. It must
+stay in the preceding text token. Links have a separate, narrower rule. -/
+def preview (left : Text) (k : Kind) (body : Text) : Option Span :=
+  if canPreview k && left.all ordinary && left.getLast?.any boundary && body.all joined then
+    some ⟨.text, left ++ opening k ++ body⟩
+  else none
+
+/-- The entire original suffix is available for the next write. -/
+theorem preview_raw {left body : Text} {k : Kind} {s : Span}
+    (ok : preview left k body = some s) (more : Text) :
+    s.kind = .text ∧ s.raw ++ more = left ++ opening k ++ (body ++ more) := by
+  unfold preview at ok
+  split at ok
+  · cases ok
+    simp [Span.raw, opening, closing]
+  · contradiction
+
+/-- Even part of a closing run invalidates the literal preview. -/
+theorem preview_reopen (left body more : Text) (k : Kind) {u : UInt16}
+    (mark : u ∈ closing k) : preview left k (body ++ u :: more) = none := by
+  cases k <;> simp [closing, opening] at mark
+  all_goals try subst u
+  all_goals simp [preview, canPreview, joined, words, word, ascii, eastAsian]
+
 /-- Normalize hyphens only for checking the words in formatted text. -/
 def wordSeparators (body : Text) : Text :=
   body.map (fun u => if u == 45 then 32 else u)

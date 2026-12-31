@@ -48,3 +48,11 @@ def main : IO Unit := do
       "A**中间**字", "中**一**Z", "看**加*粗*。", "Read **-word**", "Read **word-**",
       "看*a--b*。", "看**a -b**。", "看~~a- b~~。", "Read [a-b](/docs)"] do
     emit line false
+  -- The old text remains provisional, including the opening run.
+  for lead in ["从", "庭の", "カ", "한국", "提示：", "Read "] do
+    let left := lead.toList.map (·.val.toUInt16)
+    for k in [Kind.strong, .em, .del, .code] do
+      for word in ["消息", "花", "한국", "Café 42", "東-西"] do
+        let body := word.toList.map (·.val.toUInt16)
+        let some t := preview left k body | throw (IO.userError "missing provisional text")
+        IO.println (Json.mkObj [("preview", spanJson t), ("close", units (closing k))]).compress

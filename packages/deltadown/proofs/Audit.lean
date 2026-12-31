@@ -146,6 +146,8 @@ run_cmd do
     ``Incremental.Phrases.partition,
     ``Incremental.Phrases.guarded,
     ``Incremental.Phrases.joined_words,
+    ``Incremental.Phrases.preview_raw,
+    ``Incremental.Phrases.preview_reopen,
     ``Incremental.Phrases.body_owned,
     ``Incremental.Phrases.resolve_correct,
     ``Incremental.Tasks.parse_correct,

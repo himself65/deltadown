@@ -44,6 +44,27 @@ test('hyphenated phrases and unfinished words can skip the inline lexer', () => 
   }
 });
 
+test('an unfinished Unicode word stays literal until its delimiter arrives', () => {
+  for (const parts of [
+    ['提示：**消', '息', '**。'],
+    ['从*東-', '西*到'],
+    ['看~~旧版', '~~。'],
+    ['看`한국', '`后'],
+    ['Read **𝒳', '42** now'],
+  ]) {
+    const { stats } = replay(parts);
+    assert.equal(stats.inlineCalls + stats.lexCalls, 0, parts.join(''));
+  }
+  for (const parts of [
+    ['看**消', '息*'],
+    ['Read **中', '文@example.com**'],
+    ['提示：**东', '_西**'],
+    ['看~~旧', '[方案](/x)~~'],
+  ]) {
+    assert.ok(replay(parts).stats.inlineCalls > 0, parts.join(''));
+  }
+});
+
 test('a hyphen in a label or a change in inline context still uses the grammar', () => {
   for (const parts of [
     ['A **x--y**'],

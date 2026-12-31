@@ -25,9 +25,11 @@ const widePhrase =
   /(?:(\*\*?|~~)([\p{L}\p{N}]+(?:[ -][\p{L}\p{N}]+)*)\1|\[([\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*)\]\((\/[a-zA-Z0-9/-]*(?:\?[a-zA-Z0-9]+=[a-zA-Z0-9]+)?)\)|(\x60)([\p{L}\p{N}](?:[\p{L}\p{N} ×-]*[\p{L}\p{N}])?)\5)/uy;
 const afterPhrase = /[ .,!?;]/;
 
-// A write may stop at a hyphen. The unfinished span stays in the final
-// text token until the next write checks the body and closer again.
-const pending = /(?:(?:\*\*?|~~|\x60)[a-zA-Z0-9 -]*|\[[a-zA-Z0-9 ]*(?:\](?:\([a-zA-Z0-9/-]*)?)?)$/y;
+// A write may stop inside a Unicode word or at a hyphen. No body
+// character can close its opener. Keep this text provisional until
+// the next write checks the entire span, including any new delimiter.
+const pending =
+  /(?:(?:\*\*?|~~|\x60)[\p{L}\p{N} -]*|\[[a-zA-Z0-9 ]*(?:\](?:\([a-zA-Z0-9/-]*)?)?)$/uy;
 
 /** A nonempty literal gap between two protected atoms on one line. */
 export function plainSpan(src: string): Tokens.Text | undefined {
