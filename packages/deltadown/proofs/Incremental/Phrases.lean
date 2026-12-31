@@ -219,4 +219,28 @@ private def leadingVectors (body : Text) : Bool :=
 #guard [[], [32, 65], [65, 32], [65, 32, 32, 66], [65, 64, 66], [91, 65, 93]].all
   (fun body => (leading ([42, 42] ++ body)).isNone)
 
+/-- Only a configured CJK inline job can take this shortcut after text.
+The caller supplies the literal prefix up to the first marker. -/
+def cjkPartial (cjk : Bool) (left body : Text) : Option (List Span) :=
+  if cjk && left.all ordinary && left.getLast?.any boundary && phrase body then
+    some [⟨.text, left ++ [42]⟩, ⟨.em, body⟩]
+  else none
+
+/-- No delimiter is lost by putting the first star in the preceding
+text. A second closer recovers the raw source of a strong span. -/
+theorem cjkPartial_exact {cjk : Bool} {left body : Text} {ts : List Span}
+    (ok : cjkPartial cjk left body = some ts) :
+    cjk = true ∧ ts.flatMap Span.raw = left ++ [42, 42] ++ body ++ [42] ∧
+      ts.flatMap Span.raw ++ [42] = left ++ (⟨.strong, body⟩ : Span).raw := by
+  unfold cjkPartial at ok
+  split at ok <;> try contradiction
+  rename_i valid
+  cases ok
+  simp only [Bool.and_eq_true] at valid
+  exact ⟨valid.1.1.1, by simp [Span.raw, opening, closing, List.append_assoc]⟩
+
+#guard (cjkPartial false [0x4e2d] [65]).isNone
+#guard (cjkPartial true [65] [65]).isNone
+#guard (cjkPartial true [0x4e2d] [65, 32]).isNone
+
 end Incremental.Phrases

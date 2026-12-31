@@ -153,6 +153,7 @@ run_cmd do
     ``Incremental.Phrases.preview_reopen,
     ``Incremental.Phrases.leading_exact,
     ``Incremental.Phrases.leading_finish,
+    ``Incremental.Phrases.cjkPartial_exact,
     ``Incremental.Phrases.body_owned,
     ``Incremental.Phrases.resolve_correct,
     ``Incremental.Tasks.parse_correct,

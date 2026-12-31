@@ -476,7 +476,8 @@ export function extendInline(
     if (next) return next;
   }
   const pending = state.pending + chunk;
-  const tail = afterTag(state, pending, lexInline) ?? simpleSpans(pending) ?? lexInline(pending);
+  const tail =
+    afterTag(state, pending, lexInline) ?? simpleSpans(pending, state.cjk) ?? lexInline(pending);
   const raw = state.token.raw + chunk;
   const tokens = resume(state, tail);
   if (!tokens) return;

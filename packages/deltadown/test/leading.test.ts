@@ -76,3 +76,22 @@ test('a leading pair delegates mixed syntax and preserves the surrounding contex
     replay(['- **user', '@example.com', '**'], options);
   }
 });
+
+test('a single closer after CJK text respects the emphasis grammar until the next write', () => {
+  for (const options of [undefined, cjk]) {
+    for (const before of ['字', '。', 'あ', '한', ' ']) {
+      for (const body of ['中', '消息', 'Café 42', 'カ가', '𠀀', 'e\u0301', 'a-b', ' x', 'a ']) {
+        const first = '**开头** 后文' + before + '**' + body;
+        replay([first, '*', '*。'], options);
+        replay([first, '*', ' 后文'], options);
+        replay([first, '*', '**'], options);
+      }
+    }
+    const parts = Array.from(
+      '**消息** 这是中英文段落的内容与一些变化，包含许多细节'.repeat(8).matchAll(/.{1,8}/gu),
+      ([part]) => part,
+    );
+    const stats = replay(parts, options);
+    assert.equal(stats.inlineCalls, options ? 0 : 1);
+  }
+});

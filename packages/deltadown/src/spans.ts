@@ -122,7 +122,7 @@ export function lexWhole(
 
 // The caller supplies a single line without inherited definitions or
 // anchor state. Both sticky matches start exactly at the current marker.
-export function simpleSpans(src: string): Token[] | undefined {
+export function simpleSpans(src: string, cjk?: boolean): Token[] | undefined {
   marker.lastIndex = 0;
   const spans: Token[] = [];
   let offset = 0;
@@ -153,6 +153,18 @@ export function simpleSpans(src: string): Token[] | undefined {
           if (!partial[2]) return [literal(src)];
           const text = partial[1];
           return [literal('*'), { type: 'em', raw: src.slice(1), text, tokens: [literal(text)] }];
+        }
+      }
+      // In the CJK grammar a lone closer after a word can pair with
+      // the second star even inside text. Recheck the pair on append.
+      if (cjk && !offset && start && opener === '*' && src.endsWith('*')) {
+        const partial = /^\*\*([\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*)\*$/u.exec(src.slice(start));
+        const text = partial?.[1];
+        if (text) {
+          return [
+            literal(src.slice(0, start + 1)),
+            { type: 'em', raw: src.slice(start + 1), text, tokens: [literal(text)] },
+          ];
         }
       }
       pending.lastIndex = start;

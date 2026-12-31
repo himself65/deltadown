@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createIncrementalLexer } from 'deltadown';
-import { marked } from 'marked';
+import { createIncrementalLexer, createMarkdownExtension } from 'deltadown';
+import { Marked, marked } from 'marked';
 import { tokenAt } from './tokens.ts';
 
 interface PhraseVector {
@@ -83,18 +83,57 @@ function checkPreview({ preview, close }: Preview) {
   assert.deepStrictEqual(prior, expected, source);
 }
 
+interface CjkPartial {
+  cjkPartial: NonNullable<PhraseVector['spans']>;
+  left: number[];
+  body: number[];
+}
+
+function checkPartial({ cjkPartial, left, body }: CjkPartial) {
+  const options = { cjkEmphasis: true };
+  const stream = createIncrementalLexer(options);
+  const full = new Marked(createMarkdownExtension(options));
+  const start = '**开头**' + decode(left);
+  const tail = '**' + decode(body) + '*';
+  const first = stream.write(start);
+  const prior = stream.write(tail);
+  const source = start + tail;
+  const expected = full.lexer(source);
+  assert.deepStrictEqual(prior, expected, source);
+  assert.deepStrictEqual(
+    tokenAt(prior, 0, 'paragraph')
+      .tokens.slice(1)
+      .map((t) => ({
+        type: t.type,
+        raw: t.raw,
+        text: 'text' in t ? (t.text as unknown) : undefined,
+      })),
+    cjkPartial.map(({ type, raw, text }) => ({ type, raw: decode(raw), text: decode(text) })),
+    source,
+  );
+  assert.equal(stream.stats.inlineCalls, 0, source);
+  assert.deepStrictEqual(stream.write('*'), full.lexer(source + '*'), source);
+  assert.deepStrictEqual(first, full.lexer(start), start);
+  assert.deepStrictEqual(prior, expected, source);
+}
+
+let partials = 0;
 let previews = 0;
 const rows = vectors.trim().split('\n');
 for (const row of rows) {
-  const vector = JSON.parse(row) as PhraseVector | Preview;
-  if ('preview' in vector) {
+  const vector = JSON.parse(row) as PhraseVector | Preview | CjkPartial;
+  if ('cjkPartial' in vector) {
+    checkPartial(vector);
+    partials++;
+  } else if ('preview' in vector) {
     checkPreview(vector);
     previews++;
   } else replay(vector);
 }
 assert.equal(previews, 120);
-assert.equal(rows.length - previews, 142);
+assert.equal(partials, 24);
+assert.equal(rows.length - previews - partials, 142);
 assert.equal(accepted, 124);
 console.log(
-  `Lean / bundled JS / Marked agree on ${String(previews)} provisional phrases and ${String(rows.length - previews)} phrase cases (${String(accepted)} accepted), ${String(prefixes)} prefixes of ${String(streams)} streams.`,
+  `Lean / bundled JS / Marked agree on ${String(partials)} CJK closers, ${String(previews)} provisional phrases and ${String(rows.length - previews - partials)} phrase cases (${String(accepted)} accepted), ${String(prefixes)} prefixes of ${String(streams)} streams.`,
 );
