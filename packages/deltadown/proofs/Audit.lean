@@ -367,6 +367,8 @@ run_cmd do
     ``Incremental.Siblings.resume_correct,
     ``Incremental.Siblings.bare_correct,
     ``Incremental.Siblings.pause_correct,
+    ``Incremental.Retry.slicedPrefix_iff,
+    ``Incremental.Retry.sliced_update,
     ``Incremental.Retry.failed_write,
     ``Incremental.Retry.retry_correct,
     ``Incremental.Retry.repeated_update,

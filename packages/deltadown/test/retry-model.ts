@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createIncrementalLexer } from 'deltadown';
 import { Lexer, Marked, marked, type TokensList } from 'marked';
+import { hasPrefix } from '../src/snapshot.ts';
 
 interface Step {
   op: 'write' | 'update' | 'reset';
@@ -17,6 +18,31 @@ const vectors = execFileSync(
   ['env', 'lean', '-DwarningAsError=true', '--run', 'RetryVectors.lean'],
   { cwd: new URL('../proofs/', import.meta.url), encoding: 'utf8' },
 );
+
+interface Prefix {
+  pad: number;
+  prior: number[];
+  src: number[];
+  appends: boolean;
+}
+
+function checkPrefix({ pad, prior, src, appends }: Prefix) {
+  const prefix = 'a'.repeat(pad);
+  const before = prefix + String.fromCharCode(...prior);
+  const input = prefix + String.fromCharCode(...src);
+  assert.equal(input.startsWith(before), appends);
+  assert.equal(hasPrefix(input, before), appends);
+  const stream = createIncrementalLexer();
+  const parser = new Marked(createIncrementalLexer().extension);
+  const saved = stream.update(before);
+  assert.equal(parser.parse(before), marked.parse(before));
+  assert.deepStrictEqual(stream.update(input), marked.lexer(input));
+  assert.equal(parser.parse(input), marked.parse(input));
+  assert.deepStrictEqual(saved, marked.lexer(before));
+  // A single open block has no cut to rewind to. Only an actual
+  // extension of a nonempty input can leave two writes on the counter.
+  assert.equal(stream.stats.writes, appends && before && input !== before ? 2 : Number(!!input));
+}
 
 // Isolate the fault to a single synchronous call. Record exactly what the
 // block lexer received, even when a retry is itself interrupted.
@@ -87,11 +113,20 @@ function replay(steps: Step[]) {
 }
 
 const rows = vectors.trim().split('\n');
-for (const row of rows) replay(JSON.parse(row) as Parameters<typeof replay>[0]);
-assert.equal(rows.length, 84);
+let prefixes = 0;
+for (const row of rows) {
+  const example = JSON.parse(row) as Step[] | Prefix;
+  if (Array.isArray(example)) replay(example);
+  else {
+    checkPrefix(example);
+    prefixes++;
+  }
+}
+assert.equal(prefixes, 32);
+assert.equal(rows.length - prefixes, 84);
 assert.equal(failures, 120);
 assert.equal(retries, 96);
 console.log(
-  `Lean / bundled JS / Marked agree on ${String(rows.length)} recovery streams with ${String(failures)} injected failures, ` +
+  `Lean / bundled JS / Marked agree on ${String(prefixes)} prefix checks and ${String(rows.length - prefixes)} recovery streams with ${String(failures)} injected failures, ` +
     `${String(retries)} full retries and ${String(successes)} successful operations per API.`,
 );

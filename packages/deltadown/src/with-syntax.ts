@@ -9,7 +9,7 @@ import {
 } from './atoms.js';
 import { compileGrammar, type MarkdownOptions } from './grammar.js';
 import { extensionFor } from './hook.js';
-import { withLinks } from './snapshot.js';
+import { hasPrefix, withLinks } from './snapshot.js';
 import { Rewriter, type Syntax } from './syntax.js';
 import type { IncrementalLexer } from './types.js';
 
@@ -126,7 +126,7 @@ export function withSyntax(
 
   function update(input: string): TokensList {
     if (typeof input !== 'string') throw new TypeError('Expected a string snapshot');
-    if (input.startsWith(source)) return write(input.slice(source.length));
+    if (hasPrefix(input, source)) return write(input.slice(source.length));
     clear(rewriter.atoms.slice());
     ({ fixed, rest } = rewriter.write(rewrite(input)));
     return show(stream.update(fixed + rest));

@@ -50,6 +50,24 @@ def update (s : State α) (src : Text) (failure : Option α) : State α :=
   if s.source <+: src then write parse extend s (src.drop s.source.length) failure
   else write parse extend (reset parse) src failure
 
+/-- Compare the raw UTF-16 slice before normalizing. The end of the slice
+can fall between two surrogates or between CR and LF. -/
+def slicedPrefix (src prior : Text) : Bool :=
+  decide (prior.length ≤ src.length) && src.take prior.length == prior
+
+theorem slicedPrefix_iff (src prior : Text) :
+    slicedPrefix src prior = true ↔ prior <+: src := by
+  simp only [slicedPrefix, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq]
+  exact ⟨fun h => List.prefix_iff_eq_take.mpr h.2.symm,
+    fun h => ⟨h.length_le, (List.prefix_iff_eq_take.mp h).symm⟩⟩
+
+/-- Switching the guard preserves the complete transition, including the
+choice between retrying the old source and discarding it after a rewrite. -/
+theorem sliced_update (s : State α) (src : Text) (failure : Option α) :
+    (if slicedPrefix src s.source then write parse extend s (src.drop s.source.length) failure
+     else write parse extend (reset parse) src failure) = update parse extend s src failure := by
+  simp only [update, slicedPrefix_iff]
+
 theorem failed_write (s : State α) (chunk : Text) (stale : α)
     (attempt : (input s chunk).text ≠ [] ∨ s.failed) :
     write parse extend s chunk (some stale) =

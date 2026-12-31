@@ -39,7 +39,15 @@ import {
 import { classifyQuote, extendQuote, type OpenQuote } from './quote.js';
 import { labelsClosed, rebind, startsLocally } from './references.js';
 import { definitionRun, preservesCut } from './resume.js';
-import { appendPrefix, detach, isToken, type Prose, retain, withLinks } from './snapshot.js';
+import {
+  appendPrefix,
+  detach,
+  hasPrefix,
+  isToken,
+  type Prose,
+  retain,
+  withLinks,
+} from './snapshot.js';
 import { BlockLexer } from './spans.js';
 import { classifyTable, extendTable, type OpenTable } from './table.js';
 import { flatTags, inlineReader } from './tag-inline.js';
@@ -539,11 +547,11 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
 
   function update(input: string): TokensList {
     if (typeof input !== 'string') throw new TypeError('Expected a string snapshot');
-    const result = input.startsWith(source)
+    const result = hasPrefix(input, source)
       ? write(source.length ? detach(input.slice(source.length)) : input)
       : replace(input);
     // Keep the caller's complete string. Reconstructing it from substrings
-    // can otherwise force a second flatten on the next startsWith().
+    // can otherwise force a second flatten on the next prefix check.
     source = input;
     return result;
   }

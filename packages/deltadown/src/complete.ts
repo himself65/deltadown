@@ -1,7 +1,7 @@
 import { getDefaults, Lexer, Marked, type MarkedExtension, type TokensList } from 'marked';
 import { noStats } from './engine.js';
 import { extensionFor } from './hook.js';
-import { retain } from './snapshot.js';
+import { hasPrefix, retain } from './snapshot.js';
 import type { IncrementalLexer, LexerStats } from './types.js';
 
 /**
@@ -47,7 +47,7 @@ export function createCompleteStream(grammar?: MarkedExtension): IncrementalLexe
   function update(input: string): TokensList {
     if (typeof input !== 'string') throw new TypeError('Expected a string snapshot');
     if (input === source && !failed) return snapshot;
-    if (!input.startsWith(source)) reset();
+    if (!hasPrefix(input, source)) reset();
     source = input;
     return input ? read() : snapshot;
   }
