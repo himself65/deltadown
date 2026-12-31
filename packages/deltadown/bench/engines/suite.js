@@ -29,6 +29,17 @@ const cite = '<reference title="Example" url="https://example.org">';
 const closed = '</reference>';
 const quote = '引文 **不加粗**，across chunks';
 const lead = '观察 <stock>ABC</stock> ' + cite;
+const tasks = Array.from({ length: 24 }, (_, i) => '- [ ] 第 ' + (i + 1) + ' 周，确认 **设备** 含税价格。');
+const longText = '**观察** ' + '这里需要注意的是，订单增加的速度仍然比此前更快。'.repeat(180);
+function snapshots(text, size) {
+  const inputs = [];
+  let input = '';
+  for (let i = 0; i < text.length; i += size) {
+    input += text.slice(i, i + size);
+    inputs.push(input);
+  }
+  return inputs;
+}
 const cuts = (text) => text.match(/[\s\S]{1,8}/g);
 const edits = [
   lead + closed,
@@ -57,6 +68,8 @@ const deck = [
     'update',
     [...edits, ...['A', 'AB', 'ABC', 'ABC 中文'].map((s) => table + '\n\n1. **' + s + '**')],
   ],
+  ['formatted-tasks', 'update', snapshots(tasks.join('\n'), 16)],
+  ['long-snapshots', 'update', snapshots(longText, 24)],
   ['prose', 'write', cuts('**消息** 这是中英文段落的内容与一些变化，包含许多细节'.repeat(32))],
 ];
 
@@ -112,6 +125,15 @@ function checkBudget() {
     if (stream.stats.lexUnits - first > units) throw Error('repeated block work on ' + delta);
   }
   const stream = after.createIncrementalLexer(options);
+  const settled = stream.write(tasks.join('\n'))[0];
+  const units = stream.stats.lexUnits;
+  const continued = stream.write(' Done')[0];
+  if (
+    continued.items[0] !== settled.items[0] ||
+    stream.stats.lexUnits - units > tasks[tasks.length - 1].length + 5
+  )
+    throw Error('repeated work on completed tasks');
+  stream.reset();
   const prefix = table + '\n\n1. **';
   const prev = stream.update(prefix + 'A**');
   if (stream.update(prefix + 'AI**')[0] !== prev[0]) throw Error('lost settled table');
