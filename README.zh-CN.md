@@ -46,7 +46,7 @@ npm install marked@18 deltadown @deltadown/react
 
 只要 token 或 HTML，装 `deltadown` 就够了。
 
-Marked 18.4.3 和 18.4.4 支持增量解析。其余 Marked 18 版本会重新解析全文以保持兼容，开发环境下会在控制台提醒。可以在打包产物中检查 `createIncrementalLexer().incremental`。
+Marked 18.4.3 到 18.4.5 支持增量解析。其余 Marked 18 版本会重新解析全文以保持兼容，开发环境下会在控制台提醒。可以在打包产物中检查 `createIncrementalLexer().incremental`。
 
 ## 使用
 

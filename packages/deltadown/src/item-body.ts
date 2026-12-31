@@ -10,6 +10,8 @@ export interface OpenItemBody {
   indent: string;
   spaces: string;
   child?: Engine;
+  /** The item has a tab, so a table in it belongs to Marked. */
+  tabs: boolean;
   /** A blank line separates two blocks of the item, which makes the list loose. */
   gap: boolean;
   /** What a loose list shows for each text of the child. */
@@ -31,7 +33,12 @@ function project(raw: string, indent: string): string | undefined {
 
 const marker = /^ {0,3}(?:[-*+]|\d{1,9}[.)]) {1,4}(?=\S)/;
 // A first line that can still turn into a thematic break, and a possible task.
-const undecided = /^(?:[*_ -]+$|\[(?:$|[ xX](?:$|\](?:$| ))))/;
+// Any white space within a line can be the mark of an open task.
+const undecided = /^(?:[*_ -]+$|\[(?:$|[\t\fxX\p{Z}](?:$|\](?:$|[ \t]))))/u;
+
+// Marked measures the tabs of a table from the start of the source line, which a child does not
+// see. A line of markers, pipes and colons can be the delimiter row of a table.
+const delimiterRow = /^(?=[^\n]*[|:])[-*+>\d.) \t|:]+$/m;
 
 function hasGap(blocks: Token[]): boolean {
   return blocks.some((block) => block.type === 'space' && /\n.*\n/.test(block.raw));
@@ -47,13 +54,15 @@ export function classifyItemBody(token: Tokens.List): OpenItemBody | undefined {
   if (!item || undecided.test(item.text) || !token.raw.endsWith(item.raw)) return;
   // An anchor stays open across items. A checkbox is removed from the last
   // text of the list that looks like a task, whichever item that is in.
-  if (/<a|\[[ x]\]/i.test(token.raw.slice(0, -item.raw.length))) return;
+  if (/<a|\[[\t\fx\p{Z}]\]/iu.test(token.raw.slice(0, -item.raw.length))) return;
   const width = marker.exec(item.raw)?.[0].length;
   if (!width) return;
   const indent = ' '.repeat(width);
   if (project(item.raw.slice(width), indent) !== item.text) return;
+  const tabs = item.raw.includes('\t');
+  if (tabs && delimiterRow.test(item.raw)) return;
   const gap = hasGap(item.tokens);
-  return { kind: 'item-body', token, indent, spaces: '', gap, prose: new WeakMap() };
+  return { kind: 'item-body', token, indent, spaces: '', tabs, gap, prose: new WeakMap() };
 }
 
 // Before it looks at the whole list, Marked reads the prose of an item as text.
@@ -99,6 +108,8 @@ export function extendItemBody(
   if (raw) {
     const body = project(raw, state.indent);
     if (body === undefined) return;
+    if (state.tabs && delimiterRow.test(item.raw.slice(item.raw.lastIndexOf('\n') + 1) + raw))
+      return;
     child ??= create(item.text, token.loose ? demote(tokens, state.prose) : tokens.slice());
     // The caller has already checked for definitions.
     const blocks = child.write(body);

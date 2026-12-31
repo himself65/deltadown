@@ -175,7 +175,7 @@ def main : IO Unit := do
   for first in ["#", "# ", "###### a", "##\tb ", "####### ", " # c"] do
     let texts := (sequences pieces 3).map String.join
     law "heading" first (texts.map fun b => (b, isHeading (utf16 (first ++ b))))
-  for (marker, text) in [("# ", "w"), ("###### ", "a wWw"), ("##\t \u000b", "𝒳é"), ("### ", "Two 1")] do
+  for (marker, text) in [("# ", "w"), ("###### ", "a wWw"), ("##\t \t", "𝒳é"), ("### ", "Two 1")] do
     heading marker text (sequences ["w", ".", " ", "  ", "x？ ", "#", "𝒳\u0301", "\n", "\r"] 4)
 
   let pieces := ["a", "7", " ", "~", "_", "&", "/", "-", ".", "www", ";", "amp"]

@@ -110,7 +110,7 @@ assert.equal(prefixes, 1312);
 assert.deepStrictEqual(cuts, { block: 166, number: 16, table: 10, rejected: 32 });
 assert.equal(projected, 1152);
 assert.equal(kept, 192);
-assert.equal(changed, 6);
+assert.equal(changed, 4);
 console.log(
   `Lean / bundled JS / Marked agree on ${String(prefixes)} interruption prefixes. Checked ${String(projected)} ` +
     `suffix projections, ${String(kept)} retained cuts and ${String(changed)} counterexamples to broader cuts.`,

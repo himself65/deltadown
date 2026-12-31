@@ -1,7 +1,7 @@
 import { getDefaults, Lexer, Marked, type MarkedExtension, type TokensList } from 'marked';
 import { noStats } from './engine.js';
 import { extensionFor } from './hook.js';
-import { retain } from './snapshot.js';
+import { lexWhole } from './spans.js';
 import type { IncrementalLexer, LexerStats } from './types.js';
 
 /**
@@ -24,16 +24,10 @@ export function createCompleteStream(grammar?: MarkedExtension): IncrementalLexe
 
   function read(): TokensList {
     stats.writes++;
-    stats.full++;
-    stats.lexCalls++;
-    stats.lexUnits += source.length;
     // The source has the new text already, so the next write tries again after an error.
     failed = true;
-    const tokens = new Lexer(options).lex(source);
+    snapshot = lexWhole(source, options, stats, snapshot);
     failed = false;
-    // Equal blocks keep their identity, so a view does not draw them again.
-    retain(snapshot, 0, tokens);
-    snapshot = tokens;
     return snapshot;
   }
 

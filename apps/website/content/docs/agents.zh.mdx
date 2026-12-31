@@ -19,7 +19,7 @@ https://deltadown.dev/llms.mdx/zh/docs/agents.md
    如果用到了要读全文的 remark 或 rehype 插件，或者 Marked 扩展，
    或者本项目的 Marked 不是 18，先停下来告诉我。
 2. 按 quick-start.md 安装，不要去 npm 上猜包名。
-   装好后确认 createIncrementalLexer().incremental 是 true；是 false 就装 marked 18.4.4。
+   装好后确认 createIncrementalLexer().incremental 是 true；是 false 就装 marked 18.4.5。
 3. 接入。先读 concepts.md，再读本项目对应的那一页：
    - React：用 @deltadown/react 的 <Markdown>，传到目前为止的全文。react.md
    - React，原来的库自带样式：用 <StyledMarkdown>。ui.md
@@ -57,7 +57,7 @@ https://deltadown.dev/llms.mdx/zh/docs/agents.md
 - 两个方法返回的都是全文的 token。用它替换上一次的列表，不要往后追加。
 - token 只读。没变的 token 还是原来那个对象，用 `===` 判断。
 - `write()` 抛错，说明文字嵌套得太深。不要再写，直接显示原文。
-- `marked` 用 18，最好是 18.4.4。`marked.use()` 对 stream 不起作用，要改语法就用它的选项。
+- `marked` 用 18，最好是 18.4.5。`marked.use()` 对 stream 不起作用，要改语法就用它的选项。
 - `components` 和 `tags` 里的组件，定义在渲染回答的组件外面。`createHighlight`、
   `createDiagram`、`createFormula`、`createPlugins` 也在外面，只调用一次。
 - 标签在 `options.tags` 或 `tags` 里声明。里面的文字和属性是模型写的，用之前先检查。

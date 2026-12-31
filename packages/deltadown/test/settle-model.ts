@@ -200,7 +200,7 @@ for (const [i, { source, paragraph, start, found }] of searches.entries()) {
     counts.resumed++;
   }
 }
-assert.deepStrictEqual(counts, { first: 174_268, later: 119_572, past: 1_927, resumed: 343_880 });
+assert.deepStrictEqual(counts, { first: 174_263, later: 119_601, past: 1_928, resumed: 344_168 });
 console.log(
-  'Lean and the lexer find the same 293840 cuts in paragraphs, and Marked keeps the spans before them in 343880 longer ones.',
+  'Lean and the lexer find the same 293864 cuts in paragraphs, and Marked keeps the spans before them in 344168 longer ones.',
 );

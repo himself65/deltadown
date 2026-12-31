@@ -86,7 +86,7 @@ export function classifyList(
 ): OpenList | undefined {
   if (/\s$/.test(token.raw) || token.raw.includes('<')) return;
   if (endsInProse(token)) return { kind: 'list', token, last: token.raw.slice(-3), spaces: '' };
-  if (inherited || /\[[xX ]\] +\S/.test(token.raw)) return;
+  if (inherited || /\[[\t\fxX\p{Z}]\][ \t]+\S/u.test(token.raw)) return;
   const inline = richTail(token, cjk);
   if (inline) return { kind: 'list', token, last: '', spaces: '', inline };
   return;

@@ -54,7 +54,8 @@ def main : IO Unit := do
     emit .paragraph "a\n" next
   -- In every negative control the very next write changes the first
   -- token, although Marked can see a separate block at this prefix.
-  emit .paragraph "a\n" "# A" (more := ["\u2028x"]) (changes := true)
+  -- Before Marked 18.4.5 a line separator turned this heading back into text.
+  emit .paragraph "a\n" "# A" (more := ["\u2028x"])
   emit .paragraph "a\n" "|H|\n|-|" true (more := ["x"]) (changes := true)
   emit .paragraph "a\n" "```x" (more := ["`"]) (changes := true)
   -- Isolating this table lets a late definition erase the interruption.

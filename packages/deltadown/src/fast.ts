@@ -40,7 +40,7 @@ import { classifyQuote, extendQuote, type OpenQuote } from './quote.js';
 import { labelsClosed, rebind, startsLocally } from './references.js';
 import { definitionRun, preservesCut } from './resume.js';
 import { appendPrefix, detach, isToken, type Prose, retain, withLinks } from './snapshot.js';
-import { BlockLexer } from './spans.js';
+import { BlockLexer, lexWhole, sharedAllowance } from './spans.js';
 import { classifyTable, extendTable, type OpenTable } from './table.js';
 import { flatTags, inlineReader } from './tag-inline.js';
 import type { LexerStats } from './types.js';
@@ -263,7 +263,11 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
       return apply(chunk, retry);
     } catch (error) {
       failed = true;
-      throw error;
+      if (parent || error !== sharedAllowance) throw error;
+      // The next write tries again, because an edit can remove such an item.
+      open = provisional = undefined;
+      snapshot = lexWhole(source, options, stats, snapshot);
+      return snapshot;
     }
   }
 

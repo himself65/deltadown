@@ -189,7 +189,7 @@ for (const [i, { lead, opening, close, bodies }] of edits.entries()) {
     old = j;
   }
 }
-assert.deepStrictEqual(counts, { tagged: 25_465, bodies: 98_561, fast: 18_345 });
+assert.deepStrictEqual(counts, { tagged: 25_465, bodies: 98_561, fast: 18_365 });
 console.log(
-  'Marked reads 98561 bodies in 25465 closed tags as the model says, and the premises hold in all 18345 edits of the bundled JS.',
+  'Marked reads 98561 bodies in 25465 closed tags as the model says, and the premises hold in all 18365 edits of the bundled JS.',
 );

@@ -3,7 +3,7 @@
 //
 //   node bench/speed.mjs [base commit] [rounds]
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { build } from 'vite';
 
@@ -49,6 +49,15 @@ try {
     cwd: work,
     input: git('archive', `${sha}:packages/deltadown`, 'src'),
   });
+  // A base from before an update of Marked does not know the installed version, and would read the
+  // complete text with every write. Compare its fast paths, which only have to be fast here.
+  const versions = join(work, 'src/versions.ts');
+  if (existsSync(versions)) {
+    const source = readFileSync(versions, 'utf8');
+    const known = source.replace('verified.has(markedFingerprint())', 'true');
+    if (known === source) throw new Error('The check of the version is not in versions.ts');
+    writeFileSync(versions, known);
+  }
   const files = [await bundle('base', join(work, 'src')), await bundle('head', join(dir, '../src'))];
   const run = (file) => JSON.parse(execFileSync(process.execPath, [file], { encoding: 'utf8' }));
   const pairs = [];
