@@ -51,7 +51,7 @@
     "@types/node": "26.6.12",
     "deltadown": "workspace:*",
     "happy-dom": "21.0.4",
-    "marked": "18.4.4",
+    "marked": "18.4.5",
     "tsdown": "0.23.13",
     "typescript": "6.0.3",
     "vitest": "5.1.2"

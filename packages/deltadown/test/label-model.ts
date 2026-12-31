@@ -109,9 +109,9 @@ const early = last(['[x]: /early\n\n', '**See:** [x]', ' today']);
 assert.equal(tokenAt(tokenAt(late, 0, 'paragraph').tokens, 2, 'link').href, '/late');
 assert.equal(tokenAt(tokenAt(early, 2, 'paragraph').tokens, 2, 'link').href, '/early');
 const anchor = last(['**Plan:** A', ' <a href="/">', '\n\nwww.example.net']);
-assert.equal(tokenAt(anchor, 2, 'paragraph').tokens[0]?.type, 'text');
+assert.equal(tokenAt(anchor, 2, 'paragraph').tokens[0]?.type, 'link');
 const inherited = last(['<a href="/"> text\n\n', '**Go** www.example.net']);
-assert.equal(tokenAt(inherited, 2, 'paragraph').tokens[1]?.type, 'text');
+assert.equal(tokenAt(inherited, 2, 'paragraph').tokens[2]?.type, 'link');
 
 // Non-BMP labels and incomplete delimiters at every UTF-16 cut.
 const letters = last('**𝒜 𝟙：** See [a](/x)'.split(''));

@@ -21,7 +21,7 @@ Every version of Marked 18 gives the right result. Only some are fast:
 
 | Installed | With every write |
 | --- | --- |
-| 18.4.3, 18.4.4 | Reads what is new |
+| 18.4.3, 18.4.4, 18.4.5 | Reads what is new |
 | Any other 18 | Reads the whole text again |
 
 deltadown needs to know the rules of a version before it can skip text. If it does not know them, it hands everything to Marked, and an update takes longer as the text grows. [`stream.incremental`](./reference/lexer.mdx#incremental) tells you which of the two you have.

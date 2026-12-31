@@ -60,7 +60,7 @@ function checkLaw({ law, first, bodies }: Law) {
         code,
         html: source,
         paragraph: source,
-        heading: source.replace(/^#+[ \t\v\u00a0]+/, '').replace(/ +$/, ''),
+        heading: source.replace(/^#+[ \t]+/, '').replace(/ +$/, ''),
       };
       const text = texts[law];
       const whole =
@@ -178,7 +178,7 @@ for (const kind of kinds)
 
 assert.deepStrictEqual(
   [rows.length, inputs, openInputs, entered, prefixes, declined, indented],
-  [78159, 665921, 245503, 225050, 1146736, 138665, 13672],
+  [78159, 665921, 244939, 224516, 1146736, 138665, 13672],
 );
 console.log(
   'Lean / bundled JS / Marked agree on 1146736 prefixes of open fences, HTML blocks, lines of text and headings in the whole stream, ' +

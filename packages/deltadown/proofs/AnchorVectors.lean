@@ -6,6 +6,8 @@ open Lean Incremental.Anchor
 -- The fixtures use BMP text. Marked supplies the actual block shape,
 -- order of inline jobs and tag classification, checked by the consumer.
 private def bmp (s : String) := s.toList.map (fun c => c.val.toUInt16)
+-- Marked 18.4.5 starts every job outside a link.
+private def carry := false
 private def tag (s : String) (rawAfter : Bool := false) : Trace := .tag (bmp s) rawAfter
 
 -- A quote may hide operations from the tree. For those fixtures compare
@@ -21,11 +23,11 @@ private def flags : Tree → Option (List Json)
 
 private def vector (kind raw : String) (jobs : Trace) : IO Unit := do
   let b : Block := ⟨bmp raw, kind == "code" || kind == "html", jobs⟩
-  let (tree, state) := emit (events b) neutral
+  let (tree, state) := emit carry (events b) neutral
   IO.println (Json.mkObj [
     ("kind", toJson kind), ("raw", toJson raw), ("tags", toJson (flags tree)),
-    ("inLink", toJson state.inLink), ("old", toJson (previous b)),
-    ("accept", toJson (allowed b)), ("rebind", toJson (rebindAllowed b))]).compress
+    ("inLink", toJson (prepare carry state).inLink), ("old", toJson (previous b)),
+    ("accept", toJson (allowed carry b)), ("rebind", toJson (rebindAllowed b))]).compress
 
 def main : IO Unit := do
   let lower := "<a href=\"/x\">"

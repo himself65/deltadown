@@ -1,4 +1,6 @@
-import { Lexer, type Token, type Tokens } from 'marked';
+import { Lexer, type MarkedOptions, type Token, type Tokens, type TokensList } from 'marked';
+import { retain } from './snapshot.js';
+import type { LexerStats } from './types.js';
 
 export function literal(text: string): Tokens.Text {
   return { type: 'text', raw: text, text, escaped: false };
@@ -35,12 +37,43 @@ export function plainSpan(src: string): Tokens.Text | undefined {
   return hasMarker.test(src) ? undefined : literal(src);
 }
 
+// Before Marked adds a line to an item that ends in markers alone, it reads the item ahead. For
+// long items it draws on an allowance of 20000 characters that the whole document shares, so an
+// item can depend on lists far above it. No block is independent after that.
+const markersOnly = /^[-*+>\d.) \t]*[-*+>.)][ \t]*\n[ \t]*[^ \t\n]/m;
+const allowance = 20000;
+
+/** A stream that meets this error has to give the complete text to Marked. */
+export const sharedAllowance = new Error('An item depends on the lists above it');
+
+interface Lookahead {
+  ahead?: { left: number };
+}
+
+/** Throws as soon as an item needs more than what Marked grants to each item. */
+function watchAllowance(lexer: Lexer): void {
+  let state: Lexer['state'] & Lookahead = lexer.state;
+  Object.defineProperty(lexer, 'state', {
+    get: () => state,
+    set(next: Lexer['state'] & Lookahead) {
+      const { ahead } = state;
+      state = next;
+      if (ahead && !next.ahead && ahead.left < allowance) throw sharedAllowance;
+    },
+  });
+}
+
 // Marked fills the arrays it attached to blocks earlier, in queue order.
 // Handle only fresh, single-line jobs. Tasks can prefill a checkbox, and
 // an earlier HTML tag can change how subsequent inline text is parsed.
 export class BlockLexer extends Lexer {
   plainJobs = 0;
   spanJobs = 0;
+
+  override lex(src: string): TokensList {
+    if (markersOnly.test(src)) watchAllowance(this);
+    return super.lex(src);
+  }
 
   override inlineTokens(src: string, tokens?: Token[]): Token[] {
     if (
@@ -69,6 +102,21 @@ export class BlockLexer extends Lexer {
     }
     return super.inlineTokens(src, tokens);
   }
+}
+
+/** Reads the complete text. Equal blocks keep their identity. */
+export function lexWhole(
+  source: string,
+  options: MarkedOptions,
+  stats: LexerStats,
+  previous: TokensList,
+): TokensList {
+  stats.full++;
+  stats.lexCalls++;
+  stats.lexUnits += source.length;
+  const tokens = new Lexer(options).lex(source);
+  retain(previous, 0, tokens);
+  return tokens;
 }
 
 // The caller supplies a single line without inherited definitions or

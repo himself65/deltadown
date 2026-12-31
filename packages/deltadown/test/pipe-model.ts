@@ -58,7 +58,8 @@ function replay(steps: Step[]) {
       assert.equal(stream.stats.tableUnits - prior.tableUnits, probe.length);
       probes++;
       if (/[\u2028\u2029]/.test(tail)) {
-        assert.equal(continues, false);
+        // Such a row ended the table before Marked 18.4.5, so the runtime still asks.
+        assert.equal(continues, true);
         unicode++;
       }
     }
@@ -84,5 +85,5 @@ for (const line of examples) replay(JSON.parse(line) as Parameters<typeof replay
 assert.deepStrictEqual([examples.length, escaped, skipped, probes, unicode], [50, 186, 208, 20, 8]);
 console.log(
   `Lean / bundled JS / Marked agree on ${String(skipped + probes)} table updates in ${String(examples.length)} streams, ` +
-    `${String(escaped)} cell projections, ${String(skipped)} skipped probes, ${String(probes)} probes and ${String(unicode)} Unicode interruptions.`,
+    `${String(escaped)} cell projections, ${String(skipped)} skipped probes, ${String(probes)} probes and ${String(unicode)} rows with Unicode separators.`,
 );

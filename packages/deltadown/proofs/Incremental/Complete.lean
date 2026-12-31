@@ -100,4 +100,33 @@ theorem every_prefix (right : c.Right) (calls : List (Retry.Call (Cache Token Li
     rw [mem_singleton.mp known]
     exact Edits.editTag_swaps g p.tags c.tag
 
+/-- Marked gives each item an allowance to read ahead, and all items of a document share
+another one. `Grammar` is about texts in which no item draws on the shared one, so there
+Marked is `g.lex`. In any other text an item can depend on the lists far above it. -/
+structure Limited (marked : Text → List Token × Links) (alone : Text → Prop) : Prop where
+  fair : ∀ src, alone src → marked src = g.lex src
+
+/-- What the stream gives back. If an item needs the shared allowance, the lexer throws
+and Marked reads the complete text. -/
+def shown (marked : Text → List Token × Links) (src : Text)
+    (s : Retry.State (Cache Token Links)) : List Token × Links :=
+  if s.failed then marked src else Whole.view g s.cache.2
+
+/-- The same theorem for Marked with its limits. It assumes that a write which draws on the
+shared allowance throws. After that, every write starts again from the complete text. -/
+theorem every_limited_prefix (right : c.Right) (marked : Text → List Token × Links)
+    (alone : Text → Prop) (limited : Limited (g := g) marked alone)
+    (calls : List (Retry.Call (Cache Token Links))) (n : Nat)
+    (notices : ((calls.take n).foldl (step p c) (start p c)).failed = false →
+      alone (Normalize.whole ((calls.take n).foldl Retry.consume []))) :
+    let src := Normalize.whole ((calls.take n).foldl Retry.consume [])
+    shown (g := g) marked src ((calls.take n).foldl (step p c) (start p c)) = marked src := by
+  dsimp only
+  unfold shown
+  split
+  · rfl
+  · rename_i healthy
+    have healthy := Bool.eq_false_iff.mpr healthy
+    rw [every_prefix p c right calls n healthy, limited.fair _ (notices healthy)]
+
 end Incremental.Complete

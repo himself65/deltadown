@@ -37,8 +37,12 @@ function replay(example: Example, newline: string) {
   if (stable) assert.strictEqual(first.actual[0], second.actual[0]);
   if (example.kind === 'inline') {
     const paragraph = tokenAt(second.actual, 2, 'paragraph');
-    const auto = paragraph.tokens.some((token) => token.type === 'link');
-    assert.equal(auto, !example.anchor, source);
+    // Marked 18.4.5 starts every block outside a link. The stream reads the anchor again
+    // anyway, because an older version does not.
+    assert.ok(
+      paragraph.tokens.some((token) => token.type === 'link'),
+      source,
+    );
     write('\n\nAfter <img> www.example.org');
   } else {
     assert.equal(example.titleStart, !example.safe);

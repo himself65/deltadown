@@ -13,8 +13,10 @@ export function warnAboutMarked(): void {
     return;
   }
   warned = true;
+  const versions = verifiedVersions();
+  const last = versions.pop();
   console.warn(
     `deltadown: every update reads the complete text again, because the installed Marked has rules that are not known (${markedFingerprint()}). ` +
-      `The result is right, but long texts get slow. Install marked ${verifiedVersions().join(' or ')}. See https://deltadown.dev/en/docs/limits/#marked`,
+      `The result is right, but long texts get slow. Install marked ${versions.join(', ')} or ${String(last)}. See https://deltadown.dev/en/docs/limits/#marked`,
   );
 }

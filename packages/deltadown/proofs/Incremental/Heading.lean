@@ -5,7 +5,7 @@ import Incremental.Plain
 # An ATX heading with plain text
 
 `title` describes the headings that Marked reads with one text token: one to
-six `#`, a space or tab, more white space, and then plain text that starts with
+six `#`, spaces or tabs, and then plain text that starts with
 a letter. The heading text leaves out the spaces at the end, while the raw keeps
 them. List.lean has this projection. Here we add the guard for the new text.
 -/
@@ -16,12 +16,9 @@ abbrev Text := List UInt16
 
 def hashes (text : Text) : Bool := 1 ≤ text.length && text.length ≤ 6 && text.all (· == 35)
 
-/-- The first unit is fixed by the rule. String.trim removes the others. A line
-break of any kind would end the heading. -/
-def gap : Text → Bool
-  | [] => false
-  | u :: rest => HtmlGap.horizontal u &&
-      rest.all fun u => HtmlOpener.space u && ![10, 13, 8232, 8233].contains u
+/-- Only spaces and tabs. Marked 18.4.5 reads other white space as text, and older
+versions remove it. -/
+def gap (text : Text) : Bool := !text.isEmpty && text.all HtmlGap.horizontal
 
 def isMarker (text : Text) : Bool := HtmlOpener.split text hashes gap
 

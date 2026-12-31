@@ -1,4 +1,4 @@
-// Which spaces and line endings belong to a token, as Marked 18.4.4 reads them.
+// Which spaces and line endings belong to a token, as Marked 18.4.5 reads them.
 // Each case names the write that has to stay on a fast path and one that has to leave it.
 import assert from 'node:assert/strict';
 import { createIncrementalLexer } from 'deltadown';
@@ -88,7 +88,8 @@ describe('a paragraph', () => {
 
   test('is not left by a heading before its line ends', () => {
     const write = replay('Text\n# Head');
-    assert.equal(write('\u2028more').tokens.length, 1);
+    // An older version turns this back into text, so the paragraph is read again.
+    assert.equal(write('\u2028more').units, 'Text\n# Head\u2028more'.length);
     const next = replay('Text\n# Head\n');
     assert.equal(next('more').units, '# Head\nmore'.length);
   });
@@ -107,6 +108,29 @@ describe('a paragraph', () => {
     const write = replay('**One** 二。ww', 'w', '.example.org');
     write(' and www');
     write('.example.org');
+  });
+});
+
+describe('a heading', () => {
+  test('keeps the white space at its ends that is not a space or a tab', () => {
+    for (const [source, text] of [
+      ['# a\u3000', 'a\u3000'],
+      ['# \u00a0a', '\u00a0a'],
+      ['## ~~a~~\u3000 \t', '~~a~~\u3000'],
+    ] as const) {
+      const { tokens } = replay('Text\n\n')(source);
+      assert.equal(tokenAt(tokens, 2, 'heading').text, text);
+      const write = replay(source);
+      write('b');
+      write(' c\n\n# d\u3000');
+    }
+  });
+
+  test('is still read without Marked if it has no such white space', () => {
+    const write = replay('Text\n\n');
+    assert.equal(write('# a *b* ').blocks, 0);
+    const open = replay('# \t a');
+    assert.equal(open(' b').blocks, 0);
   });
 });
 
@@ -145,6 +169,12 @@ test('a task can have any white space of one line in its brackets', () => {
     replay(`1. [${mark}]\t`, 'a', '\n\n2. b');
     replay(`- a\n- [${mark}] b\n`, '\n- c');
   }
+});
+
+test('a label keeps the white space that Marked does not collapse', () => {
+  const write = replay('[a\vb] [a b]\n\n', '[a b]: /space\n\n');
+  const { tokens } = write('[a\vb]: /tab');
+  assert.deepStrictEqual(Object.keys(tokens.links), ['a b', 'a\vb']);
 });
 
 test('neither a label nor a title crosses a blank line', () => {

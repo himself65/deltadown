@@ -33,7 +33,9 @@ test('an unknown version gives one message in development', () => {
     createIncrementalLexer(options).write('a[^1]\n\n[^1]: b');
   expect(console.warn).toHaveBeenCalledOnce();
   expect(console.warn).toHaveBeenCalledWith(
-    expect.stringMatching(/not known \([a-z0-9]+\).*Install marked 18\.4\.3 or 18\.4\.4\./),
+    expect.stringMatching(
+      /not known \([a-z0-9]+\).*Install marked 18\.4\.3, 18\.4\.4 or 18\.4\.5\./,
+    ),
   );
 });
 
