@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createIncrementalLexer, createMarkdownExtension } from 'deltadown';
+import { createIncrementalLexer, createMarkdownExtension, type MarkdownOptions } from 'deltadown';
 import { Marked, type Token, type Tokens, type TokensList } from 'marked';
 import { tokenAt } from './tokens.ts';
 
@@ -17,13 +17,22 @@ interface Fixture {
   steps: (Step | { chunk: string })[];
 }
 
+interface Edit {
+  prior: string[];
+  first: Step;
+  last: Step;
+}
+
 const vectors = execFileSync(
   'lake',
   ['env', 'lean', '-DwarningAsError=true', '--run', 'TightSiblingVectors.lean'],
   { cwd: new URL('../proofs/', import.meta.url), encoding: 'utf8' },
 )
   .trim()
-  .split('\n');
+  .split('\n')
+  .map((row) => JSON.parse(row) as Fixture | Edit);
+const edits = vectors.filter((row) => 'first' in row);
+const appends = vectors.filter((row) => 'steps' in row);
 
 function compare(step: Step, tokens: Token[]) {
   const list = tokenAt(tokens, 0, 'list');
@@ -56,12 +65,51 @@ function strong(item: Tokens.ListItem) {
   return tokenAt(block.tokens, 0, 'strong');
 }
 
+// A guarded edit needs an existing block cut and raw LF offsets.
+function checkEdit(
+  { prior, first, last }: Edit,
+  options: MarkdownOptions | undefined,
+  reader: Marked,
+) {
+  const stream = createIncrementalLexer(options);
+  const renderer = new Marked(createIncrementalLexer(options).extension);
+  const history: [TokensList, TokensList][] = [];
+  function check(source: string) {
+    const actual = stream.update(source);
+    const expected = reader.lexer(source);
+    assert.deepStrictEqual(actual, expected, source);
+    assert.equal(renderer.parse(source), reader.parse(source), source);
+    history.push([actual, expected]);
+    return actual;
+  }
+  const fixed = prior.join('');
+  const initial = check(fixed + first.chunk);
+  const previous = compare(first, initial.slice(prior.length));
+  const source = fixed + first.chunk.slice(0, first.chunk.lastIndexOf('\n') + 1) + last.chunk;
+  const before = stream.stats;
+  const changed = check(source);
+  const list = compare(last, changed.slice(prior.length));
+  assert.equal(stream.stats.lexCalls - before.lexCalls, 1, source);
+  assert.equal(stream.stats.lexUnits - before.lexUnits, last.chunk.length, source);
+  for (const [i, token] of initial.slice(0, prior.length).entries())
+    assert.strictEqual(changed[i], token, source);
+  for (const [i, item] of previous.items.slice(0, -1).entries())
+    assert.strictEqual(list.items[i], item, source);
+  assert.notStrictEqual(list.items.at(-1), previous.items.at(-1));
+  check(source + ' more [id]');
+  check(source + ' more [id]\n\n[id]: /late');
+  stream.reset();
+  for (const [actual, expected] of history) assert.deepStrictEqual(actual, expected);
+  return history.length;
+}
+
 let joins = 0;
 let prefixed = 0;
 let blocked = 0;
 let reused = 0;
 let rejected = 0;
 let prefixes = 0;
+let editPrefixes = 0;
 for (const options of [
   undefined,
   {
@@ -72,9 +120,9 @@ for (const options of [
   },
 ]) {
   const reader = options ? new Marked(createMarkdownExtension(options)) : new Marked();
+  for (const edit of edits) editPrefixes += checkEdit(edit, options, reader);
   for (const newline of ['\n', '\r\n']) {
-    for (const row of vectors) {
-      const { prior: blocks, steps, independent } = JSON.parse(row) as Fixture;
+    for (const { prior: blocks, steps, independent } of appends) {
       let kept: Token[] | undefined;
       const stream = createIncrementalLexer(options);
       const renderer = new Marked(createIncrementalLexer(options).extension);
@@ -140,9 +188,10 @@ for (const options of [
   }
 }
 assert.deepStrictEqual(
-  [vectors.length, prefixes, joins, reused, rejected, prefixed, blocked],
+  [appends.length, prefixes, joins, reused, rejected, prefixed, blocked],
   [96, 1464, 936, 288, 36, 72, 108],
 );
+assert.deepStrictEqual([edits.length, editPrefixes], [54, 432]);
 console.log(
-  `Lean / JS / Marked agree on ${String(prefixes)} tight list prefixes, with ${String(joins)} new siblings, including ${String(prefixed)} after settled links, ${String(blocked)} label rejections and ${String(rejected)} space rejections.`,
+  `Lean / JS / Marked agree on ${String(editPrefixes)} last-item edit prefixes and ${String(prefixes)} tight list prefixes, with ${String(joins)} new siblings, including ${String(prefixed)} after settled links, ${String(blocked)} label rejections and ${String(rejected)} space rejections.`,
 );

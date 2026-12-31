@@ -2,4 +2,4 @@
 "deltadown": patch
 ---
 
-Speed up updates from complete Markdown snapshots on V8.
+Reduce repeated work on long snapshots, edits to the last list item and hyphenated words in formatted text.

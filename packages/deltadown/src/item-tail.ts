@@ -1,7 +1,7 @@
 import type { Links, Token, Tokens, TokensList } from 'marked';
 import { classifyItemInline, extendInline, type OpenInline } from './inline.js';
 import { literalLine, literalTail } from './literals.js';
-import { detach, isToken, withLinks } from './snapshot.js';
+import { detach, hasPrefix, isToken, withLinks } from './snapshot.js';
 import { simpleSpans } from './spans.js';
 
 export interface OpenList {
@@ -179,6 +179,51 @@ export function appendSibling(
   const done = lf ? extendList(state, prefix, links, inline)?.next : state;
   if (!done || done.spaces) return;
   return joinSibling(done.token, done.token.raw + '\n', marker, line, lex);
+}
+
+// A snapshot may change a provisional closer in the final item. A
+// matching bullet with a word after it still starts a sibling. Keep
+// earlier single-line jobs only if their complete source is unchanged.
+export function editSibling(
+  list: Tokens.List,
+  src: string,
+  lex: (text: string) => TokensList,
+): TokensList | undefined {
+  if (list.ordered || list.loose || list.items.length < 2) return;
+  const last = list.items.at(-1);
+  const marker = list.raw[0];
+  if (
+    !last ||
+    !marker ||
+    !list.raw.endsWith(last.raw) ||
+    /[<\t\r\u2028\u2029[\]\\\x60]/.test(list.raw)
+  )
+    return;
+  const offset = list.raw.length - last.raw.length;
+  if (!offset || list.raw[offset - 1] !== '\n' || src[offset] !== marker) return;
+  const line = src.slice(offset);
+  if (!wordItem.test(line) || /[<\t\r\n\u2028\u2029[\]\\\x60]/.test(line)) return;
+  const prefix = list.raw.slice(0, offset);
+  if (!hasPrefix(src, prefix)) return;
+  for (const item of list.items) {
+    if (
+      !item.raw.startsWith(marker) ||
+      !wordItem.test(item.raw) ||
+      item.text.includes('\n') ||
+      item.raw.length !== item.text.length + (item === last ? 2 : 3)
+    )
+      return;
+  }
+
+  const suffix = lex(detach(line));
+  const fresh = suffix[0];
+  if (!isToken(fresh, 'list') || fresh.ordered || fresh.loose || fresh.items.length !== 1) return;
+  suffix[0] = {
+    ...list,
+    raw: prefix + fresh.raw,
+    items: list.items.slice(0, -1).concat(fresh.items),
+  };
+  return suffix;
 }
 
 // A streaming view can withhold the next bullet and leave exactly the

@@ -26,12 +26,15 @@ private def row (raw : Text) (child : ItemTail.Child Span) : IO Json := do
     ("spans", toJson (child.spans.map fun s =>
       Json.mkObj [("type", s.kind), ("raw", str s.raw)]))]
 
-private def encode (marker chunk : Text) (state : State Span) : IO Json := do
-  let out := snapshot marker state
+private def encodeSnapshot (chunk : Text) (out : ItemTail.Snapshot (ItemTail.Child Span) Span) :
+    IO Json := do
   let items ← (out.siblings ++ [(out.itemRaw, out.child)]).mapM (fun pair => row pair.1 pair.2)
   return Json.mkObj [
     ("chunk", str chunk), ("raw", str out.raw), ("spacer", str (out.spacer.getD [])),
     ("items", toJson items)]
+
+private def encode (marker chunk : Text) (state : State Span) : IO Json :=
+  encodeSnapshot chunk (snapshot marker state)
 
 private def step (state : State Span) (left next : String) : Step :=
   let pending := (state.active.spans.drop 1).flatMap Span.raw
@@ -69,9 +72,27 @@ private def reject (marker : Text) (stored delta : String) : IO Unit := do
   emit [] #[← encode marker (initial.source marker) state,
     Json.mkObj [("chunk", str (input.chunk marker))]]
 
+-- Each change replaces part of the last line, so a simple append cannot
+-- take it. The preceding paragraph and every earlier item stay fixed.
+private def edit (marker : Text) (earlier : List Text) (old next : String) : IO Unit := do
+  let prior := ["Intro.", "\n\n"]
+  let fixed := prior.flatMap bmp
+  let initial := Input.mk earlier (bmp old)
+  let previous := snapshot marker (full marker parse initial)
+  let revised := Input.mk earlier (bmp next)
+  let some changed := replaceLast fixed marker parse previous (fixed ++ revised.source marker)
+    | throw (IO.userError "Independent last item was rejected")
+  let first ← encodeSnapshot (initial.source marker) previous
+  let last ← encodeSnapshot (marker ++ revised.active) changed
+  IO.println (Json.mkObj [("prior", toJson prior), ("first", first), ("last", last)]).compress
+
 def main : IO Unit := do
   for bullet in ["- ", "* ", "+ "] do
     let marker := bmp bullet
+    for earlier in [[bmp "**First** one"], [bmp "**First** one", bmp "Second", bmp "**第三** row"]] do
+      for (old, next) in [("**Se**", "**Second** two"), ("旧值", "2026 report"), ("42", "**变化** up")] do
+        for padding in ["", " ", "  "] do
+          edit marker earlier old (next ++ padding)
     for earlier in [[], [bmp "First", bmp "Second"]] do
       for left in ["", " today"] do
         for padding in ["", " ", "  "] do

@@ -24,6 +24,7 @@ import {
   afterListBreak,
   appendSibling,
   classifyList,
+  editSibling,
   extendList,
   type OpenList,
   spacedList,
@@ -263,7 +264,7 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
 
   // A snapshot already owns its full raw text. Install it before the
   // lexer can throw, without concatenating a second copy of the source.
-  function append(chunk: string, input: string): TokensList {
+  function append(chunk: string, input: string, edited?: Tokens.List): TokensList {
     // A failed lex may have changed the tail without moving the cut.
     // Replay the raw source, including the failed chunk and any split CRLF.
     // Keep the last good snapshot and cumulative counters until a retry succeeds.
@@ -275,14 +276,14 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
     source = input;
     if (!chunk) return snapshot;
     try {
-      return apply(chunk, retry);
+      return apply(chunk, retry, edited);
     } catch (error) {
       failed = true;
       throw error;
     }
   }
 
-  function apply(chunk: string, retry: boolean): TokensList {
+  function apply(chunk: string, retry: boolean, edited?: Tokens.List): TokensList {
     if (!parent) stats.writes++;
     // Match Marked's normalization before using offsets.
     if (previousCR && chunk.startsWith('\n')) chunk = chunk.slice(1);
@@ -406,6 +407,9 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
       local = result?.tokens;
       tail = closed ? chunk.slice(skip) : tail + chunk;
     }
+    // A replacement clears the old cursor. Its list can still supply
+    // completed siblings when the new tail confirms their boundary.
+    if (edited && !recovering && firstBracket === Infinity) local = editSibling(edited, tail, lex);
     if (!local && !recovering && !links && stats.lexCalls === initialCalls) {
       const first = snapshot[count];
       const list = isToken(first, 'list') ? first : undefined;
@@ -425,7 +429,7 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
         else if (top) local = simpleBlocks(tail, lex, lexInline, first);
         // A parent may need its own replay if a blank line changes the
         // enclosing list. Leave that pass available in a child stream.
-        if (!parent && !local && list && stats.lexCalls === initialCalls)
+        if (!local && list && !parent && stats.lexCalls === initialCalls)
           local = resumeTightTasks(list, tail, lex);
       }
     }
@@ -532,9 +536,11 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
       return write(input);
     }
 
-    // Re-enter the normal write path at a neutral block boundary. Discard
-    // every tentative object, including list and table cursors. The prefix
+    // Re-enter the normal write path at a neutral block boundary. Clear
+    // both cursors and keep the old list only for verification. The prefix
     // ends with LF, so it cannot carry a CR or a pending closing bracket.
+    const old = snapshot[count];
+    const edited = isToken(old, 'list') && old.raw === tail ? old : undefined;
     const offset = source.length - tail.length;
     snapshot = withLinks(snapshot.slice(0, count), snapshot.links);
     normalizedLength = offset;
@@ -543,7 +549,7 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
     open = provisional = undefined;
     bracket = false;
     try {
-      return append(detach(input.slice(offset)), input);
+      return append(detach(input.slice(offset)), input, edited);
     } catch (error) {
       // A replacement failure must never expose a partial snapshot.
       // append() already recorded the new source for the next full retry.

@@ -234,3 +234,49 @@ test('a withheld bullet can arrive just after a list line feed', () => {
     }
   }
 });
+
+test('a list edit must verify the whole prefix and the sibling boundary', () => {
+  const start = 'Intro.\n\n- **First** one\n- **Se**';
+  for (const tail of [
+    '- **Fresh** one\n- **Second**',
+    '- **First** one\n+ **Second**',
+    '- **First** one\n- - -',
+    '- **First** one\n- [x] Second',
+    '- **First** one\n- Second <stock>A</stock>',
+    '- **First** one\n- Second [label]',
+    '- **First** one\n- Second\n  - nested',
+    '- **First** one\n\n- Second',
+    '- **First** one\n- Second\r\n# Heading',
+  ]) {
+    const stream = createIncrementalLexer(settings);
+    const earlier = stream.update(start);
+    const before = stream.stats;
+    const input = 'Intro.\n\n' + tail;
+    const snapshot = stream.update(input);
+    assert.deepStrictEqual(snapshot, full.lexer(input));
+    assert.ok(stream.stats.lexUnits - before.lexUnits > tail.length - tail.indexOf('\n') - 1, tail);
+    const suffix = '\n\n[label]: /later';
+    assert.deepStrictEqual(stream.write(suffix), full.lexer(input + suffix));
+    assert.deepStrictEqual(snapshot, full.lexer(input));
+    assert.deepStrictEqual(earlier, full.lexer(start));
+  }
+});
+
+test('a failed list edit retries the full replacement even with an identical snapshot', () => {
+  const stream = createIncrementalLexer(settings);
+  const original = 'Intro.\n\n- First\n- **Tw**';
+  const updated = 'Intro.\n\n- First\n- **Two**';
+  const earlier = stream.update(original);
+  const fault = vi.spyOn(Lexer.prototype, 'lex').mockImplementationOnce(() => {
+    throw new Error('interrupted');
+  });
+  try {
+    assert.throws(() => stream.update(updated), /interrupted/);
+    assert.equal(fault.mock.calls[0]?.[0], '- **Two**');
+  } finally {
+    fault.mockRestore();
+  }
+  assert.deepStrictEqual(stream.update(updated), full.lexer(updated));
+  assert.deepStrictEqual(stream.write(' more'), full.lexer(updated + ' more'));
+  assert.deepStrictEqual(earlier, full.lexer(original));
+});
