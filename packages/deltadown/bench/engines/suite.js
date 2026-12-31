@@ -178,6 +178,49 @@ function checkBudget() {
     !same(parsed, full.lexer(header + delimiter))
   )
     throw Error('incorrect table handoff from a provisional pipe header');
+
+  // A partial closer can change which opening star it pairs with.
+  // Check the intermediate tokens again after the final write.
+  for (const parts of [
+    ['看**消', '息', '**。'],
+    ['- **价格** 确认', '\n- **时', '间*', '* 明天'],
+  ]) {
+    stream.reset();
+    let source = '';
+    const saved = [];
+    for (const part of parts) {
+      source += part;
+      saved.push([stream.write(part), full.lexer(source)]);
+    }
+    if (stream.stats.inlineCalls || saved.some(([tokens, expected]) => !same(tokens, expected)))
+      throw Error('incorrect or repeated inline work on a split label');
+  }
+
+  stream.reset();
+  const link = '约 ~5 详见 https://example.org。';
+  const cited = stream.write(link);
+  const seen = stream.stats.inlineCalls;
+  const more = stream.write('下一条');
+  if (
+    cited[0].tokens[1].type !== 'link' ||
+    more[0].tokens[1] !== cited[0].tokens[1] ||
+    stream.stats.inlineCalls !== seen ||
+    !same(cited, full.lexer(link)) ||
+    !same(more, full.lexer(link + '下一条'))
+  )
+    throw Error('repeated URL after a configured punctuation boundary');
+
+  stream.reset();
+  const empty = stream.update(lead + closed);
+  const filled = stream.update(lead + quote + closed);
+  if (
+    empty[0].tokens[1].type !== 'tag' ||
+    filled[0].tokens[1] !== empty[0].tokens[1] ||
+    stream.stats.writes !== 2 ||
+    !same(empty, full.lexer(lead + closed)) ||
+    !same(filled, full.lexer(lead + quote + closed))
+  )
+    throw Error('lost a closed tag before a revised body');
 }
 
 const now = globalThis.__now || (() => performance.now());
