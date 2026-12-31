@@ -145,6 +145,39 @@ function checkBudget() {
   const edited = stream.update(start + line);
   if (edited[2].items[0] !== old[2].items[0] || stream.stats.lexUnits - initialUnits !== line.length)
     throw Error('repeated work on a last-item edit');
+
+  const full = new Marked(after.createMarkdownExtension(options));
+  stream.reset();
+  const gap = 'Intro.\n\n';
+  const prior = stream.update(gap + '**交**');
+  const work = stream.stats;
+  const label = '**交付**';
+  const revised = stream.update(gap + label);
+  if (
+    revised[0] !== prior[0] ||
+    stream.stats.writes !== work.writes + 1 ||
+    stream.stats.lexUnits - work.lexUnits > label.length ||
+    !same(prior, full.lexer(gap + '**交**')) ||
+    !same(revised, full.lexer(gap + label))
+  )
+    throw Error('incorrect or repeated work on a revised bold label');
+
+  stream.reset();
+  const header = '| Area | 比例 |';
+  const pipe = stream.write('|');
+  const preview = stream.write(header.slice(1));
+  if (stream.stats.lexCalls !== 0) throw Error('premature block lex on a pipe header');
+  const delimiter = '\n| --- | ---: |';
+  const parsed = stream.write(delimiter);
+  if (
+    parsed[0]?.type !== 'table' ||
+    stream.stats.lexCalls !== 1 ||
+    stream.stats.lexUnits !== header.length + delimiter.length ||
+    !same(pipe, full.lexer('|')) ||
+    !same(preview, full.lexer(header)) ||
+    !same(parsed, full.lexer(header + delimiter))
+  )
+    throw Error('incorrect table handoff from a provisional pipe header');
 }
 
 const now = globalThis.__now || (() => performance.now());
