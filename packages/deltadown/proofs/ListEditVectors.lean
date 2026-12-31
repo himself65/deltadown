@@ -12,11 +12,12 @@ private def units (s : String) : Text := s.toList.flatMap fun c =>
 -- Finite subset of the Unicode letter and number test. The supplementary
 -- letters differ only at their second UTF-16 unit.
 private def letter (word : Text) :=
-  ["A", "交", "7", "𝒜", "𝒞"].any (fun c => units c == word)
+  ["A", "交", "第", "7", "𝒜", "𝒞"].any (fun c => units c == word)
 
 private def emit (fixed tail edit : String) (list := true) (valid := true) : IO Unit := do
   let input := fixed ++ edit
-  let kept := keep letter valid list (units fixed) (units tail) (units input)
+  let kept := keep letter valid list (units fixed) (units tail) (units input) ||
+    Rewind.keepStrong letter valid list (units fixed) (units tail) (units input)
   IO.println (Json.mkObj [
     ("fixed", toJson fixed), ("tail", toJson tail), ("edit", toJson edit),
     ("kept", toJson kept)]).compress
@@ -38,3 +39,14 @@ def main : IO Unit := do
   emit "# Title\r\n\r\n" "- A old" "- A new"
   emit "[id]: /earlier\n\n" "- A old" "- A new" true false
   emit title "1.A old" "1.A new" false
+  -- A non-list tail may begin with the same provisional strong span.
+  for fixed in [title, context] do
+    for (old, fresh) in [("**第一**", "**第一段落**"), ("**A**", "**A new**"),
+        ("**7**", "**7 days**"), ("**𝒜**", "**𝒜 new**"), ("**𝒜**", "**𝒞 new**"),
+        ("**交**", "**A new**"), ("***A**", "***A new**"), ("**!**", "**! new**"),
+        ("** A**", "** A new**")] do
+      emit fixed old fresh false
+  emit "See [link]\n\n" "**第一**" "**第一段落**" false
+  emit "# Title\n" "**A**" "**A new**" false
+  emit "# Title\r\n\r\n" "**A**" "**A new**" false
+  emit "[id]: /earlier\n\n" "**A**" "**A new**" false false

@@ -280,3 +280,22 @@ test('a failed list edit retries the full replacement even with an identical sna
   assert.deepStrictEqual(stream.write(' more'), full.lexer(updated + ' more'));
   assert.deepStrictEqual(earlier, full.lexer(original));
 });
+
+test('moving a bold closer after a gap keeps the preceding paragraph', () => {
+  const first = '先看 <stock>ABC</stock>。\n\n';
+  const stream = createIncrementalLexer(settings);
+  const saved = stream.update(first + '**交**');
+  for (const text of ['**交付**', '**交付金额**', '**交付金额。** 下一步']) {
+    const before = stream.stats;
+    const actual = stream.update(first + text);
+    assert.deepStrictEqual(actual, full.lexer(first + text));
+    assert.strictEqual(actual[0], saved[0]);
+    assert.equal(stream.stats.writes, before.writes + 1);
+    assert.ok(stream.stats.lexUnits - before.lexUnits <= text.length);
+  }
+  assert.deepStrictEqual(saved, full.lexer(first + '**交**'));
+  for (const text of ['* new', '***', '**另**', '** A', '**交** [x]\n\n[x]: /url']) {
+    stream.update(first + '**交**');
+    assert.deepStrictEqual(stream.update(first + text), full.lexer(first + text));
+  }
+});
