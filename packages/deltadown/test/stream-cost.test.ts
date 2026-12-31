@@ -29,6 +29,36 @@ function replay(parts: string[]) {
   return stream;
 }
 
+test('hyphenated phrases and unfinished words can skip the inline lexer', () => {
+  for (const parts of [
+    ['Read **pre-order** now'],
+    ['Read **pre-', 'order** now'],
+    ['Try *state-of-the-ar', 't* tools'],
+    ['读**东-西**，', '继续'],
+    ['看~~pre-2025 方案~~。'],
+    ['Mix **Café-42** now'],
+    ['Text `pre-', 'order` ok'],
+  ]) {
+    const { stats } = replay(parts);
+    assert.equal(stats.lexCalls + stats.inlineCalls, 0, parts.join(''));
+  }
+});
+
+test('a hyphen in a label or a change in inline context still uses the grammar', () => {
+  for (const parts of [
+    ['A **x--y**'],
+    ['A **x-**'],
+    ['A **-x**'],
+    ['中**a-b**end'],
+    ['See [a-b](/go)'],
+    ['See [**pre-', 'order**](/go)'],
+    ['Read **pre-', 'order@example.com**'],
+    ['Try **re-', 'order**', '@domain.org'],
+  ]) {
+    assert.ok(replay(parts).stats.inlineCalls > 0, parts.join(''));
+  }
+});
+
 test('adjacent literal and pending tags in plain prose skip the masked inline parse', () => {
   const src = '看<stock>A</stock><reference url="test">**x** & y</reference>。<sto';
   const expected = full.lexer(src);

@@ -141,6 +141,7 @@ run_cmd do
     ``Incremental.Nested.flat_jobs,
     ``Incremental.Phrases.partition,
     ``Incremental.Phrases.guarded,
+    ``Incremental.Phrases.joined_words,
     ``Incremental.Phrases.body_owned,
     ``Incremental.Phrases.resolve_correct,
     ``Incremental.Tasks.parse_correct,

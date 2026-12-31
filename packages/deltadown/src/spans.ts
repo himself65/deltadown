@@ -19,16 +19,15 @@ const eastAsian = /[\u3041-\u3096\u30a1-\u30fa\u3400-\u9fff\uac00-\ud7a3，。�
 const phrase =
   /(?:(\*\*?|~~|\x60)([a-zA-Z0-9]+(?: [a-zA-Z0-9]+)*)\1|\[([a-zA-Z0-9]+(?: [a-zA-Z0-9]+)*)\]\((\/[a-zA-Z0-9/-]*)\))(?=[ .,!?;]|$)/y;
 
-// Use the wider grammar only if the ASCII path missed. Relative link
-// targets are deliberately small and do not require entity decoding.
+// For emphasis and deletion, words can also be joined by one hyphen.
+// Relative links keep the narrower label grammar and need no entity decoding.
 const widePhrase =
-  /(?:(\*\*?|~~)([\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*)\1|\[([\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*)\]\((\/[a-zA-Z0-9/-]*(?:\?[a-zA-Z0-9]+=[a-zA-Z0-9]+)?)\)|(\x60)([\p{L}\p{N}](?:[\p{L}\p{N} ×-]*[\p{L}\p{N}])?)\5)/uy;
+  /(?:(\*\*?|~~)([\p{L}\p{N}]+(?:[ -][\p{L}\p{N}]+)*)\1|\[([\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*)\]\((\/[a-zA-Z0-9/-]*(?:\?[a-zA-Z0-9]+=[a-zA-Z0-9]+)?)\)|(\x60)([\p{L}\p{N}](?:[\p{L}\p{N} ×-]*[\p{L}\p{N}])?)\5)/uy;
 const afterPhrase = /[ .,!?;]/;
 
-// At the end of a write these incomplete delimiters enclose no other
-// syntax. They are part of the final text token until a later write
-// supplies the missing closer. Never commit that token as a stable span.
-const pending = /(?:(?:\*\*?|~~|\x60)[a-zA-Z0-9 ]*|\[[a-zA-Z0-9 ]*(?:\](?:\([a-zA-Z0-9/-]*)?)?)$/y;
+// A write may stop at a hyphen. The unfinished span stays in the final
+// text token until the next write checks the body and closer again.
+const pending = /(?:(?:\*\*?|~~|\x60)[a-zA-Z0-9 -]*|\[[a-zA-Z0-9 ]*(?:\](?:\([a-zA-Z0-9/-]*)?)?)$/y;
 
 /** A nonempty literal gap between two protected atoms on one line. */
 export function plainSpan(src: string): Tokens.Text | undefined {

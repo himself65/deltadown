@@ -65,8 +65,8 @@ function replay({ input, spans }: PhraseVector) {
 
 const rows = vectors.trim().split('\n');
 for (const row of rows) replay(JSON.parse(row) as Parameters<typeof replay>[0]);
-assert.equal(rows.length, 132);
-assert.equal(accepted, 120);
+assert.equal(rows.length, 142);
+assert.equal(accepted, 124);
 console.log(
   `Lean / bundled JS / Marked agree on ${String(rows.length)} phrase cases (${String(accepted)} accepted), ${String(prefixes)} prefixes of ${String(streams)} streams.`,
 );

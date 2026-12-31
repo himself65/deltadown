@@ -52,6 +52,7 @@ private def ascii (u : UInt16) : Bool :=
 
 private def word (u : UInt16) := ascii u || eastAsian u || u == 0xe9
 private def words (u : UInt16) := word u || u == 32
+private def joined (u : UInt16) := words u || u == 45
 private def ordinary (u : UInt16) := word u || boundary u
 private def code (u : UInt16) := words u || u == 45 || u == 215
 private def path (u : UInt16) := ascii u || u == 47 || u == 45
@@ -67,6 +68,10 @@ private def destination (href : Text) : Bool :=
 private def phrase (body : Text) : Bool :=
   !body.isEmpty && body.all words && (body.splitOn 32).all (fun w => !w.isEmpty)
 
+/-- Normalize hyphens only for checking the words in formatted text. -/
+def wordSeparators (body : Text) : Text :=
+  body.map (fun u => if u == 45 then 32 else u)
+
 def eligible (left rest : Text) (s : Span) : Bool :=
   match s.kind with
   | .text => !s.body.isEmpty && s.body.all ordinary
@@ -76,15 +81,23 @@ def eligible (left rest : Text) (s : Span) : Bool :=
     match k with
     | .code => s.body.head?.any word && s.body.getLast?.any word && s.body.all code
     | .link href => phrase s.body && destination href
-    | _ => phrase s.body
+    | _ => phrase (wordSeparators s.body)
+
+/-- A leading, repeated or trailing separator would give an empty word. -/
+theorem joined_words {left rest : Text} {s : Span}
+    (kind : s.kind = .strong ∨ s.kind = .em ∨ s.kind = .del)
+    (ok : eligible left rest s = true) :
+    ∀ w ∈ (wordSeparators s.body).splitOn 32, w ≠ [] := by
+  rcases kind with k | k | k <;> simp [eligible, k, phrase] at ok
+  all_goals exact ok.2.2
 
 -- Proposal alone is insufficient. The raw check below checks the exact
 -- delimiter, label punctuation and destination against the original units.
 private def propose (src : Text) : Span :=
   match src with
-  | 42 :: 42 :: xs => ⟨.strong, xs.takeWhile words⟩
-  | 42 :: xs => ⟨.em, xs.takeWhile words⟩
-  | 126 :: 126 :: xs => ⟨.del, xs.takeWhile words⟩
+  | 42 :: 42 :: xs => ⟨.strong, xs.takeWhile joined⟩
+  | 42 :: xs => ⟨.em, xs.takeWhile joined⟩
+  | 126 :: 126 :: xs => ⟨.del, xs.takeWhile joined⟩
   | 96 :: xs => ⟨.code, xs.takeWhile code⟩
   | 91 :: xs =>
     let label := xs.takeWhile words
