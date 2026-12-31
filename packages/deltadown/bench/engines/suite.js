@@ -137,6 +137,14 @@ function checkBudget() {
   const prefix = table + '\n\n1. **';
   const prev = stream.update(prefix + 'A**');
   if (stream.update(prefix + 'AI**')[0] !== prev[0]) throw Error('lost settled table');
+  stream.reset();
+  const start = 'Intro.\n\n- **First** item\n';
+  const old = stream.update(start + '- **Se**');
+  const line = '- **Second** item';
+  const initialUnits = stream.stats.lexUnits;
+  const edited = stream.update(start + line);
+  if (edited[2].items[0] !== old[2].items[0] || stream.stats.lexUnits - initialUnits !== line.length)
+    throw Error('repeated work on a last-item edit');
 }
 
 const now = globalThis.__now || (() => performance.now());
@@ -166,7 +174,6 @@ function tails(lib, method, inputs, batch) {
   samples.sort((a, b) => a - b);
   return [0.95, 0.99].map((q) => samples[Math.ceil(q * samples.length) - 1]);
 }
-checkBudget();
 const result = {};
 for (const [name, method, inputs] of deck) {
   const head = verify(after, name, method, inputs);
@@ -180,20 +187,23 @@ for (const [name, method, inputs] of deck) {
     continue;
   }
   const runs = [];
-  const measure = (lib, n) => timed(lib, method, inputs, n);
-  // Warm both functions and amortize reduced clock precision over a batch.
+  function pair(i, n) {
+    if (i % 4 === 0 || i % 4 === 3)
+      return [timed(before, method, inputs, n), timed(after, method, inputs, n)];
+    const candidate = timed(after, method, inputs, n);
+    return [timed(before, method, inputs, n), candidate];
+  }
+  // Warm both revisions equally, including calibration. Early calls can
+  // take much longer than steady state, especially on the first case.
+  for (let i = 0; i < 4; i++) pair(i, 4);
+  let batch = 4;
   for (let i = 0; i < 4; i++) {
-    measure(before, 4);
-    measure(after, 4);
+    const [a, b] = pair(i, batch);
+    // Aim for 100 ms even on the faster arm with a coarse browser clock.
+    const faster = Math.max(0.01, Math.min(a, b));
+    batch = Math.min(2048, Math.max(2, Math.ceil(100 / faster)));
   }
-  const batch = Math.min(256, Math.max(2, Math.ceil(100 / Math.max(0.01, measure(after, 5)))));
-  for (let r = 0; r < 12; r++) {
-    if (r % 4 === 0 || r % 4 === 3) runs.push([measure(before, batch), measure(after, batch)]);
-    else {
-      const b = measure(after, batch);
-      runs.push([measure(before, batch), b]);
-    }
-  }
+  for (let i = 0; i < 12; i++) runs.push(pair(i, batch));
   const tail = [];
   if (typeof document === 'undefined') {
     const count = Math.ceil(1000 / inputs.length);
@@ -223,4 +233,6 @@ for (const [name, method, inputs] of deck) {
   }
   result[name] = { base, head, batch, runs, tail, allocated };
 }
+// Keep the head-only work checks outside the warmup for both arms.
+checkBudget();
 globalThis.__report = JSON.stringify({ result, sink });
