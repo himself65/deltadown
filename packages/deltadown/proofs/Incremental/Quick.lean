@@ -123,11 +123,11 @@ def continues (inline : Text → List Token) (cut : Settle.Place) (old more : Te
 /-- The cuts that `advance` in src/inline.ts finds while the paragraph grows. Each search
 starts at the last cut. It can end behind the place where a new search would stop, for
 instance if a delimiter was text and now opens a span. -/
-inductive Reached (inline : Text → List Token) : Text → Settle.Place → Prop where
-  | zero (raw : Text) : prose unicode raw = true → Reached inline raw .zero
-  | next {old more : Text} {cut : Settle.Place} : Reached inline old cut →
+inductive Reached (rules : Settle.Rules) (inline : Text → List Token) : Text → Settle.Place → Prop where
+  | zero (raw : Text) : prose unicode raw = true → Reached rules inline raw .zero
+  | next {old more : Text} {cut : Settle.Place} : Reached rules inline old cut →
       continues unicode view inline cut old more = true →
-      Reached inline more (cut.next unicode ((inline (text more)).map view))
+      Reached rules inline more (cut.next unicode rules ((inline (text more)).map view))
 
 end
 
@@ -136,6 +136,8 @@ structure Parts {Token Links : Type} (g : Grammar Token Links) (Row : Type) wher
   space : Text → Token
   inline : Links → Text → List Token
   paragraph : Text → List Token → Token
+  /-- The same grammar options govern every cut and the corresponding resume law. -/
+  rules : Settle.Rules := {}
   /-- What the rules for cuts read from a span. -/
   view : Token → Settle.Span
   /-- This text token with another raw and text. -/
@@ -179,7 +181,7 @@ structure Parts {Token Links : Type} (g : Grammar Token Links) (Row : Type) wher
       paragraph body (inline links (text body)) :: space [10, 10] :: g.parse links rest ∧
     g.defs (body ++ ([10, 10] ++ rest)) = g.empty
   /-- More text in the paragraph changes nothing before that cut. -/
-  resume : ∀ old more cut, Reached g.unicode view (inline g.empty) old cut →
+  resume : ∀ old more cut, Reached g.unicode view rules (inline g.empty) old cut →
     continues g.unicode view (inline g.empty) cut old more = true →
     inline g.empty (text more) = join view literal cut (inline g.empty (text old))
       (inline g.empty ((text more).drop cut.cut))
@@ -372,13 +374,13 @@ def search (old : Text) (cut : Settle.Place) : List Text → Text × Settle.Plac
   | [] => (old, cut)
   | more :: rest =>
     if continues g.unicode p.view (p.inline g.empty) cut old more = true then
-      search more (cut.next g.unicode ((p.inline g.empty (text more)).map p.view)) rest
+      search more (cut.next g.unicode p.rules ((p.inline g.empty (text more)).map p.view)) rest
     else search old cut rest
 
 omit [DecidableEq Links] in
 theorem search_reached {old : Text} {cut : Settle.Place} (texts : List Text)
-    (h : Reached g.unicode p.view (p.inline g.empty) old cut) :
-    Reached g.unicode p.view (p.inline g.empty) (search g p old cut texts).1
+    (h : Reached g.unicode p.view p.rules (p.inline g.empty) old cut) :
+    Reached g.unicode p.view p.rules (p.inline g.empty) (search g p old cut texts).1
       (search g p old cut texts).2 := by
   induction texts generalizing old cut with
   | nil => exact h

@@ -26,7 +26,16 @@ private partial def span (json : Json) : Except String Settle.Span := do
     autolink := ← json.getObjValAs? Bool "autolink", inside := ← json.getObjValAs? Bool "inside"
     children := ← (← json.getObjValAs? (List Json) "children").mapM span }
 
-/-- For each line `{index, head, cut, raw, spans}`: whether this is prose, and the next cut. -/
+/-- Stock rows omit the three options. -/
+private def rules (json : Json) : Except String Settle.Rules := do
+  match (json.getObjVal? "rules").toOption with
+  | none => return {}
+  | some row =>
+    let [cjk, doubleTilde, cjkUrlBoundary] ← fromJson? (α := List Bool) row
+      | throw "expected three inline options"
+    return ⟨cjk, doubleTilde, cjkUrlBoundary⟩
+
+/-- For each line `{index, head, cut, raw, spans, rules?}`: whether this is prose, and the next cut. -/
 partial def main : IO Unit := do
   let input ← IO.getStdin
   let output ← IO.getStdout
@@ -38,7 +47,7 @@ partial def main : IO Unit := do
       let start : Settle.Place :=
         ⟨← json.getObjValAs? Nat "index", ← units json "head", ← json.getObjValAs? Nat "cut"⟩
       let spans ← (← json.getObjValAs? (List Json) "spans").mapM span
-      let place := start.next unicode spans
+      let place := start.next unicode (← rules json) spans
       return toJson (Quick.prose unicode (← units json "raw"), [place.index, place.head.length,
         place.cut])
     match row with

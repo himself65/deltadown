@@ -26,6 +26,8 @@ run_cmd do
     ``Incremental.Quick.closeFence_reads,
     ``Incremental.Quick.afterCloser_reads,
     ``Incremental.Quick.closeProse_reads,
+    ``Incremental.Settle.single_not_del,
+    ``Incremental.Settle.url_input_stable,
     ``Incremental.Quick.growProse_reads,
     ``Incremental.Quick.search_reached,
     ``Incremental.Quick.resumed_correct,
