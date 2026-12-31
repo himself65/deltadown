@@ -188,7 +188,7 @@ assert.deepStrictEqual(inputs, {
   quote: 75109,
   body: 386013,
   next: 292266,
-  split: 65312,
+  split: 65311,
   promoted: 29689,
 });
-console.log('Marked follows the laws of quotes and lists on 818700 inputs.');
+console.log('Marked follows the laws of quotes and lists on 818699 inputs.');

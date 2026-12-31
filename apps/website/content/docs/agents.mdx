@@ -21,7 +21,7 @@ Read a page before you do the step that names it.
    or extensions for Marked, or if this project uses a version of Marked other than 18.
 2. Install the packages as quick-start.md says. Do not guess names on npm.
    Then check that createIncrementalLexer().incremental is true. If it is false,
-   install marked 18.4.4.
+   install marked 18.4.5.
 3. Integrate. Read concepts.md, then the page for this project:
    - React: <Markdown> from @deltadown/react, with the complete text so far. react.md
    - React, and the present library has its own look: <StyledMarkdown>. ui.md
@@ -60,7 +60,7 @@ This project uses `deltadown` and `@deltadown/react`.
 - Both return the tokens of the whole text. Replace the list from before, never append to it.
 - Tokens are read-only. A token that did not change is the same object: compare with `===`.
 - If `write()` throws, the text is nested too deeply. Do not write again, show the plain text.
-- `marked` stays at 18, best at 18.4.4. `marked.use()` has no effect on a stream. Use its options.
+- `marked` stays at 18, best at 18.4.5. `marked.use()` has no effect on a stream. Use its options.
 - Define components for `components` and `tags` outside of the component that renders the answer.
   Call `createHighlight`, `createDiagram`, `createFormula` and `createPlugins` once, outside too.
 - Tags are declared in `options.tags` or `tags`. Their text and attributes come from the

@@ -44,7 +44,7 @@ for (const [kind, run] of Object.entries({
     const times = [];
     // The first part of the time only warms up the code.
     const begin = performance.now();
-    for (let now = begin; now < begin + 160; ) {
+    for (let now = begin; now < begin + 160 || !times.length; ) {
       run(text);
       const end = performance.now();
       if (now > begin + 60) times.push(end - now);

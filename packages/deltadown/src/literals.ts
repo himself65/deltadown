@@ -149,7 +149,8 @@ export function classifyLiteral(token: Token): OpenLiteral | undefined {
   }
   if (
     isToken(token, 'heading') &&
-    token.raw.startsWith('#') &&
+    // Versions of Marked differ in whether other white space after the marker is text.
+    /^#+[ \t]+\p{L}/u.test(token.raw) &&
     token.raw.endsWith(token.text) &&
     token.tokens.length === 1 &&
     literalLine(token.text)

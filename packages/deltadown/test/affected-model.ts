@@ -137,13 +137,10 @@ for (const line of lines) {
   replay(example, '\r\n');
 }
 
-// A newly recognized link can absorb an anchor close. This changes
-// autolinking even in a cell with no brackets. These tables fall outside
+// A newly recognized link can absorb an anchor close. Before Marked 18.4.5 this
+// changed autolinking even in a cell with no brackets. These tables fall outside
 // the independent-job assumption and must take the full recovery path.
-for (const [label, visible] of [
-  ['[</a>][ref]', true],
-  ['[ref] www.example.org', false],
-] as const) {
+for (const label of ['[</a>][ref]', '[ref] www.example.org']) {
   const { stream, write, check } = session('\n');
   const body = `| <a href="x"> | ${label} |\n|-|-|\n| www.example.org | </a> |`;
   const before = write(`${body}\n\n[ref]`);
@@ -151,8 +148,8 @@ for (const [label, visible] of [
   const after = write(': /dest');
   const auto = (list: TokensList) =>
     tokenAt(list, 0, 'table').rows[0]?.[0]?.tokens.some((t) => t.type === 'link');
-  assert.equal(auto(before), visible);
-  assert.equal(auto(after), false);
+  assert.equal(auto(before), true);
+  assert.equal(auto(after), true);
   assert.equal(stream.stats.full - prior.full, 1);
   assert.equal(stream.stats.rebindings, prior.rebindings);
   check();

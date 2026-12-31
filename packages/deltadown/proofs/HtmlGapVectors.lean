@@ -27,7 +27,7 @@ private def emit (first : String) (chunks : List String) : IO Unit := do
       ("pending", toJson (state.map State.pendingLF))])
   IO.println (Json.mkObj [("first", toJson first), ("steps", Json.arr steps)]).compress
 
--- Stock Marked 18.4.4 type-6 names, with h[1-6] expanded.
+-- Stock Marked 18.4.5 type-6 names, with h[1-6] expanded.
 private def names := [
   "address", "article", "aside", "base", "basefont", "blockquote", "body", "caption",
   "center", "col", "colgroup", "dd", "details", "dialog", "dir", "div", "dl", "dt",

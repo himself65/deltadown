@@ -96,6 +96,8 @@ export function simpleBlocks(
       const heading = /^(#{1,6}) ([^#\u2028\u2029]+)$/.exec(line);
       if (!heading?.[1] || !heading[2]) break;
       const text = heading[2].trim();
+      // Versions of Marked differ in whether other white space belongs to the title.
+      if (text !== heading[2].replace(/^[ \t]+|[ \t]+$/g, '')) break;
       const spans = simpleSpans(text) ?? inline(text);
       tokens.push({ type: 'heading', raw, depth: heading[1].length, text, tokens: spans });
     } else if (src[start] === '*') {

@@ -3,7 +3,7 @@ import { canResume, splitAt } from './boundaries.js';
 import { type Engine, noStats, type StreamState } from './engine.js';
 import type { Grammar } from './grammar.js';
 import { appendPrefix, detach, equal, hasPrefix, isToken, retain } from './snapshot.js';
-import { BlockLexer } from './spans.js';
+import { BlockLexer, lexWhole, sharedAllowance } from './spans.js';
 import type { LexerStats } from './types.js';
 
 /** The items before the last one keep their identity while their list grows. */
@@ -74,8 +74,13 @@ export function createSmallStream(grammar?: Grammar): Engine & { state(): Stream
     if (!chunk) return snapshot;
     // An error leaves this set, so that the next write starts again with the complete text.
     failed = true;
-    apply(chunk);
-    failed = false;
+    try {
+      apply(chunk);
+      failed = false;
+    } catch (error) {
+      if (error !== sharedAllowance) throw error;
+      snapshot = lexWhole(source, options, stats, snapshot);
+    }
     return snapshot;
   }
 

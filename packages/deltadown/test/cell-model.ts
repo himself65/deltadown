@@ -138,7 +138,10 @@ for (const stop of [
   const before = write('|**a**|[x]');
   const prior = stream.stats;
   const after = write(`\r\n${stop}`);
-  assert.ok(stream.stats.lexCalls > prior.lexCalls);
+  // Marked 18.4.5 reads a row with a line separator as part of the table.
+  const row = /[\u2028\u2029]/.test(stop);
+  assert.equal(stream.stats.lexCalls > prior.lexCalls, !row);
+  assert.equal(after.rows.length, row ? 2 : 1);
   if (stop.startsWith('\n')) {
     const link = after.rows[0]?.[1];
     assert.ok(link);

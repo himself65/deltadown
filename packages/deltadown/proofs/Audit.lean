@@ -56,6 +56,7 @@ run_cmd do
     ``Incremental.Whole.enter_settles,
     ``Incremental.Complete.readers_read,
     ``Incremental.Complete.every_prefix,
+    ``Incremental.Complete.every_limited_prefix,
     ``Incremental.Edits.editTag_swaps,
     ``Incremental.Relink.relink_append,
     ``Incremental.Relink.relink_correct,

@@ -16,17 +16,21 @@ open Whole (Text Grammar Reads)
 open Siblings (Row)
 open Quick (prose visible)
 
-/-- A title of one line without a closing run. -/
+def trim (space : UInt16 → Bool) (text : Text) : Text :=
+  ((text.dropWhile space).reverse.dropWhile space).reverse
+
+def titleText (line : Text) : Text :=
+  trim BlockCuts.space (line.dropWhile (· == 35))
+
+/-- A title of one line without a closing run. It has no other white space than spaces
+and tabs at its ends, where versions of Marked differ. -/
 def title (line : Text) : Bool :=
   let marks := line.takeWhile (· == 35)
   decide (1 ≤ marks.length ∧ marks.length ≤ 6) && match line.dropWhile (· == 35) with
     | 32 :: text => text.any (fun u => !BlockCuts.space u) &&
-        text.all fun u => ![10, 35, 60, 0x2028, 0x2029].contains u
+        text.all (fun u => ![10, 35, 60, 0x2028, 0x2029].contains u) &&
+        titleText line == trim HtmlGap.horizontal text
     | _ => false
-
-def titleText (line : Text) : Text :=
-  let text := (line.dropWhile (· == 35)).dropWhile BlockCuts.space
-  (text.reverse.dropWhile BlockCuts.space).reverse
 
 /-- One literal line, which starts with a letter and does not end with a space. -/
 def literal (unicode : Plain.Unicode) (text : Text) : Bool :=

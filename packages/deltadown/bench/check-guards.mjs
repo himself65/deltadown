@@ -6,7 +6,7 @@
 // Use the original assertions from the two regression files without any Vitest cache.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -49,6 +49,18 @@ const narrow = [
   ['boundaries', String.raw`[*+-](?:\s|$)|`, '', 'text that only starts like a marker ends it'],
   ['boundaries', "if (src[i] === ']') return false;", "if (src[i] === ']') return true;", 'a link followed by a colon'],
 ];
+// Marked 18.4.5 starts every inline job outside a link, so there these guards change nothing.
+// The fast paths support 18.4.4 as well, which does not, so they are tested with that version.
+const older = '18.4.4';
+const linkState = new Set([
+  'an open <a > in an earlier sibling',
+  'an earlier anchor is still open after a code span',
+  'a late definition can hide the closing anchor in a reference link',
+  'a closing tag in a link label restores the outer state',
+  'a replaced blockquote can leave earlier inline jobs in the queue',
+  'a link or a second tag decides the state a block leaves behind',
+  'it can open in one list item and close in another before a late definition',
+]);
 const names = [...new Set([...guards, ...narrow].map(g => g[3]))];
 const suite = readFileSync(join(root, 'test/review-regressions.test.ts'), 'utf8');
 const next = readFileSync(join(root, 'test/narrow-rules.test.ts'), 'utf8');
@@ -103,7 +115,25 @@ function node(cwd, args) {
     '\n' + proc.stdout + '\n' + proc.stderr);
   return proc.stdout;
 }
-function run(guard) {
+const olderMarked = mkdtempSync(join(tmpdir(), 'mi-marked-'));
+process.on('exit', () => rmSync(olderMarked, { recursive: true, force: true }));
+{
+  const response = await fetch(`https://registry.npmjs.org/marked/-/marked-${older}.tgz`);
+  assert.ok(response.ok, `marked ${older}: ${response.status}`);
+  writeFileSync(join(olderMarked, 'marked.tgz'), Buffer.from(await response.arrayBuffer()));
+  const proc = spawnSync('tar', ['-xzf', 'marked.tgz'], { cwd: olderMarked, encoding: 'utf8' });
+  assert.equal(proc.status, 0, proc.stderr);
+}
+/** The modules of the repository, with the older Marked in place of the installed one. */
+function linkModules(target, old) {
+  const modules = join(repository, 'node_modules');
+  if (!old) return symlinkSync(modules, target, 'dir');
+  mkdirSync(target);
+  for (const name of readdirSync(modules))
+    if (name !== 'marked') symlinkSync(join(modules, name), join(target, name));
+  cpSync(join(olderMarked, 'package'), join(target, 'marked'), { recursive: true });
+}
+function run(guard, old = false) {
   const temp = mkdtempSync(join(tmpdir(), 'mi-guard-'));
   const cwd = join(temp, 'packages/deltadown');
   try {
@@ -112,7 +142,7 @@ function run(guard) {
     for (const path of ['package.json', 'tsconfig.json', 'tsconfig.lib.json', 'tsdown.config.ts', 'src']) {
       cpSync(join(root, path), join(cwd, path), { recursive: true });
     }
-    symlinkSync(join(repository, 'node_modules'), join(cwd, 'node_modules'), 'dir');
+    linkModules(join(cwd, 'node_modules'), old);
     cpSync(join(root, 'test/tokens.ts'), join(cwd, 'tokens.ts'));
     writeFileSync(join(cwd, 'probe.ts'), probe);
     if (guard) replaceOnce(join(cwd, 'src', guard[0] + '.ts'), guard[1], guard[2]);
@@ -128,11 +158,14 @@ function run(guard) {
 const baseline = run();
 assert.deepEqual(baseline.filter(r => r.status !== 'PASS'), [], 'Unmodified regression control failed');
 console.log('Unmodified control passed ' + baseline.length + '/' + names.length);
+const olderBaseline = run(undefined, true);
+assert.deepEqual(olderBaseline.filter(r => r.status !== 'PASS'), [], 'Control failed with Marked ' + older);
+console.log('Unmodified control with Marked ' + older + ' passed ' + olderBaseline.length + '/' + names.length);
 let detected = 0, errors = 0;
 for (const guard of guards) {
   const [file, before, after, name] = guard;
   try {
-    const [result] = run(guard);
+    const [result] = run(guard, linkState.has(name));
     if (result.status === 'MISMATCH') detected++;
     console.log(JSON.stringify({file, before, after, ...result}));
   } catch (error) {

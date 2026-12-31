@@ -206,10 +206,10 @@ assert.deepStrictEqual(inputs, {
   prose: 129651,
   table: 15057,
   gaps: 162492,
-  other: 53945,
+  other: 53913,
   pipes: 307,
-  splits: 133200,
+  splits: 175560,
 });
 console.log(
-  'Marked follows the laws of fences, paragraphs and tables on 145644 inputs, 162492 gaps and 133200 splits of rows.',
+  'Marked follows the laws of fences, paragraphs and tables on 145644 inputs, 162492 gaps and 175560 splits of rows.',
 );

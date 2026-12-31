@@ -51,7 +51,7 @@ function changedLabels(old: Links, fresh: Links): string[] {
 // For ASCII, Marked's lower/upper/lower fold reduces to lowercasing.
 function affected(text: string, changed: string[]): boolean {
   if (!text.includes('[')) return false;
-  if (text.includes('\\') || /[^\p{ASCII}]/u.test(text)) return true;
+  if (text.includes('\\') || /[^\p{ASCII}]|[\v\f]/u.test(text)) return true;
   const normalized = text.toLowerCase().replace(/\s+/g, ' ');
   for (const key of changed) if (normalized.includes(key)) return true;
   return false;

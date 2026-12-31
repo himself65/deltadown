@@ -46,7 +46,7 @@ For another framework, replace `@deltadown/react`:
 
 For tokens or HTML, `deltadown` alone is enough.
 
-Marked 18.4.3 and 18.4.4 enable incremental parsing. Other Marked 18 releases reparse the full text for compatibility, with a warning in development. Check `createIncrementalLexer().incremental` in your bundle.
+Marked 18.4.3 to 18.4.5 enable incremental parsing. Other Marked 18 releases reparse the full text for compatibility, with a warning in development. Check `createIncrementalLexer().incremental` in your bundle.
 
 ## Use it
 
