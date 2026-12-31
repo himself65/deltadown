@@ -127,6 +127,26 @@ test('an item in a quote reads its text like Marked', () => {
   write('\nlazy');
 });
 
+test('a table in an item measures its tabs from the start of the line', () => {
+  for (const chunks of [
+    ['- z\n  - \t|', '-'],
+    ['- >\t|', '-'],
+    ['- -\n  -\t|', '-\n    -'],
+    ['- z\n   * 0) \t-', '|'],
+  ])
+    replay(...chunks)('\n  x');
+  const write = replay('- z\n  - a\tb', ' c');
+  assert.equal(write(' d').units, 0);
+});
+
+test('a task can have any white space of one line in its brackets', () => {
+  for (const mark of ['\t', '\f', '\u00a0', '\u3000', '\u2028']) {
+    replay('- [', mark, ']', ' ', 'a', ' b', '\n- c', ' d');
+    replay(`1. [${mark}]\t`, 'a', '\n\n2. b');
+    replay(`- a\n- [${mark}] b\n`, '\n- c');
+  }
+});
+
 test('neither a label nor a title crosses a blank line', () => {
   const write = replay('[ref]\n\n[a\n\n', 'b]: /u', '\n\n[ref]: /v "one\n\n');
   const { tokens } = write('two"');
