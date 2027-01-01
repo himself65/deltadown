@@ -73,3 +73,5 @@ import Incremental.Complete
 import Incremental.Marked.Parse
 import Incremental.Marked.Kept
 import Incremental.Marked.Same
+import Incremental.Marked.SameQuote
+import Incremental.Marked.SameList
