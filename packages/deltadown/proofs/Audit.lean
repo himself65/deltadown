@@ -431,6 +431,8 @@ run_cmd do
     ``Incremental.Marked.Point.labels,
     ``Incremental.Marked.mode_splits,
     ``Incremental.Marked.Mode.reads,
+    ``Incremental.Marked.fresh_step,
+    ``Incremental.Marked.run_cut,
     ``Incremental.Marked.lex_raws]
   for decl in theorems do
     let axioms ← collectAxioms decl

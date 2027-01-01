@@ -210,6 +210,8 @@ These theorems are about the model itself:
 | [step_rule](Incremental/Marked/Kinds.lean) | The kind of a token says which rule made it |
 | [reads_same, Point.defined, Point.labels](Incremental/Marked/Point.lean) | All steps before a cut stay the same, if each of them does. What `Kept` says about definitions follows from the rules for `]:` |
 | [mode_splits](Incremental/Marked/TableCut.lean), [Mode.reads](Incremental/Marked/Modes.lean) | Each of the six rules for a cut gives the rest of `Kept`. So the steps before the cut read the same text, whatever follows |
+| [fresh_step](Incremental/Marked/Fresh.lean) | The first block below the cut does not depend on the block above it. No prose ends with a blank line, and where prose stands right above the cut, the new text starts with a block that wins for each `last` |
+| [run_cut](Incremental/Marked/Cuts.lean) | The cut theorem for blocks: where `splits` accepts a cut, the tokens and definitions above it stay the same for every text that can follow, and the text below it is read like a text of its own |
 
 [Marked vectors](MarkedVectors.lean) and the [consumer](../test/marked-model.ts) give the same documents to the model and to Marked and compare all tokens and definitions. A run has 17,000 random documents from 17 short alphabets, one for each group of rules. With `SPECS=1` it also has the 680 examples of CommonMark and GFM. Arguments for another seed, more documents and longer ones are in the file.
 

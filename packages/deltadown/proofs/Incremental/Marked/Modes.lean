@@ -952,19 +952,18 @@ theorem mode_number {w : Text} (rows : Rows (raws Token.raw tokens))
   obtain ⟨i, label, mark, _⟩ := Mark.of_number h
   exact mode_items rows shown here kind (mark.under pre next)
 
-/-- A list of the other kind, at most after a gap. -/
-theorem mode_other {k : Option Cut.Kind} (rows : Rows (raws Token.raw tokens))
-    (shown : (run unicode lexer context none (raws Token.raw tokens ++ X)).1 = tokens ++ rest)
-    (h : Cut.otherList Token.kind Token.raw tokens k X = true)
-    (next : Next (raws Token.raw tokens) X Z) : Mode unicode lexer context tokens X Z := by
+/-- What the rule for two kinds of lists says. -/
+theorem other_foot {k : Option Cut.Kind}
+    (h : Cut.otherList Token.kind Token.raw tokens k X = true) :
+    ∃ P gaps ordered, Foot tokens [] P gaps ∧ P.kind = .list ordered ∧
+      ∃ i label w, w <+: X ∧ Mark i label w := by
   unfold Cut.otherList at h
   split at h
   · rename_i first gap ordered
     simp only [Bool.and_eq_true, beq_iff_eq] at h
     obtain ⟨⟨⟨kind, _⟩, text⟩, gaps⟩ := h
     obtain ⟨i, label, w, pre, mark, _⟩ := Mark.of_text text
-    refine mode_items (ts := []) (P := first) (gaps := gap) rows shown ⟨rfl, ?_, by simp⟩ kind
-      (mark.under pre next)
+    refine ⟨first, gap, _, ⟨rfl, ?_, by simp⟩, kind, i, label, w, pre, mark⟩
     split at gaps
     · simp
     · rename_i t
@@ -977,6 +976,14 @@ theorem mode_other {k : Option Cut.Kind} (rows : Rows (raws Token.raw tokens))
       rcases this with rfl | rfl <;> decide
     · contradiction
   · contradiction
+
+/-- A list of the other kind, at most after a gap. -/
+theorem mode_other {k : Option Cut.Kind} (rows : Rows (raws Token.raw tokens))
+    (shown : (run unicode lexer context none (raws Token.raw tokens ++ X)).1 = tokens ++ rest)
+    (h : Cut.otherList Token.kind Token.raw tokens k X = true)
+    (next : Next (raws Token.raw tokens) X Z) : Mode unicode lexer context tokens X Z := by
+  obtain ⟨P, gaps, ordered, here, kind, i, label, w, pre, mark⟩ := other_foot h
+  exact mode_items rows shown here kind (mark.under pre next)
 
 /-! ## Only definitions above the cut -/
 
@@ -1004,37 +1011,44 @@ theorem start_at {n : Nat} {u : UInt16} (r : Text) (near : n ≤ 3) (h : blankUn
   rw [width, drop_left' (by simp)]
   exact ⟨near, by simp [h]⟩
 
-/-- Only definitions stand above another label. -/
-theorem mode_run (h : Cut.run Token.raw Token.isDefinition tokens X = true)
-    (next : Next (raws Token.raw tokens) X Z) : Mode unicode lexer context tokens X Z := by
+/-- What the rule for definitions says. -/
+theorem run_labels (h : Cut.run Token.raw Token.isDefinition tokens X = true) :
+    (∀ t ∈ tokens, t.isDefinition = true) ∧ ∃ n r, n ≤ 3 ∧ X = replicate n 32 ++ 91 :: r := by
   simp only [Cut.run, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
   obtain ⟨⟨all, _⟩, label⟩ := h
-  obtain ⟨n, r, near, rfl⟩ : ∃ n r, n ≤ 3 ∧ X = replicate n 32 ++ 91 :: r := by
-    rcases label with first | label
-    · cases X with
-      | nil => simp at first
-      | cons u r => exact ⟨0, r, by omega, by simpa using first⟩
-    · exact indented_split' label
+  refine ⟨all_eq_true.mp all, ?_⟩
+  rcases label with first | label
+  · cases X with
+    | nil => simp at first
+    | cons u r => exact ⟨0, r, by omega, by simpa using first⟩
+  · exact indented_split' label
+
+theorem Shares.label {n : Nat} {r : Text} (s : Shares (replicate n 32 ++ 91 :: r) Z) :
+    ∃ r', Z = replicate n 32 ++ 91 :: r' := by
   have units : ∀ v : UInt16, v ≠ 32 → v ∉ (replicate n (32 : UInt16) ++ [91]).dropLast := by
     intro v other member
     rw [dropLast_concat] at member
     exact other (eq_of_mem_replicate member)
-  have shared (s : Shares (replicate n 32 ++ 91 :: r) Z) : ∃ r', Z = replicate n 32 ++ 91 :: r' := by
-    obtain ⟨r', eq⟩ := s.start (w := replicate n 32 ++ [91]) ⟨r, by simp⟩
-      (units 10 (by decide)) (units 60 (by decide))
-    exact ⟨r', by rw [← eq]; simp⟩
+  obtain ⟨r', eq⟩ := s.start (w := replicate n 32 ++ [91]) ⟨r, by simp⟩
+    (units 10 (by decide)) (units 60 (by decide))
+  exact ⟨r', by rw [← eq]; simp⟩
+
+/-- Only definitions stand above another label. -/
+theorem mode_run (h : Cut.run Token.raw Token.isDefinition tokens X = true)
+    (next : Next (raws Token.raw tokens) X Z) : Mode unicode lexer context tokens X Z := by
+  obtain ⟨all, n, r, near, rfl⟩ := run_labels h
   refine ⟨start_at r near (by decide), by simp, ?_, ?_, fun _ noGap => ?_⟩
   · rcases next with rfl | follows
     · exact .inl rfl
     rcases follows_cases follows with s | ⟨_, gap⟩
-    · obtain ⟨r', rfl⟩ := shared s; exact start_at r' near (by decide)
+    · obtain ⟨r', rfl⟩ := s.label; exact start_at r' near (by decide)
     · rcases gap_cases gap with calm | ⟨_, _, entry⟩
       · exact calm.begins
       · obtain ⟨_, lead, _⟩ := entry.lead; exact lead.start
   · intro last' q b s later above t below point _
     have kind : s.token.kind = .other := by
       rw [← point.kind]
-      exact definition_kind (all_eq_true.mp all t (by rw [point.split]; simp))
+      exact definition_kind (all t (by rw [point.split]; simp))
     exact {
       quotes := fun h => by rw [(quoteStep_kind h).1] at kind; contradiction
       lists := fun h => by obtain ⟨_, is⟩ := (listStep_kind h).1; rw [is] at kind; contradiction
@@ -1046,7 +1060,7 @@ theorem mode_run (h : Cut.run Token.raw Token.isDefinition tokens X = true)
   · rcases next with rfl | follows
     · rfl
     rcases follows_cases follows with s | ⟨gap, _⟩
-    · obtain ⟨r', rfl⟩ := shared s
+    · obtain ⟨r', rfl⟩ := s.label
       have : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 := by omega
       rcases this with rfl | rfl | rfl | rfl <;> rfl
     · exact (noGap gap).elim

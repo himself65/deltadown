@@ -701,7 +701,8 @@ theorem Point.chain (shown : (run unicode lexer context none (raws Token.raw tok
 /-! ## What the cut rule sees -/
 
 /-- The first visible unit of a line that no other block can start with. -/
-def Head (h : Text) : Prop := ∃ n u t, n ≤ 3 ∧ h = replicate n 32 ++ u :: t ∧ blankUnit u = false ∧ u ≠ 60
+def Head (h : Text) : Prop :=
+  ∃ n u t, n ≤ 3 ∧ h = replicate n 32 ++ u :: t ∧ blankUnit u = false ∧ u ≠ 60 ∧ u ≠ 91
 
 theorem Head.start {h y : Text} (head : Head h) : Start (h ++ y) := by
   obtain ⟨n, u, t, near, rfl, visible, _⟩ := head
@@ -710,7 +711,7 @@ theorem Head.start {h y : Text} (head : Head h) : Start (h ++ y) := by
 
 theorem Head.noHtml {h y : Text} {fold atEnd : Bool} (head : Head h) :
     htmlStart 3 fold atEnd (h ++ y) = false := by
-  obtain ⟨n, u, t, near, rfl, visible, other⟩ := head
+  obtain ⟨n, u, t, near, rfl, visible, other, _⟩ := head
   have pad : u ≠ 32 := by rintro rfl; revert visible; decide
   have width : indent (replicate n 32 ++ u :: t ++ y) = n := by
     unfold indent
@@ -792,7 +793,8 @@ theorem table_witness {w : Text} (h : Interrupt.tableWitness w = true) :
       have lf : u ≠ 10 := by
         rintro rfl
         exact one (by rw [← split]; simp)
-      exact ⟨_, u, t, near, by rw [← pad]; exact split.symm, by simp [blankUnit, pad', first.1, lf], first.2.2⟩
+      exact ⟨_, u, t, near, by rw [← pad]; exact split.symm, by simp [blankUnit, pad', first.1, lf],
+        first.2.2, first.2.1⟩
   · contradiction
 
 /-- An item that can interrupt a paragraph is an item. -/
