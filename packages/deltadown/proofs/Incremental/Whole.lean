@@ -584,7 +584,7 @@ def moveCut (count : Cursor Token Links → Nat) (_ : Text) (c : Cursor Token Li
         tokens := c.tokens ++ first
         own := g.merge c.own (g.defs raw)
         labels := Cut.Labels.first isSealed tail
-        wide := c.wide && first.all (Cut.linkable g.raw g.leaks)
+        wide := c.wide && first.all (Cut.linkable g.kind g.raw g.leaks)
         live := .pending tail rest }
     else c
   match c.live with
@@ -608,7 +608,7 @@ theorem moveCut_settles (count : Cursor Token Links → Nat) : Settles g (moveCu
         tokens := c.tokens ++ first
         own := g.merge c.own (g.defs raw)
         labels := Cut.Labels.first isSealed next
-        wide := c.wide && first.all (Cut.linkable g.raw g.leaks)
+        wide := c.wide && first.all (Cut.linkable g.kind g.raw g.leaks)
         live := .pending next rest } := by
     subst same
     have parts := (take_append_drop (count c) tokens).symm
@@ -623,7 +623,7 @@ theorem moveCut_settles (count : Cursor Token Links → Nat) : Settles g (moveCu
       (Cut.local_closed free)).2
     have links : c.links = g.merge (g.merge c.own (g.defs (Cut.raws g.raw first))) (g.defs after) := by
       rw [g.merge_assoc, ← defs]; exact base.links
-    cases all : c.wide && first.all (Cut.linkable g.raw g.leaks) with
+    cases all : c.wide && first.all (Cut.linkable g.kind g.raw g.leaks) with
     | false =>
       refine ⟨before ++ Cut.raws g.raw first, after, fun _ => prior c.links ++ first, by simp,
         ⟨?_, ?_, ?_, Cut.Labels.first_valid _ _, free, links⟩, rfl, same⟩

@@ -657,10 +657,11 @@ def run (tokens : List Token) (tail : Text) : Bool :=
   tokens.all defines && (raws raw tokens).getLast? == some 10 &&
     (tail.head? == some 91 || Checkpoint.indented tail)
 
-/-- The token leaves no anchor open, and without a bracket it holds no link. If it
-has both an anchor and a bracket, a link could take in the end of the anchor. -/
+/-- The token leaves no anchor open. In code and in HTML there are no links, and no other token
+without a bracket has one. If a token has both an anchor and a bracket, a link could take in the
+end of the anchor. -/
 def linkable (t : Token) : Bool :=
-  !leaks t && (!(raw t).contains 91 || Checkpoint.safe (raw t))
+  !leaks t && ([.fence, .code, .other].contains (kind t) || !(raw t).contains 91 || Checkpoint.safe (raw t))
 
 /-- All rules for a cut after these tokens. -/
 def splits (tokens : List Token) (next : Option Kind) (tail : Text) : Bool :=
@@ -707,9 +708,9 @@ structure Reader (Token Links : Type) where
     splits kind raw leaks defines fenced tokens (rest.head?.map kind) tail = true →
     follows letter (raws raw tokens) tail other = true →
     closed (raws raw tokens) = true ∨ fits other = true →
-    tokens.all (linkable raw leaks) = true →
+    tokens.all (linkable kind raw leaks) = true →
     ∀ l, parse l (raws raw tokens ++ other) = parse l (raws raw tokens) ++ parse l other ∧
-      (parse l (raws raw tokens)).all (linkable raw leaks) = true
+      (parse l (raws raw tokens)).all (linkable kind raw leaks) = true
 
 variable {Token Links : Type} (r : Reader Token Links)
 
@@ -766,11 +767,11 @@ theorem advance {links : Links} {first rest : List Token}
     let isSealed' := sealing isSealed (raws r.raw first)
     Cut r (· = links) isSealed' (before ++ raws r.raw first) tail
       (fun _ => prior links ++ first) own' ∧
-    (first.all (linkable r.raw r.leaks) = true →
+    (first.all (linkable r.kind r.raw r.leaks) = true →
       Cut r known isSealed' (before ++ raws r.raw first) tail
         (fun l => prior l ++ r.parse l (raws r.raw first)) own' ∧
       r.parse links (raws r.raw first) = first ∧
-      ∀ l, (r.parse l (raws r.raw first)).all (linkable r.raw r.leaks) = true) ∧
+      ∀ l, (r.parse l (raws r.raw first)).all (linkable r.kind r.raw r.leaks) = true) ∧
     rest = r.parse links tail := by
   have shape := stop
   simp only [splits, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at shape

@@ -151,7 +151,7 @@ def reader (context : Context) (plain : context.column = none) (unicode : Unicod
     rw [← one] at safe
     simp only [parse, all_map] at safe ⊢
     refine Eq.trans (congrArg (fun p => all _ p) (funext fun t => ?_)) safe
-    simp [Cut.linkable, fill_raw]
+    simp [Cut.linkable, fill_raw, Token.kind, fill_info]
 
 /-- `lex` of the theorems is `lex` of the model. -/
 theorem reader_lex (unicode : Unicode) (fenced : Token → Nat) (src : Text) :

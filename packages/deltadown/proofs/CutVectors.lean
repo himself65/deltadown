@@ -61,7 +61,7 @@ private def search (d : Document) : List Json := Id.run do
       let rule := if Cut.ends kind raw Token.leaks first after then "ends"
         else if Cut.stops kind raw Token.leaks first next after then "stops" else "run"
       cuts := cuts.push (Json.arr #[toJson start, toJson (i + 1), toJson rule,
-        toJson (Cut.closed before), toJson (first.all (Cut.linkable raw Token.leaks)), toJson rows])
+        toJson (Cut.closed before), toJson (first.all (Cut.linkable kind raw Token.leaks)), toJson rows])
       if Cut.closed before || Cut.fits after then
         start := i + 1
         tail := after

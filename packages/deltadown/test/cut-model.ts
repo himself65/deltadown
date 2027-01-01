@@ -64,9 +64,11 @@ function leaks(token: Token): boolean {
   return seen.open || seen.quote;
 }
 
-/** Like the model: no open anchor, and no token with both an anchor and a bracket. */
+/** Like the model: no open anchor, and no token with both an anchor and a bracket that has jobs. */
 const linkable = (token: Token) =>
-  !leaks(token) && !(token.raw.includes('[') && /<a/i.test(token.raw));
+  !leaks(token) &&
+  (/^(?:code|html|def|space)$/.test(token.type) ||
+    !(token.raw.includes('[') && /<a/i.test(token.raw)));
 
 /** The markers in fences inside a list, like in src/boundaries.ts. */
 function fenced(token: Token): number {
@@ -319,8 +321,8 @@ assert.deepStrictEqual(
       defined: 9474,
       kept: 399506,
       swapped: 69789,
-      joined: 389517,
-      linked: 101347,
+      joined: 389950,
+      linked: 103124,
       turned: 17751,
     },
     39893,
@@ -329,5 +331,5 @@ assert.deepStrictEqual(
   ],
 );
 console.log(
-  'Lean and Marked agree on 399506 texts after 93082 cuts and on the jobs of 101347 documents, and the bundled JS reads no more than the model in 39893 streams.',
+  'Lean and Marked agree on 399506 texts after 93082 cuts and on the jobs of 103124 documents, and the bundled JS reads no more than the model in 39893 streams.',
 );

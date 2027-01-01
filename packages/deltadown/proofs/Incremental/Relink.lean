@@ -32,11 +32,11 @@ structure Jobs {Token Links : Type} (r : Cut.Reader Token Links) where
   targets : ∀ old new, (∀ k, (dict old).lookup k = (dict new).lookup k) →
     ∀ src, r.parse old src = r.parse new src
   /-- What a token holds is the result of its jobs. -/
-  cached : ∀ links src t jobs, (r.parse links src).all (Cut.linkable r.raw r.leaks) = true →
+  cached : ∀ links src t jobs, (r.parse links src).all (Cut.linkable r.kind r.raw r.leaks) = true →
     t ∈ r.parse links src → read t = some jobs →
     jobs = resolve project (dict links) (shape jobs)
   /-- Another dictionary changes only these results. -/
-  rebuild : ∀ old new src, (r.parse old src).all (Cut.linkable r.raw r.leaks) = true →
+  rebuild : ∀ old new src, (r.parse old src).all (Cut.linkable r.kind r.raw r.leaks) = true →
     (∀ t ∈ r.parse old src, (read t).isSome) →
     r.parse new src = (r.parse old src).map fun t => match read t with
       | some jobs => build t (resolve project (dict new) (shape jobs))
@@ -61,7 +61,7 @@ theorem relink_append (old new : Links) (a b out : List Token)
   exact ⟨x, y, hx, hy, rfl⟩
 
 theorem relink_correct (old new : Links) (src : Text) (out : List Token)
-    (safe : (r.parse old src).all (Cut.linkable r.raw r.leaks) = true)
+    (safe : (r.parse old src).all (Cut.linkable r.kind r.raw r.leaks) = true)
     (h : j.relink old new (r.parse old src) = some out) : out = r.parse new src := by
   have each (tokens out : List Token) (sub : ∀ t ∈ tokens, t ∈ r.parse old src)
       (h : j.relink old new tokens = some out) :
