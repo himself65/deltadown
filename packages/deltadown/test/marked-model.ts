@@ -6,7 +6,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createIncrementalLexer } from 'deltadown';
-import { Lexer, type Token, type Tokens } from 'marked';
+import type { Lexer, Token, Tokens } from 'marked';
+import * as stock from 'marked';
 import { alphabets } from './alphabets.ts';
 import { loadExamples } from './examples.ts';
 import { ask } from './lean.ts';
@@ -43,7 +44,7 @@ Object.assign(globalThis, { units });
 const parts = readFileSync(new URL(import.meta.resolve('marked')), 'utf8').split('??2e4');
 assert.equal(parts.length, 2);
 const code = Buffer.from(parts.join('??globalThis.units.shared')).toString('base64');
-const marked = (await import(`data:text/javascript;base64,${code}`)) as { Lexer: typeof Lexer };
+const marked = (await import(`data:text/javascript;base64,${code}`)) as typeof stock;
 
 /** How many units the items of this document have to share, or Marked reads something else. */
 function needed(source: string): number {
@@ -245,16 +246,19 @@ function visit([, [kind], children]: Row) {
 /** In how many documents an item gets less than what it needs, with the real number and with others */
 const short = { real: 0, other: 0 };
 for (const [i, [shared, source]] of samples.entries()) {
-  const [tokens, links, drawn, changed] = JSON.parse(lines[i] ?? '') as [
+  const [tokens, links, html, drawn, changed] = JSON.parse(lines[i] ?? '') as [
     tokens: Row[],
     links: [string, string, string | null][],
+    html: string,
     drawn: boolean,
     changed: boolean,
   ];
   units.shared = shared;
   const real = i < documents.length;
   const name = `${String(shared)} ${JSON.stringify(source)}`;
-  assert.deepStrictEqual([tokens, sorted(links)], read(source, real ? Lexer : marked.Lexer), name);
+  const { Lexer, parse } = real ? stock : marked;
+  assert.deepStrictEqual([tokens, sorted(links)], read(source, Lexer), name);
+  assert.equal(html, encode(parse(source, { async: false })), name);
   tokens.forEach(visit);
   if (changed) short[real ? 'real' : 'other']++;
   if (!real) continue;
@@ -266,7 +270,7 @@ for (const [i, [shared, source]] of samples.entries()) {
 // Every kind of token has to be there, or the comparison says nothing about it.
 assert.equal(kinds.size, 25);
 for (const [kind, n] of kinds) assert.ok(n >= 20, kind);
-assert.ok(short.real >= 20 && short.other === scarce.length / 2, JSON.stringify(short));
+assert.ok(short.real >= count / 100 && short.other === scarce.length / 2, JSON.stringify(short));
 const total = [...kinds.values()].reduce((a, b) => a + b, 0);
 console.log(
   `The Lean model of Marked reads ${String(samples.length)} documents like Marked, ` +

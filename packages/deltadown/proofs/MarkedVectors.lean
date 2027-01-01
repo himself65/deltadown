@@ -1,5 +1,5 @@
 import Lean
-import Incremental.Marked.Shared
+import Incremental.Marked.Html
 import Incremental.Marked.Tables
 
 /-!
@@ -10,8 +10,8 @@ a number and a document. Marked has 20000 as this number, which is what all item
 share for the lookahead in lists. JSON for Lean cannot have half of a surrogate pair, so both sides
 write the unit `u` of a pair as the character `0x100000 + u`.
 
-The answer has the tokens and the definitions, and then whether an item draws on that part, and
-whether the tokens are others than without a limit for all items.
+The answer has the tokens, the definitions and the HTML, and then whether an item draws on that
+part, and whether the tokens are others than without a limit for all items.
 -/
 open Lean Incremental Marked
 
@@ -81,9 +81,10 @@ def main : IO Unit := do
     | .ok (limit, source) =>
       let source := decode source
       let (tokens, links) := lexShared unicode source limit
+      let html := encode (htmlAll tokens)
       let tokens := Json.arr (tokens.map token).toArray
       let links := links.map fun (label, target) =>
         Json.arr #[encode label, encode target.href, option encode target.title]
       let alone := lex unicode source
-      IO.println (Json.arr #[tokens, .arr links.toArray, toJson (drawnAny alone),
+      IO.println (Json.arr #[tokens, .arr links.toArray, html, toJson (drawnAny alone),
         toJson (Json.arr (alone.map token).toArray != tokens)]).compress

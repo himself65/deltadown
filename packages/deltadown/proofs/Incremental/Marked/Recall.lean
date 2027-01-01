@@ -1,3 +1,4 @@
+import Incremental.Marked.Html
 import Incremental.Marked.Stream
 import Incremental.Marked.Tables
 import Incremental.Marked.Unshared
@@ -383,6 +384,13 @@ theorem run_tables (tables : Tables) (depth : Nat) (calls : List (Retry.Call (Wh
     shown tables.sound (calls.foldl (step tables.sound depth) (start tables.sound depth)) =
       lexShared tables.unicode (Normalize.whole (calls.foldl Retry.consume [])) :=
   run_correct tables.sound depth calls
+
+/-- So the HTML of what the stream shows is what `marked.parse` writes for the complete text. -/
+theorem run_html (tables : Tables) (depth : Nat) (calls : List (Retry.Call (Whole.Cache Token Links))) :
+    htmlAll (shown tables.sound (calls.foldl (step tables.sound depth) (start tables.sound depth))).1 =
+      toHtml tables.unicode (calls.foldl Retry.consume []) := by
+  rw [run_tables]
+  rfl
 
 end
 
