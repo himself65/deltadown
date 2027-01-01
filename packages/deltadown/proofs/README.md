@@ -205,6 +205,7 @@ These theorems are about the model itself:
 | [laid](Incremental/Marked/Laid.lean) | Every token except white space starts on a new line, and a definition starts with its bracket |
 | [definition_same](Incremental/Marked/LabelScan.lean) | A definition that ends before a cut stays the same, if the next line cannot start its title |
 | [undefined_of_settled](Incremental/Marked/Laid.lean) | If the rules for `]:` hold, no label before the cut starts a definition later |
+| [step_same](Incremental/Marked/SameStep.lean) | A block that ends before a cut is the same block for other text behind it, if `Kept` holds |
 
 [Marked vectors](MarkedVectors.lean) and the [consumer](../test/marked-model.ts) give the same documents to the model and to Marked and compare all tokens and definitions. A run has 17,000 random documents from 17 short alphabets, one for each group of rules. With `SPECS=1` it also has the 680 examples of CommonMark and GFM. Arguments for another seed, more documents and longer ones are in the file.
 

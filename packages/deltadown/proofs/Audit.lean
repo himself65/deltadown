@@ -420,6 +420,7 @@ run_cmd do
     ``Incremental.Marked.laid,
     ``Incremental.Marked.Halts.quoteStep,
     ``Incremental.Marked.listStep_same,
+    ``Incremental.Marked.step_same,
     ``Incremental.Marked.lex_raws]
   for decl in theorems do
     let axioms ← collectAxioms decl
