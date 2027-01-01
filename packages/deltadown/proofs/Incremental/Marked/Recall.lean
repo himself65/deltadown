@@ -342,15 +342,14 @@ def step (depth : Nat) (s : State) (call : Retry.Call (Whole.Cache Token Links))
   let next := Complete.step (laws {} rfl sound fenced) (cursors sound fenced (memory sound) depth {} rfl) s call
   { next with failed := next.failed || drawnAny (Whole.view (grammar sound fenced) next.cache.2).1 }
 
-/-- What the caller gets. After such an error this is what Marked reads in the complete text. -/
+/-- The tokens after a call that returns. If an item draws on that part, Marked reads the complete text. -/
 def shown (s : State) : List Token × Links :=
   if s.failed then lexShared unicode (Normalize.whole s.source) else Whole.view (grammar sound fenced) s.cache.2
 
-/-- Whatever the calls are, and even if some of them fail, the stream shows the tokens and the
-definitions that Marked reads in the text that they give. -/
-theorem run_correct (depth : Nat) (calls : List (Retry.Call (Whole.Cache Token Links))) :
-    shown sound (calls.foldl (step sound depth) (start sound depth)) =
-      lexShared unicode (Normalize.whole (calls.foldl Retry.consume [])) := by
+private theorem shown_correct (depth : Nat) (calls : List (Retry.Call (Whole.Cache Token Links))) :
+    let s := calls.foldl (step sound depth) (start sound depth)
+    let source := calls.foldl Retry.consume []
+    s.source = source ∧ shown sound s = lexShared unicode (Normalize.whole source) := by
   let g := grammar sound fenced
   have right := cursors_right sound fenced (memory_right sound) depth {} rfl
   have all (src : Text) (s : State) (valid : Whole.Valid g src s)
@@ -371,6 +370,7 @@ theorem run_correct (depth : Nat) (calls : List (Retry.Call (Whole.Cache Token L
     change drawnAny ((blocks {} unicode []).1.map _) = false
     rw [blocks_nil]
     rfl
+  refine ⟨source, ?_⟩
   unfold shown
   split
   · rw [source]
@@ -380,16 +380,72 @@ theorem run_correct (depth : Nat) (calls : List (Retry.Call (Whole.Cache Token L
     rw [Whole.view_correct g _ _ (good healthy).2] at own ⊢
     exact (shared_lex own).symm
 
+/-- The stream and its last snapshot, which is what `end()` gives. -/
+structure Stream where
+  state : State
+  snapshot : List Token × Links
+
+/-- A call that throws leaves the last snapshot as it is, or an empty one if it replaces the text. -/
+def call (depth : Nat) (s : Stream) (call : Retry.Call (Whole.Cache Token Links)) : Stream :=
+  let next := step sound depth s.state call
+  ⟨next, if !call.throws then shown sound next
+    else if s.state.source <+: next.source then s.snapshot else ([], [])⟩
+
+def run (depth : Nat) (calls : List (Retry.Call (Whole.Cache Token Links))) : Stream :=
+  calls.foldl (call sound depth) ⟨start sound depth, [], []⟩
+
+private theorem run_state (depth : Nat) (calls : List (Retry.Call (Whole.Cache Token Links))) :
+    (run sound depth calls).state = calls.foldl (step sound depth) (start sound depth) := by
+  have all (s : Stream) :
+      (calls.foldl (call sound depth) s).state = calls.foldl (step sound depth) s.state := by
+    induction calls generalizing s with
+    | nil => rfl
+    | cons _ _ ih => exact ih _
+  exact all _
+
+private theorem nothing : ([], []) = lexShared unicode (Normalize.whole []) := by
+  have empty : lex unicode [] = [] := by rw [lex, parse, blocks_nil]; rfl
+  have none : definitions {} unicode [] = [] := by rw [definitions, blocks_nil]
+  rw [show Normalize.whole [] = [] from rfl, shared_lex (by rw [empty]; rfl), empty, none]
+
+/-- Whatever the calls are, and even if some of them throw, the stream shows the tokens and the
+definitions that Marked reads in the text of its last snapshot. After a call that returns, this is the
+complete text (`Retry.seen_shown`). -/
+theorem run_correct (depth : Nat) (calls : List (Retry.Call (Whole.Cache Token Links))) :
+    (run sound depth calls).snapshot = lexShared unicode (Normalize.whole (Retry.seen calls).shown) := by
+  generalize same : calls.reverse = back
+  obtain rfl : back.reverse = calls := by rw [← same, reverse_reverse]
+  clear same
+  induction back with
+  | nil => exact nothing
+  | cons last back ih =>
+    obtain ⟨before, _⟩ := shown_correct sound depth back.reverse
+    obtain ⟨after, right⟩ := shown_correct sound depth (back.reverse ++ [last])
+    rw [foldl_append, ← run_state] at after right
+    rw [← run_state, ← Retry.seen_source] at before
+    rw [foldl_append, ← Retry.seen_source] at after right
+    simp only [foldl_cons, foldl_nil] at after right
+    rw [reverse_cons, show run sound depth (back.reverse ++ [last]) =
+      call sound depth (run sound depth back.reverse) last by simp [run],
+      show Retry.seen (back.reverse ++ [last]) = (Retry.seen back.reverse).next last by simp [Retry.seen]]
+    unfold call Retry.Seen.next
+    dsimp only
+    rw [before, after]
+    split
+    · exact right
+    · split
+      · exact ih
+      · exact nothing
+
 /-- The same without a premise, for classes of characters from lists. -/
 theorem run_tables (tables : Tables) (depth : Nat) (calls : List (Retry.Call (Whole.Cache Token Links))) :
-    shown tables.sound (calls.foldl (step tables.sound depth) (start tables.sound depth)) =
-      lexShared tables.unicode (Normalize.whole (calls.foldl Retry.consume [])) :=
+    (run tables.sound depth calls).snapshot =
+      lexShared tables.unicode (Normalize.whole (Retry.seen calls).shown) :=
   run_correct tables.sound depth calls
 
-/-- So the HTML of what the stream shows is what `marked.parse` writes for the complete text. -/
+/-- So the HTML of what the stream shows is what `marked.parse` writes for this text. -/
 theorem run_html (tables : Tables) (depth : Nat) (calls : List (Retry.Call (Whole.Cache Token Links))) :
-    htmlAll (shown tables.sound (calls.foldl (step tables.sound depth) (start tables.sound depth))).1 =
-      toHtml tables.unicode (calls.foldl Retry.consume []) := by
+    htmlAll (run tables.sound depth calls).snapshot.1 = toHtml tables.unicode (Retry.seen calls).shown := by
   rw [run_tables]
   rfl
 
@@ -398,10 +454,9 @@ calls, and each time the renderer gets what the stream shows. -/
 theorem run_render (tables : Tables) (depth : Nat) (world : Render.World)
     (frames : List (List (Retry.Call (Whole.Cache Token Links)) × Render.Frame))
     (inside : ∀ frame ∈ frames, Render.allFit world frame.2.1 frame.2.2)
-    (same : ∀ frame ∈ frames, Render.tokens frame.2.2 =
-      (shown tables.sound (frame.1.foldl (step tables.sound depth) (start tables.sound depth))).1) :
+    (same : ∀ frame ∈ frames, Render.tokens frame.2.2 = (run tables.sound depth frame.1).snapshot.1) :
     (Render.drawEach (frames.map (·.2)) {}).1 =
-      frames.map fun frame => toHtml tables.unicode (frame.1.foldl Retry.consume []) := by
+      frames.map fun frame => toHtml tables.unicode (Retry.seen frame.1).shown := by
   rw [Render.every_render (forall_mem_map.mpr inside), map_map]
   exact map_congr_left fun frame h => by rw [Function.comp, same frame h, run_html]
 

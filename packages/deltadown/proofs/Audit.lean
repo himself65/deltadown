@@ -412,6 +412,8 @@ run_cmd do
     ``Incremental.Retry.retry_correct,
     ``Incremental.Retry.repeated_update,
     ``Incremental.Retry.replacement,
+    ``Incremental.Retry.seen_source,
+    ``Incremental.Retry.seen_shown,
     ``Incremental.Retry.every_prefix,
     ``Incremental.Table.every_prefix,
     ``Incremental.Table.completed_prefix,
