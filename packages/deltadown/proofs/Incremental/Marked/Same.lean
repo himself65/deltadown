@@ -410,13 +410,14 @@ theorem table_lines (rows : Rows a) (more : a ≠ []) (x : Start X) (full : X �
 theorem tableStep_same (plain : context.column = none) (rows : Rows a) (more : a ≠ [])
     (x : Start X) (full : X ≠ []) {s : Step}
     (h : tableStep context (a ++ X) = some s) (short : s.size ≤ a.length)
-    (body : ∀ l m b, a = l ++ 10 :: (m ++ 10 :: b) → tableRows (b ++ X) = tableRows (b ++ Z)) :
+    (body : ∀ l m b, a = l ++ 10 :: (m ++ 10 :: b) → 10 ∉ l → 10 ∉ m →
+      tableRows (b ++ X) = tableRows (b ++ Z)) :
     tableStep context (a ++ Z) = some s := by
   obtain ⟨l, m, b, rfl, one, two, _⟩ := table_lines rows more x full h short
   rw [← h]
   unfold tableStep
   simp only [append_assoc, cons_append, tableAt_eq plain, next_line one, next_line two, line_line one,
-    line_line two, rest_line two, take_succ_cons, take_zero, body l m b rfl,
+    line_line two, rest_line two, take_succ_cons, take_zero, body l m b rfl one two,
     tableHeader_two one two (x := b ++ X) (y := b ++ Z)]
 
 /-! ## Headings with an underline -/

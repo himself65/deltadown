@@ -840,6 +840,34 @@ theorem Undefined.none (rows : Rows b) (more : b ≠ []) (labels : Undefined X b
         · rw [isBlank] at two; contradiction
         · rw [has] at one; contradiction
 
+/-- No definition ends before the cut either. -/
+theorem Undefined.inside {d : Definition} (labels : Undefined X b) (h : definition (b ++ X) = some d)
+    (short : d.raw.length ≤ b.length) : False := by
+  obtain ⟨n, after, after', left, near, whole, found, _, hit, sub, _, raw, rest⟩ := definition_parts h
+  have less : left.length ≤ after.length := by
+    have := (skipLine_suffix after).length_le
+    rw [destination_suffix hit, length_append] at this
+    have := sub.length_le
+    omega
+  have size := congrArg length whole
+  rw [raw, length_take, size] at short
+  simp only [length_append, length_cons, length_replicate, spaces] at size short
+  have split : b ++ X = (spaces n ++ 91 :: (d.label ++ [93, 58])) ++ after := by rw [whole]; simp
+  obtain ⟨r, own⟩ : spaces n ++ 91 :: (d.label ++ [93, 58]) <+: b := by
+    refine prefix_of_prefix_length_le ⟨after, split.symm⟩ (prefix_append b X) ?_
+    simp only [length_append, length_cons, length_nil, length_replicate, spaces]
+    omega
+  have tail : after = r ++ X := by
+    rw [← own, append_assoc] at split
+    exact (append_cancel_left split).symm
+  subst tail
+  obtain ⟨pad, word, gap, u, dead⟩ := dead_parts
+    (labels.dead n d.label r near (by rw [← own]; simp) (labelEnd_body found))
+  obtain ⟨one, two⟩ := dead.fails hit
+  rcases rest with ⟨_, _, isBlank, _⟩ | ⟨_, _, has⟩
+  · rw [isBlank] at two; contradiction
+  · rw [has] at one; contradiction
+
 end
 
 end Incremental.Marked

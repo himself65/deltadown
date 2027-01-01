@@ -98,9 +98,11 @@ structure Kept (unicode : Unicode) (lexer : Lexer) (context : Context) (last : O
     Apart (blank (lastRow a)) X Z
   defines : definitionStep unicode last (a ++ X) = some s →
     definitionStep unicode last (a ++ Z) = some s
-  labels : definitionStep unicode last (a ++ X) ≠ some s → definition (a ++ Z) = none
-  tables : tableStep context (a ++ X) = some s → ∀ l m b, a = l ++ 10 :: (m ++ 10 :: b) →
-    tableRows (b ++ X) = tableRows (b ++ Z)
+  labels : (tableStep context (a ++ X) = some s ∨ setextStep context last (a ++ X) = some s ∨
+    paragraphStep context last (a ++ X) = some s ∨ textStep context last (a ++ X) = some s) →
+    definition (a ++ Z) = none
+  tables : tableStep context (a ++ X) = some s → ∀ l m b, a = l ++ 10 :: (m ++ 10 :: b) → 10 ∉ l →
+    10 ∉ m → tableRows (b ++ X) = tableRows (b ++ Z)
   prose : tableStep context (a ++ X) = none → setextStep context last (a ++ X) = none →
     (paragraphStep context last (a ++ X) = some s ∨
       paragraphStep context last (a ++ X) = none ∧ textStep context last (a ++ X) = some s) →
@@ -141,11 +143,13 @@ theorem tableStep_two {l m x y : Text} (plain : context.column = none) (one : 10
 
 theorem step_same (plain : context.column = none) (rows : Rows a) (more : a ≠ []) (x : Start X)
     (full : X ≠ []) (z : Start Z) (h : step unicode lexer context last (a ++ X) = some s)
-    (short : s.size ≤ a.length) (kept : Kept unicode lexer context last a X Z s) :
+    (short : s.size ≤ a.length)
+    (kept : blank (line (a ++ X)) = false → Kept unicode lexer context last a X Z s) :
     step unicode lexer context last (a ++ Z) = some s := by
   rw [step_iff] at h ⊢
   rcases h with h | ⟨none, h⟩
   · exact .inl (by rw [← spaceStep_same rows x z]; exact h)
+  replace kept := kept (space_nil (spaceStep_none none) (by simp [more]))
   refine .inr ⟨by rw [← spaceStep_same rows x z]; exact none, ?_⟩
   rcases h with h | ⟨none, h⟩
   · exact .inl (by rw [← codeStep_same rows more x z]; exact h)
@@ -176,7 +180,8 @@ theorem step_same (plain : context.column = none) (rows : Rows a) (more : a ≠ 
   refine .inr ⟨by rw [← html (.inr none)]; exact none, ?_⟩
   rcases h with h | ⟨none, h⟩
   · exact .inl (kept.defines h)
-  refine .inr ⟨definitionStep_none (kept.labels (by rw [none]; simp)), ?_⟩
+  refine .inr ⟨definitionStep_none (kept.labels
+    (h.imp_right fun h => h.2.imp_right fun h => h.2.imp_right And.right)), ?_⟩
   rcases h with h | ⟨none, h⟩
   · exact .inl (tableStep_same plain rows more x full h short (kept.tables h))
   rcases h with h | ⟨none', h⟩

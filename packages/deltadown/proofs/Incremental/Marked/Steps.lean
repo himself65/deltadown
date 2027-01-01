@@ -332,6 +332,74 @@ theorem reads_cut {X : Text} {last : Option Token} {a : Text} (ready : Ready las
           rw [take_append_of_le_length short, take_append_drop]) rfl
       exact ⟨s :: steps, ⟨more, h, short, reads⟩, by rw [made_cons, made', split], ends⟩
 
+/-- Every token comes from a step that starts at its first unit. Or it is the last token
+from before the text. -/
+theorem run_opens {last : Option Token} {src : Text} (ready : Ready last src) {ts₀ ts₁ : List Token}
+    {t : Token} (split : (run unicode lexer context last src).1 = ts₀ ++ t :: ts₁) :
+    (ts₀ = [] ∧ ∃ t₀, last = some t₀ ∧ t₀.raw <+: t.raw ∧ t.kind = t₀.kind ∧
+      t.isDefinition = t₀.isDefinition) ∨
+    ∃ last' s, step unicode lexer context last' (t.raw ++ (ts₁.map Token.raw).flatten) = some s ∧
+      s.amends = false ∧ s.token.raw <+: t.raw ∧ t.kind = s.token.kind ∧
+      t.isDefinition = s.token.isDefinition := by
+  generalize size : src.length = n
+  induction n using Nat.strongRecOn generalizing last src ts₀ with
+  | ind n ih =>
+    by_cases more : src = []
+    · subst more
+      rw [run_nil] at split
+      cases last with
+      | none => simp at split
+      | some t₀ =>
+        cases ts₀ with
+        | nil =>
+          obtain ⟨rfl, _⟩ : t₀ = t ∧ _ := by simpa using split
+          exact .inl ⟨rfl, _, rfl, prefix_rfl, rfl, rfl⟩
+        | cons => simp at split
+    · obtain ⟨s, h⟩ := step_some (unicode := unicode) (lexer := lexer) (context := context)
+        (last := last) more
+      have took := step_took ready more h
+      have pos := took.pos
+      have fits := took.fits
+      have less : (src.drop s.size).length < n := by rw [length_drop]; omega
+      rw [run_step ready more h] at split
+      cases amends : s.amends with
+      | true =>
+        obtain ⟨u, rfl, raw, kind, defines⟩ := took.amended amends
+        rw [amends] at split
+        refine (ih _ less took.ready (by simpa using split) rfl).imp_left ?_
+        rintro ⟨first, t₀, same, pre, k, d⟩
+        cases same
+        exact ⟨first, u, rfl, (raw ▸ prefix_append _ _ : u.raw <+: s.token.raw).trans pre,
+          k.trans kind, d.trans defines⟩
+      | false =>
+        have raw := took.raw amends
+        -- The tokens from this step on.
+        have later {ts₀ : List Token} (split : (run unicode lexer context (some s.token)
+            (src.drop s.size)).1 = ts₀ ++ t :: ts₁) :
+            ∃ last' s, step unicode lexer context last' (t.raw ++ (ts₁.map Token.raw).flatten) = some s ∧
+              s.amends = false ∧ s.token.raw <+: t.raw ∧ t.kind = s.token.kind ∧
+              t.isDefinition = s.token.isDefinition := by
+          rcases ih _ less took.ready split rfl with ⟨rfl, t₀, same, pre, k, d⟩ | found
+          · cases same
+            refine ⟨last, s, ?_, amends, pre, k, d⟩
+            have whole := run_raws (unicode := unicode) (lexer := lexer) (context := context) took.ready
+            rw [split] at whole
+            simp only [nil_append, map_cons, flatten_cons, rawOf, Option.elim] at whole
+            rw [whole, raw, take_append_drop]
+            exact h
+          · exact found
+        rw [amends] at split
+        cases last with
+        | none => exact .inr (later (by simpa using split))
+        | some t₀ =>
+          cases ts₀ with
+          | nil =>
+            obtain ⟨rfl, _⟩ : t₀ = t ∧ _ := by simpa using split
+            exact .inl ⟨rfl, _, rfl, prefix_rfl, rfl, rfl⟩
+          | cons u ts₀ =>
+            obtain ⟨_, rest⟩ : t₀ = u ∧ _ := by simpa using split
+            exact .inr (later rest)
+
 end
 
 end Incremental.Marked
