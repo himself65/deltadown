@@ -437,6 +437,9 @@ run_cmd do
     ``Incremental.Marked.quoteToken_same,
     ``Incremental.Marked.levels_enough,
     ``Incremental.Marked.definitions_quiet,
+    ``Incremental.Marked.blocks_cut,
+    ``Incremental.Marked.reader,
+    ``Incremental.Marked.reader_lex,
     ``Incremental.Marked.lex_raws]
   for decl in theorems do
     let axioms ← collectAxioms decl

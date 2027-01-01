@@ -215,6 +215,7 @@ These theorems are about the model itself:
 | [listToken_same, quoteToken_same](Incremental/Marked/Nested.lean) | A list or a quote only gives texts from inside of it to the lexer of the next level. Such a text has fewer visible units than the source, and no `]:` if the source has none |
 | [levels_enough](Incremental/Marked/Levels.lean) | More levels of containers than visible units make no difference. So the tokens of a part do not depend on the length of the document |
 | [definitions_quiet](Incremental/Marked/Levels.lean) | A text without `]:` defines nothing, also not in its lists and quotes |
+| [reader](Incremental/Marked/Reader.lean) | The model is a `Cut.Reader`. So the laws for a cut, which the other files assume about Marked, are theorems about the model, for each dictionary of links |
 
 [Marked vectors](MarkedVectors.lean) and the [consumer](../test/marked-model.ts) give the same documents to the model and to Marked and compare all tokens and definitions. A run has 17,000 random documents from 17 short alphabets, one for each group of rules. With `SPECS=1` it also has the 680 examples of CommonMark and GFM. Arguments for another seed, more documents and longer ones are in the file.
 
