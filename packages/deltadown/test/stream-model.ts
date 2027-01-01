@@ -4,10 +4,10 @@
 //
 // Usage: node test/stream-model.ts [seed] [streams per alphabet]
 import assert from 'node:assert/strict';
-import { createIncrementalLexer } from 'deltadown';
 import { marked } from 'marked';
 import { cases } from '../fixtures/cases.ts';
 import { alphabets } from './alphabets.ts';
+import { engines } from './engines.ts';
 import { ask } from './lean.ts';
 import { tables } from './unicode.ts';
 
@@ -145,13 +145,13 @@ const escaped = (value: unknown) =>
     /[^ -~]/g,
     (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`,
   );
-let same = 0;
+const same = { fast: 0, small: 0, both: 0 };
 const taken = new Map<string, number>();
 let replaced = 0;
 for (const [i, stream] of calls.entries()) {
   const cheapest = JSON.parse(answers[i] ?? '') as [path: string, units: number][];
   assert.equal(cheapest.length, stream.length);
-  const lexer = createIncrementalLexer();
+  const streams = engines(random(stream.length));
   let source = '';
   for (const [j, [path, least]] of cheapest.entries()) {
     const [whole, text] = stream[j] ?? [false, ''];
@@ -159,13 +159,17 @@ for (const [i, stream] of calls.entries()) {
     source = whole ? text : old + text;
     const other = !source.startsWith(old);
     const expected = marked.lexer(source);
-    const before = lexer.stats;
-    assert.deepStrictEqual(whole ? lexer.update(text) : lexer.write(text), expected);
-    // The stream counts from the start if no part of the old text can stay.
-    const { writes, lexUnits } = lexer.stats;
-    const units = lexUnits - (other && writes <= before.writes ? 0 : before.lexUnits);
-    assert.ok(units >= least, escaped({ calls: stream.slice(0, j + 1), units, path, least }));
-    if (units === least) same++;
+    for (const name of ['fast', 'small', 'both'] as const) {
+      const lexer = streams[name]();
+      const before = { ...lexer.stats() };
+      assert.deepStrictEqual(whole ? lexer.update(text) : lexer.write(text), expected);
+      // The stream counts from the start if no part of the old text can stay.
+      const { writes, lexUnits } = lexer.stats();
+      const units = lexUnits - (other && writes <= before.writes ? 0 : before.lexUnits);
+      const context = { name, calls: stream.slice(0, j + 1), units, path, least };
+      assert.ok(units >= least, escaped(context));
+      if (units === least) same[name]++;
+    }
     taken.set(path, (taken.get(path) ?? 0) + 1);
     if (other) replaced++;
   }
@@ -175,5 +179,6 @@ if (process.argv.length === 2) assert.deepStrictEqual(unused, [], 'No stream nee
 console.log(
   `In ${String(calls.flat().length)} calls of ${String(calls.length)} streams, ${String(replaced)} of ` +
     `which replace old text, the lexer gives no less text to Marked than the cheapest path that is ` +
-    `proved in Lean, and ${String(same)} times as much.`,
+    `proved in Lean, and ${String(same.fast)} times as much. The stream that a browser starts with ` +
+    `gives ${String(same.small)} times as much, and never less.`,
 );

@@ -1,16 +1,10 @@
+import './source.ts';
 import assert from 'node:assert/strict';
-import { registerHooks } from 'node:module';
 import { Lexer, Marked, marked, type Token, type Tokens } from 'marked';
 import type { OpenInline } from '../src/inline.ts';
 import { ask } from './lean.ts';
 
 // The cut is not visible in the bundle, so read it from the source.
-registerHooks({
-  resolve(name, context, next) {
-    const local = name.startsWith('./') && context.parentURL?.includes('/src/');
-    return next(local ? name.replace(/\.js$/, '.ts') : name, context);
-  },
-});
 const { classifyInline, continueParagraph, extendInline } = await import('../src/inline.ts');
 const { compileGrammar } = await import('../src/grammar.ts');
 const { hasLinkCursor } = await import('../src/link-run.ts');
