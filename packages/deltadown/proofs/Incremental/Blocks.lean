@@ -105,6 +105,16 @@ def tasks (unicode : Plain.Unicode) : List Row → Bool
   | [row] => parent unicode row.raw || incomplete row.raw
   | row :: rest => parent unicode row.raw && tasks unicode rest
 
+/-- The inline markers in `plainSpan`. The angle bracket is already
+excluded by `Pipes.allowed`, along with the non-LF line separators. -/
+def pipeMarker (raw : Text) : Bool :=
+  raw.any (fun u => [92, 96, 42, 95, 91, 126, 64, 38].contains u) ||
+    Plain.www raw || decide ([58, 47, 47] <:+: raw)
+
+/-- A line without markers that can become the first row of a table. -/
+def pipeLine (raw : Text) : Bool :=
+  raw.head? == some 124 && raw.all (fun u => u != 10 && Pipes.allowed u) && !pipeMarker raw
+
 structure Laws {Token Links Row Item : Type} (g : Grammar Token Links)
     (parts : Quick.Parts g Row) (lists : Lists.Laws g Item) where
   /-- The heading with this raw, text and spans. -/
@@ -120,6 +130,8 @@ structure Laws {Token Links Row Item : Type} (g : Grammar Token Links)
     g.parse links (62 :: 32 :: text ++ ending) =
       [quoteLine (62 :: 32 :: text ++ ending) text (parts.inline links text)] ∧
     g.defs (62 :: 32 :: text ++ ending) = g.empty
+  /-- A line that starts with a pipe is text as long as there is no second line. -/
+  pipes : ∀ links raw, pipeLine raw = true → g.parse links raw = [g.plain raw] ∧ g.defs raw = g.empty
   /-- Literal tasks with single or blank lines between them. -/
   taskRows : ∀ links bullet before last ending, BlockCuts.bullet bullet = true →
     (∀ row ∈ before.map Loose.Followed.row ++ [last], literal g.unicode row.text = true) →
@@ -170,44 +182,20 @@ variable (p : Laws g parts lists)
 
 /-! ## One provisional line before a possible table delimiter
 
-This reader checks the entire uncommitted tail, with no inherited links.
-It is not a `Piece` since it cannot use the blank-line or final-LF laws. -/
+This reader checks the entire uncommitted tail. It is not a `Piece` since it cannot use the
+laws for a blank line or a final LF. -/
 
-/-- The inline markers in `plainSpan`. The angle bracket is already
-excluded by `Pipes.allowed`, along with the non-LF line separators. -/
-def pipeMarker (raw : Text) : Bool :=
-  raw.any (fun u => [92, 96, 42, 95, 91, 126, 64, 38].contains u) ||
-    Plain.www raw || decide ([58, 47, 47] <:+: raw)
+def pipe : Whole.Quick Token Links := fun _ old _ chunk =>
+  if pipeLine (old ++ chunk) = true then some [g.plain (old ++ chunk)] else none
 
-def pipeLine (raw : Text) : Bool :=
-  raw.head? == some 124 && raw.all (fun u => u != 10 && Pipes.allowed u) && !pipeMarker raw
-
-def pipe : Whole.Quick Token Links := fun links old _ chunk =>
-  let raw := old ++ chunk
-  if links = g.empty ∧ pipeLine raw = true then some [g.plain raw] else none
-
-/-- A local law for an isolated line. Nothing is assumed about how
-Marked parses the same line when another line follows. -/
-theorem pipe_reads (single : ∀ raw : Text, raw.head? = some 124 → Pipes.clean raw →
-    pipeMarker raw = false →
-    g.parse g.empty raw = [g.plain raw] ∧ g.defs raw = g.empty) :
-    Reads g (pipe g) := by
+omit [DecidableEq Links] in
+theorem pipe_reads (p : Laws g parts lists) : Reads g (pipe g) := by
   intro links old chunk out _ found
-  unfold pipe at found
-  dsimp only at found
-  split at found
-  · rename_i ok
-    obtain ⟨rfl, pass⟩ := ok
-    cases found
-    simp only [pipeLine, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at pass
-    obtain ⟨⟨first, units⟩, plain⟩ := pass
-    have clean : Pipes.clean (old ++ chunk) := by
-      intro u mem
-      simpa using List.all_eq_true.mp units u mem
-    obtain ⟨read, empty⟩ := single _ first clean plain
-    exact ⟨read.symm, empty⟩
-  · contradiction
+  obtain ⟨pass, shown⟩ := Option.ite_none_right_eq_some.mp found
+  obtain ⟨read, empty⟩ := p.pipes links _ pass
+  exact ⟨(Option.some.inj shown).symm.trans read.symm, empty⟩
 
+omit [DecidableEq Links] in
 /-- Even a bare LF invalidates the shortcut. In particular, a delimiter
 row must be parsed together with the header, never appended to its text. -/
 theorem pipe_reopen (links : Links) (old : Text) (prior : List Token) (more rest : Text)

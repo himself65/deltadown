@@ -152,6 +152,42 @@ theorem title_more (h : Blocks.title line = true) : line ≠ [] := by
 
 end
 
+/-! ## A line that starts with a pipe -/
+
+theorem flat_pipe {s : Text} (h : Blocks.pipeLine s = true) : Flat s := by
+  simp only [Blocks.pipeLine, Blocks.pipeMarker, Bool.and_eq_true, Bool.not_eq_true', Bool.or_eq_false_iff,
+    decide_eq_false_iff_not] at h
+  obtain ⟨⟨_, units⟩, ⟨marker, www⟩, scheme⟩ := h
+  have no : ∀ u ∈ s, u ≠ 10 ∧ u ≠ 60 ∧ u ∉ ([92, 96, 42, 95, 91, 126, 64, 38] : Text) := by
+    intro u member
+    have one := all_eq_true.mp units u member
+    have two := any_eq_false.mp marker u member
+    simp only [Pipes.allowed, Bool.and_eq_true, bne_iff_ne] at one
+    exact ⟨one.1, one.2.1.1.2, fun h => two (contains_iff_mem.mpr h)⟩
+  have ticks : 96 ∉ s := fun h => (no 96 h).2.2 (by decide)
+  refine ⟨?_, by rw [count_eq_zero.mpr ticks]; omega, www_lower www, scheme, fun sub => (no 38 (sub.subset (by decide))).2.2 (by decide)⟩
+  have all {t : Text} (sub : t ⊆ s) (prev : UInt16) : flatScan prev t = true := by
+    induction t generalizing prev with
+    | nil => rfl
+    | cons u t ih =>
+      have one := no u (sub mem_cons_self)
+      simp only [mem_cons, not_mem_nil, or_false, not_or] at one
+      have quiet : u ∉ loud := fun h => by
+        rw [show loud = [10, 60, 64, 91, 92] by decide] at h
+        simp [one] at h
+      rw [flatScan, ih (fun v h => sub (mem_cons_of_mem _ h)), Bool.and_true]
+      simp [flatUnit, quiet, one]
+  exact all (fun _ h => h) 0
+
+theorem pipe_law {context : Context} (plain : context.column = none) {unicode : Unicode} (sound : unicode.Sound)
+    (links : Links) {raw : Text} (h : Blocks.pipeLine raw = true) :
+    parse context unicode links raw = [plainToken context raw] ∧ definitions context unicode raw = [] := by
+  have first : raw.head? = some 124 := by
+    simp only [Blocks.pipeLine, Bool.and_eq_true, beq_iff_eq] at h
+    exact h.1.1
+  obtain ⟨t, eq⟩ := head?_eq_some_iff.mp first
+  exact plain_alone plain sound (flat_pipe h) ⟨124, t, eq, .inr rfl⟩
+
 /-! ## A quote of one line -/
 
 section
@@ -295,7 +331,7 @@ theorem quotedLine_first {u : UInt16} {t : Text} (leads : Leads u) (single : 10 
   have inside : (level unicode (n + 1)).run { context with top := true, inQuote := true, column := none } [] (u :: t) =
       ([.node (u :: t) (.paragraph (u :: t) (u :: t)) []], []) := by
     have := line_blocks (context := { context with top := true, inQuote := true, column := none }) (unicode := unicode)
-      rfl leads single
+      rfl (.inl leads) single
     rw [blocks_level unicode (n := n) (by simp only [length_append, length_cons] at size ⊢; omega)] at this
     simp only [level, getLast?_nil, dropLast_nil, nil_append]
     exact this

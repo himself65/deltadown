@@ -14,11 +14,11 @@ open List
 /-! ## The accepted text is flat -/
 
 /-- All units with a meaning in flat text. -/
-abbrev marks : Text := loud ++ [9, 42, 95, 96, 126]
+abbrev marks : Text := loud ++ [9, 35, 42, 58, 95, 96, 126]
 
 theorem flatUnit_plain {prev u : UInt16} (h : u ∉ marks) : flatUnit prev u = true := by
   rw [mem_append, not_or] at h
-  have two : u ≠ 9 ∧ u ≠ 42 ∧ u ≠ 95 ∧ u ≠ 96 ∧ u ≠ 126 := by simpa using h.2
+  have two : u ≠ 9 ∧ u ≠ 35 ∧ u ≠ 42 ∧ u ≠ 58 ∧ u ≠ 95 ∧ u ≠ 96 ∧ u ≠ 126 := by simpa using h.2
   simp [flatUnit, h.1, two]
 
 theorem flatScan_plain {prev : UInt16} {s : Text} (h : ∀ u ∈ s, u ∉ marks) : flatScan prev s = true := by
@@ -27,6 +27,11 @@ theorem flatScan_plain {prev : UInt16} {s : Text} (h : ∀ u ∈ s, u ∉ marks)
   | cons u s ih =>
     rw [flatScan, flatUnit_plain (h u mem_cons_self), ih fun v member => h v (mem_cons_of_mem _ member)]
     rfl
+
+/-- Without a hash and a colon there is no reference to a character and no scheme. -/
+theorem Flat.of_scan {s : Text} (scan : flatScan 0 s = true) (ticks : s.count 96 ≤ 1) (link : ¬ units "www." <:+: s)
+    (hash : 35 ∉ s) (colon : 58 ∉ s) : Flat s :=
+  ⟨scan, ticks, link, fun sub => colon (sub.subset (by decide)), fun sub => hash (sub.subset (by decide))⟩
 
 theorem marks_far : (marks.all fun u => u.toNat < 128 && !alphanumeric u) = true := by decide
 
@@ -46,37 +51,38 @@ theorem tilde_alnum (u : UInt16) : Tilde.alnum u = alphanumeric u := by
   simp
   omega
 
-theorem flatUnit_tilde {prev u : UInt16} (h : Tilde.unit prev u = true) : flatUnit prev u = true ∧ u ≠ 96 := by
+theorem flatUnit_tilde {prev u : UInt16} (h : Tilde.unit prev u = true) :
+    flatUnit prev u = true ∧ u ∉ ([35, 58, 96] : Text) := by
   simp only [Tilde.unit, tilde_alnum, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, contains_iff_mem] at h
   rcases h with ((word | other) | ⟨rfl, word⟩) | ⟨rfl, rfl⟩
   · have := far_plain (.inr word)
-    exact ⟨flatUnit_plain this, by rintro rfl; exact this (by decide)⟩
+    exact ⟨flatUnit_plain this, fun member => this ((by decide : ([35, 58, 96] : Text) ⊆ marks) member)⟩
   · have : u ∉ marks := by
       simp only [mem_cons, not_mem_nil, or_false] at other
       rcases other with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
-    exact ⟨flatUnit_plain this, by rintro rfl; exact this (by decide)⟩
+    exact ⟨flatUnit_plain this, fun member => this ((by decide : ([35, 58, 96] : Text) ⊆ marks) member)⟩
   · refine ⟨?_, by decide⟩
     simp only [flatUnit, word]
     rfl
   · exact ⟨by decide, by decide⟩
 
 theorem flatScan_tilde {prev : UInt16} {s : Text} (h : Tilde.scan prev s = true) :
-    flatScan prev s = true ∧ 96 ∉ s := by
+    flatScan prev s = true ∧ ∀ u ∈ s, u ∉ ([35, 58, 96] : Text) := by
   induction s generalizing prev with
   | nil => exact ⟨rfl, by simp⟩
   | cons u s ih =>
     simp only [Tilde.scan, Bool.and_eq_true] at h
     obtain ⟨one, two⟩ := flatUnit_tilde h.1
     obtain ⟨rest, none⟩ := ih h.2
-    refine ⟨by rw [flatScan, one, rest]; rfl, ?_⟩
-    rw [mem_cons, not_or]
-    exact ⟨Ne.symm two, none⟩
+    exact ⟨by rw [flatScan, one, rest]; rfl, forall_mem_cons.mpr ⟨two, none⟩⟩
 
 theorem flat_tilde {s : Text} (h : Tilde.valid s = true) : Flat s := by
   simp only [Tilde.valid, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨_, scan⟩, www⟩ := h
   obtain ⟨scan, none⟩ := flatScan_tilde scan
-  exact ⟨scan, by rw [count_eq_zero.mpr none]; omega, fun h => www (h.map Tilde.foldW)⟩
+  have no {v : UInt16} (known : v ∈ ([35, 58, 96] : Text)) : v ∉ s := fun member => none v member known
+  exact .of_scan scan (by rw [count_eq_zero.mpr (no (by decide))]; omega) (fun h => www (h.map Tilde.foldW))
+    (no (by decide)) (no (by decide))
 
 /-! ### Text with the tables of Unicode -/
 
@@ -152,10 +158,12 @@ theorem flat_plain {unicode : Unicode} (sound : unicode.Sound) {s : Text} (h : P
     Flat s := by
   simp only [Plain.line, Bool.and_eq_true, Bool.not_eq_true'] at h
   obtain ⟨⟨_, body⟩, www⟩ := h
-  refine (fun (both : flatScan 0 s = true ∧ s.count 96 ≤ 1) => ⟨both.1, both.2, www_lower www⟩) ?_
+  refine (fun (all : flatScan 0 s = true ∧ s.count 96 ≤ 1 ∧ 35 ∉ s ∧ 58 ∉ s) =>
+    .of_scan all.1 all.2.1 (www_lower www) all.2.2.1 all.2.2.2) ?_
   rcases Bool.or_eq_true_iff.mp body with h | h
   · have plain := sound.literal_plain h
-    exact ⟨flatScan_plain plain, by rw [plain_count plain]; omega⟩
+    exact ⟨flatScan_plain plain, by rw [plain_count plain]; omega,
+      fun h => plain 35 h (by decide), fun h => plain 58 h (by decide)⟩
   obtain ⟨head, rest, rfl, one, two⟩ := split_iff.mp h
   simp only [Bool.and_eq_true, beq_iff_eq] at one
   have words : ∀ u ∈ head, u ∉ marks := fun u member => sound.word_plain (every_units one.1 u member)
@@ -166,7 +174,10 @@ theorem flat_plain {unicode : Unicode} (sound : unicode.Sound) {s : Text} (h : P
   rcases known with rfl | rfl | rfl | rfl
   all_goals
     have plain : ∀ u ∈ more, u ∉ marks := sound.literal_plain h
+    have no {v : UInt16} (known : v ∈ marks) : v ∉ head ∧ v ∉ more :=
+      ⟨fun h => words v h known, fun h => plain v h known⟩
     rw [flatScan_append, flatScan_plain plain, count_append, plain_count plain]
+    simp only [mem_append, no (v := 35) (by decide), no (v := 58) (by decide), or_false, false_or]
     decide
 
 /-! ## The line is one block -/
@@ -267,18 +278,22 @@ theorem line_whole {s : Text} (single : 10 ∉ s) : line s = s ∧ rest s = [] :
 def Context.prose (context : Context) (text job : Text) : Info :=
   if context.top then .paragraph text job else .textBlock text job
 
+/-- A pipe at the start means nothing without a second line. -/
 theorem line_blocks {context : Context} (flat : context.column = none) {unicode : Unicode}
-    {u : UInt16} {t : Text} (starts : Leads u) (single : 10 ∉ u :: t) : blocks context unicode (u :: t) =
+    {u : UInt16} {t : Text} (starts : Leads u ∨ u = 124) (single : 10 ∉ u :: t) : blocks context unicode (u :: t) =
       ([.node (u :: t) (context.prose (u :: t) (u :: t)) []], []) := by
-  have seen := starts.seen
-  have isBullet := starts.noBullet
-  have isDigit := starts.noDigit
+  have seen : blankUnit u = false := starts.elim Leads.seen fun h => by rw [h]; decide
+  have isBullet : BlockCuts.bullet u = false := starts.elim Leads.noBullet fun h => by rw [h]; decide
+  have isDigit : digit u = false := starts.elim Leads.noDigit fun h => by rw [h]; decide
+  have other {v : UInt16} (h : (v.toNat < 128 && !letter v) = true) (pipe : 124 ≠ v) : u ≠ v :=
+    starts.elim (Leads.not · h) fun h => by rw [h]; exact pipe
   have big : 32 < u := by
     rw [UInt16.lt_iff_toNat_lt]
     have : 32 < u.toNat := by
-      rcases starts with far | isLetter
+      rcases starts with (far | isLetter) | rfl
       · omega
       · have := letter_iff.mp isLetter; omega
+      · decide
     simpa using this
   have whole : line (u :: t) = u :: t := (line_whole single).1
   have last : rest (u :: t) = [] := (line_whole single).2
@@ -301,13 +316,13 @@ theorem line_blocks {context : Context} (flat : context.column = none) {unicode 
       some (Marked.single (u :: t) (context.prose (u :: t) (u :: t))) := by
     rw [step_iff]
     refine .inr ⟨spaceStep_no (n := 0) seen, .inr ⟨codeStep_no (n := 0) seen (by omega),
-      .inr ⟨fenceStep_no (n := 0) seen (by omega) (starts.not (by decide)) (starts.not (by decide)),
-      .inr ⟨headingStep_no (n := 0) seen (by omega) (starts.not (by decide)),
-      .inr ⟨hrStep_no (n := 0) seen (by omega) (starts.not (by decide)) (starts.not (by decide)) (starts.not (by decide)),
-      .inr ⟨quoteStep_no (n := 0) seen (by omega) (starts.not (by decide)),
+      .inr ⟨fenceStep_no (n := 0) seen (by omega) (other (by decide) (by decide)) (other (by decide) (by decide)),
+      .inr ⟨headingStep_no (n := 0) seen (by omega) (other (by decide) (by decide)),
+      .inr ⟨hrStep_no (n := 0) seen (by omega) (other (by decide) (by decide)) (other (by decide) (by decide)) (other (by decide) (by decide)),
+      .inr ⟨quoteStep_no (n := 0) seen (by omega) (other (by decide) (by decide)),
       .inr ⟨listStep_no (n := 0) seen (by omega) isBullet isDigit,
-      .inr ⟨htmlStep_no (n := 0) seen (starts.not (by decide)),
-      .inr ⟨definitionStep_no (n := 0) seen (starts.not (by decide)), .inr ⟨?_, .inr ⟨?_, ?_⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
+      .inr ⟨htmlStep_no (n := 0) seen (other (by decide) (by decide)),
+      .inr ⟨definitionStep_no (n := 0) seen (other (by decide) (by decide)), .inr ⟨?_, .inr ⟨?_, ?_⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
     · unfold tableStep tableAt tableHeader
       rw [last]
       simp
@@ -321,7 +336,7 @@ theorem line_blocks {context : Context} (flat : context.column = none) {unicode 
   exact blocks_single (by simp) made rfl
 
 theorem line_alone {context : Context} (flat : context.column = none) {unicode : Unicode} {links : Links}
-    {u : UInt16} {t : Text} (starts : Leads u) (single : 10 ∉ u :: t) : parse context unicode links (u :: t) =
+    {u : UInt16} {t : Text} (starts : Leads u ∨ u = 124) (single : 10 ∉ u :: t) : parse context unicode links (u :: t) =
       [.node (u :: t) (context.prose (u :: t) (u :: t)) (inline unicode links (u :: t))] ∧
     definitions context unicode (u :: t) = [] := by
   have all := line_blocks (unicode := unicode) flat starts single
@@ -431,7 +446,8 @@ theorem heading_alone {context : Context} {unicode : Unicode} (sound : unicode.S
     rw [show ((g :: gap ++ T).length != (g :: gap ++ T).length) = false by simp]
     simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte, begins]
   have flat : Flat T := by
-    refine ⟨flatScan_plain inside, by rw [plain_count inside]; omega, fun h => www_lower www (h.trans ?_)⟩
+    refine .of_scan (flatScan_plain inside) (by rw [plain_count inside]; omega) (fun h => www_lower www (h.trans ?_))
+      (fun h => inside 35 h (by decide)) fun h => inside 58 h (by decide)
     rw [split]
     exact ⟨run ++ g :: gap, pad, by simp⟩
   have made : step unicode (level unicode (run ++ (g :: gap ++ body)).length) context none (run ++ (g :: gap ++ body)) =

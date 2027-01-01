@@ -52,18 +52,19 @@ def readers : List (Quick Token Links) :=
   c.inner.flatMap (fun q =>
     [Lists.growItem g p.lists c.rows c.last q, Lists.nextItem g p.lists c.rows c.last q]) ++
   [Lists.resumeList g p.lists c.rows, Blocks.simple g p.parts p.lists p.blocks c.pieces,
-    Blocks.resumeTasks g p.lists c.rows]
+    Blocks.pipe g, Blocks.resumeTasks g p.lists c.rows]
 
 theorem readers_read (right : c.Right) : ∀ q ∈ readers p c, Reads g q := by
   intro q known
   simp only [readers, mem_append, mem_map, mem_flatMap, mem_cons, not_mem_nil, or_false] at known
-  rcases known with ((known | ⟨q, known, rfl⟩) | ⟨q, known, rfl | rfl⟩) | rfl | rfl | rfl
+  rcases known with ((known | ⟨q, known, rfl⟩) | ⟨q, known, rfl | rfl⟩) | rfl | rfl | rfl | rfl
   · exact Quick.readers_read g p.parts c.finders right.finders q known
   · exact Lists.growQuote_reads g p.lists q (right.quoted q known)
   · exact Lists.growItem_reads g p.lists c.rows c.last q right.rows (right.inner q known)
   · exact Lists.nextItem_reads g p.lists c.rows c.last q right.rows (right.inner q known)
   · exact Lists.resumeList_reads g p.lists c.rows right.rows
   · exact Blocks.simple_reads g p.parts p.lists p.blocks c.pieces
+  · exact Blocks.pipe_reads g p.parts p.lists p.blocks
   · exact Blocks.resumeTasks_reads g p.parts p.lists p.blocks c.rows right.rows
 
 def settle : Text → Cursor Token Links → Cursor Token Links :=

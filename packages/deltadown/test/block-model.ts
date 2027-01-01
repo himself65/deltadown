@@ -13,7 +13,7 @@ type Fields = [
 ];
 type Law =
   | { law: 'title'; rows: [line: string, text: string][] }
-  | { law: 'quote' | 'parent' | 'incomplete'; rows: string[] }
+  | { law: 'quote' | 'pipe' | 'parent' | 'incomplete'; rows: string[] }
   | { law: 'tasks'; rows: [source: string, loose: boolean, fields: Fields[]][] };
 
 const vectors = execFileSync(
@@ -26,7 +26,7 @@ const vectors = execFileSync(
   },
 );
 
-const inputs = { title: 0, quote: 0, tasks: 0, gaps: 0, rows: 0, resumed: 0 };
+const inputs = { title: 0, quote: 0, pipe: 0, tasks: 0, gaps: 0, rows: 0, resumed: 0 };
 const space: Token = { type: 'space', raw: '\n\n' };
 
 function check(source: string, expected: Token[]) {
@@ -88,6 +88,12 @@ for (const line of vectors.trim().split('\n')) {
       block(`> ${text}`, token, [...letters, ...others], inputs.quote % 32 === 0);
       inputs.quote++;
     }
+  } else if (law.law === 'pipe') {
+    for (const raw of law.rows) {
+      const tokens = [{ type: 'text', raw, text: raw, escaped: false }];
+      check(raw, [{ type: 'paragraph', raw, text: raw, tokens }]);
+      inputs.pipe++;
+    }
   } else if (law.law === 'tasks') {
     for (const [source, loose, fields] of law.rows) {
       const items = fields.map((row) => task(row, loose));
@@ -139,9 +145,10 @@ inputs.rows = known.size + open.size;
 assert.deepStrictEqual(inputs, {
   title: 95860,
   quote: 8738,
+  pipe: 110069,
   tasks: 1764,
   gaps: 146265,
   rows: 15437,
   resumed: 24351,
 });
-console.log('Marked follows the laws of simple blocks and tasks on 276978 inputs.');
+console.log('Marked follows the laws of simple blocks and tasks on 387047 inputs.');

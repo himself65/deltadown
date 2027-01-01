@@ -18,13 +18,18 @@ def plainToken (context : Context) (body : Text) : Token :=
 
 theorem plain_alone {context : Context} (plain : context.column = none) {unicode : Unicode}
     (sound : unicode.Sound) {links : Links} {body : Text} (flat : Flat body)
-    (first : ∃ u t, body = u :: t ∧ Leads u) :
+    (first : ∃ u t, body = u :: t ∧ (Leads u ∨ u = 124)) :
     parse context unicode links body = [plainToken context body] ∧
       definitions context unicode body = [] := by
   obtain ⟨u, t, rfl, leads⟩ := first
   obtain ⟨tokens, none⟩ := line_alone plain (unicode := unicode) (links := links) leads
     (flat.soft.no (u := 10) (by decide))
   exact ⟨by rw [tokens, inline_flat sound flat (by simp)]; rfl, none⟩
+
+theorem leads_first {body : Text} (first : ∃ u t, body = u :: t ∧ Leads u) :
+    ∃ u t, body = u :: t ∧ (Leads u ∨ u = 124) :=
+  let ⟨u, t, eq, leads⟩ := first
+  ⟨u, t, eq, .inl leads⟩
 
 /-- Marked as the theorem about the stream sees it, in a document or inside an item or a quote. -/
 def grammarIn (context : Context) (plain : context.column = none) {unicode : Unicode}
@@ -40,8 +45,8 @@ def grammarIn (context : Context) (plain : context.column = none) {unicode : Uni
   rawHtml _ _ opener still := rawHtml_alone opener still
   htmlGap _ _ opener clean := htmlGap_alone opener clean
   plainLine _ _ h := plain_alone plain sound (flat_plain sound h)
-    (letter_first sound (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp h).1).1)
-  asciiLine _ _ h := plain_alone plain sound (flat_tilde h) (tilde_first h)
+    (leads_first (letter_first sound (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp h).1).1))
+  asciiLine _ _ h := plain_alone plain sound (flat_tilde h) (leads_first (tilde_first h))
   headingLine _ _ _ h := heading_alone sound h
 
 /-- The grammar of a document. -/

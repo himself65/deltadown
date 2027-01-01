@@ -36,6 +36,10 @@ def main : IO Unit := do
     if Blocks.quoted unicode line then quotes := quotes.push (toJson s)
   emit "title" titles
   emit "quote" quotes
+  let mut pipes := #[]
+  for s in texts ["a", " ", "|", "-", ":", "/", "#", ">", "1.", "]", "&", "é", "www", ".", "mailto:", "http", "\t", "\u00a0", "=", "*"] 4 do
+    if Blocks.pipeLine (units ("|" ++ s)) then pipes := pipes.push (toJson ("|" ++ s))
+  emit "pipe" pipes
   let mut rows : List Tasks.Row := []
   for mark in [Tasks.Mark.blank, .lower, .upper] do
     for s in ["a", "b c", "é, 1", "x-(y)", "a ", "1", "www.x"] do

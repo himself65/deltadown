@@ -202,7 +202,8 @@ theorem worded (sound : unicode.Sound) (h : Blocks.literal unicode.toUnicode r.t
   have clean := sound.literal_plain literal
   obtain ⟨u, t, eq, leads⟩ := letter_first sound letter
   exact ⟨⟨u, t, eq, leads, letter_seen sound (eq ▸ letter)⟩, fun v h => space_shown (by rw [h] at last; simpa using last), clean,
-    ⟨flatScan_plain clean, by rw [plain_count clean]; omega, www_lower www⟩⟩
+    .of_scan (flatScan_plain clean) (by rw [plain_count clean]; omega) (www_lower www)
+      (fun h => clean 35 h (by decide)) fun h => clean 58 h (by decide)⟩
 
 theorem mark_units (m : Tasks.Mark) : m.unit = 32 ∨ m.unit = 120 ∨ m.unit = 88 := by cases m <;> simp [Tasks.Mark.unit]
 
@@ -631,6 +632,7 @@ def blockLaws {Row : Type} (context : Context) (plain : context.column = none) {
   quotes links _ _ h ends := by
     rw [spans]
     exact quote_law sound plain links h ends
+  pipes links _ h := pipe_law plain sound links h
   taskRows links _ _ _ _ isBullet literal ends := task_rows_law plain sound links isBullet literal ends
   gap links _ _ _ h read free next none := by
     rw [gaps]

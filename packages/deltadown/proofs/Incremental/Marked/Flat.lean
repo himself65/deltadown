@@ -12,7 +12,7 @@ namespace Incremental.Marked
 open List
 
 /-- The units that start something without a partner. -/
-abbrev loud : Text := units "\n#:<@[\\"
+abbrev loud : Text := units "\n<@[\\"
 
 /-- A unit can follow the unit `prev` in flat text. -/
 def flatUnit (prev u : UInt16) : Bool :=
@@ -26,6 +26,8 @@ structure Flat (s : Text) : Prop where
   scan : flatScan 0 s = true
   ticks : s.count 96 ≤ 1
   link : ¬ units "www." <:+: s
+  scheme : ¬ units "://" <:+: s
+  number : ¬ units "&#" <:+: s
 
 theorem flatScan_append (prev : UInt16) (a b : Text) :
     flatScan prev (a ++ b) = (flatScan prev a && flatScan (a.getLast?.getD prev) b) := by
@@ -343,34 +345,40 @@ theorem breakSize_soft {s : Text} (soft : Soft s) : breakSize s = 0 := by
     exact absurd ((drop_suffix _ _).subset (by rw [eq]; exact mem_cons_self)) (soft.no (u := 10) (by decide))
   · rfl
 
-theorem protocolSize_soft {s : Text} (soft : Soft s) : protocolSize s = 0 := by
+theorem protocolSize_none {s : Text} (scheme : ¬ units "://" <:+: s) : protocolSize s = 0 := by
   unfold protocolSize
   dsimp only
-  rw [prefix_none (mark := units "://") (u := 58) (by decide) fun h =>
-    soft.no (u := 58) (by decide) ((drop_suffix _ _).subset h)]
-  simp
+  split
+  · rename_i known
+    have sub := (isPrefixOf_iff_prefix.mp (Bool.and_eq_true_iff.mp known).2).isInfix
+    exact absurd (sub.trans (drop_suffix _ _).isInfix) scheme
+  · rfl
 
-theorem urlStart_soft {s : Text} (soft : Soft s) (link : ¬ units "www." <:+: s) : urlStart s = false := by
+/-- `mailto:` alone is no address. -/
+theorem urlSize_soft {s : Text} (soft : Soft s) (link : ¬ units "www." <:+: s) (scheme : ¬ units "://" <:+: s) :
+    urlSize s = none := by
   have www : (units "www.").isPrefixOf s = false := by
     rw [Bool.eq_false_iff]
     exact fun h => link (isPrefixOf_iff_prefix.mp h).isInfix
-  have colon := soft.no (u := 58) (by decide)
-  unfold urlStart mailStart
-  rw [protocolSize_soft soft, www, prefix_none (mark := units "mailto:") (u := 58) (by decide) colon,
-    prefix_none (mark := units "xmpp:") (u := 58) (by decide) colon]
-  rfl
+  have mail (k : Nat) : emailSize (s.drop k) = none :=
+    emailSize_none fun h => soft.no (u := 64) (by decide) ((drop_suffix _ _).subset h)
+  unfold urlSize
+  dsimp only
+  rw [www, protocolSize_none scheme, mail, mail, show emailSize s = none from mail 0]
+  simp
 
-theorem decode_soft {s : Text} (soft : Soft s) : decode s = s := by
+theorem decode_plain {s : Text} (number : ¬ units "&#" <:+: s) : decode s = s := by
   have no : hasReference s = false := by
     induction s with
     | nil => rfl
     | cons u s ih =>
       unfold hasReference
-      rw [ih (soft.part (suffix_cons u s).isInfix), Bool.or_false]
+      rw [ih (fun h => number (h.trans (suffix_cons u s).isInfix)), Bool.or_false]
       unfold reference
       split
       · rename_i eq
-        exact absurd (by rw [eq]; simp) (soft.no (u := 35) (by decide))
+        rw [eq] at number
+        exact absurd (prefix_append [38, 35] _).isInfix number
       · rfl
   unfold decode
   rw [no]
@@ -451,12 +459,12 @@ theorem lastPoint_word {s : Text} {c : UInt16} (last : s.getLast? = some c) (wor
 def wordsOf (s : Text) (size : Nat) (before : Option Nat) : Piece :=
   { token := .node (s.take size) (.words (s.take size) (some false)) [], size, state := {}, before }
 
-theorem wordsPiece_soft {s : Text} {before : Option Nat} (soft : Soft s) : wordsPiece {} s before =
+theorem wordsPiece_plain {s : Text} {before : Option Nat} (number : ¬ units "&#" <:+: s) : wordsPiece {} s before =
     wordsOf s (wordsSize s) (if (s.take (wordsSize s)).getLast? == some 95 then before else
       lastPoint (s.take (wordsSize s))) := by
   unfold wordsPiece wordsOf
   dsimp only
-  rw [decode_soft (soft.part (take_prefix _ _).isInfix)]
+  rw [decode_plain fun h => number (h.trans (take_prefix _ _).isInfix)]
   rfl
 
 /-! ## One token -/
@@ -522,11 +530,14 @@ theorem piece_flat {unicode : Unicode} (sound : unicode.Sound) {find : Text → 
   have isBreak : breakPiece {} s = none := by rw [breakPiece, breakSize_soft soft]; rfl
   have autolink : autolinkPiece {} s = none := by rw [autolinkPiece, autolinkSize_soft soft]; rfl
   have words : plainPiece {} s (a ++ s).length [] before = wordsPiece {} s before := by
+    have url : urlPiece {} s = none := by
+      rw [urlPiece, urlSize_soft soft link fun h => flat.scheme (h.trans sub)]
+      rfl
     unfold plainPiece
-    rw [urlStart_soft soft link]
+    rw [url]
     simp
   unfold piece
-  rw [escape, tag, isLink, isRef, code, isBreak, autolink, words, wordsPiece_soft soft]
+  rw [escape, tag, isLink, isRef, code, isBreak, autolink, words, wordsPiece_plain fun h => flat.number (h.trans sub)]
   -- Plain text, if no rule for emphasis matches.
   have plain (one : surplusPiece {} s (a ++ s) [] before = none)
       (two : emphasisPiece unicode nested {} s (a ++ s) before = none) : ∃ size before', 0 < size ∧ size ≤ s.length ∧
