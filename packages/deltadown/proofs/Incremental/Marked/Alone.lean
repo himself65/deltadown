@@ -30,6 +30,9 @@ theorem takeWhile_name {p : UInt16 → Bool} {name after : Text} (all : ∀ u �
 
 /-! ## One step -/
 
+theorem blocks_nil (context : Context) (unicode : Unicode) : blocks context unicode [] = ([], []) := by
+  unfold blocks; rw [run_nil]; rfl
+
 /-- A step that takes the whole input gives its only token. -/
 theorem blocks_single {context : Context} {unicode : Unicode} {src : Text} {s : Step} (more : src ≠ [])
     (h : step unicode (level unicode src.length) context none src = some s) (all : s.size = src.length) :

@@ -39,39 +39,32 @@ theorem closed_more (opener : Whole.FenceOpener marker width header) :
   obtain ⟨info, rfl, _⟩ := opener.2.2
   simp
 
+theorem closed_first {context : Context} {after : Text} (opener : Whole.FenceOpener marker width header)
+    (ended : (header ++ inner).getLast? = some 10) (still : FenceEnd.closes marker width inner = false)
+    (ends : after = [] ∨ ∃ x, after = 10 :: x) :
+    First context unicode (header ++ inner ++ replicate width marker) after
+      (codeToken header (header ++ inner ++ replicate width marker) (Fence.parseOpen header inner).text).info [] :=
+  ⟨closed_more opener, closed_step opener ended still ends⟩
+
 /-- One LF after the closing line belongs to the raw. -/
-theorem closed_law (links : Links) {after : Text} (opener : Whole.FenceOpener marker width header)
+theorem closed_law (context : Context) (links : Links) {after : Text} (opener : Whole.FenceOpener marker width header)
     (ended : (header ++ inner).getLast? = some 10) (still : FenceEnd.closes marker width inner = false)
     (ends : after = [] ∨ after = [10]) :
-    parse {} unicode links (header ++ inner ++ replicate width marker ++ after) =
+    parse context unicode links (header ++ inner ++ replicate width marker ++ after) =
       [codeToken header (header ++ inner ++ replicate width marker ++ after) (Fence.parseOpen header inner).text] ∧
-    definitions {} unicode (header ++ inner ++ replicate width marker ++ after) = [] := by
-  rcases ends with rfl | rfl
-  · have first := closed_step (unicode := unicode) (lexer := level unicode (header ++ inner ++ replicate width marker ++ []).length)
-      (context := {}) (last := none) opener ended still (.inl rfl)
-    rw [append_nil] at first ⊢
-    have all := blocks_single (closed_more opener) first rfl
-    exact ⟨by rw [parse, all]; rfl, by rw [definitions, all]; rfl⟩
-  · have first := closed_step (unicode := unicode) (lexer := level unicode (header ++ inner ++ replicate width marker ++ [10]).length)
-      (context := {}) (last := none) opener ended still (.inr ⟨[], rfl⟩)
-    have all := blocks_lf (closed_more opener) first rfl
-    exact ⟨by rw [parse, all]; rfl, by rw [definitions, all]; rfl⟩
+    definitions context unicode (header ++ inner ++ replicate width marker ++ after) = [] :=
+  (closed_first opener ended still (ends.imp_right fun h => ⟨[], h⟩)).alone ends links
 
 /-- After a blank line the lexer goes on as in a new text. -/
-theorem closed_gap_law (links : Links) {rest : Text} (opener : Whole.FenceOpener marker width header)
+theorem closed_gap_law (context : Context) (links : Links) {rest : Text}
+    (opener : Whole.FenceOpener marker width header)
     (ended : (header ++ inner).getLast? = some 10) (still : FenceEnd.closes marker width inner = false)
-    (next : rest = [] ∨ Quick.visible rest) (none : definitions {} unicode rest = []) :
-    parse {} unicode links (header ++ inner ++ replicate width marker ++ ([10, 10] ++ rest)) =
+    (next : rest = [] ∨ Quick.visible rest) (none : definitions context unicode rest = []) :
+    parse context unicode links (header ++ inner ++ replicate width marker ++ ([10, 10] ++ rest)) =
       codeToken header (header ++ inner ++ replicate width marker) (Fence.parseOpen header inner).text ::
-        spaceToken [10, 10] :: parse {} unicode links rest ∧
-    definitions {} unicode (header ++ inner ++ replicate width marker ++ ([10, 10] ++ rest)) = [] := by
-  have first := closed_step (unicode := unicode)
-    (lexer := level unicode (header ++ inner ++ replicate width marker ++ ([10, 10] ++ rest)).length)
-    (context := {}) (last := Option.none) opener ended still (.inr ⟨10 :: rest, rfl⟩)
-  have all := blocks_gap (closed_more opener) (anew_visible next) first rfl
-  refine ⟨by rw [parse, all]; rfl, ?_⟩
-  rw [definitions, all]
-  exact none
+        spaceToken [10, 10] :: parse context unicode links rest ∧
+    definitions context unicode (header ++ inner ++ replicate width marker ++ ([10, 10] ++ rest)) = [] :=
+  (closed_first opener ended still (.inr ⟨10 :: rest, rfl⟩)).gap (anew_visible next) none links
 
 end
 

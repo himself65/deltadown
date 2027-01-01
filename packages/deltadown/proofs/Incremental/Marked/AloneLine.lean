@@ -235,6 +235,29 @@ theorem Leads.not {u v : UInt16} (starts : Leads u) (h : (v.toNat < 128 && !lett
   · omega
   · rw [h.2] at isLetter; contradiction
 
+theorem Leads.seen {u : UInt16} (starts : Leads u) : blankUnit u = false := by
+  simp only [blankUnit, Bool.or_eq_false_iff, beq_eq_false_iff_ne]
+  exact ⟨⟨starts.not (by decide), starts.not (by decide)⟩, starts.not (by decide)⟩
+
+theorem Leads.noBullet {u : UInt16} (starts : Leads u) : BlockCuts.bullet u = false := by
+  rw [Bool.eq_false_iff]
+  intro h
+  simp only [BlockCuts.bullet, Bool.or_eq_true, beq_iff_eq] at h
+  rcases h with (h | h) | h <;> exact absurd h (starts.not (by decide))
+
+theorem Leads.noDigit {u : UInt16} (starts : Leads u) : digit u = false := by
+  rw [Bool.eq_false_iff]
+  intro h
+  have := digit_iff.mp h
+  rcases starts with far | isLetter
+  · omega
+  · have := letter_iff.mp isLetter; omega
+
+theorem Leads.noList {u : UInt16} (starts : Leads u) (t : Text) : listStart 3 (u :: t) = false := by
+  have pad : indent (u :: t) = 0 := by simp [indent, starts.not (v := 32) (by decide)]
+  have none : bullet (u :: t) = 0 := by simp [bullet, starts.noBullet, starts.noDigit]
+  simp [listStart, within, pad, none]
+
 theorem line_whole {s : Text} (single : 10 ∉ s) : line s = s ∧ rest s = [] := by
   have parts := takeWhile_name (p := (· != 10)) (name := s) (after := [])
     (fun u member => by simpa using fun h : u = 10 => single (h ▸ member)) (by simp)
@@ -244,25 +267,12 @@ theorem line_whole {s : Text} (single : 10 ∉ s) : line s = s ∧ rest s = [] :
 def Context.prose (context : Context) (text job : Text) : Info :=
   if context.top then .paragraph text job else .textBlock text job
 
-theorem line_alone {context : Context} (flat : context.column = none) {unicode : Unicode} {links : Links}
-    {u : UInt16} {t : Text} (starts : Leads u) (single : 10 ∉ u :: t) : parse context unicode links (u :: t) =
-      [.node (u :: t) (context.prose (u :: t) (u :: t)) (inline unicode links (u :: t))] ∧
-    definitions context unicode (u :: t) = [] := by
-  have seen : blankUnit u = false := by
-    simp only [blankUnit, Bool.or_eq_false_iff, beq_eq_false_iff_ne]
-    exact ⟨⟨starts.not (by decide), starts.not (by decide)⟩, starts.not (by decide)⟩
-  have isBullet : BlockCuts.bullet u = false := by
-    rw [Bool.eq_false_iff]
-    intro h
-    simp only [BlockCuts.bullet, Bool.or_eq_true, beq_iff_eq] at h
-    rcases h with (h | h) | h <;> exact absurd h (starts.not (by decide))
-  have isDigit : digit u = false := by
-    rw [Bool.eq_false_iff]
-    intro h
-    have := digit_iff.mp h
-    rcases starts with far | isLetter
-    · omega
-    · have := letter_iff.mp isLetter; omega
+theorem line_blocks {context : Context} (flat : context.column = none) {unicode : Unicode}
+    {u : UInt16} {t : Text} (starts : Leads u) (single : 10 ∉ u :: t) : blocks context unicode (u :: t) =
+      ([.node (u :: t) (context.prose (u :: t) (u :: t)) []], []) := by
+  have seen := starts.seen
+  have isBullet := starts.noBullet
+  have isDigit := starts.noDigit
   have big : 32 < u := by
     rw [UInt16.lt_iff_toNat_lt]
     have : 32 < u.toNat := by
@@ -308,8 +318,14 @@ theorem line_alone {context : Context} (flat : context.column = none) {unicode :
       cases context.top
       · exact .inr ⟨rfl, rfl⟩
       · exact .inl rfl
-  have all := blocks_single (by simp) made rfl
-  refine ⟨?_, by rw [definitions, all]; rfl⟩
+  exact blocks_single (by simp) made rfl
+
+theorem line_alone {context : Context} (flat : context.column = none) {unicode : Unicode} {links : Links}
+    {u : UInt16} {t : Text} (starts : Leads u) (single : 10 ∉ u :: t) : parse context unicode links (u :: t) =
+      [.node (u :: t) (context.prose (u :: t) (u :: t)) (inline unicode links (u :: t))] ∧
+    definitions context unicode (u :: t) = [] := by
+  have all := line_blocks (unicode := unicode) flat starts single
+  refine ⟨?_, by rw [definitions, all]⟩
   rw [parse, all, Context.prose]
   cases context.top <;> rfl
 
@@ -334,9 +350,6 @@ theorem heading_alone {context : Context} {unicode : Unicode} (sound : unicode.S
     exact ⟨_, pad, split, by simpa using isPad, rfl⟩
   have shown : (ListTail.full body).body = T := by rw [last]; rfl
   rw [shown]
-  have noBlank : blankUnit u = false := by
-    simp only [blankUnit, Bool.or_eq_false_iff, beq_eq_false_iff_ne]
-    exact ⟨⟨leads.not (by decide), leads.not (by decide)⟩, leads.not (by decide)⟩
   obtain ⟨t', start⟩ : ∃ t', T = u :: t' := by
     have keeps := trimEnd_keeps (p := (· == 32)) (a := []) (b := t) (u := u)
       (by simpa using leads.not (v := 32) (by decide))

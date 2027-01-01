@@ -713,19 +713,23 @@ theorem prose_step {unicode : Unicode} {lexer : Lexer} {context : Context} {n : 
   simp [proseText]
 
 /-- In an item a line of prose is a text token. -/
-theorem prose_text {unicode : Unicode} {lexer : Lexer} {context : Context} {u : UInt16} {t : Text}
-    (item : context.top = false) (plain : context.column = none) (single : 10 ∉ u :: t) (h : Textual u t)
-    (free : Quick.unlabelled (u :: t) = true) :
-    step unicode lexer context none (u :: t) = some (Marked.single (u :: t) (.textBlock (u :: t) (u :: t))) := by
-  have made := prose_rules (unicode := unicode) (lexer := lexer) (context := context) (n := 0) (u := u) (t := t) (after := [])
+theorem prose_text {unicode : Unicode} {lexer : Lexer} {context : Context} {u : UInt16} {t after : Text}
+    (item : context.top = false) (plain : context.column = none) (single : 10 ∉ u :: t) (h : Textual u (t ++ after))
+    (stops : Stops after) (free : Quick.unlabelled (u :: t ++ after) = true) :
+    step unicode lexer context none (u :: t ++ after) = some (Marked.single (u :: t) (.textBlock (u :: t) (u :: t))) := by
+  have made := prose_rules (unicode := unicode) (lexer := lexer) (context := context) (n := 0) (u := u) (t := t) (after := after)
     (more := []) (s := Marked.single (u :: t) (.textBlock (u :: t) (u :: t))) plain (by omega) single
-    (by simpa [under] using h) trivial (.inl rfl) (by simpa [under, spaces] using free)
-  simp only [spaces, replicate_zero, nil_append, under, map_nil, flatten_nil, append_nil] at made
+    (by simpa [under] using h) trivial stops (by simpa [under, spaces] using free)
+  simp only [spaces, replicate_zero, nil_append, under, map_nil, flatten_nil] at made
   refine made (.inr ⟨by unfold paragraphStep; rw [item]; rfl, ?_⟩)
-  have whole := line_whole_under (more := []) (after := []) single (.inl rfl)
-  simp only [under, map_nil, flatten_nil, append_nil] at whole
+  have whole := line_whole_under (more := []) single stops
+  simp only [under, map_nil, flatten_nil, nil_append] at whole
+  have none : indentedLines after = [] := by
+    rcases stops with rfl | rfl | ⟨rest, rfl⟩ <;> rw [indentedLines]
+    · rfl
+    · rw [show codeStart (10 :: rest) = false from rfl]; rfl
   unfold textStep
-  rw [whole.1, whole.2]
-  simp [indentedLines, Context.isLazy, plain]
+  rw [whole.1, whole.2, none]
+  simp [Context.isLazy, plain]
 
 end Incremental.Marked

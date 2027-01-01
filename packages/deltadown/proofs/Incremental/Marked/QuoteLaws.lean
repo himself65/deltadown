@@ -127,13 +127,19 @@ theorem scan_rows {m m' : QuoteLines.Mode} {s text : Text} (h : QuoteLines.scan 
 
 /-! ## The source of the quote -/
 
-/-- What can follow a line of the quote. -/
-def Follow (z : Text) : Prop := z = [] ∨ z = [10] ∨ ∃ r, z = 10 :: 62 :: r
+theorem quoteStart_marked (l : Text) : quoteStart 3 (62 :: l) = true := by simp [quoteStart, within, indent]
+
+/-- What can follow a line of the quote: the paragraph in it does not go on. -/
+def Follow (z : Text) : Prop := z = [] ∨ ∃ r, z = 10 :: r ∧ paragraphEnds true false r = true
 
 theorem follow_marks (more : List Text) {e : Text} (final : e = [] ∨ e = [10]) : Follow (marksOf more ++ e) := by
   cases more with
-  | nil => exact final.elim .inl fun h => .inr (.inl h)
-  | cons l more => exact .inr (.inr ⟨l ++ marksOf more ++ e, by rw [marksOf_cons]; simp⟩)
+  | nil => exact final.elim .inl fun h => .inr ⟨[], h, rfl⟩
+  | cons l more =>
+    refine .inr ⟨62 :: l ++ marksOf more ++ e, by rw [marksOf_cons]; simp, ?_⟩
+    unfold paragraphEnds
+    rw [show quoteStart 3 (62 :: l ++ marksOf more ++ e) = true from quoteStart_marked _]
+    simp
 
 theorem quoteLine_marked {first : Bool} {l z : Text} (single : 10 ∉ l) (follow : Follow z) :
     quoteLine first (62 :: l ++ z) = 62 :: l ++ z.take 1 := by
@@ -142,18 +148,13 @@ theorem quoteLine_marked {first : Bool} {l z : Text} (single : 10 ∉ l) (follow
   have body (l : Text) (single : 10 ∉ l) (c : Bool) :
       (if c = true then line (l ++ z) else paragraph true false (l ++ z)) = l := by
     have parts : line (l ++ z) = l ∧ rest (l ++ z) = z := by
-      rcases follow with rfl | rfl | ⟨r, rfl⟩
+      rcases follow with rfl | ⟨r, rfl, _⟩
       · rw [append_nil]; exact line_whole single
       · exact ⟨line_line single, rest_line single⟩
-      · exact ⟨line_line single, rest_line single⟩
     have ends : moreLines (paragraphEnds true false) z = [] := by
-      rcases follow with rfl | rfl | ⟨r, rfl⟩
+      rcases follow with rfl | ⟨r, rfl, ends⟩
       · rw [moreLines]
-      · rw [moreLines_cons, ite_eq_left (by rfl)]
-      · rw [moreLines_cons, ite_eq_left ?_]
-        have : quoteStart 3 (62 :: r) = true := by simp [quoteStart, within, indent]
-        unfold paragraphEnds
-        rw [this]; simp
+      · rw [moreLines_cons, ite_eq_left ends]
     unfold paragraph
     rw [parts.1, parts.2, ends, append_nil, ite_self]
   have out (k : Nat) (l' : Text) (cut : (62 :: l ++ z).take k ++ l' = 62 :: l) (inside : (62 :: l ++ z).drop k = l' ++ z)
@@ -177,7 +178,7 @@ theorem quoteLine_marked {first : Bool} {l z : Text} (single : 10 ∉ l) (follow
       have pad : (l ++ z).head? = some 32 := by simpa using pad
       obtain ⟨l', rfl⟩ : ∃ l', l = 32 :: l' := by
         cases l with
-        | nil => rcases follow with rfl | rfl | ⟨r, rfl⟩ <;> simp at pad
+        | nil => rcases follow with rfl | ⟨r, rfl, _⟩ <;> simp at pad
         | cons v l' => exact ⟨l', by simpa using pad⟩
       exact out 2 l' rfl rfl (fun member => single (mem_cons_of_mem _ member))
         (fun s => blank (line s) || (first && (spaces 4).isPrefixOf s))
@@ -253,8 +254,6 @@ theorem lines_marks (clear : ∀ r ∈ l :: more, 10 ∉ r) :
   refine splitOn_intercalate 10 (fun r member => ?_) (by simp)
   obtain ⟨r, inside, rfl⟩ := mem_map.mp member
   simpa using clear r inside
-
-theorem quoteStart_marked (l : Text) : quoteStart 3 (62 :: l) = true := by simp [quoteStart, within, indent]
 
 theorem strip_marked {q : QuoteInput} (tabs : q.tabs = false) (s : Quote) (isFirst : Bool) (offset : Nat) {l : Text}
     (tab : 9 ∉ l) : (q.strip s isFirst offset (62 :: l)).1 = QuoteLines.strip l := by

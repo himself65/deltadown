@@ -302,49 +302,28 @@ where
 
 /-! ## The laws -/
 
-theorem spaces_more (n : Nat) (u : UInt16) (t x : Text) : spaces n ++ u :: t ++ x ≠ [] := by simp
-
-/-- One paragraph, and maybe the LF after it. -/
-theorem prose_law (sound : unicode.Sound) (links : Links) (raw : Text)
-    (h : Quick.prose unicode.toUnicode raw = true) :
-    parse {} unicode links raw = [.node raw (.paragraph (Quick.text raw) (Quick.text raw))
-      (inline unicode links (Quick.text raw))] ∧ definitions {} unicode raw = [] := by
+/-- A paragraph at the end of the text, and maybe the LF after it. -/
+theorem prose_first {context : Context} (top : context.top = true) (plain : context.column = none)
+    (sound : unicode.Sound) {raw : Text} (h : Quick.prose unicode.toUnicode raw = true) :
+    ∃ body ending, raw = body ++ ending ∧ (ending = [] ∨ ending = [10]) ∧
+      First context unicode body ending (.paragraph (Quick.text raw) (Quick.text raw)) [] := by
   obtain ⟨ended, n, u, t, more, whole, near, one, free, last, text, runs⟩ := prose_parts sound h
-  have read : blocks {} unicode raw = ([.node raw (.paragraph (Quick.text raw) (Quick.text raw)) []], []) := by
-    have joined (after : Text) : spaces n ++ u :: t ++ under more [] ++ after = spaces n ++ u :: t ++ under more after := by
-      rw [append_assoc, under_append]
+  have joined (after : Text) : spaces n ++ u :: t ++ under more [] ++ after = spaces n ++ u :: t ++ under more after := by
+    rw [append_assoc, under_append]
+  obtain ⟨follows, stops⟩ : Follows ended (heldLF ended) ∧ Stops (heldLF ended) := by
     cases ended with
-    | false =>
-      obtain ⟨start, runs⟩ := runs [] rfl
-      have eq : raw = spaces n ++ u :: t ++ under more [] := by simpa [heldLF] using whole
-      rw [eq] at free
-      have first := prose_step (unicode := unicode) (lexer := level unicode raw.length) (context := {}) rfl rfl
-        near one start runs (.inl rfl) free
-      rw [text, ← eq] at first
-      rw [blocks_single (by rw [eq]; exact spaces_more _ _ _ _) first rfl]
-      rfl
-    | true =>
-      obtain ⟨start, runs⟩ := runs [10] ⟨[], rfl⟩
-      have eq : raw = spaces n ++ u :: t ++ under more [] ++ [10] := whole
-      have first := prose_step (unicode := unicode) (lexer := level unicode raw.length) (context := {}) rfl rfl
-        near one start runs (.inr (.inl rfl)) (by rw [← joined, ← eq]; exact free)
-      rw [← joined, text] at first
-      rw [eq] at first ⊢
-      rw [blocks_lf (spaces_more _ _ _ _) first rfl]
-      rfl
-  refine ⟨?_, by rw [definitions, read]⟩
-  rw [parse, read]
-  rfl
+    | false => exact ⟨rfl, .inl rfl⟩
+    | true => exact ⟨⟨[], rfl⟩, .inr (.inl rfl)⟩
+  obtain ⟨start, runs⟩ := runs _ follows
+  refine ⟨_, _, whole, by cases ended <;> simp [heldLF], by simp, ?_⟩
+  rw [whole, joined] at free
+  rw [joined, prose_step top plain near one start runs stops free, text]
 
-/-- After the blank line the lexer goes on as in a new text. -/
-theorem prose_gap_law (sound : unicode.Sound) (links : Links) (raw rest : Text)
-    (ended : Quick.prose unicode.toUnicode (raw ++ [10]) = true) (last : raw.getLast? ≠ some 10)
-    (free : Quick.unlabelled (raw ++ ([10, 10] ++ rest)) = true) (next : Quick.visible rest)
-    (none : definitions {} unicode rest = []) :
-    parse {} unicode links (raw ++ ([10, 10] ++ rest)) =
-      .node raw (.paragraph (Quick.text raw) (Quick.text raw)) (inline unicode links (Quick.text raw)) ::
-        spaceToken [10, 10] :: parse {} unicode links rest ∧
-    definitions {} unicode (raw ++ ([10, 10] ++ rest)) = [] := by
+/-- A paragraph before a blank line. -/
+theorem prose_gap_first {context : Context} (top : context.top = true) (plain : context.column = none)
+    (sound : unicode.Sound) {raw rest : Text} (ended : Quick.prose unicode.toUnicode (raw ++ [10]) = true)
+    (last : raw.getLast? ≠ some 10) (free : Quick.unlabelled (raw ++ ([10, 10] ++ rest)) = true) :
+    First context unicode raw ([10, 10] ++ rest) (.paragraph (Quick.text raw) (Quick.text raw)) [] := by
   obtain ⟨isEnded, n, u, t, more, whole, near, one, _, other, text, runs⟩ := prose_parts sound ended
   have same : Quick.text (raw ++ [10]) = Quick.text raw := by
     have one : HeldLine.view raw = ⟨raw, raw, false⟩ := by
@@ -371,17 +350,31 @@ theorem prose_gap_law (sound : unicode.Sound) (links : Links) (raw rest : Text)
   obtain ⟨start, runs⟩ := runs (10 :: 10 :: rest) ⟨_, rfl⟩
   have joined : raw ++ ([10, 10] ++ rest) = spaces n ++ u :: t ++ under more (10 :: 10 :: rest) := by
     rw [eq, append_assoc, under_append]; rfl
-  have first := prose_step (unicode := unicode) (lexer := level unicode (raw ++ ([10, 10] ++ rest)).length)
-    (context := {}) rfl rfl near one start runs (.inr (.inr ⟨rest, rfl⟩)) (by rw [← joined]; exact free)
-  rw [← joined, ← eq] at first
-  rw [← eq, same] at text
-  rw [text] at first
-  have read := blocks_gap (by rw [eq]; exact spaces_more _ _ _ _) (anew_visible (.inr next)) first rfl
-  refine ⟨?_, ?_⟩
-  · rw [parse, read]
-    rfl
-  · rw [definitions, read]
-    exact none
+  refine ⟨by rw [eq]; simp, ?_⟩
+  rw [joined] at free ⊢
+  rw [prose_step top plain near one start runs (.inr (.inr ⟨rest, rfl⟩)) free, ← eq, show proseText raw = Quick.text raw by
+    rw [← same, ← text, ← eq]]
+
+/-- One paragraph, and maybe the LF after it. -/
+theorem prose_law {context : Context} (top : context.top = true) (plain : context.column = none)
+    (sound : unicode.Sound) (links : Links) (raw : Text) (h : Quick.prose unicode.toUnicode raw = true) :
+    parse context unicode links raw = [.node raw (.paragraph (Quick.text raw) (Quick.text raw))
+      (inline unicode links (Quick.text raw))] ∧ definitions context unicode raw = [] := by
+  obtain ⟨body, ending, whole, ends, first⟩ := prose_first top plain sound h
+  have := first.alone ends links
+  rwa [← whole] at this
+
+/-- After the blank line the lexer goes on as in a new text. -/
+theorem prose_gap_law {context : Context} (top : context.top = true) (plain : context.column = none)
+    (sound : unicode.Sound) (links : Links) (raw rest : Text)
+    (ended : Quick.prose unicode.toUnicode (raw ++ [10]) = true) (last : raw.getLast? ≠ some 10)
+    (free : Quick.unlabelled (raw ++ ([10, 10] ++ rest)) = true) (next : Quick.visible rest)
+    (none : definitions context unicode rest = []) :
+    parse context unicode links (raw ++ ([10, 10] ++ rest)) =
+      .node raw (.paragraph (Quick.text raw) (Quick.text raw)) (inline unicode links (Quick.text raw)) ::
+        spaceToken [10, 10] :: parse context unicode links rest ∧
+    definitions context unicode (raw ++ ([10, 10] ++ rest)) = [] :=
+  (prose_gap_first top plain sound ended last free).gap (anew_visible (.inr next)) none links
 
 end
 

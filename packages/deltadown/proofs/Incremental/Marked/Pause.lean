@@ -1,4 +1,4 @@
-import Incremental.Marked.Reader
+import Incremental.Marked.Alone
 import Incremental.Quick
 
 /-!
@@ -38,23 +38,24 @@ theorem anew_space {rest : Text} (anew : Anew rest) : space rest = [] := by
 section
 variable {unicode : Unicode} {lexer : Lexer} {context : Context} {last : Option Token} {raw rest : Text} {s : Step}
 
-/-- The blank line is one token. -/
-theorem step_gap (anew : Anew rest) :
-    step unicode lexer context last (10 :: 10 :: rest) = some (single [10, 10] .space) := by
+theorem space_gap (anew : Anew rest) : space (10 :: 10 :: rest) = [10, 10] := by
   have run : (10 :: 10 :: rest).takeWhile blankUnit = [10, 10] := by
     rw [takeWhile_cons_of_pos (by decide), takeWhile_cons_of_pos (by decide)]
     cases rest with
     | nil => rfl
     | cons u more => rw [takeWhile_cons, anew u rfl]; rfl
-  have all : space (10 :: 10 :: rest) = [10, 10] := by
-    unfold space
-    dsimp only
-    rw [run]
-    split <;> rfl
+  unfold space
+  dsimp only
+  rw [run]
+  split <;> rfl
+
+/-- The blank line is one token. -/
+theorem step_gap (anew : Anew rest) :
+    step unicode lexer context last (10 :: 10 :: rest) = some (single [10, 10] .space) := by
   rw [step_iff]
   left
   unfold spaceStep
-  rw [all]
+  rw [space_gap anew]
   rcases last with _ | ⟨_, _, _⟩ <;> rfl
 
 /-- The text after the blank line is read like a text of its own. -/
@@ -115,6 +116,39 @@ theorem blocks_lf (more : raw ≠ [])
   unfold blocks
   rw [run_takes (by simp [more]) first, size, drop_left, run_lf]
   simp
+
+/-- The first block of `raw ++ after` is this one, and it takes all of `raw`. -/
+structure First (context : Context) (unicode : Unicode) (raw after : Text) (info : Info) (children : List Token) :
+    Prop where
+  more : raw ≠ []
+  step : step unicode (level unicode (raw ++ after).length) context none (raw ++ after) = some (single raw info children)
+
+variable {info : Info} {children : List Token}
+
+theorem First.blocks {ending : Text} (first : First context unicode raw ending info children)
+    (ends : ending = [] ∨ ending = [10]) :
+    Marked.blocks context unicode (raw ++ ending) = ([.node (raw ++ ending) info children], []) := by
+  have made := first.step
+  rcases ends with rfl | rfl
+  · rw [append_nil] at made ⊢
+    exact blocks_single first.more made rfl
+  · exact blocks_lf first.more made rfl
+
+theorem First.alone {ending : Text} (first : First context unicode raw ending info children)
+    (ends : ending = [] ∨ ending = [10]) (links : Links) :
+    parse context unicode links (raw ++ ending) = [fill (inline unicode links) (.node (raw ++ ending) info children)] ∧
+      definitions context unicode (raw ++ ending) = [] := by
+  rw [parse, definitions, first.blocks ends]
+  exact ⟨rfl, rfl⟩
+
+/-- After a blank line the lexer goes on as in a new text. -/
+theorem First.gap (first : First context unicode raw ([10, 10] ++ rest) info children) (anew : Anew rest)
+    (none : definitions context unicode rest = []) (links : Links) :
+    parse context unicode links (raw ++ ([10, 10] ++ rest)) =
+      fill (inline unicode links) (.node raw info children) :: spaceToken [10, 10] :: parse context unicode links rest ∧
+      definitions context unicode (raw ++ ([10, 10] ++ rest)) = [] := by
+  have read := blocks_gap first.more anew first.step rfl
+  exact ⟨by rw [parse, read]; rfl, by rw [definitions, read]; exact none⟩
 
 end
 

@@ -455,6 +455,7 @@ run_cmd do
     ``Incremental.Marked.grammar,
     ``Incremental.Marked.every_prefix,
     ``Incremental.Marked.run_gap,
+    ``Incremental.Marked.First.gap,
     ``Incremental.Marked.textual,
     ``Incremental.Marked.prose_step,
     ``Incremental.Marked.prose_law,

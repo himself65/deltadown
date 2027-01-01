@@ -589,11 +589,9 @@ theorem behind_blank {z : Text} (h : ∀ u ∈ z, blankUnit u = true) : behind c
     unfold space
     dsimp only
     rw [takeWhile_all h, ite_eq_left (by simp)]
-  have nothing : blocks context unicode [] = ([], []) := by
-    unfold blocks; rw [run_nil]; rfl
   unfold behind
   dsimp only
-  rw [all, drop_length, nothing]
+  rw [all, drop_length, blocks_nil]
 
 /-- The item of a body is the same alone, without the blank lines behind it. -/
 theorem bodyItem_alone (plain : context.column = none) {mark src : Text} {s : ItemBody.State}
@@ -860,23 +858,30 @@ theorem line_item (sound : unicode.Sound) (plain : context.column = none) (item 
     {raw : Text} (h : Quick.prose unicode.toUnicode raw = true) (single : 10 ∉ raw) (start : raw.head? ≠ some 32) :
     blocks context unicode raw = ([.node raw (.textBlock raw raw) []], []) := by
   obtain ⟨u, t, rfl, text, free⟩ := prose_line sound h single start
-  exact blocks_single (by simp) (prose_text item plain single text free) rfl
+  have made := prose_text (unicode := unicode) (lexer := level unicode (u :: t ++ []).length) item plain single
+    (after := []) (by rwa [append_nil]) (.inl rfl) (by rwa [append_nil])
+  rw [append_nil] at made
+  exact blocks_single (by simp) made rfl
 
-theorem start_line {b u : UInt16} {t : Text} (isBullet : BlockCuts.bullet b = true) (single : 10 ∉ u :: t)
-    (h : Textual u t) (X : Text) : itemStart (some b) (b :: 32 :: u :: t ++ 10 :: X) = true := by
+theorem start_line {b u : UInt16} {t z : Text} (isBullet : BlockCuts.bullet b = true) (single : 10 ∉ u :: t)
+    (h : Textual u t) (ends : z = [] ∨ ∃ X, z = 10 :: X) : itemStart (some b) (b :: 32 :: u :: t ++ z) = true := by
   have other : b ≠ 32 := by rintro rfl; revert isBullet; decide
   have lf : b ≠ 10 := by rintro rfl; revert isBullet; decide
   have single' : 10 ∉ b :: 32 :: u :: t := by
     simp only [mem_cons, not_or] at single ⊢
     exact ⟨Ne.symm lf, by decide, single⟩
-  have pad : indent (b :: 32 :: u :: t ++ 10 :: X) = 0 := by simp [indent, other]
-  have marker : bullet (b :: 32 :: u :: t ++ 10 :: X) = 1 :=
-    Label.bullet (.inl ⟨b, rfl, isBullet⟩) (32 :: u :: t ++ 10 :: X)
-  have rule : hr 3 (b :: 32 :: u :: t ++ 10 :: X) = false := by
+  have pad : indent (b :: 32 :: u :: t ++ z) = 0 := by simp [indent, other]
+  have marker : bullet (b :: 32 :: u :: t ++ z) = 1 :=
+    Label.bullet (.inl ⟨b, rfl, isBullet⟩) (32 :: u :: t ++ z)
+  have first : line (b :: 32 :: u :: t ++ z) = b :: 32 :: u :: t := by
+    rcases ends with rfl | ⟨X, rfl⟩
+    · rw [append_nil]; exact (line_whole single').1
+    · exact line_line single'
+  have rule : hr 3 (b :: 32 :: u :: t ++ z) = false := by
     unfold hr within
     rw [pad, drop_zero]
     dsimp only
-    rw [line_line single']
+    rw [first]
     simp only [cons_append, head?_cons, Option.any_some]
     by_cases kind : b = 45 ∨ b = 95 ∨ b = 42
     · have : (b :: 32 :: u :: t).all (fun v => v == b || spaceTab v) = false := by
@@ -951,7 +956,7 @@ theorem list_next (sound : unicode.Sound) (plain : context.column = none) {b : U
   have whole : [b, 32] ++ (u :: t) ++ [10] ++ ([b, 32] ++ line) = [b, 32] ++ ((u :: t) ++ [10] ++ ([b, 32] ++ line)) := by
     simp
   have start' : itemStart (some b) ([b, 32] ++ (u :: t) ++ [10] ++ ([b, 32] ++ line)) = true := by
-    have := start_line isBullet single textual ([b, 32] ++ line)
+    have := start_line isBullet single textual (.inr ⟨[b, 32] ++ line, rfl⟩)
     simpa using this
   have here (lexer : Lexer) := readItem_line (lexer := lexer) plain isBullet single textual start near
   have alone : itemAt context unicode (lineItem b (u :: t)).raw = lineItem b (u :: t) := by

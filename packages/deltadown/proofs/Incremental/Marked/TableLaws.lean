@@ -136,7 +136,7 @@ theorem rows_ends {header p : Text} {rows : List Text} (ok : isHeader header = t
     exact ⟨header ++ packed rows, p, by simp, last, none⟩
 
 section
-variable {unicode : Unicode} {header body : Text}
+variable {context : Context} {unicode : Unicode} {header body : Text}
 
 theorem table_fill (links : Links) (raw : Text) (rows : List Text) :
     fill (inline unicode links) (.node raw (.table (alignsOf header)) (headRow header :: rows.map (bodyRow header))) =
@@ -147,15 +147,15 @@ theorem table_fill (links : Links) (raw : Text) (rows : List Text) :
 theorem not_pad {l : Text} (shown : l.all cellPad = false) : l ≠ [] := by rintro rfl; simp at shown
 
 /-- New rows below the header. -/
-theorem rows_law (links : Links) (ok : isHeader header = true) (angle : 60 ∉ header ++ body)
-    (free : Quick.unlabelled (header ++ body) = true)
+theorem rows_law (plain : context.column = none) (links : Links) (ok : isHeader header = true)
+    (angle : 60 ∉ header ++ body) (free : Quick.unlabelled (header ++ body) = true)
     (h : body = [] ∨ Pipes.skipProbe body = true ∨ isRows body = true) :
-    parse {} unicode links (header ++ body) = [tableToken unicode links header
+    parse context unicode links (header ++ body) = [tableToken unicode links header
       (Table.full (cellsToken unicode links header) (Stream.lines header) (Stream.lines body)).rows (header ++ body)] ∧
-    definitions {} unicode (header ++ body) = [] := by
+    definitions context unicode (header ++ body) = [] := by
   obtain ⟨rows, p, taken⟩ := taken h
-  have first := grid_step (unicode := unicode) (lexer := level unicode (header ++ body).length) (context := {})
-    (last := none) (x := body) ok (fun m => angle (mem_append_left _ m)) rfl (definition_unlabelled free)
+  have step := grid_step (unicode := unicode) (lexer := level unicode (header ++ body).length)
+    (last := none) (x := body) ok (fun m => angle (mem_append_left _ m)) plain (definition_unlabelled free)
   obtain ⟨a, l, eq, one, some⟩ := rows_ends ok (fun l h => ⟨(taken.single l h).1, not_pad (taken.single l h).2⟩) taken.last
   rw [← taken.eq] at eq
   have shown : rowLines body = rows ++ if p.isEmpty then [] else [p] := by
@@ -169,20 +169,11 @@ theorem rows_law (links : Links) (ok : isHeader header = true) (angle : 60 ∉ h
   have stream : (Table.full (cellsToken unicode links header) (Stream.lines header) (Stream.lines body)).rows =
       (rowLines body).map (cellsToken unicode links header) := by
     rw [shown, taken.eq, full_rows _ _ (fun l h => (taken.single l h).1) taken.last]
-  rw [taken.whole, eq, trimLF_line one some (by split <;> simp)] at first
-  have more : a ++ l ≠ [] := by simp [some]
-  have read : blocks {} unicode (header ++ body) = ([.node (header ++ body) (.table (alignsOf header))
-      (headRow header :: (rowLines body).map (bodyRow header))], []) := by
-    rw [eq]
-    by_cases none : p = []
-    · rw [ite_eq_left none] at first ⊢
-      rw [blocks_lf more first rfl]
-      rfl
-    · rw [ite_eq_right none, append_nil] at first ⊢
-      rw [blocks_single more first rfl]
-      rfl
-  refine ⟨?_, by rw [definitions, read]⟩
-  rw [parse, read, stream, map_singleton, table_fill]
+  have ends : (if p = [] then [10] else []) = ([] : Text) ∨ (if p = [] then [10] else []) = ([10] : Text) := by
+    split <;> simp
+  rw [taken.whole, eq, trimLF_line one some ends] at step
+  have made := (First.mk (by simp [some]) step).alone ends links
+  rwa [← eq, table_fill, ← stream] at made
 
 /-! ## A blank line below the table -/
 
@@ -225,13 +216,13 @@ theorem tableRows_gap {body rest : Text} (rows : Rows body) (whole : tableRows b
     rw [through, stop, append_nil]
 
 /-- New rows, a blank line and another block. -/
-theorem rows_gap_law (links : Links) {rest : Text} (ok : isHeader header = true) (angle : 60 ∉ header ++ body)
+theorem rows_gap_law (plain : context.column = none) (links : Links) {rest : Text} (ok : isHeader header = true) (angle : 60 ∉ header ++ body)
     (free : Quick.unlabelled (header ++ body ++ ([10, 10] ++ rest)) = true) (pipes : Pipes.skipProbe body = true)
-    (last : body.getLast? ≠ some 10) (next : Quick.visible rest) (none : definitions {} unicode rest = []) :
-    parse {} unicode links (header ++ body ++ ([10, 10] ++ rest)) = tableToken unicode links header
+    (last : body.getLast? ≠ some 10) (next : Quick.visible rest) (none : definitions context unicode rest = []) :
+    parse context unicode links (header ++ body ++ ([10, 10] ++ rest)) = tableToken unicode links header
       (Table.full (cellsToken unicode links header) (Stream.lines header) (Stream.lines body)).rows (header ++ body) ::
-        spaceToken [10, 10] :: parse {} unicode links rest ∧
-    definitions {} unicode (header ++ body ++ ([10, 10] ++ rest)) = [] := by
+        spaceToken [10, 10] :: parse context unicode links rest ∧
+    definitions context unicode (header ++ body ++ ([10, 10] ++ rest)) = [] := by
   obtain ⟨rows, p, now⟩ := taken_pipes pipes
   have some : p ≠ [] := by
     rintro rfl
@@ -250,9 +241,9 @@ theorem rows_gap_law (links : Links) {rest : Text} (ok : isHeader header = true)
     rintro rfl
     obtain ⟨_, _, eq, _⟩ := next
     contradiction
-  have first := grid_step (unicode := unicode) (lexer := level unicode (header ++ body ++ ([10, 10] ++ rest)).length)
-    (context := {}) (last := Option.none) (x := body ++ [10] ++ 10 :: rest) ok
-    (fun m => angle (mem_append_left _ m)) rfl (definition_unlabelled (by rw [← src]; exact free))
+  have step := grid_step (unicode := unicode) (lexer := level unicode (header ++ body ++ ([10, 10] ++ rest)).length)
+    (last := Option.none) (x := body ++ [10] ++ 10 :: rest) ok
+    (fun m => angle (mem_append_left _ m)) plain (definition_unlabelled (by rw [← src]; exact free))
   have trim : trimEnd (· == 10) (header ++ (body ++ [10])) = header ++ body := by
     have := trimLF_line (a := header ++ packed rows) (lf := [10]) now.last some (.inr rfl)
     simpa [now.eq] using this
@@ -270,27 +261,24 @@ theorem rows_gap_law (links : Links) {rest : Text} (ok : isHeader header = true)
       (rows ++ [p]).map (cellsToken unicode links header) := by
     rw [now.eq, full_rows _ _ (fun l h => (now.single l h).1) now.last]
     simp [some]
-  rw [below, trim, shown, ← src] at first
+  rw [below, trim, shown, ← src] at step
   have more : header ++ body ≠ [] := by
     obtain ⟨a, l, rfl, _⟩ := isHeader_ends ok
     simp
-  have read := blocks_gap more (anew_visible (.inr next)) first rfl
-  refine ⟨?_, by rw [definitions, read]; exact none⟩
-  rw [parse, read, stream, map_cons, map_cons]
-  congr 1
-  exact table_fill links _ _
+  have made := (First.mk more step).gap (anew_visible (.inr next)) none links
+  rwa [table_fill, ← stream] at made
 
 /-! ## Complete rows before other text -/
 
 /-- The table takes its rows and leaves `z`. What follows depends on `z` alone. -/
-theorem table_blocks {x : Text} (ok : isHeader header = true) (angle : 60 ∉ header)
+theorem table_blocks (plain : context.column = none) {x : Text} (ok : isHeader header = true) (angle : 60 ∉ header)
     (free : Quick.unlabelled (header ++ x) = true) :
-    ∃ z, header ++ x = trimEnd (· == 10) (header ++ tableRows x) ++ z ∧ AtLF z ∧ blocks {} unicode (header ++ x) =
-      (.node (trimEnd (· == 10) (header ++ tableRows x) ++ (behind {} unicode z).1) (.table (alignsOf header))
-        (headRow header :: (rowLines (tableRows x)).map (bodyRow header)) :: (behind {} unicode z).2.1,
-        (behind {} unicode z).2.2) := by
-  have first := grid_step (unicode := unicode) (lexer := level unicode (header ++ x).length) (context := {})
-    (last := none) (x := x) ok angle rfl (definition_unlabelled free)
+    ∃ z, header ++ x = trimEnd (· == 10) (header ++ tableRows x) ++ z ∧ AtLF z ∧ blocks context unicode (header ++ x) =
+      (.node (trimEnd (· == 10) (header ++ tableRows x) ++ (behind context unicode z).1) (.table (alignsOf header))
+        (headRow header :: (rowLines (tableRows x)).map (bodyRow header)) :: (behind context unicode z).2.1,
+        (behind context unicode z).2.2) := by
+  have first := grid_step (unicode := unicode) (lexer := level unicode (header ++ x).length)
+    (last := none) (x := x) ok angle plain (definition_unlabelled free)
   have more : header ++ x ≠ [] := by
     obtain ⟨a, l, rfl, _⟩ := isHeader_ends ok
     simp
@@ -311,12 +299,12 @@ theorem table_blocks {x : Text} (ok : isHeader header = true) (angle : 60 ∉ he
   refine ⟨_, whole, start, ?_⟩
   unfold blocks
   rw [run_step (fun _ h => by simp at h) more first]
-  have := run_behind (context := {}) (unicode := unicode) (n := (header ++ x).length)
+  have := run_behind (context := context) (unicode := unicode) (n := (header ++ x).length)
     (t := .node (trimEnd (· == 10) (header ++ tableRows x)) (.table (alignsOf header))
       (headRow header :: (rowLines (tableRows x)).map (bodyRow header))) rfl start.blank (by rw [length_drop]; omega)
   exact congrArg (fun r => (r.1, [] ++ r.2)) this
 
-theorem behind_lf {z : Text} (start : AtLF z) : (behind {} unicode z).1 = [] ∨ (behind {} unicode z).1 = [10] := by
+theorem behind_lf {z : Text} (start : AtLF z) : (behind context unicode z).1 = [] ∨ (behind context unicode z).1 = [10] := by
   unfold behind
   dsimp only
   split
@@ -386,16 +374,16 @@ theorem unlabelled_below {x y : Text} (ok : isHeader header = true) (free : Quic
   exact free.imp_right less
 
 /-- Complete rows change nothing in the text after them, and it changes nothing in them. -/
-theorem rows_split_law (links : Links) {done tail : Text} {before found : List Token} {raw : Option Text}
+theorem rows_split_law (plain : context.column = none) (links : Links) {done tail : Text} {before found : List Token} {raw : Option Text}
     {rest : List Token} (ok : isHeader header = true) (angle : 60 ∉ header ++ done) (clean : 13 ∉ done ++ tail)
     (last : done.getLast? = some 10) (free : Quick.unlabelled (header ++ done ++ tail) = true)
-    (above : parse {} unicode links (header ++ done) = [tableToken unicode links header before (header ++ done)])
-    (below : parse {} unicode links (header ++ tail) =
+    (above : parse context unicode links (header ++ done) = [tableToken unicode links header before (header ++ done)])
+    (below : parse context unicode links (header ++ tail) =
       tableToken unicode links header found (Quick.tableRaw header raw) :: rest)
-    (quiet : definitions {} unicode (header ++ tail) = []) :
-    parse {} unicode links (header ++ done ++ tail) =
+    (quiet : definitions context unicode (header ++ tail) = []) :
+    parse context unicode links (header ++ done ++ tail) =
       tableToken unicode links header (before ++ found) (Quick.tableRaw (header ++ done) raw) :: rest ∧
-    definitions {} unicode (header ++ done ++ tail) = [] := by
+    definitions context unicode (header ++ done ++ tail) = [] := by
   have inHeader : 60 ∉ header := fun m => angle (mem_append_left _ m)
   rw [append_assoc] at free ⊢
   have freeDone : Quick.unlabelled (header ++ done) = true :=
@@ -405,10 +393,10 @@ theorem rows_split_law (links : Links) {done tail : Text} {before found : List T
     rw [append_assoc (a ++ l), singleton_append] at h ⊢
     exact inert_lf (k := true) (inert_sub (k := true) h ⟨[], _, rfl⟩)
       (inert_sub (k := true) h ⟨a ++ l ++ 10 :: done, [], by simp⟩)
-  obtain ⟨z₁, _, lf₁, read₁⟩ := table_blocks (unicode := unicode) ok inHeader freeDone
-  obtain ⟨z₂, src₂, lf₂, read₂⟩ := table_blocks (unicode := unicode) ok inHeader freeTail
-  obtain ⟨z₃, src₃, lf₃, read₃⟩ := table_blocks (unicode := unicode) ok inHeader free
-  have tokens (x : Text) (out) (h : blocks {} unicode x = out) : parse {} unicode links x = out.1.map (fill (inline unicode links)) :=
+  obtain ⟨z₁, _, lf₁, read₁⟩ := table_blocks (unicode := unicode) plain ok inHeader freeDone
+  obtain ⟨z₂, src₂, lf₂, read₂⟩ := table_blocks (unicode := unicode) plain ok inHeader freeTail
+  obtain ⟨z₃, src₃, lf₃, read₃⟩ := table_blocks (unicode := unicode) plain ok inHeader free
+  have tokens (x : Text) (out) (h : blocks context unicode x = out) : parse context unicode links x = out.1.map (fill (inline unicode links)) :=
     by rw [parse, h]
   rw [tokens _ _ read₁, map_cons, table_fill] at above
   rw [tokens _ _ read₂, map_cons, table_fill] at below
@@ -440,7 +428,7 @@ theorem rows_split_law (links : Links) {done tail : Text} {before found : List T
     rw [trimLF_line one some (.inr rfl)]
   have drop {a : Text} (h : trimEnd (· == 10) a ++ [10] = a) : a.dropLast = trimEnd (· == 10) a := by
     conv => lhs; rw [← h, dropLast_concat]
-  suffices same : z₃ = z₂ ∧ trimEnd (· == 10) (header ++ (done ++ tableRows tail)) ++ (behind {} unicode z₂).1 =
+  suffices same : z₃ = z₂ ∧ trimEnd (· == 10) (header ++ (done ++ tableRows tail)) ++ (behind context unicode z₂).1 =
       Quick.tableRaw (header ++ done) raw by
     obtain ⟨rfl, raws⟩ := same
     exact ⟨by rw [raws, rest₂], quiet⟩
@@ -457,12 +445,12 @@ theorem rows_split_law (links : Links) {done tail : Text} {before found : List T
     refine ⟨(append_cancel_left src₃).symm.trans (append_cancel_left src₂), ?_⟩
     cases raw with
     | none =>
-      have : (behind {} unicode z₂).1 = [] := by
+      have : (behind context unicode z₂).1 = [] := by
         rw [Quick.tableRaw, drop trimHeader] at raw₂
         exact append_right_eq_self.mp raw₂
       rw [this, append_nil, Quick.tableRaw, drop trim]
     | some r =>
-      have : (behind {} unicode z₂).1 = [10] ++ r := by
+      have : (behind context unicode z₂).1 = [10] ++ r := by
         refine append_cancel_left (as := trimEnd (· == 10) header) ?_
         rw [raw₂, ← append_assoc, trimHeader, Quick.tableRaw]
       rw [this, ← append_assoc, trim, Quick.tableRaw]
