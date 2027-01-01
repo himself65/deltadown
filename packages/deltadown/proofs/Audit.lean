@@ -429,6 +429,8 @@ run_cmd do
     ``Incremental.Marked.reads_same,
     ``Incremental.Marked.Point.defined,
     ``Incremental.Marked.Point.labels,
+    ``Incremental.Marked.mode_splits,
+    ``Incremental.Marked.Mode.reads,
     ``Incremental.Marked.lex_raws]
   for decl in theorems do
     let axioms ← collectAxioms decl

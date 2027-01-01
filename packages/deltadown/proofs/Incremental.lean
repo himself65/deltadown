@@ -79,3 +79,4 @@ import Incremental.Marked.Laid
 import Incremental.Marked.SameStep
 import Incremental.Marked.Follow
 import Incremental.Marked.Point
+import Incremental.Marked.TableCut
