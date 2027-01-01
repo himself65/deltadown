@@ -44,7 +44,7 @@ def bracketed (src : Text) : Bool := src.any fun u => u == 91 || u == 93
 
 /-- The kinds of blocks that the rules of boundaries.ts tell apart. -/
 inductive Kind where
-  | list (ordered : Bool) | heading | hr | fence | code | table | paragraph | text | other
+  | list (ordered : Bool) | heading | hr | fence | code | table | paragraph | text | quote | other
   deriving DecidableEq
 
 def blank (raw : Text) : Bool := raw.all BlockCuts.space
@@ -539,11 +539,12 @@ def above (tokens : List Token) : Interrupt.Above :=
     | .table => .table
     | .paragraph => .paragraph
     | .text => .text
-    | .other => .other
+    | .quote | .other => .other
 
-/-- No prose stands above the last block. -/
+/-- No prose and no quote stands above the last block. -/
 def alone (tokens : List Token) : Bool :=
-  ((upwards kind raw tokens).drop 1).all fun t => kind t != .paragraph && kind t != .text
+  ((upwards kind raw tokens).drop 1).all fun t =>
+    kind t != .paragraph && kind t != .text && kind t != .quote
 
 /-- A list item with visible text. The rule for bullets excludes rules and emphasis. -/
 def itemText (ordered : Bool) (tail : Text) : Bool :=

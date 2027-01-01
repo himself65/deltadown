@@ -16,8 +16,8 @@ private def name : Above → String
   | .other => "other"
 
 -- The consumer independently verifies the observed top-level boundary.
-/-- `prior` is text with prose above the block, and how many tokens it has. With `item`
-all of it stands in a list item. -/
+/-- `prior` is text with prose or a quote above the block, and how many tokens it has. With
+`item` all of it stands in a list item. -/
 private def emit (above : Above) (raw next : String) (table := false)
     (gap := "") (more := ["x", " more", "\nNext", "\n---", "\n\nDone"])
     (changes := false) (prior : Option (String × Nat) := none) (item := false) : IO Unit := do
@@ -66,6 +66,10 @@ def main : IO Unit := do
     (prior := some ("a\n|b|c|\n|-|\n|d|\n|-|\n", 2))
   emit .text "a\n|b|c|\n|-|\n" "|d|\n|-|\n" true (more := ["===\n"]) (changes := true)
     (item := true)
+  -- The source of a quote can have lines that the quote then gives back.
+  for quote in ["> # h\n", "> ```\n", "> ---\n"] do
+    emit .list "- a\n" "2) x" (prior := some (quote, 1))
+    emit .paragraph "a\n" "|A|\n|-|\n" true (prior := some (quote, 1))
   for next in ["- -", "- ***", "- \tB", "- ****x"] do
     emit .paragraph "a\n" next
   -- In every negative control the very next write changes the first

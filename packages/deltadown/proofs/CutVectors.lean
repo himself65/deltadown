@@ -31,6 +31,7 @@ private def kind (t : Token) : Cut.Kind := match t.type with
   | "table" => .table
   | "paragraph" => .paragraph
   | "text" => .text
+  | "blockquote" => .quote
   | _ => .other
 
 /-- All characters of these inputs are single UTF-16 units. -/
