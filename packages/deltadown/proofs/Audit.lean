@@ -55,6 +55,7 @@ run_cmd do
     ``Incremental.Blocks.simple_reads,
     ``Incremental.Blocks.resumeTasks_reads,
     ``Incremental.Whole.moveCut_settles,
+    ``Incremental.Whole.moveCuts_settles,
     ``Incremental.Whole.enter_settles,
     ``Incremental.Complete.readers_read,
     ``Incremental.Complete.inside_reads,

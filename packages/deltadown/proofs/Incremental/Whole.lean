@@ -644,6 +644,26 @@ theorem moveCut_settles (count : Cursor Token Links → Nat) : Settles g (moveCu
     · exact stay
   · exact stay
 
+/-- How many tokens Marked made of the text after the cut. -/
+def Live.count : Live Token → Nat
+  | .pending _ shown | .tail _ shown => shown.length
+  | .block _ => 0
+
+/-- Move the cut as far as it goes. A cut can allow one more: a list only ends before another list
+if it is the first block after the last cut. -/
+def moveCuts (count : Cursor Token Links → Nat) : Nat → Text → Cursor Token Links → Cursor Token Links
+  | 0, _, c => c
+  | n + 1, src, c => if count c = 0 then c else moveCuts count n src (moveCut g count src c)
+
+omit [DecidableEq Links] in
+theorem moveCuts_settles (count : Cursor Token Links → Nat) : ∀ n, Settles g (moveCuts g count n)
+  | 0 => fun _ _ valid => valid
+  | n + 1 => fun src c valid => by
+    unfold moveCuts
+    split
+    · exact valid
+    · exact moveCuts_settles count n src _ (moveCut_settles g count src c valid)
+
 /-- The same tokens without a cut. -/
 def rewind (src : Text) (c : Cursor Token Links) : Cursor Token Links :=
   ⟨[], c.links, g.empty, Cut.Labels.first true src, true, .pending src (view g c).1⟩
@@ -660,11 +680,12 @@ theorem rewind_valid {src : Text} {c : Cursor Token Links} (valid : Inv g src c)
 /-- Recovery from a cut further up. An anchor above the last cut can stand in the way of other
 definitions, and then the lexer goes on at a cut above the anchor. -/
 def earlier (count : Cursor Token Links → Nat) : Path Token Links := fun src c chunk =>
-  again g src (moveCut g count src (rewind g src c)) chunk
+  let all := rewind g src c
+  again g src (moveCuts g count all.live.count src all) chunk
 
 theorem earlier_sound (count : Cursor Token Links → Nat) : Sound g (earlier g count) :=
   fun src _ chunk next valid hit =>
-    again_sound g src _ chunk next (moveCut_settles g count src _ (rewind_valid g valid)) hit
+    again_sound g src _ chunk next (moveCuts_settles g count _ src _ (rewind_valid g valid)) hit
 
 /-- Recognize the only block of the tail. `find` can use any test, but the block
 has to be open. -/
@@ -956,13 +977,14 @@ def paths (rest : List (Path Token Links)) : List (Path Token Links) :=
 def settled (count : Cursor Token Links → Nat) (find : Text → Option Block)
     (more : Text → Cursor Token Links → Cursor Token Links)
     (src : Text) (c : Cursor Token Links) : Cursor Token Links :=
-  more src (enter find src (relax g src (moveCut g count src c)))
+  more src (enter find src (relax g src (moveCuts g count c.live.count src c)))
 
 theorem settled_settles (count : Cursor Token Links → Nat) (find : Text → Option Block)
     (more : Text → Cursor Token Links → Cursor Token Links)
     (right : ∀ src b, find src = some b → Open g src b) (settles : Settles g more) :
-    Settles g (settled g count find more) := fun src _ valid =>
-  settles src _ (enter_settles g find right src _ (relax_settles g src _ (moveCut_settles g count src _ valid)))
+    Settles g (settled g count find more) := fun src c valid =>
+  settles src _ (enter_settles g find right src _ (relax_settles g src _
+    (moveCuts_settles g count c.live.count src c valid)))
 
 theorem paths_sound (rest : List (Path Token Links)) (sound : ∀ p ∈ rest, Sound g p) :
     ∀ p ∈ paths g rest, Sound g p := by
