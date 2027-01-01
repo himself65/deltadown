@@ -452,6 +452,13 @@ run_cmd do
     ``Incremental.Marked.heading_alone,
     ``Incremental.Marked.grammar,
     ``Incremental.Marked.every_prefix,
+    ``Incremental.Marked.run_gap,
+    ``Incremental.Marked.textual,
+    ``Incremental.Marked.prose_step,
+    ``Incremental.Marked.prose_law,
+    ``Incremental.Marked.prose_gap_law,
+    ``Incremental.Marked.closed_law,
+    ``Incremental.Marked.closed_gap_law,
     ``Incremental.Marked.lex_raws]
   for decl in theorems do
     let axioms ← collectAxioms decl

@@ -228,11 +228,46 @@ theorem fenceBody_open (lf : marker ≠ 10) (pos : 0 < width) {a b : Text} (star
       dsimp only
       rw [← next, parts]
 
-/-- What the fence rule finds in a block without a closing line. -/
-theorem fence_open {header body : Text} (opener : Whole.FenceOpener marker width header)
-    (still : FenceEnd.closes marker width body = false) :
+/-- A line with these units alone ends the fence. -/
+theorem fenceBody_closed (lf : marker ≠ 10) (space : marker ≠ 32) (pos : 0 < width) {a b after : Text}
+    (start : FenceEnd.lineStart a = true) (rows : Rows b) (still : FenceEnd.closes marker width (a ++ b) = false)
+    (ends : after = [] ∨ ∃ x, after = 10 :: x) :
+    fenceBody (replicate width marker) (b ++ (replicate width marker ++ after)) = (b, replicate width marker) := by
+  have single : 10 ∉ replicate width marker := fun h => lf (mem_replicate.mp h).2.symm
+  induction rows generalizing a with
+  | nil =>
+    have full : closing (replicate width marker) (replicate width marker) = true := by
+      obtain ⟨k, rfl⟩ : ∃ k, width = k + 1 := ⟨width - 1, by omega⟩
+      have same : (fun u => some u == some marker) = (· == marker) := by funext u; simp
+      have none : (replicate (k + 1) marker).dropWhile (· == marker) = [] := dropWhile_all (by simp)
+      unfold closing within
+      rw [show indent (replicate (k + 1) marker) = 0 by simp [indent, replicate_succ, space], drop_zero,
+        show (replicate (k + 1) marker).head? = some marker from rfl, same]
+      dsimp only
+      rw [none]
+      simp [blank]
+    have first : line (replicate width marker ++ after) = replicate width marker := by
+      rcases ends with rfl | ⟨x, rfl⟩
+      · rw [append_nil, line, takeWhile_all fun u h => ?_]
+        rw [(mem_replicate.mp h).2]; simpa using lf
+      · exact line_line single
+    rw [nil_append, fenceBody, first, full]
+    rfl
+  | @cons l x one _ ih =>
+    have no : closing (replicate width marker) l = false := by
+      rw [Bool.eq_false_iff]
+      intro h
+      have := closing_closes (a := a) (b := l ++ 10 :: x) lf pos start (by rwa [line_line one])
+      rw [this] at still; contradiction
+    rw [append_assoc, cons_append, fenceBody, line_line one, rest_line one, no]
+    simp only [Bool.false_eq_true, ↓reduceIte, next_line one]
+    rw [dite_eq_right (by simp), ih (a := a ++ l ++ [10]) (by simp [FenceEnd.lineStart]) (by simpa using still)]
+
+/-- What the fence rule finds below its opening line. -/
+theorem fence_read {header src body last : Text} (opener : Whole.FenceOpener marker width header)
+    (read : fenceBody (replicate width marker) src = (body, last)) :
     ∃ info, header = replicate width marker ++ info ++ [10] ∧
-      fence (header ++ body) = some ⟨header ++ body, replicate width marker, info,
+      fence (header ++ src) = some ⟨header ++ (body ++ last), replicate width marker, info,
         if body.isEmpty then none else if body.getLast? == some 10 then some body.dropLast else some body⟩ := by
   obtain ⟨kind, long, info, rfl, apart, single, free⟩ := opener
   refine ⟨info, rfl, ?_⟩
@@ -242,14 +277,14 @@ theorem fence_open {header body : Text} (opener : Whole.FenceOpener marker width
   have one : 10 ∉ replicate (k + 3) marker ++ info := by
     simp only [mem_append, mem_replicate, not_or, single, not_false_eq_true, and_true]
     exact fun h => lf h.2.symm
-  have whole : replicate (k + 3) marker ++ info ++ [10] ++ body =
-      (replicate (k + 3) marker ++ info) ++ 10 :: body := by simp
+  have whole : replicate (k + 3) marker ++ info ++ [10] ++ src =
+      (replicate (k + 3) marker ++ info) ++ 10 :: src := by simp
   rw [whole]
-  have lineIs := line_line (x := body) one
-  have restIs := rest_line (x := body) one
-  generalize src : replicate (k + 3) marker ++ info ++ 10 :: body = s at lineIs restIs ⊢
+  have lineIs := line_line (x := src) one
+  have restIs := rest_line (x := src) one
+  generalize eq : replicate (k + 3) marker ++ info ++ 10 :: src = s at lineIs restIs ⊢
   have pad : indent s = 0 := by
-    rw [← src]; simp [indent, replicate_succ, space]
+    rw [← eq]; simp [indent, replicate_succ, space]
   have run : (replicate (k + 3) marker ++ info).takeWhile (· == marker) = replicate (k + 3) marker := by
     rw [takeWhile_append_of_pos (by simp)]
     cases info with
@@ -270,8 +305,8 @@ theorem fence_open {header body : Text} (opener : Whole.FenceOpener marker width
     simp only [Nat.zero_le, decide_true, Bool.true_and, drop_zero, Bool.or_eq_true, Bool.and_eq_true,
       isPrefixOf_iff_prefix]
     have three : replicate 3 marker <+: s := by
-      rw [← src]
-      exact ⟨replicate k marker ++ info ++ 10 :: body, by
+      rw [← eq]
+      exact ⟨replicate k marker ++ info ++ 10 :: src, by
         rw [Nat.add_comm k 3, ← replicate_append_replicate]; simp⟩
     rcases kind with rfl | rfl
     · refine .inr ⟨three, ?_⟩
@@ -283,8 +318,8 @@ theorem fence_open {header body : Text} (opener : Whole.FenceOpener marker width
   unfold fence
   rw [start, pad, lineIs, restIs]
   simp only [↓reduceIte, drop_zero, first, same, run]
-  rw [fenceBody_open (a := []) lf (by omega) rfl still]
-  simp [← src]
+  rw [read]
+  simp
 
 /-- The code token with this opening line. -/
 def codeToken (header raw text : Text) : Token :=
@@ -295,48 +330,59 @@ theorem parseOpen_text (header body : Text) : (Fence.parseOpen header body).text
     if (body.getLast? == some 10 && !(body.dropLast.isEmpty || body.dropLast.getLast? == some 10)) = true
       then body.dropLast else body := rfl
 
+/-- The fence is the first token, whatever the lexer reads below it. -/
+theorem fence_step {unicode : Unicode} {lexer : Lexer} {context : Context} {last : Option Token}
+    {header src body below : Text} (opener : Whole.FenceOpener marker width header)
+    (read : fenceBody (replicate width marker) src = (body, below)) :
+    step unicode lexer context last (header ++ src) = some (single (header ++ (body ++ below))
+      (codeToken header (header ++ (body ++ below)) (Fence.parseOpen header body).text).info) := by
+  obtain ⟨info, shape, found⟩ := fence_read opener read
+  have lf : marker ≠ 10 := by rcases opener.1 with rfl | rfl <;> decide
+  have space : marker ≠ 32 := by rcases opener.1 with rfl | rfl <;> decide
+  have pos : 0 < width := by have := opener.2.1; omega
+  obtain ⟨info', shape', alone⟩ := fence_read (src := []) opener (by
+    rw [fenceBody, show closing (replicate width marker) (line []) = false by
+      obtain ⟨k, rfl⟩ : ∃ k, width = k + 1 := ⟨width - 1, by omega⟩
+      simp [closing, within, line, replicate_succ]])
+  obtain rfl : info = info' := by simpa [shape] using shape'
+  rw [append_nil] at alone
+  have seen : blankUnit marker = false := by rcases opener.1 with rfl | rfl <;> decide
+  obtain ⟨t, first⟩ : ∃ t, ∀ x, header ++ x = spaces 0 ++ marker :: (t ++ x) := by
+    obtain ⟨k, rfl⟩ : ∃ k, width = k + 1 := ⟨width - 1, by omega⟩
+    exact ⟨replicate k marker ++ info ++ [10], fun x => by simp [shape, spaces, replicate_succ]⟩
+  have pad : fenceIndent (header ++ (body ++ below)) = 0 := by
+    rw [first]; unfold fenceIndent; rw [indent_shown seen]; simp
+  rw [step_iff]
+  refine .inr ⟨by rw [first]; exact spaceStep_no seen, .inr ⟨by rw [first]; exact codeStep_no seen (by omega),
+    .inl ?_⟩⟩
+  unfold fenceStep
+  rw [found, Option.map_some]
+  unfold codeToken dedentFence
+  rw [alone, parseOpen_text]
+  simp only [pad, Token.info, Option.map_some, Option.getD_some, beq_self_eq_true, ↓reduceIte]
+  congr 3
+  by_cases none : body = []
+  · subst none; rfl
+  · obtain ⟨front, v, rfl⟩ := (eq_nil_or_concat body).resolve_left none
+    rw [concat_eq_append, getLast?_append, dropLast_concat]
+    by_cases lf : v = 10
+    · subst lf
+      cases h : front.isEmpty || front.getLast? == some 10 <;> simp [h]
+    · simp [lf]
+
 theorem fence_alone {unicode : Unicode} {links : Links} {header body : Text}
     (opener : Whole.FenceOpener marker width header) (still : FenceEnd.closes marker width body = false) :
     parse unicode links (header ++ body) =
       [codeToken header (header ++ body) (Fence.parseOpen header body).text] ∧
     definitions unicode (header ++ body) = [] := by
-  obtain ⟨info, shape, found⟩ := fence_open opener still
-  have empty : FenceEnd.closes marker width [] = false := by
-    rw [Bool.eq_false_iff]
-    intro h
-    obtain ⟨_, _, _, _, _, _, eq⟩ := (FenceEnd.closes_iff marker width []).mp h
-    have := congrArg length eq
-    have := opener.2.1
-    simp at *; omega
-  obtain ⟨info', shape', alone⟩ := fence_open opener empty
-  obtain rfl : info = info' := by simpa [shape] using shape'
-  rw [append_nil] at alone
-  have seen : blankUnit marker = false := by rcases opener.1 with rfl | rfl <;> decide
-  obtain ⟨t, first⟩ : ∃ t, header ++ body = spaces 0 ++ marker :: t := by
-    obtain ⟨k, rfl⟩ : ∃ k, width = k + 1 := ⟨width - 1, by have := opener.2.1; omega⟩
-    exact ⟨replicate k marker ++ info ++ [10] ++ body, by simp [shape, spaces, replicate_succ]⟩
-  have pad : fenceIndent (header ++ body) = 0 := by
-    rw [first]; unfold fenceIndent; rw [indent_shown seen]; simp
-  have made : step unicode (level unicode (header ++ body).length) {} none (header ++ body) =
-      some (single (header ++ body) (codeToken header (header ++ body) (Fence.parseOpen header body).text).info) := by
-    rw [step_iff]
-    refine .inr ⟨by rw [first]; exact spaceStep_no seen, .inr ⟨by rw [first]; exact codeStep_no seen (by omega),
-      .inl ?_⟩⟩
-    unfold fenceStep
-    rw [found, Option.map_some]
-    unfold codeToken dedentFence
-    rw [alone, parseOpen_text]
-    simp only [pad, Token.info, Option.map_some, Option.getD_some, beq_self_eq_true, ↓reduceIte]
-    congr 3
-    by_cases none : body = []
-    · subst none; rfl
-    · obtain ⟨front, v, rfl⟩ := (eq_nil_or_concat body).resolve_left none
-      rw [concat_eq_append, getLast?_append, dropLast_concat]
-      by_cases lf : v = 10
-      · subst lf
-        cases h : front.isEmpty || front.getLast? == some 10 <;> simp [h]
-      · simp [lf]
-  have more : header ++ body ≠ [] := by rw [first]; simp
+  have lf : marker ≠ 10 := by rcases opener.1 with rfl | rfl <;> decide
+  have pos : 0 < width := by have := opener.2.1; omega
+  have made := fence_step (unicode := unicode) (lexer := level unicode (header ++ body).length) (context := {})
+    (last := none) opener (fenceBody_open (a := []) lf pos rfl still)
+  rw [append_nil] at made
+  have more : header ++ body ≠ [] := by
+    obtain ⟨info, shape, _⟩ := opener.2.2
+    rw [shape]; simp
   have all := blocks_single more made rfl
   refine ⟨?_, by rw [definitions, all]; rfl⟩
   rw [parse, all]
