@@ -74,6 +74,7 @@ in a quote or in an item. `history` are the writes that it got. -/
 structure Memory where
   finders (context : Context) (plain : context.column = none) : Quick.Finders
   count (context : Context) (plain : context.column = none) : Whole.Cursor Token Links → Nat
+  relinkable (context : Context) (plain : context.column = none) : Whole.Cursor Token Links → Nat
   rows (context : Context) (plain : context.column = none) : Text → Option (Lists.Rows Token Links)
   restart (context : Context) (plain : context.column = none) : Text → Text → Option (Lists.Rows Token Links)
   pieces (context : Context) (plain : context.column = none) : Text → List Blocks.Piece × Blocks.End
@@ -96,14 +97,16 @@ structure Memory.Right (m : Memory) : Prop where
 def cursors (m : Memory) : Nat → (context : Context) → (plain : context.column = none) →
     Complete.Cursors (laws context plain sound fenced resumes)
   | 0, context, plain =>
-    { finders := m.finders context plain, count := m.count context plain, rows := m.rows context plain
+    { finders := m.finders context plain, count := m.count context plain
+      relinkable := m.relinkable context plain, rows := m.rows context plain
       restart := m.restart context plain, pieces := m.pieces context plain, tag := fun _ => none
       quoted := [], inner := [] }
   | depth + 1, context, plain =>
     let inside (context : Context) (plain : context.column = none) : Whole.Quick Token Links :=
       Complete.inside (laws context plain sound fenced resumes) (cursors m depth context plain)
         (m.history context plain)
-    { finders := m.finders context plain, count := m.count context plain, rows := m.rows context plain
+    { finders := m.finders context plain, count := m.count context plain
+      relinkable := m.relinkable context plain, rows := m.rows context plain
       restart := m.restart context plain, pieces := m.pieces context plain, tag := fun _ => none
       quoted := [inside { context with top := true, inQuote := true } plain]
       inner := [inside { context with top := false } plain] }

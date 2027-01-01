@@ -212,16 +212,18 @@ theorem view_correct (src : Text) (c : Cursor Token Links) (valid : Inv g src c)
   | tail => simp [view, shown.2.1]
   | block b => simp [view, (open_correct g shown links).1]
 
-abbrev Path (Token Links : Type) := Cursor Token Links → Text → Option (Cursor Token Links)
+/-- A path knows the text so far, the cursor and the new text. -/
+abbrev Path (Token Links : Type) :=
+  Text → Cursor Token Links → Text → Option (Cursor Token Links)
 
 /-- The only obligation of a path. -/
 def Sound (p : Path Token Links) : Prop :=
-  ∀ src c chunk next, Inv g src c → p c chunk = some next → Inv g (src ++ chunk) next
+  ∀ src c chunk next, Inv g src c → p src c chunk = some next → Inv g (src ++ chunk) next
 
 /-- Additional runtime guards need no proof. -/
 theorem guarded (p : Path Token Links) (sound : Sound g p)
     (guard : Cursor Token Links → Text → Bool) :
-    Sound g fun c chunk => if guard c chunk then p c chunk else none := by
+    Sound g fun src c chunk => if guard c chunk then p src c chunk else none := by
   intro src c chunk next valid accepted
   dsimp only at accepted
   split at accepted
@@ -236,7 +238,7 @@ def Grows (p : Append) : Prop :=
   ∀ body b chunk next, Open g body b → p b chunk = some next → Open g (body ++ chunk) next
 
 /-- Such a path can run after every cut if no label reaches across. -/
-def within (p : Append) : Path Token Links := fun c chunk =>
+def within (p : Append) : Path Token Links := fun _ c chunk =>
   match c.live with
   | .block b =>
     let labels := c.labels.next chunk
@@ -410,7 +412,7 @@ theorem old_correct {src : Text} {c : Cursor Token Links} (valid : Inv g src c)
     exact ⟨before, prior, rfl, base, same.symm, none⟩
 
 /-- Every such reader is a path of the stream. -/
-def reading (q : Quick Token Links) : Path Token Links := fun c chunk =>
+def reading (q : Quick Token Links) : Path Token Links := fun _ c chunk =>
   let labels := c.labels.next chunk
   if labels.clear then (c.old g).bind fun (old, tokens) =>
     (q c.links old tokens chunk).map fun out =>
@@ -513,7 +515,7 @@ theorem text_correct {src : Text} {c : Cursor Token Links} (valid : Inv g src c)
   exact ⟨before, prior, rfl, base⟩
 
 /-- Recovery: Marked reads the text after the last cut again, with all definitions. -/
-def again : Path Token Links := fun c chunk => reread g c (c.text g ++ chunk)
+def again : Path Token Links := fun _ c chunk => reread g c (c.text g ++ chunk)
 
 theorem again_sound : Sound g (again g) := by
   intro src c chunk next valid hit
@@ -641,6 +643,28 @@ theorem moveCut_settles (count : Cursor Token Links → Nat) : Settles g (moveCu
     · rename_i ok; exact move _ _ shown.1 shown.2.1 ok
     · exact stay
   · exact stay
+
+/-- The same tokens without a cut. -/
+def rewind (src : Text) (c : Cursor Token Links) : Cursor Token Links :=
+  ⟨[], c.links, g.empty, Cut.Labels.first true src, true, .pending src (view g c).1⟩
+
+omit [DecidableEq Links] in
+theorem rewind_valid {src : Text} {c : Cursor Token Links} (valid : Inv g src c) :
+    Inv g src (rewind g src c) := by
+  have shown := view_correct g src c valid
+  have links : c.links = g.defs src := congrArg Prod.snd shown
+  have same : rewind g src c = fresh g src := by rw [rewind, shown, links]; rfl
+  rw [same]
+  exact fresh_valid g src
+
+/-- Recovery from a cut further up. An anchor above the last cut can stand in the way of other
+definitions, and then the lexer goes on at a cut above the anchor. -/
+def earlier (count : Cursor Token Links → Nat) : Path Token Links := fun src c chunk =>
+  again g src (moveCut g count src (rewind g src c)) chunk
+
+theorem earlier_sound (count : Cursor Token Links → Nat) : Sound g (earlier g count) :=
+  fun src _ chunk next valid hit =>
+    again_sound g src _ chunk next (moveCut_settles g count src _ (rewind_valid g valid)) hit
 
 /-- Recognize the only block of the tail. `find` can use any test, but the block
 has to be open. -/
@@ -778,7 +802,7 @@ def parse (src : Text) : Cache Token Links := (src, settle src (fresh g src))
 /-- The first path that accepts wins. If none does, read everything. -/
 def extend (s : Cache Token Links) (chunk : Text) : Cache Token Links :=
   let src := s.1 ++ chunk
-  (src, settle src ((paths.findSome? fun p => p s.2 chunk).getD (fresh g src)))
+  (src, settle src ((paths.findSome? fun p => p s.1 s.2 chunk).getD (fresh g src)))
 
 /-- One call. A replacement keeps the cut if it can, and else starts again. -/
 def step (s : Retry.State (Cache Token Links)) (call : Retry.Call (Cache Token Links)) :
@@ -806,7 +830,7 @@ theorem extend_good (settles : Settles g settle) (sound : ∀ p ∈ paths, Sound
     Good g (src ++ chunk) (extend g settle paths s chunk) := by
   obtain ⟨rfl, valid⟩ := good
   refine ⟨rfl, settles _ _ ?_⟩
-  cases found : paths.findSome? (fun p => p s.2 chunk) with
+  cases found : paths.findSome? (fun p => p s.1 s.2 chunk) with
   | none => exact fresh_valid g _
   | some next =>
     obtain ⟨p, known, hit⟩ := exists_of_findSome?_eq_some found

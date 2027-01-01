@@ -28,7 +28,9 @@ insides of quotes and items have readers of their own, such as another stream. -
 structure Cursors {Token Links Row Item : Type} {g : Grammar Token Links}
     (p : Laws g Row Item) where
   finders : Quick.Finders
+  /-- How many tokens can stay before the cut, and how many if other definitions follow. -/
   count : Cursor Token Links → Nat
+  relinkable : Cursor Token Links → Nat
   /-- The last item and the rows above it. -/
   rows : Text → Option (Lists.Rows Token Links)
   /-- The item from which a list is read again before this new text, and the rows above it. -/
@@ -73,12 +75,17 @@ theorem readers_read (right : c.Right) : ∀ q ∈ readers p c, Reads g q := by
 def settle : Text → Cursor Token Links → Cursor Token Links :=
   Whole.settled g c.count c.finders.block fun _ cursor => cursor
 
-def paths : List (Whole.Path Token Links) := Whole.paths g ((readers p c).map (Whole.reading g))
+def paths : List (Whole.Path Token Links) :=
+  Whole.paths g ((readers p c).map (Whole.reading g)) ++ [Whole.earlier g c.relinkable]
 
 theorem paths_sound (right : c.Right) : ∀ q ∈ paths p c, Whole.Sound g q := by
-  refine Whole.paths_sound g _ fun path known => ?_
-  obtain ⟨q, member, rfl⟩ := mem_map.mp known
-  exact Whole.reading_sound g q (readers_read p c right q member)
+  intro path known
+  rcases mem_append.mp known with known | last
+  · refine Whole.paths_sound g _ (fun path known => ?_) path known
+    obtain ⟨q, member, rfl⟩ := mem_map.mp known
+    exact Whole.reading_sound g q (readers_read p c right q member)
+  · rw [mem_singleton.mp last]
+    exact Whole.earlier_sound g _
 
 /-- This stream as a reader for the inside of a quote or an item. `history` are its writes. -/
 def inside (history : Text → List Text) : Quick Token Links := Lists.streamed g (settle p c) (paths p c) history

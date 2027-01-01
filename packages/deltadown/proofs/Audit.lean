@@ -63,6 +63,8 @@ run_cmd do
     ``Incremental.Relink.relink_correct,
     ``Incremental.Whole.reread_correct,
     ``Incremental.Whole.again_sound,
+    ``Incremental.Whole.rewind_valid,
+    ``Incremental.Whole.earlier_sound,
     ``Incremental.Whole.relax_settles,
     ``Incremental.Whole.swapping_correct,
     ``Incremental.Whole.edit_correct,

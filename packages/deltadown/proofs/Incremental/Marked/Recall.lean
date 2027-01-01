@@ -278,20 +278,23 @@ def closing (old chunk : Text) : Nat :=
   | some (marker, width, _) => (above marker width (old.getLast? == some 10) chunk).length
   | none => 0
 
-/-- As many tokens as the rules for a cut allow. -/
-def lastCut (g : Whole.Grammar Token Links) (c : Whole.Cursor Token Links) : Nat :=
+/-- As many tokens as the rules for a cut allow, if the cursor behind them is good. -/
+def lastCut (g : Whole.Grammar Token Links) (good : Whole.Cursor Token Links → Bool)
+    (c : Whole.Cursor Token Links) : Nat :=
   let shown := match c.live with
     | .pending _ tokens | .tail _ tokens => tokens.length
     | .block _ => 0
   (((range shown).map (· + 1)).reverse.find? fun n =>
-    (Whole.moveCut g (fun _ => n) [] c).tokens.length != c.tokens.length).getD 0
+    let next := Whole.moveCut g (fun _ => n) [] c
+    next.tokens.length != c.tokens.length && good next).getD 0
 
 section
 variable {unicode : Unicode} (sound : unicode.Sound) (resumes : Resumes unicode)
 
 def memory : Memory where
   finders _ _ := { block := block unicode, start := closing, texts := fun old => [old], ended, grid }
-  count context plain := lastCut (grammarIn context plain sound fenced)
+  count context plain := lastCut (grammarIn context plain sound fenced) fun _ => true
+  relinkable context plain := lastCut (grammarIn context plain sound fenced) (·.wide)
   rows context _ := rows context unicode
   restart context _ := restart context unicode
   pieces context plain src :=
