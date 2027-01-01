@@ -58,6 +58,44 @@ theorem shared (ok : keep letter valid list fixed tail input = true) :
   exact ⟨v, l, by simpa using cr, gap, h, old, by rw [rest, ← List.append_assoc, eq],
     by rw [rest]; exact List.prefix_append ..⟩
 
+/-- A tight list with just one ordinary item can replace its text job
+directly. The caller classifies each nonempty word as letters or digits. -/
+def label (word : Text → Bool) (marker line : Text) : Option Text :=
+  let start := marker ++ [32, 42, 42]
+  let rest := line.drop start.length
+  let body := rest.take (rest.length - 2)
+  if start.isPrefixOf line && [42, 42].isSuffixOf rest &&
+      (body.splitOn 32).all (fun w => !w.isEmpty && word w) then some body
+  else none
+
+/-- The marker still belongs to the old list. Both delimiter pairs
+belong to the new text job, outside its literal body. -/
+theorem label_exact {word : Text → Bool} {body : Text}
+    (ok : keep letter valid list fixed tail input = true)
+    (hit : label word (read tail).marker (input.drop fixed.length) = some body) :
+    (read tail).marker <+: tail ∧
+    input = fixed ++ (read tail).marker ++ [32, 42, 42] ++ body ++ [42, 42] ∧
+    ∀ w ∈ body.splitOn 32, w ≠ [] ∧ word w = true := by
+  obtain ⟨_, _, _, _, _, old, join, _⟩ := shared letter valid list fixed tail input ok
+  have mark : (read tail).marker <+: tail := by
+    apply List.IsPrefix.trans _ old
+    simp only [Head.raw, List.append_assoc]
+    exact List.prefix_append ..
+  simp only [label] at hit
+  split at hit
+  · rename_i guard
+    cases hit
+    simp only [Bool.and_eq_true, List.isPrefixOf_iff_prefix,
+      List.isSuffixOf_iff_suffix, List.all_eq_true, Bool.not_eq_true'] at guard
+    obtain ⟨⟨⟨rest, eq⟩, suffix⟩, words⟩ := guard
+    refine ⟨mark, ?_, by simpa using words⟩
+    rw [← eq] at suffix join ⊢
+    simp only [List.drop_left] at suffix ⊢
+    obtain ⟨inside, rfl⟩ := suffix
+    rw [← join]
+    simp [List.append_assoc]
+  · contradiction
+
 /-- The old content after the first scalar imposes no restriction.
 A resumed pass must handle any newly introduced reference definitions. -/
 theorem resume_correct {α : Type} (lex resume : Text → α)

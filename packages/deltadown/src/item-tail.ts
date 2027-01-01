@@ -1,8 +1,8 @@
 import type { Links, Token, Tokens, TokensList } from 'marked';
 import { classifyItemInline, extendInline, type OpenInline } from './inline.js';
 import { literalLine, literalTail } from './literals.js';
-import { detach, hasPrefix, isToken, withLinks } from './snapshot.js';
-import { simpleSpans } from './spans.js';
+import { detach, hasPrefix, isToken, noLinks, withLinks } from './snapshot.js';
+import { literal, simpleSpans } from './spans.js';
 
 export interface OpenList {
   kind: 'list';
@@ -181,6 +181,25 @@ export function appendSibling(
   return joinSibling(done.token, done.token.raw + '\n', marker, line, lex);
 }
 
+// The replacement already preserves the cut and the list marker. A
+// single strong label with only words cannot become a task, a nested
+// block or a rule. Rebuild its text job without lexing the list again.
+function editLabel(list: Tokens.List, raw: string): TokensList | undefined {
+  const item = list.items[0];
+  if (!item || item.task || list.loose) return;
+  const label = /^((?:[-*+]|\d{1,9}[.)]) )\*\*([\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*)\*\*$/u.exec(raw);
+  if (!label?.[1] || !label[2] || !list.raw.startsWith(label[1])) return;
+  const text = raw.slice(label[1].length);
+  const strong: Tokens.Strong = {
+    type: 'strong',
+    raw: text,
+    text: label[2],
+    tokens: [literal(label[2])],
+  };
+  const block: Tokens.Text = { type: 'text', raw: text, text, tokens: [strong] };
+  return withLinks([{ ...list, raw, items: [{ ...item, raw, text, tokens: [block] }] }], noLinks());
+}
+
 // A snapshot may change a provisional closer in the final item. A
 // matching bullet with a word after it still starts a sibling. Keep
 // earlier single-line jobs only if their complete source is unchanged.
@@ -189,7 +208,8 @@ export function editSibling(
   src: string,
   lex: (text: string) => TokensList,
 ): TokensList | undefined {
-  if (list.ordered || list.loose || list.items.length < 2) return;
+  if (list.items.length === 1) return editLabel(list, src);
+  if (list.ordered || list.loose) return;
   const last = list.items.at(-1);
   const marker = list.raw[0];
   if (

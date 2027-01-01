@@ -108,6 +108,7 @@ run_cmd do
     ``Incremental.Rewind.resume_correct,
     ``Incremental.Rewind.failed_edit,
     ``Incremental.ListEdit.shared,
+    ``Incremental.ListEdit.label_exact,
     ``Incremental.ListEdit.resume_correct,
     ``Incremental.ListEdit.failed_edit,
     ``Incremental.Normalize.every_prefix,

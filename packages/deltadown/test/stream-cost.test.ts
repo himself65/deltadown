@@ -185,12 +185,53 @@ test('a blank table exit parses the next block and keeps a rewritten list behind
   const units = stream.stats.lexUnits;
   const item = '1. **ABC**';
   const updated = stream.update(prefix + item);
-  assert.equal(stream.stats.lexUnits - units, item.length);
+  assert.equal(stream.stats.lexUnits - units, 0);
   assert.equal(first[0], updated[0]);
   assert.deepStrictEqual(updated, full.lexer(prefix + item));
   assert.deepStrictEqual(first, full.lexer(`${prefix}1. **A**`));
   for (const next of ['|\n\n#', '|\n\n #', ' |\n|z|w|\n\n1', ' |\n\n', ' |\n\n[ref]: /u']) {
     replay([table, next, ' a', '\n\n[ref]']);
+  }
+});
+
+test('editing a single bold item keeps its marker and rejects competing syntax', () => {
+  const prefix = 'Intro.\n\n';
+  const start = prefix + '7) **A**';
+  const stream = createIncrementalLexer(settings);
+  const before = stream.update(start);
+  const cost = stream.stats;
+  const history: [TokensList, TokensList][] = [];
+  for (const body of ['AB', 'ABC 中文', 'A', 'A 7', 'A 𝒜']) {
+    const source = prefix + '7) **' + body + '**';
+    const actual = stream.update(source);
+    const expected = full.lexer(source);
+    assert.deepStrictEqual(actual, expected);
+    assert.strictEqual(actual[0], before[0]);
+    history.push([actual, expected]);
+  }
+  assert.equal(stream.stats.lexCalls, cost.lexCalls);
+  assert.equal(stream.stats.inlineCalls, cost.inlineCalls);
+  const extra = ' tail\n8) **next**';
+  assert.deepStrictEqual(stream.write(extra), full.lexer(prefix + '7) **A 𝒜**' + extra));
+  assert.deepStrictEqual(before, full.lexer(start));
+  for (const [actual, expected] of history) assert.deepStrictEqual(actual, expected);
+
+  for (const tail of [
+    '7) **A  B**',
+    '7) **AB** **B**',
+    '7) **A*B**',
+    '7) **A extra** ',
+    '7) **A [link]**',
+    '7) **A <stock>B</stock>**',
+    '7) **A\n   more**',
+    '7) **A new**\n8) B',
+  ]) {
+    stream.reset();
+    stream.update(start);
+    const units = stream.stats.lexUnits;
+    const result = stream.update(prefix + tail);
+    assert.deepStrictEqual(result, full.lexer(prefix + tail));
+    assert.ok(stream.stats.lexUnits > units, tail);
   }
 });
 
