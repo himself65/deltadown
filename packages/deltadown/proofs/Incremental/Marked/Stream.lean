@@ -96,9 +96,10 @@ def cursors (m : Memory) : Nat → (context : Context) → (plain : context.colu
       restart := m.restart context plain, pieces := m.pieces context plain, tag := fun _ => none
       quoted := [], inner := [] }
   | depth + 1, context, plain =>
+    -- With its arguments, so that a program only makes the streams that it uses.
     let inside (context : Context) (plain : context.column = none) : Whole.Quick Token Links :=
-      Complete.inside (laws context plain sound fenced) (cursors m depth context plain)
-        (m.history context plain)
+      fun links old tokens chunk => Complete.inside (laws context plain sound fenced)
+        (cursors m depth context plain) (m.history context plain) links old tokens chunk
     { finders := m.finders context plain, count := m.count context plain
       relinkable := m.relinkable context plain, rows := m.rows context plain
       restart := m.restart context plain, pieces := m.pieces context plain, tag := fun _ => none

@@ -59,6 +59,7 @@ import './list-model.ts';
 import './quick-model.ts';
 import './settle-model.ts';
 import './marked-model.ts';
+import './stream-model.ts';
 import { tokenAt } from './tokens.ts';
 
 interface Step {

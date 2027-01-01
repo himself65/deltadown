@@ -4,104 +4,12 @@
 // Usage: node test/marked-model.ts [seed] [documents per alphabet] [pieces per document]
 // With SPECS=1 it also reads the examples of CommonMark and GFM, which it downloads.
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
 import { Lexer, type Token, type Tokens } from 'marked';
+import { alphabets } from './alphabets.ts';
 import { loadExamples } from './examples.ts';
+import { ask } from './lean.ts';
 import { page } from './samples.ts';
 import { fold, tables } from './unicode.ts';
-
-/** Short alphabets, so that rules meet each other often. */
-const alphabets: Record<string, string[]> = {
-  lists: [
-    ...['- ', '- ', '1. ', '* ', '2. ', '10) ', '-', '+ ', '> ', ' ', '  ', '   ', '    '],
-    ...['\n', '\n', '\n', '\n\n', 'a', 'b'],
-  ],
-  tabs: [
-    '\t',
-    '\t',
-    '- ',
-    '> ',
-    '>',
-    '\n',
-    '\n',
-    '\n\n',
-    'a',
-    'b',
-    ' ',
-    '  ',
-    '```',
-    '|',
-    '-',
-    '1. ',
-  ],
-  quotes: [
-    ...['> ', '>', '>> ', '\n', '\n', '\n\n', 'a', '- ', '1. ', '  ', '    ', '```', '# '],
-    ...['---', '===', '<b>', '[a]: b', 'x'],
-  ],
-  tables: [
-    ...['|', '|', '-', '-', '--', ':', 'a', 'b', '\n', '\n', '\n\n', ' ', '  ', '    ', '\\'],
-    ...['- ', '> ', '`', '=', '|a|b|\n|-|-|\n', 'a\n-|\n', '|a|\n|:-:|\n', '|-|', '\n|'],
-  ],
-  definitions: [
-    ...['[a]', ':', ' ', '\n', '\n\n', 'b', '"', "'", '(', ')', '<', '>', '\\', '[', ']'],
-    ...['- ', '> ', 'x', '  ', '[b]: c', '=\n', '\t'],
-  ],
-  blocksOfHtml: [
-    ...['<div>', '</div>', '<pre>', '</pre>', '<Pre>', '<!--', '-->', '<?', '?>', '<!A', '>'],
-    ...['<![CDATA[', ']]>', '\n', '\n', '\n\n', 'a', ' ', '    ', '- ', '> ', '<a href="x">'],
-    ...['<b', '<script>', '</script>', '<br/>', '='],
-  ],
-  fences: [
-    ...['```', '~~~', '````', '`', '~', '\n', '\n', '\n\n', 'a', ' ', '  ', '    ', '\t', '- '],
-    ...['1. ', '> ', 'js', '[x]: y'],
-  ],
-  tasks: [
-    ...['- [ ] ', '- [x] ', '[ ] ', '[x]', 'X', '\n', '\n', '\n\n', 'a', '  ', '    ', '- '],
-    ...['1. ', '> ', '# ', '```', '\t', '\u00a0', '|-|', '|a|\n'],
-  ],
-  headings: [
-    ...['# ', '## ', '#', '=', '-', '---', '***', '_', '\n', '\n', '\n\n', 'a', 'b', ' ', '  '],
-    ...['    ', '\t', '- ', '> ', '[a]: b\n', ':', '|'],
-  ],
-  emphasis: [
-    ...['*', '*', '**', '***', '_', '__', '~', '~~', '*a*', '_b_', 'a', 'b', '1', ' ', '\n', '.'],
-    ...['(', '-', 'é', '😀', '“', '\u00a0'],
-  ],
-  links: [
-    ...['[', '[', ']', ']', '(', ')', '](', '](u)', '[]', '[a]', '[a](b)', '[b][a]', '!', '!['],
-    ...['a', 'b', '/u', '(t)', '\\', '`', '``', '<', '>', '<b>', ' ', '"', "'", '*', '\n'],
-  ],
-  references: [
-    ...['[a]', '[b]', '[A]', '[a b]', '[ß]', '[*a*]', '[a][b]', '![a]', '[', ']', '[]', '!'],
-    ...['[a]: /u\n\n', '[b]: <x y> "t"\n\n', '[a*]: /v\n\n', '[ a\tb ]: /w\n\n', '[ẞ]: /s\n\n'],
-    ...['\\', '\\[', '\\]', '*', '**', '_', '(', '(x)', '`', '<a>', 'a', ' '],
-  ],
-  code: [
-    ...['`', '`', '``', '```', '\\', '\\`', 'a', ' ', '\n', '*', '**', '_', '[', ']', '(b)'],
-    ...['](c)', '<', '<b>', '>', '&'],
-  ],
-  html: [
-    ...['<a ', '<a href="x">', '</a>', '<b>', '</b', '<pre>', '</pre>', '<code>', '</code >'],
-    ...['<KBD>', '<script ', '<!--', '-->', '<!-->', '<?', '?>', '<!X', '<![CDATA[', ']]>'],
-    ...['<', '>', '/>', ' a="b"', " c='>'", ' d=e', "='", '"', 'x', '\n', '*', '**', '_', '&'],
-    ...['&#65;', '&amp;', 'http://a.b', '[x](y)'],
-  ],
-  addresses: [
-    ...['http://', 'https://', 'HTTP://', 'ftp://', 'www.', 'mailto:', 'xmpp:', 'a@b.co', 'b.c'],
-    ...['a', 'é', '1', '.', '_', '-', '+', '/', '/r', '@', ')', '(', ']', '[', '<', '>', '?', '!'],
-    ...[';', ':', ',', '"', '&', '&amp;', '\\', '\\_', '\\.', '*', '~', ' ', '\n', '  \n'],
-  ],
-  entities: [
-    ...['&', '#', '&#', '&#x', '&#X', '1', '35;', '0', '4', 'f', 'g', ';', '&#38;', '&#0;'],
-    ...['&#x1F600;', '&#xD800;', '&#9999999;', '&lt;', 'amp;', '_x;', 'a', ' ', '*', '`', '\\'],
-    ...['<code>', '</code>'],
-  ],
-  mixed: [
-    ...['*', '**', '_', '~~', '`', '\\', '[', ']', '](u)', '!', '[a]', '[a]: u\n\n', '<b>'],
-    ...['</b>', '<http://a>', '<m@n.o>', 'http://x.y', 'z@w.v', '&#42;', 'a', '“', '😀', '.'],
-    ...['(', ')', ' ', '\n', '  \n', '\r\n', '\r', '\f', '\u2028', '|', '- ', '> ', '# '],
-  ],
-};
 
 const [seed = 1, count = 1000, most = 14] = process.argv.slice(2).map(Number);
 let state = seed;
@@ -263,25 +171,11 @@ function read(source: string) {
 }
 
 /** What the model reads. */
-function model(part: string[]): Promise<string[]> {
-  const input = [tables(documents), ...part.map((text) => encode(text.replace(/\r\n|\r/g, '\n')))];
-  return new Promise((resolve, reject) => {
-    const child = execFile(
-      'lake',
-      ['env', 'lean', '-DwarningAsError=true', '--run', 'MarkedVectors.lean'],
-      {
-        cwd: new URL('../proofs/', import.meta.url),
-        encoding: 'utf8',
-        maxBuffer: 1024 * 1024 * 1024,
-      },
-      (error, stdout) => {
-        if (error) reject(new Error('The model stopped', { cause: error }));
-        else resolve(stdout.trimEnd().split('\n'));
-      },
-    );
-    child.stdin?.end(`${input.map((value) => JSON.stringify(value)).join('\n')}\n`);
-  });
-}
+const model = (part: string[]) =>
+  ask('MarkedVectors.lean', [
+    tables(documents),
+    ...part.map((text) => encode(text.replace(/\r\n|\r/g, '\n'))),
+  ]);
 
 const half = Math.ceil(documents.length / 2);
 const answers = await Promise.all([model(documents.slice(0, half)), model(documents.slice(half))]);

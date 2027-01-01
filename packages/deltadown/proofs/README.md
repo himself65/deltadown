@@ -2,6 +2,8 @@
 
 For every sequence of chunks and every prefix length, a streaming algorithm should agree with a fresh parse of the concatenation. The following are machine-checked statements about **specified transitions**. Marked and the TypeScript runtime are outside the Lean kernel. The executable comparison below tests the connection.
 
+The strongest result is [Recall.run_tables](Incremental/Marked/Recall.lean). It is about two programs in Lean: a [model of Marked](#the-model-of-marked) with all rules for blocks and for text, and the [stream](#paths-in-the-whole-stream-theorem) with all its paths. For every list of chunks, the stream shows exactly what the model reads in the whole text, tokens and links. This theorem has no premise. Tests connect the two programs with the real ones: [one](../test/marked-model.ts) compares the model with Marked, and [another](../test/stream-model.ts) checks that the lexer never gives less text to Marked than the stream in Lean.
+
 ## What is proved
 
 The input is a sequence of UTF-16 units divided into any number of chunks. After append n, the goal is the same result as joining the first n chunks and parsing them from the start. Empty chunks are allowed, and a chunk boundary may split a CRLF or a surrogate pair.
@@ -247,6 +249,8 @@ These theorems are about the model itself:
 | [memory_right, run_correct, run_tables](Incremental/Marked/Recall.lean) | `Memory.Right` for one memory that can be computed: each function looks for something in the text, such as an open block, complete rows or a table, and checks what it found. So `run` is a program. For every list of chunks it shows the tokens and the definitions of the whole text. The only premise is `Unicode.Sound`, and `run_tables` has none |
 
 [Marked vectors](MarkedVectors.lean) and the [consumer](../test/marked-model.ts) give the same documents to the model and to Marked and compare all tokens and definitions. A run has 17,000 random documents from 17 short alphabets, one for each group of rules. With `SPECS=1` it also has the 680 examples of CommonMark and GFM. Arguments for another seed, more documents and longer ones are in the file.
+
+[Stream vectors](StreamVectors.lean) and the [consumer](../test/stream-model.ts) give the same chunks to the stream in Lean and to the lexer. For each write, Lean asks all paths of the theorem and tells which of them gives the least text to the rules for blocks. If the lexer gave less text to Marked, no theorem would be about what it did, so then the test fails. There are 25,371 writes in 3,008 streams: text from the same alphabets, documents of whole blocks with and without definitions, and eight of the shared [documents](../fixtures/cases.ts). Each path of the theorem is the cheapest one at some write. The comparison does not count the text of inline jobs, and it cannot tell which path the lexer took.
 
 ## Reproduce
 
