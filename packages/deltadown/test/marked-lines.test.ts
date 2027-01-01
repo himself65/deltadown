@@ -157,6 +157,11 @@ test('a table in an item measures its tabs from the start of the line', () => {
     ['- >\t|', '-'],
     ['- -\n  -\t|', '-\n    -'],
     ['- z\n   * 0) \t-', '|'],
+    // Any white space can stand before the delimiter row.
+    ...['\f', '\u00a0', '\u2003'].flatMap((space) => [
+      [`- a\n  ${space}|-|\n  -\tb`, '\n      c'],
+      [`- a\n  >\t\n  ${space}-`, '|'],
+    ]),
   ])
     replay(...chunks)('\n  x');
   const write = replay('- z\n  - a\tb', ' c');
