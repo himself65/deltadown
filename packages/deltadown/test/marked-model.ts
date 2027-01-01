@@ -11,7 +11,7 @@ import * as stock from 'marked';
 import { alphabets } from './alphabets.ts';
 import { loadExamples } from './examples.ts';
 import { ask } from './lean.ts';
-import { page } from './samples.ts';
+import { corners, limits, page, sweep } from './samples.ts';
 import { tables } from './unicode.ts';
 
 const [seed = 1, count = 2000, most = 14] = process.argv.slice(2).map(Number);
@@ -20,12 +20,23 @@ function random(limit: number): number {
   state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
   return Math.floor((state / 2 ** 32) * limit);
 }
-const documents = [page];
-for (const pieces of Object.values(alphabets))
+const documents = [page, ...sweep, ...limits, ...corners];
+for (const alphabet of Object.values(alphabets))
   for (let i = 0; i < count; i++)
     documents.push(
-      Array.from({ length: 1 + random(most) }, () => pieces[random(pieces.length)]).join(''),
+      Array.from({ length: 1 + random(most) }, () => alphabet[random(alphabet.length)]).join(''),
     );
+const pieces = Object.values(alphabets).flat();
+for (let i = 0; i < count; i++) {
+  let source = corners[random(corners.length)] ?? '';
+  for (let edits = 1 + random(5); edits; edits--) {
+    const at = random(source.length + 1);
+    const more =
+      (random(4) ? pieces[random(pieces.length)] : corners[random(corners.length)]) ?? '';
+    source = source.slice(0, at) + (random(4) ? more : '') + source.slice(at + random(2));
+  }
+  documents.push(source);
+}
 const specs = process.env.SPECS === '1' ? await loadExamples() : [];
 for (const { examples } of specs) documents.push(...examples.map(({ markdown }) => markdown));
 
