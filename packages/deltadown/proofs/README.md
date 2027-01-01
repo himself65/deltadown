@@ -248,9 +248,9 @@ These theorems are about the model itself:
 | [laws, every_prefix_deep](Incremental/Marked/Stream.lean) | `Complete.every_prefix` for the model: the stream with all its paths, and with streams inside quotes and items down to any depth, shows what the model reads in the whole text. No law about Marked is a premise, only that the stream remembers the old text right (`Memory.Right`). There are no declared tags |
 | [memory_right, run_correct, run_tables](Incremental/Marked/Recall.lean) | `Memory.Right` for one memory that can be computed: each function looks for something in the text, such as an open block, complete rows or a table, and checks what it found. So `run` is a program. For every list of chunks it shows the tokens and the definitions of the whole text. The only premise is `Unicode.Sound`, and `run_tables` has none |
 
-[Marked vectors](MarkedVectors.lean) and the [consumer](../test/marked-model.ts) give the same documents to the model and to Marked and compare all tokens and definitions. A run has 17,000 random documents from 17 short alphabets, one for each group of rules. With `SPECS=1` it also has the 680 examples of CommonMark and GFM. Arguments for another seed, more documents and longer ones are in the file.
+[Marked vectors](MarkedVectors.lean) and the [consumer](../test/marked-model.ts) give the same documents to the model and to Marked and compare all tokens and definitions. A run has 34,000 random documents from 17 short alphabets, one for each group of rules. With `SPECS=1` it also has the 680 examples of CommonMark and GFM. Arguments for another seed, more documents and longer ones are in the file.
 
-[Stream vectors](StreamVectors.lean) and the [consumer](../test/stream-model.ts) give the same chunks to the stream in Lean and to the lexer. For each write, Lean asks all paths of the theorem and tells which of them gives the least text to the rules for blocks. If the lexer gave less text to Marked, no theorem would be about what it did, so then the test fails. There are 25,371 writes in 3,008 streams: text from the same alphabets, documents of whole blocks with and without definitions, and eight of the shared [documents](../fixtures/cases.ts). Each path of the theorem is the cheapest one at some write. The comparison does not count the text of inline jobs, and it cannot tell which path the lexer took.
+[Stream vectors](StreamVectors.lean) and the [consumer](../test/stream-model.ts) give the same chunks to the stream in Lean and to the lexer. For each write, Lean asks all paths of the theorem and tells which of them gives the least text to the rules for blocks. If the lexer gave less text to Marked, no theorem would be about what it did, so then the test fails. There are 75,856 writes in 9,012 streams: text from the same alphabets, documents of whole blocks with and without definitions, and twelve of the shared [documents](../fixtures/cases.ts). Each path of the theorem is the cheapest one at some write. The comparison does not count the text of inline jobs, and it cannot tell which path the lexer took.
 
 ## Reproduce
 
@@ -263,7 +263,7 @@ pnpm run prove
 pnpm run test:proofs
 ```
 
-The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.lean) checks transitive axiom dependencies of the listed theorems, permitting only `propext`, `Classical.choice` and `Quot.sound`. There are no external proof dependencies.
+The [Lake build](lakefile.toml) treats warnings as errors. [Audit.lean](Audit.lean) checks transitive axiom dependencies of the listed theorems, permitting only `propext`, `Classical.choice` and `Quot.sound`. There are no external proof dependencies. Lake compiles the three programs that read the most, and the interpreter of Lean runs the others.
 
 [Affected vectors](AffectedVectors.lean) and the [consumer](../test/affected-model.ts) track dictionary changes at the actual inline input after block and table transformations. The model assumes a conservative read set and dictionary locality. Runtime tests cover case folding, whitespace, escaping, saved snapshots and affected table cells.
 

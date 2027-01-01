@@ -8,3 +8,13 @@ autoImplicit = false
 
 [[lean_lib]]
 name = "Incremental"
+
+# These programs read many documents. Compiled, they need a tenth of the time.
+[[lean_exe]]
+name = "MarkedVectors"
+
+[[lean_exe]]
+name = "SettleVectors"
+
+[[lean_exe]]
+name = "StreamVectors"

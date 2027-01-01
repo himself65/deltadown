@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { registerHooks } from 'node:module';
 import { Lexer, Marked, marked, type Token, type Tokens } from 'marked';
 import type { OpenInline } from '../src/inline.ts';
+import { ask } from './lean.ts';
 
 // The cut is not visible in the bundle, so read it from the source.
 registerHooks({
@@ -196,29 +196,17 @@ for (const cjk of [false, true]) {
     }
   }
 }
-const rows = execFileSync(
-  'lake',
-  ['env', 'lean', '-DwarningAsError=true', '--run', 'SettleVectors.lean'],
-  {
-    cwd: new URL('../proofs/', import.meta.url),
-    encoding: 'utf8',
-    input: searches
-      .map(({ source, paragraph, start, rules }) =>
-        JSON.stringify({
-          rules,
-          index: start.index,
-          head: units(start.head),
-          cut: start.cut,
-          raw: units(source),
-          spans: paragraph.tokens.map(view),
-        }),
-      )
-      .join('\n'),
-    maxBuffer: 64 * 1024 * 1024,
-  },
-)
-  .trim()
-  .split('\n');
+const rows = await ask(
+  'SettleVectors',
+  searches.map(({ source, paragraph, start, rules }) => ({
+    rules,
+    index: start.index,
+    head: units(start.head),
+    cut: start.cut,
+    raw: units(source),
+    spans: paragraph.tokens.map(view),
+  })),
+);
 assert.equal(rows.length, searches.length);
 
 const counts = { first: 0, later: 0, past: 0, resumed: 0 };

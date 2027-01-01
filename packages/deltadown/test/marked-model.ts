@@ -11,7 +11,7 @@ import { ask } from './lean.ts';
 import { page } from './samples.ts';
 import { fold, tables } from './unicode.ts';
 
-const [seed = 1, count = 1000, most = 14] = process.argv.slice(2).map(Number);
+const [seed = 1, count = 2000, most = 14] = process.argv.slice(2).map(Number);
 let state = seed;
 function random(limit: number): number {
   state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
@@ -171,15 +171,10 @@ function read(source: string) {
 }
 
 /** What the model reads. */
-const model = (part: string[]) =>
-  ask('MarkedVectors.lean', [
-    tables(documents),
-    ...part.map((text) => encode(text.replace(/\r\n|\r/g, '\n'))),
-  ]);
-
-const half = Math.ceil(documents.length / 2);
-const answers = await Promise.all([model(documents.slice(0, half)), model(documents.slice(half))]);
-const lines = answers.flat();
+const lines = await ask('MarkedVectors', [
+  tables(documents),
+  ...documents.map((text) => encode(text.replace(/\r\n|\r/g, '\n'))),
+]);
 assert.equal(lines.length, documents.length);
 const kinds = new Map<string, number>();
 function visit([, [kind], children]: Row) {

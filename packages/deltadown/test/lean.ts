@@ -1,22 +1,15 @@
 // Programs in proofs/ that read JSON from standard input, one value in each line.
 import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const run = promisify(execFile);
+const cwd = new URL('../proofs/', import.meta.url);
 
 /** The lines that this program writes for these values. */
-export function ask(program: string, values: unknown[]): Promise<string[]> {
-  return new Promise((resolve, reject) => {
-    const child = execFile(
-      'lake',
-      ['env', 'lean', '-DwarningAsError=true', '--run', program],
-      {
-        cwd: new URL('../proofs/', import.meta.url),
-        encoding: 'utf8',
-        maxBuffer: 1024 * 1024 * 1024,
-      },
-      (error, stdout) => {
-        if (error) reject(new Error(`${program} stopped`, { cause: error }));
-        else resolve(stdout.trimEnd().split('\n'));
-      },
-    );
-    child.stdin?.end(values.map((value) => `${JSON.stringify(value)}\n`).join(''));
-  });
+export async function ask(program: string, values: unknown[]): Promise<string[]> {
+  // The interpreter of Lean would take more than ten times as long.
+  await run('lake', ['build', program], { cwd });
+  const answer = run(`.lake/build/bin/${program}`, { cwd, maxBuffer: 1024 * 1024 * 1024 });
+  answer.child.stdin?.end(values.map((value) => `${JSON.stringify(value)}\n`).join(''));
+  return (await answer).stdout.trimEnd().split('\n');
 }

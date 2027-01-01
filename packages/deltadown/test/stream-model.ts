@@ -59,7 +59,7 @@ const blocks = [
 
 const labels = ['[a]: /u', '[a]', '# [b]', '<a>x</a>', '<a>[a]</a>', 'Word', '- [a]', '[b]: /v'];
 
-const [seed = 1, count = 100] = process.argv.slice(2).map(Number);
+const [seed = 1, count = 300] = process.argv.slice(2).map(Number);
 let state = seed;
 function random(limit: number): number {
   state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
@@ -84,28 +84,15 @@ for (let i = 0; i < 10 * count; i++) {
   const document = (i % 5 ? '' : '[a]: /u\n\n') + parts.join(random(4) ? '\n\n' : '\n');
   streams.push(split(document, 1 + random(20)));
 }
-// Long documents. The interpreter of Lean takes minutes for the others, which have long lines.
-const long =
-  /^(?:mixed-gfm|late-defs|short-paragraphs|fence-long|last-bus|transfer-guide|dispatch-log|display-preview)$/;
-for (const { id, chunks } of cases()) if (long.test(id)) streams.push(chunks);
+// Long documents. Lean takes minutes for these three, which have long lines with many delimiters.
+const slow = /^(?:rich-long|cue-review|departure-board)$/;
+for (const { id, chunks } of cases()) if (!slow.test(id)) streams.push(chunks);
 
 const codes = (text: string) => text.split('').map((unit) => unit.charCodeAt(0));
-const classes = tables(streams.map((chunks) => chunks.join('')));
-/** The names of all paths, and for every stream the cheapest path of each write. */
-async function model(part: string[][]) {
-  const values = [classes, ...part.map((chunks) => chunks.map(codes))];
-  const [names = '', ...answers] = await ask('StreamVectors.lean', values);
-  return {
-    names: JSON.parse(names) as string[],
-    answers: answers.map((line) => JSON.parse(line) as [path: string, units: number][]),
-  };
-}
-const half = Math.ceil(streams.length / 2);
-const [first, second] = await Promise.all([
-  model(streams.slice(0, half)),
-  model(streams.slice(half)),
+const [names = '', ...answers] = await ask('StreamVectors', [
+  tables(streams.map((chunks) => chunks.join(''))),
+  ...streams.map((chunks) => chunks.map(codes)),
 ]);
-const answers = [...first.answers, ...second.answers];
 assert.equal(answers.length, streams.length);
 
 const escaped = (value: unknown) =>
@@ -119,7 +106,9 @@ const taken = new Map<string, number>();
 for (const [i, chunks] of streams.entries()) {
   const lexer = createIncrementalLexer();
   let source = '';
-  for (const [j, [path, least]] of (answers[i] ?? []).entries()) {
+  const cheapest = JSON.parse(answers[i] ?? '') as [path: string, units: number][];
+  assert.equal(cheapest.length, chunks.length);
+  for (const [j, [path, least]] of cheapest.entries()) {
     const chunk = chunks[j] ?? '';
     const before = lexer.stats.lexUnits;
     source += chunk;
@@ -131,7 +120,7 @@ for (const [i, chunks] of streams.entries()) {
     writes++;
   }
 }
-const unused = first.names.filter((name) => !taken.has(name));
+const unused = (JSON.parse(names) as string[]).filter((name) => !taken.has(name));
 if (process.argv.length === 2) assert.deepStrictEqual(unused, [], 'No stream needs these paths.');
 console.log(
   `In ${String(writes)} writes of ${String(streams.length)} streams the lexer gives no less text to ` +
