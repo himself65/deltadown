@@ -158,18 +158,6 @@ def rows (context : Context) (unicode : Unicode) (src : Text) : Option (Lists.Ro
   let last ← before.rows.getLast?
   some ⟨before.rows.dropLast, [last], src.drop (Siblings.raw before.rows.dropLast).length, before⟩
 
-/-- The marker of an item with the spaces after it. -/
-def markOfItem (src : Text) : Text :=
-  let pad := src.takeWhile (· == 32)
-  let rest := src.drop pad.length
-  let digits := rest.takeWhile BlockCuts.digit
-  let mark := digits ++ (rest.drop digits.length).take 1
-  pad ++ mark ++ (rest.drop mark.length).takeWhile (· == 32)
-
-/-- The last item, as its marker and its text. -/
-def last (context : Context) (unicode : Unicode) (src : Text) : Option Lists.Last :=
-  (rows context unicode src).map fun r => ⟨markOfItem r.tail, r.tail.drop (markOfItem r.tail).length⟩
-
 section
 variable {context : Context} {plain : context.column = none} {unicode : Unicode} {sound : unicode.Sound}
   {fenced : Token → Nat} {resumes : Resumes unicode}
@@ -284,7 +272,6 @@ def memory : Memory where
   finders _ _ := { block := block unicode, start := closing, texts := fun old => [old], ended, grid }
   count context plain := lastCut (grammarIn context plain sound fenced)
   rows context _ := rows context unicode
-  last context _ := last context unicode
   pieces context plain src :=
     let g := grammarIn context plain sound fenced
     let p := parts context plain sound fenced resumes

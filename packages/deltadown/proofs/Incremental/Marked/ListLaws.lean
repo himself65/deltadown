@@ -1,4 +1,4 @@
-import Incremental.Marked.ListBody
+import Incremental.Marked.LineItem
 import Incremental.Marked.QuoteLaws
 
 /-!
@@ -23,6 +23,7 @@ def listLaws : Lists.Laws (grammarIn context plain sound fenced) Token where
   emit := emitItem context unicode
   promote := looseItem
   find := findList context unicode
+  text raw := (itemAt context unicode raw).text
   gap := gapIn context unicode
   item := plainItem
   quotes links raw mode text more h none := by
@@ -42,9 +43,9 @@ def listLaws : Lists.Laws (grammarIn context plain sound fenced) Token where
   promotes := list_promotes
   split _ _ _ _ _ _ one rows rest pre _ two _ none₁ none₂ :=
     ⟨findList_split plain one rows rest pre two, split_defs plain one rows rest pre two none₁ none₂⟩
-  body links _ _ _ mark tab full first free none := by
-    obtain ⟨found, token, defs⟩ := list_body plain mark tab full first free
-    exact ⟨found, token links, defs none⟩
+  grow links _ _ _ _ _ _ found last grows tab projected rule free quiet none := by
+    obtain ⟨found, token, defs⟩ := list_grow plain found last grows tab projected rule free quiet none
+    exact ⟨found, token links, defs⟩
   next links bullet text line after isBullet prose single first last free none word clean found := by
     have single : 10 ∉ text := fun member => by
       have := any_eq_false.mp single 10 member; simp at this

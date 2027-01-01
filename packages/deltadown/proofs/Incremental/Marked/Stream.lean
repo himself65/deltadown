@@ -75,7 +75,6 @@ structure Memory where
   finders (context : Context) (plain : context.column = none) : Quick.Finders
   count (context : Context) (plain : context.column = none) : Whole.Cursor Token Links → Nat
   rows (context : Context) (plain : context.column = none) : Text → Option (Lists.Rows Token Links)
-  last (context : Context) (plain : context.column = none) : Text → Option Lists.Last
   pieces (context : Context) (plain : context.column = none) : Text → List Blocks.Piece × Blocks.End
   history (context : Context) (plain : context.column = none) : Text → List Text
 
@@ -95,14 +94,14 @@ def cursors (m : Memory) : Nat → (context : Context) → (plain : context.colu
     Complete.Cursors (laws context plain sound fenced resumes)
   | 0, context, plain =>
     { finders := m.finders context plain, count := m.count context plain, rows := m.rows context plain
-      last := m.last context plain, pieces := m.pieces context plain, tag := fun _ => none
+      pieces := m.pieces context plain, tag := fun _ => none
       quoted := [], inner := [] }
   | depth + 1, context, plain =>
     let inside (context : Context) (plain : context.column = none) : Whole.Quick Token Links :=
       Complete.inside (laws context plain sound fenced resumes) (cursors m depth context plain)
         (m.history context plain)
     { finders := m.finders context plain, count := m.count context plain, rows := m.rows context plain
-      last := m.last context plain, pieces := m.pieces context plain, tag := fun _ => none
+      pieces := m.pieces context plain, tag := fun _ => none
       quoted := [inside { context with top := true, inQuote := true } plain]
       inner := [inside { context with top := false } plain] }
 

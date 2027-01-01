@@ -1,7 +1,7 @@
 import Lean
 import Incremental.Lists
 
-/-! The insides of quotes and items, for the laws in `Lists.Laws`. -/
+/-! The laws in `Lists.Laws`, for texts of its own and for the items that the consumer reads with Marked. -/
 open Lean Incremental
 
 private abbrev Text := Whole.Text
@@ -18,38 +18,47 @@ private def unicode : Plain.Unicode where
   mark c := c == 769
   number c := 48 ≤ c && c ≤ 57
 
-private def emit (law : String) (mark : String) (rows : Array Json) : IO Unit :=
-  IO.println (Json.mkObj [("law", law), ("mark", mark), ("rows", Json.arr rows)]).compress
+private def emit (law : String) (rows : Array Json) : IO Unit :=
+  IO.println (Json.mkObj [("law", law), ("rows", Json.arr rows)]).compress
 
-def main : IO Unit := do
+/-- What the law `grow` says about an item with this raw and text: how its text goes on, the source
+of it, the spaces below, and the number of the list. -/
+private def grow (raw text delta : Text) : Option Json := do
+  let more := ItemBody.trim delta
+  let out ← ItemBody.project (LastItem.width raw) 0 more.body
+  if LastItem.grows raw && !delta.contains 9 && !LastItem.isRule (raw ++ delta) &&
+      !LastItem.boxed (text ++ out) && LastItem.quiet raw (text ++ out) then
+    some (Json.arr #[string out, string more.body, string more.spaces, string (Lists.tailRaw more.spaces),
+      toJson (LastItem.number raw)])
+  else none
+
+partial def main : IO Unit := do
   let mut quotes := #[]
   for s in texts ["a", " ", "\n>", "\n> ", "- ", "    ", "`", "```", "# ", "> ", "|", "\n> |-|", "---", "\n",
       "<div>", "1. ", "\u00a0"] 4 do
     let raw := ">" ++ s
     if let some (_, text) := QuoteLines.scan .first (units raw) then
       quotes := quotes.push (toJson [raw, string text])
-  emit "quote" "" quotes
-  for mark in ["- ", "1. ", " *  ", "+    ", "-     ", "123) "] do
-    if Lists.marker (units mark) then
-      let indent := String.ofList (List.replicate mark.length ' ')
-      let mut bodies := #[]
-      for s in texts ["a", " ", "\n" ++ indent, "\n", "- b", "1. ", "```", "# h", "> q", "*", "_", "-", "[x]",
-          "[\u00a0]", "[k]", "|", "|-|", "    ", "<div>"] 4 do
-        let src := units s
-        if let some state := ItemBody.full mark.length src then
-          if src.head?.any (fun u => !BlockCuts.space u) && !Lists.undecided state.text then
-            bodies := bodies.push (toJson [s, string state.outer.body, string state.text,
-              string state.outer.spaces, string (Lists.tailRaw state.outer.spaces)])
-      emit "body" mark bodies
+  emit "quote" quotes
   let lines := texts ["a", " ", "é", "*", "_", "`", "1", ".", "[k]", "[", "[x] ", "[\u00a0] ", "-", "~", "\\", "&", "|", "#"] 3
   let mut firsts := #[]
   let mut seconds := #[]
   for s in lines do
     let text := units s
     if Quick.prose unicode text && !text.any (fun u => u == 10 || u == 60) &&
-        !text.head?.any BlockCuts.space && !text.getLast?.any BlockCuts.space && !Lists.undecided text then
+        !text.head?.any BlockCuts.space && !text.getLast?.any BlockCuts.space && !LastItem.boxed text then
       firsts := firsts.push (toJson s)
     if Quick.word unicode text && text.all fun u => !(u == 10 || u == 60 || u == 91) then
       seconds := seconds.push (toJson s)
-  emit "first" "" firsts
-  emit "second" "" seconds
+  emit "first" firsts
+  emit "second" seconds
+  let input ← IO.getStdin
+  let mut grown := #[]
+  repeat
+    let line ← input.getLine
+    if line.isEmpty then break
+    match Json.parse line >>= fromJson? (α := List String) with
+    | .ok [raw, text, delta] =>
+      grown := grown.push ((grow (units raw) (units text) (units delta)).getD Json.null)
+    | _ => throw (IO.userError line)
+  emit "grow" grown

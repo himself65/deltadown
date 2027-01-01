@@ -2,25 +2,6 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { Lexer, marked, type Token, type Tokens } from 'marked';
 
-type Law =
-  | { law: 'quote'; mark: string; rows: [raw: string, text: string][] }
-  | {
-      law: 'body';
-      mark: string;
-      rows: [src: string, body: string, text: string, spaces: string, ending: string][];
-    }
-  | { law: 'first' | 'second'; mark: string; rows: string[] };
-
-const vectors = execFileSync(
-  'lake',
-  ['env', 'lean', '-DwarningAsError=true', '--run', 'ListVectors.lean'],
-  {
-    cwd: new URL('../proofs/', import.meta.url),
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-  },
-);
-
 /** The grammar inside a quote or an item. */
 function inside(text: string, item: boolean) {
   const lexer = new Lexer();
@@ -55,15 +36,76 @@ function promote(item: Tokens.ListItem): Tokens.ListItem {
 const hasGap = (tokens: Token[]) =>
   tokens.some((token) => token.type === 'space' && /\n.*\n/.test(token.raw));
 
-const inputs = { quote: 0, body: 0, next: 0, split: 0, promoted: 0, tasks: 0 };
-let firsts: string[] = [];
+const inputs = { quote: 0, grow: 0, tabs: 0, next: 0, split: 0, promoted: 0, tasks: 0 };
 
-function check(source: string, expected: Token[]) {
+function check(source: string, expected: unknown[]) {
   const actual = marked.lexer(source);
   assert.deepStrictEqual([...actual], expected, JSON.stringify(source));
   assert.equal(Object.keys(actual.links).length, 0);
 }
 
+let state = 20_261_228;
+function random(limit: number): number {
+  state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+  return Math.floor((state / 2 ** 32) * limit);
+}
+/** Up to this many pieces. */
+const join = (pieces: string[], most: number) =>
+  Array.from({ length: 1 + random(most) }, () => pieces[random(pieces.length)]).join('');
+
+// The last item of a list and more text for it. Lean says whether the law has something to say.
+const marks = ['- ', '1. ', ' *  ', '+    ', '-     ', '123) ', '-\t', ' 7)\t', '  - '];
+const growing: [raw: string, text: string, delta: string][] = [];
+while (growing.length < 300_000) {
+  const mark = marks[random(marks.length)] ?? '';
+  const indent = ' '.repeat(mark.includes('\t') ? 4 : mark.length);
+  const pieces = [
+    ...['a', ' ', `\n${indent}`, `\n${indent}`, `\n${indent}`, '\n', '- b', '1. ', '```', '# h'],
+    ...['> q', '*', '_', '-', '[x]', '[\u00a0]', '[k]', '|', '|-|', ':', '    ', '<div>', '\u00a0'],
+  ];
+  const old = mark + join([...pieces, '\t', '\n\t'], 5);
+  const before = marked.lexer((random(3) ? '' : `${mark.trim()} z\n`) + old);
+  const [list] = before;
+  const item = isList(list) ? list.items.at(-1) : undefined;
+  // The text of a task is not there without its box, and the law is not about tasks.
+  if (!item || item.task || Object.keys(before.links).length) continue;
+  growing.push([item.raw, item.text, join(pieces, 4)]);
+}
+
+type Law =
+  | { law: 'quote'; rows: [raw: string, text: string][] }
+  | { law: 'first' | 'second'; rows: string[] }
+  | {
+      law: 'grow';
+      rows: (
+        | [more: string, body: string, spaces: string, ending: string, number: number | null]
+        | null
+      )[];
+    };
+
+const vectors = execFileSync(
+  'lake',
+  ['env', 'lean', '-DwarningAsError=true', '--run', 'ListVectors.lean'],
+  {
+    cwd: new URL('../proofs/', import.meta.url),
+    encoding: 'utf8',
+    input: growing.map((row) => `${JSON.stringify(row)}\n`).join(''),
+    maxBuffer: 64 * 1024 * 1024,
+  },
+);
+
+/** Marked puts the tabs of the source back into the code of a fence. */
+const withoutCode = ({ items, ...list }: Tokens.List) => ({
+  ...list,
+  items: items.map((item) => ({
+    ...item,
+    tokens: item.tokens.map((token) =>
+      token.type === 'code' && token.codeBlockStyle !== 'indented' ? { ...token, text: '' } : token,
+    ),
+  })),
+});
+
+let firsts: string[] = [];
 for (const line of vectors.trim().split('\n')) {
   const law = JSON.parse(line) as Law;
   if (law.law === 'quote') {
@@ -72,23 +114,36 @@ for (const line of vectors.trim().split('\n')) {
       check(raw, [{ type: 'blockquote', raw, tokens, text }]);
       inputs.quote++;
     }
-  } else if (law.law === 'body') {
-    const ordered = /\d/.test(law.mark);
-    for (const [src, body, text, spaces, ending] of law.rows) {
-      const tokens = [...inside(text, true)];
-      const loose = hasGap(tokens);
-      const raw = law.mark + body;
+  } else if (law.law === 'grow') {
+    for (const [i, row] of law.rows.entries()) {
+      const [old, before, delta] = growing[i] ?? ['', '', ''];
+      if (!row) continue;
+      const [more, body, spaces, ending, number] = row;
+      const text = before + more;
+      const inner = inside(text, true);
+      if (Object.keys(inner.links).length) continue;
+      const raw = old + body;
+      const loose = hasGap(inner);
+      const tokens = [...inner];
       const item = { type: 'list_item', raw, task: false, loose: false, text, tokens } as const;
-      const list = {
+      const list: Tokens.List = {
         type: 'list',
         raw: raw + ending,
-        ordered,
-        start: ordered ? Number.parseInt(law.mark, 10) : '',
+        ordered: number !== null,
+        start: number ?? '',
         loose,
         items: [loose ? promote(item) : item],
       };
-      check(law.mark + src, spaces.length > 1 ? [list, { type: 'space', raw: spaces }] : [list]);
-      inputs.body++;
+      const space = spaces.length > 1 ? [{ type: 'space', raw: spaces }] : [];
+      if (raw.includes('\t')) {
+        const [actual, ...rest] = marked.lexer(old + delta);
+        const [alone] = marked.lexer(raw);
+        assert.ok(isList(actual) && isList(alone), JSON.stringify([old, delta]));
+        assert.deepStrictEqual(actual.items, alone.items);
+        assert.deepStrictEqual([withoutCode(actual), ...rest], [withoutCode(list), ...space]);
+        inputs.tabs++;
+      } else check(old + delta, [list, ...space]);
+      inputs.grow++;
     }
   } else if (law.law === 'first') firsts = law.rows;
   else {
@@ -116,11 +171,6 @@ for (const line of vectors.trim().split('\n')) {
 // Complete rows stay, and the text after them is a list like without them, if the mode of the
 // list stays. Older versions of Marked can move a box, so only one of the two parts has boxes.
 const hasBox = (text: string) => /\[[ xX]\]/.test(text);
-let state = 20_261_228;
-function random(limit: number): number {
-  state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
-  return Math.floor((state / 2 ** 32) * limit);
-}
 const pieces = [
   ...[
     '- a',
@@ -173,11 +223,9 @@ const pieces = [
     ...['- [x] ', '\n- [ ] t', '[x]', '<a>', '<a href="x">', '</a>', 'http://x.y '],
   ],
 ];
-const text = (most: number) =>
-  Array.from({ length: 1 + random(most) }, () => pieces[random(pieces.length)]).join('');
 for (let i = 0; i < 600_000; i++) {
-  const old = (random(2) ? '- a\n' : '1. a\n') + text(6);
-  const more = old + (random(3) ? text(4) : '');
+  const old = (random(2) ? '- a\n' : '1. a\n') + join(pieces, 6);
+  const more = old + (random(3) ? join(pieces, 4) : '');
   if (/<a/i.test(more)) continue;
   const before = marked.lexer(old);
   const [list] = before;
@@ -207,11 +255,12 @@ for (let i = 0; i < 600_000; i++) {
   }
 }
 assert.deepStrictEqual(inputs, {
-  quote: 75109,
-  body: 484655,
-  next: 308544,
-  split: 107037,
-  promoted: 51269,
-  tasks: 37982,
+  quote: 75_109,
+  grow: 239_782,
+  tabs: 74_334,
+  next: 310_443,
+  split: 107_626,
+  promoted: 51_518,
+  tasks: 38_211,
 });
-console.log('Marked follows the laws of quotes and lists on 975345 inputs.');
+console.log('Marked follows the laws of quotes and lists on 732960 inputs.');

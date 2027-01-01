@@ -110,7 +110,7 @@ theorem readItem_one (plain : context.column = none) (isBullet : BlockCuts.bulle
     rw [append_assoc, show next ([b, 32] ++ (u :: t) ++ ([10] ++ X)) = X from next_line single']
     exact leaves opens s (by rw [← hfirst]; rfl)
   · rw [append_assoc, show next ([b, 32] ++ (u :: t) ++ ([10, 10] ++ X)) = [] ++ 10 :: X from next_line single',
-      scanLines_cons _ _ (by simp), next_deep (by simp) (by decide) (.inl rfl)]
+      scanLines_cons _ _ (by simp), next_inner (by decide) rfl]
     dsimp only
     rw [ite_eq_left rfl]
     refine ⟨_, leaves opens _ rfl, ?_, ?_, ?_⟩ <;> rw [← hfirst]

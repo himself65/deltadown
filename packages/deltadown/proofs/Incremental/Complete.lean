@@ -30,7 +30,6 @@ structure Cursors {Token Links Row Item : Type} {g : Grammar Token Links}
   finders : Quick.Finders
   count : Cursor Token Links → Nat
   rows : Text → Option (Lists.Rows Token Links)
-  last : Text → Option Lists.Last
   pieces : Text → List Blocks.Piece × Blocks.End
   tag : Text → Option Edits.Line
   quoted : List (Quick Token Links)
@@ -50,7 +49,7 @@ def readers : List (Quick Token Links) :=
   Quick.readers g p.parts c.finders ++
   c.quoted.map (Lists.growQuote g p.lists) ++
   c.inner.flatMap (fun q =>
-    [Lists.growItem g p.lists c.rows c.last q, Lists.nextItem g p.lists c.rows c.last q]) ++
+    [Lists.growItem g p.lists c.rows q, Lists.nextItem g p.lists c.rows q]) ++
   [Lists.resumeList g p.lists c.rows, Blocks.simple g p.parts p.lists p.blocks c.pieces,
     Blocks.pipe g, Blocks.resumeTasks g p.lists c.rows]
 
@@ -60,8 +59,8 @@ theorem readers_read (right : c.Right) : ∀ q ∈ readers p c, Reads g q := by
   rcases known with ((known | ⟨q, known, rfl⟩) | ⟨q, known, rfl | rfl⟩) | rfl | rfl | rfl | rfl
   · exact Quick.readers_read g p.parts c.finders right.finders q known
   · exact Lists.growQuote_reads g p.lists q (right.quoted q known)
-  · exact Lists.growItem_reads g p.lists c.rows c.last q right.rows (right.inner q known)
-  · exact Lists.nextItem_reads g p.lists c.rows c.last q right.rows (right.inner q known)
+  · exact Lists.growItem_reads g p.lists c.rows q right.rows (right.inner q known)
+  · exact Lists.nextItem_reads g p.lists c.rows q right.rows (right.inner q known)
   · exact Lists.resumeList_reads g p.lists c.rows right.rows
   · exact Blocks.simple_reads g p.parts p.lists p.blocks c.pieces
   · exact Blocks.pipe_reads g p.parts p.lists p.blocks

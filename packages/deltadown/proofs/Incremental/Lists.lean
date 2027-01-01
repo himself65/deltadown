@@ -1,4 +1,4 @@
-import Incremental.ItemBody
+import Incremental.LastItem
 import Incremental.Quick
 import Incremental.QuoteLines
 import Incremental.Siblings
@@ -30,34 +30,8 @@ structure Found (Token Links : Type) where
   ending : Text
   rest : Links → List Token
 
-/-- The marker of an item and the spaces after it: `- `, `12. ` or ` *   `. -/
-def marker (m : Text) : Bool :=
-  let line := m.dropWhile (· == 32)
-  let digits := line.takeWhile BlockCuts.digit
-  let body := line.dropWhile BlockCuts.digit
-  decide ((m.takeWhile (· == 32)).length ≤ 3) && match body with
-  | u :: spaces => (if digits.isEmpty then BlockCuts.bullet u else
-      BlockCuts.stop u && decide (digits.length ≤ 9)) &&
-      decide (1 ≤ spaces.length ∧ spaces.length ≤ 4) && spaces.all (· == 32)
-  | [] => false
-
 /-- The spaces and line feeds after an item. A single one belongs to the list. -/
 def tailRaw (spaces : Text) : Text := if spaces.length = 1 then spaces else []
-
-/-- The first line is a rule together with the marker, or can still become one. A rule has
-at least three markers. Or the text can start a task. -/
-def undecided (text : Text) : Bool :=
-  let line := text.takeWhile (· != 10)
-  let marks := line.filter (· != 32)
-  marks.all (fun u => u == 42 || u == 95 || u == 45) &&
-      (line.length == text.length || decide (2 ≤ marks.length)) ||
-    match text with
-    | 91 :: rest => match rest with
-      | [] => true
-      | u :: rest => BlockCuts.taskUnit u && match rest with
-        | [] | [93] | 93 :: 32 :: _ | 93 :: 9 :: _ => true
-        | _ => false
-    | _ => false
 
 structure Laws {Token Links : Type} (g : Grammar Token Links) (Item : Type) where
   /-- How Marked reads the inside of a quote and of an item. -/
@@ -70,7 +44,9 @@ structure Laws {Token Links : Type} (g : Grammar Token Links) (Item : Type) wher
   promote : Item → Item
   /-- The rows of a list at the start of the text. -/
   find : Text → Option (Found Token Links)
-  /-- A blank line in this item separates two of its blocks. -/
+  /-- The text of the item with this raw. -/
+  text : Text → Text
+  /-- A blank line in this text of an item separates two of its blocks. -/
   gap : Text → Bool
   /-- The item with this mode, raw, text and inside. -/
   item : Bool → Text → Text → List Token → Item
@@ -96,21 +72,26 @@ structure Laws {Token Links : Type} (g : Grammar Token Links) (Item : Type) wher
     find (Siblings.raw kept ++ more) = some { after with
       start := before.start, rows := kept ++ after.rows } ∧
     g.defs (Siblings.raw kept ++ more) = g.empty
-  /-- One item: Marked removes the indentation and reads the inside. It expands some tabs. -/
-  body : ∀ links mark src s, marker mark = true → 9 ∉ src → ItemBody.full mark.length src = some s →
-    src.head?.any (fun u => !BlockCuts.space u) = true → undecided s.text = false →
-    inner.defs s.text = inner.empty →
-    (∃ l, find (mark ++ src) = some l ∧ l.rows = [⟨mark ++ s.outer.body, gap s.text⟩] ∧
-      l.ending = tailRaw s.outer.spaces ∧
-      l.rest = fun _ => if s.outer.spaces.length > 1 then [space s.outer.spaces] else []) ∧
-    (∀ loose, emit links loose ⟨mark ++ s.outer.body, gap s.text⟩ =
-      item loose (mark ++ s.outer.body) s.text (inner.parse links s.text)) ∧
-    g.defs (mark ++ src) = g.empty
+  /-- More text in the last item. Its text grows by the new lines without their indentation. -/
+  grow : ∀ links src before kept row delta out, find src = some before → before.rows = kept ++ [row] →
+    LastItem.grows row.raw = true → 9 ∉ delta →
+    ItemBody.project (LastItem.width row.raw) 0 (ItemBody.trim delta).body = some out →
+    LastItem.isRule (row.raw ++ delta) = false → LastItem.boxed (text row.raw ++ out) = false →
+    LastItem.quiet row.raw (text row.raw ++ out) = true →
+    inner.defs (text row.raw ++ out) = inner.empty →
+    let more := ItemBody.trim delta
+    let after : Row := ⟨row.raw ++ more.body, gap (text row.raw ++ out)⟩
+    find (row.raw ++ delta) = some { start := LastItem.number row.raw, rows := [after]
+                                     ending := tailRaw more.spaces
+                                     rest := fun _ => if more.spaces.length > 1 then [space more.spaces] else [] } ∧
+    (∀ loose, emit links loose after =
+      item loose after.raw (text row.raw ++ out) (inner.parse links (text row.raw ++ out))) ∧
+    g.defs (row.raw ++ delta) = g.empty
   /-- An item with one line ends before a sibling with the same bullet and a word. -/
   next : ∀ links bullet text line after, BlockCuts.bullet bullet = true →
     prose g.unicode text = true → text.any (fun u => u == 10 || u == 60) = false →
     text.head?.any BlockCuts.space = false → text.getLast?.any BlockCuts.space = false →
-    undecided text = false → inner.defs text = inner.empty → Quick.word g.unicode line = true →
+    LastItem.boxed text = false → inner.defs text = inner.empty → Quick.word g.unicode line = true →
     line.all (fun u => !(u == 10 || u == 60 || u == 91)) = true →
     find ([bullet, 32] ++ line) = some after →
     find ([bullet, 32] ++ text ++ [10] ++ ([bullet, 32] ++ line)) = some { after with
@@ -296,54 +277,56 @@ theorem resumeList_reads (rows : Text → Option (Rows Token Links))
     · contradiction
   · contradiction
 
-/-- The last item, which can still grow. -/
-structure Last where
-  mark : Text
-  src : Text
-
-/-- extendItemBody and extendList: only the inside of the last item is read. -/
-def growItem (rows : Text → Option (Rows Token Links)) (last : Text → Option Last)
-    (q : Whole.Quick Token Links) : Whole.Quick Token Links := fun links old _ chunk =>
-  match rows old, last old with
-  | some r, some i =>
-    if r.tail = i.mark ++ i.src ∧ marker i.mark = true ∧ 9 ∉ i.src ++ chunk ∧
-        (i.src ++ chunk).head?.any (fun u => !BlockCuts.space u) = true then
-      match ItemBody.full i.mark.length i.src, ItemBody.full i.mark.length (i.src ++ chunk),
-        p.find (i.mark ++ (i.src ++ chunk)) with
-      | some before, some s, some after =>
-        if undecided s.text = false then
-          (inside p.inner q links before.text s.text).bind fun tokens =>
-            let raw := i.mark ++ s.outer.body
-            let loose := Siblings.loose [⟨raw, p.gap s.text⟩]
-            join g p links r (i.mark ++ (i.src ++ chunk)) after
-              ⟨after.start, raw ++ tailRaw s.outer.spaces, loose, [p.item loose raw s.text tokens]⟩
+/-- extendItemBody and extendList: only the text of the last item is read, and it goes on where
+it was. -/
+def growItem (rows : Text → Option (Rows Token Links)) (q : Whole.Quick Token Links) :
+    Whole.Quick Token Links := fun links old _ chunk =>
+  match rows old with
+  | some r => match r.old with
+    | [row] =>
+      let delta := r.tail.drop row.raw.length ++ chunk
+      let more := ItemBody.trim delta
+      match ItemBody.project (LastItem.width row.raw) 0 more.body with
+      | some out =>
+        let raw := row.raw ++ more.body
+        let text := p.text row.raw ++ out
+        if r.tail = row.raw ++ r.tail.drop row.raw.length ∧ LastItem.grows row.raw = true ∧ 9 ∉ delta ∧
+            LastItem.isRule (row.raw ++ delta) = false ∧ LastItem.boxed text = false ∧
+            LastItem.quiet row.raw text = true then
+          (inside p.inner q links (p.text row.raw) text).bind fun tokens =>
+            let after : Found Token Links :=
+              { start := LastItem.number row.raw, rows := [⟨raw, p.gap text⟩], ending := tailRaw more.spaces
+                rest := fun _ => if more.spaces.length > 1 then [p.space more.spaces] else [] }
+            let loose := Siblings.loose after.rows
+            join g p links r (row.raw ++ delta) after
+              ⟨after.start, raw ++ after.ending, loose, [p.item loose raw text tokens]⟩
         else none
-      | _, _, _ => none
-    else none
-  | _, _ => none
+      | none => none
+    | _ => none
+  | none => none
 
-theorem growItem_reads (rows : Text → Option (Rows Token Links)) (last : Text → Option Last)
-    (q : Whole.Quick Token Links) (right : ∀ src r, rows src = some r → r.Valid g p src)
-    (reads : Reads p.inner q) : Reads g (growItem g p rows last q) := by
+theorem growItem_reads (rows : Text → Option (Rows Token Links)) (q : Whole.Quick Token Links)
+    (right : ∀ src r, rows src = some r → r.Valid g p src) (reads : Reads p.inner q) :
+    Reads g (growItem g p rows q) := by
   intro links old chunk out none hit
   unfold growItem at hit
   split at hit
-  · rename_i r i known _
+  · rename_i r known
     have valid := right _ _ known
     split at hit
-    · rename_i ok
-      obtain ⟨tail, mark, tab, first⟩ := ok
+    · rename_i row last
+      dsimp only at hit
       split at hit
-      · rename_i before s after _ projected found
+      · rename_i more projected
         split at hit
-        · rename_i settled
+        · rename_i ok
+          obtain ⟨tail, grows, tab, rule, task, quiet⟩ := ok
           obtain ⟨tokens, read, hit⟩ := Option.bind_eq_some_iff.mp hit
           obtain ⟨rfl, nothing⟩ := inside_correct p.inner q reads links _ _ _ read
-          obtain ⟨⟨l, same, row, ending, _⟩, item, still⟩ :=
-            p.body links i.mark (i.src ++ chunk) s mark tab projected first settled nothing
-          obtain rfl : after = l := Option.some.inj (found.symm.trans same)
-          have result := join_correct g p links r old _ after _ out valid none found still
-            (by rw [row, ending]; simp [Siblings.render, Siblings.raw, item]) hit
+          obtain ⟨found, item, still⟩ := p.grow links old r.before r.kept row _ more valid.2.1
+            (by rw [valid.2.2.1, last]) grows tab projected rule task quiet nothing
+          have result := join_correct g p links r old _ _ _ out valid none found still
+            (by simp [Siblings.render, Siblings.raw, item]) hit
           rw [valid.1, tail]
           simpa only [append_assoc] using result
         · contradiction
@@ -352,61 +335,65 @@ theorem growItem_reads (rows : Text → Option (Rows Token Links)) (last : Text 
   · contradiction
 
 /-- appendSibling and afterListBreak: the last item ends, and one more starts. -/
-def nextItem (rows : Text → Option (Rows Token Links)) (last : Text → Option Last)
-    (q : Whole.Quick Token Links) : Whole.Quick Token Links := fun links old _ chunk =>
-  match rows old, last old with
-  | some r, some ⟨[bullet, 32], src⟩ =>
-    let text := (src ++ chunk).takeWhile (· != 10)
-    match (src ++ chunk).dropWhile (· != 10) with
-    | 10 :: b :: 32 :: line =>
-      if b = bullet ∧ r.tail = [bullet, 32] ++ src ∧ BlockCuts.bullet bullet = true ∧
-          prose g.unicode text = true ∧ text.any (fun u => u == 10 || u == 60) = false ∧
-          text.head?.any BlockCuts.space = false ∧
-          text.getLast?.any BlockCuts.space = false ∧ undecided text = false ∧
-          Quick.word g.unicode line = true ∧
-          line.all (fun u => !(u == 10 || u == 60 || u == 91)) = true then
-        match p.find ([bullet, 32] ++ line) with
-        | some after =>
-          (inside p.inner q links (src.takeWhile (· != 10)) text).bind fun tokens =>
-            let raw := [bullet, 32] ++ text ++ [10]
-            let all : List Row := ⟨raw, false⟩ :: after.rows
-            join g p links r (raw ++ ([bullet, 32] ++ line)) { after with rows := all }
-              ⟨after.start, Siblings.raw all ++ after.ending, Siblings.loose all,
-                p.item (Siblings.loose all) raw text tokens ::
-                  after.rows.map (p.emit links (Siblings.loose all))⟩
-        | none => none
-      else none
+def nextItem (rows : Text → Option (Rows Token Links)) (q : Whole.Quick Token Links) :
+    Whole.Quick Token Links := fun links old _ chunk =>
+  match rows old with
+  | some r => match r.tail with
+    | bullet :: 32 :: src =>
+      let text := (src ++ chunk).takeWhile (· != 10)
+      match (src ++ chunk).dropWhile (· != 10) with
+      | 10 :: b :: 32 :: line =>
+        if b = bullet ∧ BlockCuts.bullet bullet = true ∧ prose g.unicode text = true ∧
+            text.any (fun u => u == 10 || u == 60) = false ∧ text.head?.any BlockCuts.space = false ∧
+            text.getLast?.any BlockCuts.space = false ∧ LastItem.boxed text = false ∧
+            Quick.word g.unicode line = true ∧
+            line.all (fun u => !(u == 10 || u == 60 || u == 91)) = true then
+          match p.find ([bullet, 32] ++ line) with
+          | some after =>
+            (inside p.inner q links (src.takeWhile (· != 10)) text).bind fun tokens =>
+              let raw := [bullet, 32] ++ text ++ [10]
+              let all : List Row := ⟨raw, false⟩ :: after.rows
+              join g p links r (raw ++ ([bullet, 32] ++ line)) { after with rows := all }
+                ⟨after.start, Siblings.raw all ++ after.ending, Siblings.loose all,
+                  p.item (Siblings.loose all) raw text tokens ::
+                    after.rows.map (p.emit links (Siblings.loose all))⟩
+          | none => none
+        else none
+      | _ => none
     | _ => none
-  | _, _ => none
+  | none => none
 
-theorem nextItem_reads (rows : Text → Option (Rows Token Links)) (last : Text → Option Last)
-    (q : Whole.Quick Token Links) (right : ∀ src r, rows src = some r → r.Valid g p src)
-    (reads : Reads p.inner q) : Reads g (nextItem g p rows last q) := by
+theorem nextItem_reads (rows : Text → Option (Rows Token Links)) (q : Whole.Quick Token Links)
+    (right : ∀ src r, rows src = some r → r.Valid g p src) (reads : Reads p.inner q) :
+    Reads g (nextItem g p rows q) := by
   intro links old chunk out none hit
   unfold nextItem at hit
   split at hit
-  · rename_i r bullet src known _
+  · rename_i r known
     have valid := right _ _ known
-    dsimp only at hit
     split at hit
-    · rename_i b line rest
+    · rename_i bullet src tail
+      dsimp only at hit
       split at hit
-      · rename_i ok
-        obtain ⟨rfl, tail, isBullet, isProse, single, first, solid, settled, word, plain⟩ := ok
+      · rename_i b line rest
         split at hit
-        · rename_i after found
-          obtain ⟨tokens, read, hit⟩ := Option.bind_eq_some_iff.mp hit
-          obtain ⟨rfl, nothing⟩ := inside_correct p.inner q reads links _ _ _ read
-          have parts : src ++ chunk =
-              (src ++ chunk).takeWhile (· != 10) ++ 10 :: b :: 32 :: line := by
-            rw [← rest, takeWhile_append_dropWhile]
-          generalize (src ++ chunk).takeWhile (· != 10) = text at *
-          obtain ⟨whole, item, still⟩ := p.next links b text line after isBullet isProse single
-            first solid settled nothing word plain found
-          have result := join_correct g p links r old _ _ _ out valid none whole still
-            (by simpa [Siblings.render] using (item _).symm) hit
-          rw [valid.1, tail]
-          simpa only [append_assoc, parts, cons_append, nil_append] using result
+        · rename_i ok
+          obtain ⟨rfl, isBullet, isProse, single, first, solid, task, word, plain⟩ := ok
+          split at hit
+          · rename_i after found
+            obtain ⟨tokens, read, hit⟩ := Option.bind_eq_some_iff.mp hit
+            obtain ⟨rfl, nothing⟩ := inside_correct p.inner q reads links _ _ _ read
+            have parts : src ++ chunk =
+                (src ++ chunk).takeWhile (· != 10) ++ 10 :: b :: 32 :: line := by
+              rw [← rest, takeWhile_append_dropWhile]
+            generalize (src ++ chunk).takeWhile (· != 10) = text at *
+            obtain ⟨whole, item, still⟩ := p.next links b text line after isBullet isProse single
+              first solid task nothing word plain found
+            have result := join_correct g p links r old _ _ _ out valid none whole still
+              (by simpa [Siblings.render] using (item _).symm) hit
+            rw [valid.1, tail]
+            simpa only [append_assoc, parts, cons_append, nil_append] using result
+          · contradiction
         · contradiction
       · contradiction
     · contradiction

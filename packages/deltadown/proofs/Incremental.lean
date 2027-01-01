@@ -42,6 +42,7 @@ import Incremental.DefinitionRun
 import Incremental.ReadBudget
 import Incremental.QuoteLines
 import Incremental.ItemBody
+import Incremental.LastItem
 import Incremental.Adjacent
 import Incremental.Cjk
 import Incremental.LogMarker
@@ -91,7 +92,9 @@ import Incremental.Marked.Grid
 import Incremental.Marked.TableRead
 import Incremental.Marked.TableLaws
 import Incremental.Marked.ListRows
-import Incremental.Marked.ListBody
+import Incremental.Marked.ItemLines
+import Incremental.Marked.Growing
+import Incremental.Marked.LineItem
 import Incremental.Marked.QuoteLaws
 import Incremental.Marked.ListLaws
 import Incremental.Marked.BlockLaws
