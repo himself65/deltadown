@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createIncrementalLexer, createMarkdownExtension, type TagToken } from 'deltadown';
+import { createIncrementalLexer, createMarkdownExtension, isTag, type TagToken } from 'deltadown';
 import { Lexer, Marked, type TokensList } from 'marked';
 import { tokenAt } from './tokens.ts';
 
@@ -9,6 +9,7 @@ interface Step {
   raw: string;
   masked: string;
   tag: TagToken;
+  checkedClose: string | null;
 }
 
 const rows = execFileSync(
@@ -22,6 +23,7 @@ const rows = execFileSync(
 const settings = { tags: { stock: {}, ref: {}, reference: { attributes: ['url'] } } };
 const reader = new Marked(createMarkdownExtension(settings));
 let edits = 0;
+let repeated = 0;
 let blocks = 0;
 let siblings = 0;
 let code = 0;
@@ -33,7 +35,7 @@ for (const line of rows) {
   const renderer = new Marked(createIncrementalLexer(settings).extension);
   const history: [TokensList, TokensList][] = [];
   let previous: TokensList | undefined;
-  for (const { source, raw, masked, tag } of steps) {
+  for (const { source, raw, masked, tag, checkedClose } of steps) {
     const before = stream.stats;
     const actual = previous ? stream.update(source) : stream.write(source);
     const full = reader.lexer(source);
@@ -66,6 +68,19 @@ for (const line of rows) {
         blocks++;
       }
       const prior = tokenAt(previous, -1, 'paragraph');
+      // After the first edit the same raw prefix and exact closer
+      // surround each new body, even across earlier CRLFs.
+      if (checkedClose !== null) {
+        const old = prior.tokens.at(-1);
+        const next = paragraph.tokens.at(-1);
+        assert.ok(old && isTag(old) && old.done && next && isTag(next) && next.done, source);
+        assert.equal(checkedClose, `</${old.name}>`, source);
+        assert.strictEqual(next.attributes, old.attributes, source);
+        const opening = old.raw.slice(0, -old.text.length - checkedClose.length);
+        assert.equal(old.raw, opening + old.text + checkedClose, source);
+        assert.equal(next.raw, opening + next.text + checkedClose, source);
+        repeated++;
+      }
       assert.notStrictEqual(paragraph, prior, source);
       assert.notStrictEqual(paragraph.tokens.at(-1), prior.tokens.at(-1), source);
       for (const [index, token] of prior.tokens.slice(0, -1).entries()) {
@@ -84,9 +99,9 @@ for (const line of rows) {
   for (const [old, expected] of history) assert.deepStrictEqual(old, expected, line);
 }
 assert.deepStrictEqual(
-  [rows.length, edits, blocks, siblings, code, tags],
-  [36, 252, 336, 798, 126, 210],
+  [rows.length, edits, repeated, blocks, siblings, code, tags],
+  [36, 252, 216, 336, 798, 126, 210],
 );
 console.log(
-  `Lean / JS / configured Marked agree on ${String(edits)} closed tag edits with ${String(blocks)} retained blocks and ${String(siblings)} retained inline siblings, including ${String(code)} code spans.`,
+  `Lean / JS / configured Marked agree on ${String(edits)} closed tag edits (${String(repeated)} repeated) with ${String(blocks)} retained blocks and ${String(siblings)} retained inline siblings, including ${String(code)} code spans.`,
 );

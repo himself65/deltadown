@@ -24,6 +24,8 @@ export interface OpenInline {
   cjk?: boolean;
   /** Additional paragraph rules. List items only carry the emphasis flag. */
   grammar?: Grammar;
+  /** Only consecutive safe edits share the checked closing delimiter. */
+  editClose?: string;
   /** An open literal at the very end, possibly followed by part of its closer. */
   literal?: { tag: TagToken; held: string };
 }
@@ -358,12 +360,15 @@ export function editTagBody(
     return;
   const last = token.tokens.at(-1);
   if (!last || !isTag(last) || !last.done) return;
-  const close = `</${last.name}>`;
+  const close = state.editClose ?? `</${last.name}>`;
   const at = token.raw.length - last.raw.length;
-  if (!last.raw.endsWith(close) || !input.endsWith(close)) return;
+  if (!input.endsWith(close)) return;
+  if (!state.editClose && (!last.raw.endsWith(close) || unsafeBody.test(last.text))) return;
   // Earlier literal pairs already occupy separate, fixed markers. Reject
   // any other '<' and any span that could hide or escape a delimiter.
-  if (token.raw.indexOf('<') !== at) {
+  // Each prior edit checked the same prefix and the new literal body.
+  // Appending instead builds a fresh cursor through advance().
+  if (!state.editClose && token.raw.indexOf('<') !== at) {
     for (let i = 0; i < state.index - 1; i++) {
       const span = token.tokens[i];
       if (!span) return;
@@ -384,16 +389,25 @@ export function editTagBody(
   const offset = source.length - token.raw.length;
   const start = source.length - close.length - last.text.length;
   if (input.length - close.length < start || !input.startsWith(source.slice(0, start))) return;
-  if (unsafeBody.test(last.text) || unsafeBody.test(input.slice(start, -close.length))) return;
+  const text = input.slice(start, -close.length);
+  if (unsafeBody.test(text)) return;
 
   const raw = offset ? detach(input.slice(offset)) : input;
   const tokens = token.tokens.slice();
   tokens[state.index - 1] = {
     ...last,
     raw: raw.slice(at),
-    text: raw.slice(start - offset, -close.length),
+    text: offset ? raw.slice(start - offset, -close.length) : text,
   };
-  return { ...state, token: { ...token, raw, text: raw, tokens } };
+  return {
+    kind: 'inline',
+    token: { ...token, raw, text: raw, tokens },
+    index: state.index,
+    pending: '',
+    cjk: state.cjk,
+    grammar: state.grammar,
+    editClose: close,
+  };
 }
 
 // List grammar has already selected a single text job. A completed

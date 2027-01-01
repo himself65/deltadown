@@ -365,6 +365,7 @@ run_cmd do
     ``Incremental.TagEdit.same_layout,
     ``Incremental.TagEdit.replace_correct,
     ``Incremental.TagEdit.raw_correct,
+    ``Incremental.TagEdit.checked_replace,
     ``Incremental.TagEdit.every_prefix,
     ``Incremental.TagEdit.render_correct,
     ``Incremental.Anchor.final_reset,

@@ -518,7 +518,7 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
     ) {
       const next = editTagBody(open, source, input);
       if (next) {
-        const tokens = snapshot.slice();
+        const tokens = count ? snapshot.slice(0, count) : [];
         tokens[count] = next.token;
         snapshot = withLinks(tokens, snapshot.links);
         stats.writes++;
