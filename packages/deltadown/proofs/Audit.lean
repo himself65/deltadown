@@ -45,6 +45,7 @@ run_cmd do
     ``Incremental.Lists.growItem_reads,
     ``Incremental.Lists.nextItem_reads,
     ``Incremental.Lists.growLine_reads,
+    ``Incremental.Blocks.closed_parent_iff,
     ``Incremental.Blocks.piece_alone,
     ``Incremental.Blocks.pipe_reads,
     ``Incremental.Blocks.pipe_reopen,

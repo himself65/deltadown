@@ -57,5 +57,16 @@ def main : IO Unit := do
       " ", "\n  - [ ] i", "x"] 5 do
     if Blocks.parent unicode (units s) then parents := parents.push (toJson s)
     else if Blocks.incomplete (units s) then ends := ends.push (toJson s)
+  -- A marker in the first column of the body comes after the checkbox.
+  for body in ["**Week 1:** plan", "**第 1 周**：检查", "`code`", "*open", "~~text~~", "9", "1. a",
+      "* list", "---", "~~~", "> quote", "# title", "  "] do
+    for bullet in ["-", "*", "+"] do
+      for mark in [" ", "x", "X"] do
+        for ending in ["", "\n", "\n\n", "\n  - child", "\n  - child\n"] do
+          let s := bullet ++ " [" ++ mark ++ "] " ++ body ++ ending
+          unless Blocks.parent unicode (units s) do throw (IO.userError s)
+          parents := parents.push (toJson s)
+  for body in ["", "[a](/b)", "<b>", "**a**\n  - *b*", "**a**\n  - [ ] b"] do
+    if Blocks.parent unicode (units ("- [ ] " ++ body)) then throw (IO.userError body)
   emit "parent" parents
   emit "incomplete" ends

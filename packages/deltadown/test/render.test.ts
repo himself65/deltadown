@@ -474,8 +474,11 @@ test('tight checkbox lists keep exact separators until a loose or nested item ar
   }
 });
 
-test('formatted tasks keep completed items until the list shape changes', () => {
-  const tasks = '- [x] 确认 **设备**\r\n- [ ] Check *price';
+test.each([
+  '- [x] 确认 **设备**\r\n- [ ] Check *price',
+  '- [x] **Week 1:** Plan\n- [ ] **第 2 周*',
+  '- [x] Read notes\n- [ ] `Review` fees\n- [ ] *Check',
+])('formatted tasks keep completed items until the list shape changes (%#)', (tasks) => {
   const { snapshots } = replay([
     tasks,
     '*',
@@ -498,6 +501,7 @@ test('formatted tasks keep completed items until the list shape changes', () => 
     '\n- plain',
     '\n+ [ ] Mixed',
     '\n  - [ ] Nested',
+    '\n\n# Next',
   ])
     replay([tasks, '*', next, ' end']);
 });

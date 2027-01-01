@@ -39,3 +39,10 @@ def main : IO Unit := do
       let flat := [← step bullet [first] second, ← step bullet [first, second] third,
         ← step bullet [first, second] done, ← step bullet [first, second, done] last]
       IO.println (toJson flat).compress
+      let label : Parent := ⟨⟨mark, bmp "**Week 1:** plan"⟩, []⟩
+      let price : Parent := ⟨⟨.blank, bmp "9 units"⟩, [bmp "Child"]⟩
+      let start : Parent := ⟨⟨.upper, bmp "**第 2 周"⟩, []⟩
+      let endLabel : Parent := ⟨⟨.upper, bmp "**第 2 周**：检查"⟩, []⟩
+      let mixed := [← step bullet [label] price, ← step bullet [label, price] start,
+        ← step bullet [label, price] endLabel, ← step bullet [label, price, endLabel] last]
+      IO.println (toJson mixed).compress
