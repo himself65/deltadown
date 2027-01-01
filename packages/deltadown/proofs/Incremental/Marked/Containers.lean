@@ -81,11 +81,11 @@ structure Item where
   /-- The places of its lines in the document, if its children need them. -/
   columns : Option (List Nat)
 
-/-- One item and the text after it. -/
-def readItem (lexer : Lexer) (context : Context) (src : Text) : Item × Text :=
-  let marker := indent src + bullet (src.drop (indent src))
-  let parent := context.columnAt src.length
-  let first := expandIndent (parent + marker).toNat ((line src).drop marker)
+/-- The line with the marker: where the text of the item starts, and the loop before the
+next line. `parent` is the column of the line in the document. -/
+def openItem (context : Context) (parent : Int) (l : Text) : Shape × Loop :=
+  let marker := indent l + bullet (l.drop (indent l))
+  let first := expandIndent (parent + marker).toNat (l.drop marker)
   let isBlank := blank first
   let pad := if isBlank || 4 < indent first then 1 else indent first
   let shape : Shape := { width := marker + pad, parent }
@@ -93,10 +93,14 @@ def readItem (lexer : Lexer) (context : Context) (src : Text) : Item × Text :=
   let text := if isBlank then first
     else if context.top && !context.inQuote && text.contains 9
       then expandMarkerTabs text.length shape.width text else text
-  let start : Loop := { contents := if isBlank then [] else text, line := text, blank := isBlank }
+  (shape, { contents := if isBlank then [] else text, line := text, blank := isBlank })
+
+/-- One item and the text after it. -/
+def readItem (lexer : Lexer) (context : Context) (src : Text) : Item × Text :=
+  let (shape, start) := openItem context (context.columnAt src.length) (line src)
   let opens := fun column text => endsInParagraph false
     (lexer.run { context with top := false, column, ahead := context.ahead + 1 } [] text).1
-  let (s, after) := if isBlank && blank (line (next src)) then (start, skipBlank (next src))
+  let (s, after) := if start.blank && blank (line (next src)) then (start, skipBlank (next src))
     else scanLines (Loop.next shape opens context.ahead) start (next src)
   let columns := if !s.rows.isEmpty || s.ended || hasTabbedTable s.contents then some s.rows else none
   ({ raw := src.take (src.length - after.length), text := s.contents, shape, columns }, after)
