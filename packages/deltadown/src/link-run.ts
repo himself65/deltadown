@@ -84,7 +84,8 @@ export function linkRun(
     if (!link) {
       if (!offset) return;
       const tail = text.slice(offset);
-      if (text.includes('\n', pos) || tail.includes('<')) return;
+      // Marked drops the white space behind a line separator, see separated() in inline.ts.
+      if (text.includes('\n', pos) || /[<\u2028\u2029]/.test(tail)) return;
       for (const token of inline(tail)) tokens.push(token);
       break;
     }

@@ -175,6 +175,13 @@ test('a line with a control character at its start does the same', () => {
   check(['!a b c ', 'd e', ' f\u2029', ' b']);
 });
 
+test('the unfinished link below a line of links does the same', () => {
+  check(['[a](http://b)\n[\u2028 ', 'c']);
+  check(['[a](http://b)\n[a](http://b) ', '[c\u2028', ' ', 'd](http://e)']);
+  check(['![a](https://b.c/d.svg)\n![e](https://f.g/h.svg) ', '[Docs\u2029 and ', 'more']);
+  check(['[a](http://b) [c\u2028', ' ', 'd']);
+});
+
 test('close a paragraph at a verified blank line and lex only the unsettled text', () => {
   const stream = createIncrementalLexer();
   const stable = 'First **visit** and [notes](/a)';
