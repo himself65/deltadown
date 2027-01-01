@@ -54,8 +54,8 @@ def undecided (text : Text) : Bool :=
     match text with
     | 91 :: rest => match rest with
       | [] => true
-      | u :: rest => (u == 32 || u == 120 || u == 88) && match rest with
-        | [] | [93] | 93 :: 32 :: _ => true
+      | u :: rest => BlockCuts.taskUnit u && match rest with
+        | [] | [93] | 93 :: 32 :: _ | 93 :: 9 :: _ => true
         | _ => false
     | _ => false
 
@@ -75,7 +75,7 @@ structure Laws {Token Links : Type} (g : Grammar Token Links) (Item : Type) wher
   /-- The item with this mode, raw, text and inside. -/
   item : Bool → Text → Text → List Token → Item
   /-- Every line of a quote has a marker. Marked reads the text after the markers. -/
-  quotes : ∀ links raw mode text, QuoteLines.scan .first raw = some (mode, text) →
+  quotes : ∀ links raw mode text, raw ≠ [] → QuoteLines.scan .first raw = some (mode, text) →
     quoted.defs text = quoted.empty →
     g.parse links raw = [quote raw text (quoted.parse links text)] ∧ g.defs raw = g.empty
   shown : ∀ links src l, find src = some l →
@@ -96,8 +96,8 @@ structure Laws {Token Links : Type} (g : Grammar Token Links) (Item : Type) wher
     find (Siblings.raw kept ++ more) = some { after with
       start := before.start, rows := kept ++ after.rows } ∧
     g.defs (Siblings.raw kept ++ more) = g.empty
-  /-- One item: Marked removes the indentation and reads the inside. -/
-  body : ∀ links mark src s, marker mark = true → ItemBody.full mark.length src = some s →
+  /-- One item: Marked removes the indentation and reads the inside. It expands some tabs. -/
+  body : ∀ links mark src s, marker mark = true → 9 ∉ src → ItemBody.full mark.length src = some s →
     src.head?.any (fun u => !BlockCuts.space u) = true → undecided s.text = false →
     inner.defs s.text = inner.empty →
     (∃ l, find (mark ++ src) = some l ∧ l.rows = [⟨mark ++ s.outer.body, gap s.text⟩] ∧
@@ -193,7 +193,7 @@ theorem streamed_reads (settle : Text → Whole.Cursor Token Links → Whole.Cur
 /-! ## Quotes -/
 
 def growQuote (q : Whole.Quick Token Links) : Whole.Quick Token Links := fun links old _ chunk =>
-  match QuoteLines.scan .first old, QuoteLines.scan .first (old ++ chunk) with
+  if old = [] then none else match QuoteLines.scan .first old, QuoteLines.scan .first (old ++ chunk) with
   | some (_, before), some (_, text) =>
     (inside p.quoted q links before text).map fun tokens => [p.quote (old ++ chunk) text tokens]
   | _, _ => none
@@ -203,10 +203,13 @@ theorem growQuote_reads (q : Whole.Quick Token Links) (reads : Reads p.quoted q)
   intro links old chunk out _ found
   unfold growQuote at found
   split at found
+  · contradiction
+  rename_i more
+  split at found
   · rename_i mode text _ scanned
     obtain ⟨tokens, read, rfl⟩ := Option.map_eq_some_iff.mp found
     obtain ⟨rfl, none⟩ := inside_correct p.quoted q reads links _ _ _ read
-    obtain ⟨shown, nothing⟩ := p.quotes links _ mode text scanned none
+    obtain ⟨shown, nothing⟩ := p.quotes links _ mode text (by simp [more]) scanned none
     exact ⟨shown.symm, nothing⟩
   · contradiction
 
@@ -311,7 +314,7 @@ def growItem (rows : Text → Option (Rows Token Links)) (last : Text → Option
     (q : Whole.Quick Token Links) : Whole.Quick Token Links := fun links old _ chunk =>
   match rows old, last old with
   | some r, some i =>
-    if r.tail = i.mark ++ i.src ∧ marker i.mark = true ∧
+    if r.tail = i.mark ++ i.src ∧ marker i.mark = true ∧ 9 ∉ i.src ++ chunk ∧
         (i.src ++ chunk).head?.any (fun u => !BlockCuts.space u) = true then
       match ItemBody.full i.mark.length i.src, ItemBody.full i.mark.length (i.src ++ chunk),
         p.find (i.mark ++ (i.src ++ chunk)) with
@@ -337,7 +340,7 @@ theorem growItem_reads (rows : Text → Option (Rows Token Links)) (last : Text 
     have valid := right _ _ known
     split at hit
     · rename_i ok
-      obtain ⟨tail, mark, first⟩ := ok
+      obtain ⟨tail, mark, tab, first⟩ := ok
       split at hit
       · rename_i before s after _ projected found
         split at hit
@@ -345,7 +348,7 @@ theorem growItem_reads (rows : Text → Option (Rows Token Links)) (last : Text 
           obtain ⟨tokens, read, hit⟩ := Option.bind_eq_some_iff.mp hit
           obtain ⟨rfl, nothing⟩ := inside_correct p.inner q reads links _ _ _ read
           obtain ⟨⟨l, same, row, ending, _⟩, item, still⟩ :=
-            p.body links i.mark (i.src ++ chunk) s mark projected first settled nothing
+            p.body links i.mark (i.src ++ chunk) s mark tab projected first settled nothing
           obtain rfl : after = l := Option.some.inj (found.symm.trans same)
           have result := join_correct g p links r old _ after _ out valid none found still
             (by rw [row, ending]; simp [Siblings.render, Siblings.raw, item]) hit

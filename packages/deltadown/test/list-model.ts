@@ -186,9 +186,9 @@ for (let i = 0; i < 600_000; i++) {
 }
 assert.deepStrictEqual(inputs, {
   quote: 75109,
-  body: 386013,
-  next: 292266,
+  body: 484655,
+  next: 308544,
   split: 65311,
   promoted: 29689,
 });
-console.log('Marked follows the laws of quotes and lists on 818699 inputs.');
+console.log('Marked follows the laws of quotes and lists on 933619 inputs.');

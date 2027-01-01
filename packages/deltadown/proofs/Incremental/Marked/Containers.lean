@@ -180,14 +180,9 @@ def restoreTabs (rows : List Text) (width : Nat) : (text : Text) → (start : Na
         | _, _ => t
       t' :: restoreTabs rows width (text.drop t.raw.length) (start + t.raw.count 10) tokens
 
-/-- `[\t\fxX\p{Z}]` -/
-def taskUnit (u : UInt16) : Bool :=
-  [9, 12, 120, 88, 32, 160, 5760, 8232, 8233, 8239, 8287, 12288].contains u ||
-    (8192 ≤ u && u ≤ 8202)
-
 /-- `gfmTaskMarker` at this place -/
 def taskMarker : Text → Bool
-  | 91 :: u :: 93 :: _ => taskUnit u
+  | 91 :: u :: 93 :: _ => BlockCuts.taskUnit u
   | _ => false
 
 /-- The marker that is first in the text. -/

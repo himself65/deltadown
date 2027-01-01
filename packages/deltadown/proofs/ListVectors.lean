@@ -34,14 +34,14 @@ def main : IO Unit := do
       let indent := String.ofList (List.replicate mark.length ' ')
       let mut bodies := #[]
       for s in texts ["a", " ", "\n" ++ indent, "\n", "- b", "1. ", "```", "# h", "> q", "*", "_", "-", "[x]",
-          "[k]", "|", "|-|", "    ", "<div>"] 4 do
+          "[\u00a0]", "[k]", "|", "|-|", "    ", "<div>"] 4 do
         let src := units s
         if let some state := ItemBody.full mark.length src then
           if src.head?.any (fun u => !BlockCuts.space u) && !Lists.undecided state.text then
             bodies := bodies.push (toJson [s, string state.outer.body, string state.text,
               string state.outer.spaces, string (Lists.tailRaw state.outer.spaces)])
       emit "body" mark bodies
-  let lines := texts ["a", " ", "é", "*", "_", "`", "1", ".", "[k]", "[", "[x] ", "-", "~", "\\", "&", "|", "#"] 3
+  let lines := texts ["a", " ", "é", "*", "_", "`", "1", ".", "[k]", "[", "[x] ", "[\u00a0] ", "-", "~", "\\", "&", "|", "#"] 3
   let mut firsts := #[]
   let mut seconds := #[]
   for s in lines do
