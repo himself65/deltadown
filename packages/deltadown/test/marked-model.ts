@@ -8,6 +8,7 @@ import { execFile } from 'node:child_process';
 import { Lexer, type Token, type Tokens } from 'marked';
 import { loadExamples } from './examples.ts';
 import { page } from './samples.ts';
+import { fold, tables } from './unicode.ts';
 
 /** Short alphabets, so that rules meet each other often. */
 const alphabets: Record<string, string[]> = {
@@ -123,9 +124,8 @@ const encode = (text: string) =>
 const option = (text: string | null | undefined) =>
   text === undefined || text === null ? null : encode(text);
 
-const fold = (c: string) => (c === 'ı' ? c : c.toLowerCase().toUpperCase().toLowerCase());
-
-// What the theorems assume about the tables: `Unicode.Sound` in proofs/Incremental/Marked/Ascii.lean.
+// The model has the classes of ASCII, and its letters and numbers are never a mark or white space.
+// In the engine this is so for every character: proofs/Incremental/Marked/Tables.lean.
 for (let c = 0; c < 128; c++) {
   const text = String.fromCharCode(c);
   const letter = /[A-Za-z]/.test(text);
@@ -138,23 +138,6 @@ for (let c = 0; c < 128; c++) {
 for (let c = 0; c <= 0x10ffff; c++) {
   const text = String.fromCodePoint(c);
   if (/[\p{L}\p{N}]/u.test(text)) assert.ok(!/[\p{P}\p{S}\s]/u.test(text));
-}
-
-/** The classes of Unicode that Marked uses, for the characters in the documents. */
-function tables() {
-  const ascii = Array.from({ length: 128 }, (_, i) => String.fromCharCode(i));
-  const points = [...new Set([...ascii, ...documents.flatMap((text) => Array.from(text))])];
-  const units = [...new Set([...ascii, ...documents.flatMap((text) => text.split(''))])];
-  const all = (rule: RegExp) => points.filter((c) => rule.test(c)).map((c) => c.codePointAt(0));
-  return {
-    letter: all(/\p{L}/u),
-    mark: all(/\p{M}/u),
-    number: all(/\p{N}/u),
-    punctuation: all(/\p{P}/u),
-    symbol: all(/\p{S}/u),
-    format: all(/\p{Cf}/u),
-    fold: units.filter((c) => fold(c) !== c).map((c) => [c.charCodeAt(0), encode(fold(c))]),
-  };
 }
 
 /** A token as the model writes it: its source, its fields and its children. */
@@ -281,7 +264,7 @@ function read(source: string) {
 
 /** What the model reads. */
 function model(part: string[]): Promise<string[]> {
-  const input = [tables(), ...part.map((text) => encode(text.replace(/\r\n|\r/g, '\n')))];
+  const input = [tables(documents), ...part.map((text) => encode(text.replace(/\r\n|\r/g, '\n')))];
   return new Promise((resolve, reject) => {
     const child = execFile(
       'lake',

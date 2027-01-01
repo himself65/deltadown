@@ -526,6 +526,8 @@ run_cmd do
     ``Incremental.Marked.Recall.restart_right,
     ``Incremental.Marked.Recall.memory_right,
     ``Incremental.Marked.Recall.run_correct,
+    ``Incremental.Marked.Tables.sound,
+    ``Incremental.Marked.Recall.run_tables,
     ``Incremental.Pipes.skipProbe_line,
     ``Incremental.Marked.lex_raws]
   for decl in theorems do

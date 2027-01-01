@@ -1,4 +1,5 @@
 import Incremental.Marked.Stream
+import Incremental.Marked.Tables
 
 /-!
 # What the stream recalls
@@ -353,6 +354,13 @@ theorem run_correct (depth : Nat) (chunks : List Text) :
   dsimp only at same
   rw [all, source, foldl_map] at same
   exact same (healthy _ rfl)
+
+/-- The same without a premise, for classes of characters from lists. -/
+theorem run_tables (tables : Tables) (depth : Nat) (chunks : List Text) :
+    let src := Normalize.whole chunks.flatten
+    Whole.view (grammar tables.sound fenced) (run tables.sound depth chunks).cache.2 =
+      (lex tables.unicode src, definitions {} tables.unicode src) :=
+  run_correct tables.sound depth chunks
 
 end
 

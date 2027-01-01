@@ -1,5 +1,6 @@
 import Lean
 import Incremental.Marked.Parse
+import Incremental.Marked.Tables
 
 /-!
 Reads documents from standard input and lexes them with the Lean model of Marked.
@@ -59,27 +60,7 @@ private def info : Info → Json
 private partial def token : Token → Json
   | .node raw i children => .arr #[encode raw, info i, .arr (children.map token).toArray]
 
-private structure Tables where
-  letter : List Nat
-  mark : List Nat
-  number : List Nat
-  punctuation : List Nat
-  symbol : List Nat
-  format : List Nat
-  /-- Units that change in `fold`. -/
-  fold : List (Nat × String)
-  deriving FromJson
-
-private def unicode (t : Tables) : Unicode where
-  letter := t.letter.contains
-  mark := t.mark.contains
-  number := t.number.contains
-  punctuation := t.punctuation.contains
-  symbol := t.symbol.contains
-  format := t.format.contains
-  fold text := text.flatMap fun u => match t.fold.lookup u.toNat with
-    | some s => decode s
-    | none => [u]
+deriving instance FromJson for Tables
 
 def main : IO Unit := do
   let stdin ← IO.getStdin
@@ -87,7 +68,7 @@ def main : IO Unit := do
   let tables ← match Json.parse first >>= fromJson? (α := Tables) with
     | .ok t => pure t
     | .error e => throw (IO.userError e)
-  let unicode := unicode tables
+  let unicode := tables.unicode
   repeat
     let line ← stdin.getLine
     if line.isEmpty then break

@@ -3,9 +3,9 @@ import Incremental.Marked.InlineRules
 /-!
 # What the tables of Unicode say
 
-The tables of Unicode and the case mapping are parameters of the model. This is all that the
-theorems assume about them, and nearly all of it is about ASCII.
-[A test](../../../test/marked-model.ts) checks it.
+The classes of Unicode and the case mapping are parameters of the model. This is all that the
+theorems assume about them, and nearly all of it is about ASCII. `Tables` has classes for which
+it holds.
 -/
 namespace Incremental.Marked
 open List
