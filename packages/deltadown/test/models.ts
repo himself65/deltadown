@@ -9,7 +9,7 @@ import { build } from './lean.ts';
 const run = promisify(execFile);
 const names = [
   // These take longest, so they come first.
-  ...['settle', 'cut', 'whole', 'list', 'block', 'quick', 'edit', 'stream', 'marked'],
+  ...['settle', 'cut', 'whole', 'list', 'block', 'quick', 'edit', 'stream', 'marked', 'render'],
   'vectors',
   ...['checkpoint', 'link-run', 'task', 'loose', 'nested', 'phrase', 'pipe', 'table-exit'],
   ...['label', 'closing', 'cell', 'code-label', 'retry', 'rewind', 'list-edit', 'anchor'],
@@ -21,7 +21,7 @@ const names = [
 ];
 
 // Two builds at the same time would write the same files.
-await build('MarkedVectors', 'SettleVectors', 'StreamVectors');
+await build('MarkedVectors', 'RenderVectors', 'SettleVectors', 'StreamVectors');
 
 const stop = new AbortController();
 async function work(): Promise<void> {

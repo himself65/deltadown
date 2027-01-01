@@ -1,5 +1,5 @@
-import Incremental.Marked.Html
 import Incremental.Marked.Stream
+import Incremental.Render
 import Incremental.Marked.Tables
 import Incremental.Marked.Unshared
 
@@ -391,6 +391,18 @@ theorem run_html (tables : Tables) (depth : Nat) (calls : List (Retry.Call (Whol
       toHtml tables.unicode (calls.foldl Retry.consume []) := by
   rw [run_tables]
   rfl
+
+/-- So does the renderer with its caches. `parse` of the extension is called after some of these
+calls, and each time the renderer gets what the stream shows. -/
+theorem run_render (tables : Tables) (depth : Nat) (world : Render.World)
+    (frames : List (List (Retry.Call (Whole.Cache Token Links)) × Render.Frame))
+    (inside : ∀ frame ∈ frames, Render.allFit world frame.2.1 frame.2.2)
+    (same : ∀ frame ∈ frames, Render.tokens frame.2.2 =
+      (shown tables.sound (frame.1.foldl (step tables.sound depth) (start tables.sound depth))).1) :
+    (Render.drawEach (frames.map (·.2)) {}).1 =
+      frames.map fun frame => toHtml tables.unicode (frame.1.foldl Retry.consume []) := by
+  rw [Render.every_render (forall_mem_map.mpr inside), map_map]
+  exact map_congr_left fun frame h => by rw [Function.comp, same frame h, run_html]
 
 end
 
