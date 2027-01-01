@@ -146,8 +146,10 @@ theorem itemStart_nil (mark : Option UInt16) : itemStart mark [] = false := by
 
 /-- No item can go on here, if there was a blank line. -/
 theorem Apart.calm (x : Calm X) (z : Z = [] ∨ Calm Z) : Apart true X Z where
-  item shape opens s width known _ :=
-    ⟨x.next width (known rfl), z.imp_right fun z => z.next width (known rfl)⟩
+  item shape opens s t width known stop := by
+    rw [x.next width (known rfl)] at stop
+    cases stop
+    exact ⟨fun _ => rfl, fun some => (z.resolve_left some).next width (known rfl)⟩
   start mark _ := by
     rcases z with rfl | z
     · exact itemStart_nil mark
@@ -157,15 +159,17 @@ theorem Apart.calm (x : Calm X) (z : Z = [] ∨ Calm Z) : Apart true X Z where
 theorem Apart.start_block {isBlank : Bool} (x : Opens i X)
     (z : Z = [] ∨ Opens i Z ∨ isBlank = true ∧ Calm Z)
     (start : ∀ mark, itemStart mark X = false → itemStart mark Z = false) : Apart isBlank X Z where
-  item shape opens s width known stop := by
+  item shape opens s t width known stop := by
     rcases x.next (opens := opens) (s := s) width with ⟨near, eq⟩ | ⟨_, on⟩
-    · refine ⟨eq, z.imp_right fun z => ?_⟩
-      rcases z with z | ⟨isBlank, z⟩
+    · rw [eq] at stop
+      cases stop
+      refine ⟨fun _ => rfl, fun some => ?_⟩
+      rcases z.resolve_left some with z | ⟨isBlank, z⟩
       · rcases z.next (opens := opens) (s := s) width with ⟨_, eq⟩ | ⟨far, _⟩
         · exact eq
         · omega
       · exact z.next width (known isBlank)
-    · rw [on] at stop; contradiction
+    · rw [stop] at on; contradiction
   start := start
 
 end

@@ -264,18 +264,6 @@ theorem emailSize_keep {s : Text} (h : Fenced s) (z : Text) : emailSize (s ++ z)
 
 /-! ## Domains -/
 
-theorem takeWhile_stop {p : UInt16 → Bool} {u : UInt16} (no : p u = false) (x w : Text) :
-    (x ++ u :: w).takeWhile p = x.takeWhile p ∧
-      (x ++ u :: w).drop (x.takeWhile p).length = x.dropWhile p ++ u :: w ∧
-      (x ++ u :: w).dropWhile p = x.dropWhile p ++ u :: w := by
-  induction x with
-  | nil => simp [no]
-  | cons a x ih =>
-    rw [cons_append, takeWhile_cons, takeWhile_cons, dropWhile_cons, dropWhile_cons]
-    split
-    · rw [ih.1, length_cons, drop_succ_cons, ih.2.1, ih.2.2]; exact ⟨rfl, rfl, rfl⟩
-    · exact ⟨rfl, rfl, rfl⟩
-
 theorem invalidDomain_keep {s : Text} (h : Fenced s) (n : Nat) (z : Text) :
     invalidDomain n (s ++ z) = invalidDomain n s := by
   induction n generalizing s with

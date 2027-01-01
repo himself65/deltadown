@@ -157,7 +157,7 @@ theorem step_same (plain : context.column = none) (rows : Rows a) (more : a ≠ 
   · exact .inl ((kept.quotes h).quoteStep plain full h short)
   refine .inr ⟨quoteStep_stays rows more none, ?_⟩
   rcases h with h | ⟨none, h⟩
-  · exact .inl (listStep_same plain rows more x full z h short (kept.lists h))
+  · exact .inl (listStep_same plain rows more (x.visible full) full z.visible h short (kept.lists h))
   refine .inr ⟨listStep_stays rows more none, ?_⟩
   have html := fun h : htmlStep last (a ++ X) = some s ∨ htmlStep last (a ++ X) = Option.none =>
     htmlStep_same (Z := Z) rows more x full z fun t found => by

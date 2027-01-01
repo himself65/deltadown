@@ -52,6 +52,35 @@ theorem Rows.append {a b : Text} (ha : Rows a) (hb : Rows b) : Rows (a ++ b) := 
   | nil => exact hb
   | cons single _ ih => simpa [append_assoc] using Rows.cons single ih
 
+/-- Lines, each with its LF. -/
+def packed (rows : List Text) : Text := (rows.map (· ++ [10])).flatten
+
+theorem packed_cons (l : Text) (rows : List Text) (p : Text) :
+    packed (l :: rows) ++ p = l ++ 10 :: (packed rows ++ p) := by simp [packed]
+
+theorem packed_append (a b : List Text) : packed (a ++ b) = packed a ++ packed b := by simp [packed]
+
+theorem packed_rows {rows : List Text} (single : ∀ l ∈ rows, 10 ∉ l) : Rows (packed rows) := by
+  induction rows with
+  | nil => exact .nil
+  | cons l rows ih =>
+    have := packed_cons l rows []
+    simp only [append_nil] at this
+    rw [this]
+    exact .cons (single l mem_cons_self) (ih fun m h => single m (mem_cons_of_mem _ h))
+
+theorem takeWhile_stop {α : Type} {p : α → Bool} {u : α} (no : p u = false) (x w : List α) :
+    (x ++ u :: w).takeWhile p = x.takeWhile p ∧
+      (x ++ u :: w).drop (x.takeWhile p).length = x.dropWhile p ++ u :: w ∧
+      (x ++ u :: w).dropWhile p = x.dropWhile p ++ u :: w := by
+  induction x with
+  | nil => simp [no]
+  | cons a x ih =>
+    rw [cons_append, takeWhile_cons, takeWhile_cons, dropWhile_cons, dropWhile_cons]
+    split
+    · rw [ih.1, length_cons, drop_succ_cons, ih.2.1, ih.2.2]; exact ⟨rfl, rfl, rfl⟩
+    · exact ⟨rfl, rfl, rfl⟩
+
 theorem takeWhile_all {p : UInt16 → Bool} {s : Text} (h : ∀ u ∈ s, p u = true) :
     s.takeWhile p = s := by
   induction s with

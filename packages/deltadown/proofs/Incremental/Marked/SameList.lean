@@ -85,13 +85,13 @@ theorem scanLines_cut {σ : Type} (step : σ → Text → σ × Bool) (s : σ) (
       · simp only [rest', Bool.true_and, ne_eq, not_false_eq_true, decide_true, ↓reduceDIte]
         exact Nat.lt_of_le_of_lt (scanLines_length ..) (next_length rest')
 
-/-- The line after the cut does not go on with an item, and no new item of the list starts
-there. `isBlank` says that a blank line stands before the cut. -/
+/-- If the line after the cut ends an item, then the other text ends it as well, in the same state.
+And if no new item of the list starts there, then none does in the other text. `isBlank` says that
+a blank line stands before the cut. -/
 structure Apart (isBlank : Bool) (X Z : Text) : Prop where
-  item : ∀ (shape : Shape) (opens : CanContinue) (s : Loop), 0 < shape.width → (isBlank = true → s.blank = true) →
-    (Loop.next shape opens s (line X)).2 = false →
-      Loop.next shape opens s (line X) = (s, false) ∧
-        (Z = [] ∨ Loop.next shape opens s (line Z) = (s, false))
+  item : ∀ (shape : Shape) (opens : CanContinue) (s t : Loop), 0 < shape.width →
+    (isBlank = true → s.blank = true) → Loop.next shape opens s (line X) = (t, false) →
+      (Z = [] → t = s) ∧ (Z ≠ [] → Loop.next shape opens s (line Z) = (t, false))
   start : ∀ mark, itemStart mark X = false → itemStart mark Z = false
 
 theorem next_blank {shape : Shape} {opens : CanContinue} {s t : Loop}
@@ -136,29 +136,29 @@ theorem Apart.scan {isBlank : Bool} {shape : Shape} {opens : CanContinue}
     (known : isBlank = true → t.blank = true)
     (apart : (scanLines (Loop.next shape opens) t X).2.length ≤ X.length → Apart isBlank X Z) :
     (scanLines (Loop.next shape opens) t X).2.length < X.length ∨
-      scanLines (Loop.next shape opens) t X = (t, X) ∧
-        scanLines (Loop.next shape opens) t Z = (t, Z) := by
+      ∃ r, scanLines (Loop.next shape opens) t X = (r, X) ∧
+        scanLines (Loop.next shape opens) t Z = (r, Z) ∧ (Z = [] → r = t) := by
   rcases scanLines_cut (Loop.next shape opens) t full with past | ⟨stop, eq⟩
   · exact .inl past
-  · right
-    have ⟨x, z⟩ := (apart (by rw [eq]; exact Nat.le_refl _)).item shape opens t width known stop
-    refine ⟨by rw [eq, x], ?_⟩
+  · have ⟨empty, stays⟩ := (apart (by rw [eq]; exact Nat.le_refl _)).item shape opens t _ width known
+      (Prod.ext rfl stop)
+    refine .inr ⟨_, eq, ?_, empty⟩
     rw [scanLines]
     split
-    · rename_i none; rw [none]
-    · rename_i some; rw [z.resolve_left some]; rfl
+    · rename_i h; exact Prod.ext (empty h).symm h.symm
+    · rename_i h; rw [stays h]; rfl
 
-theorem skipBlank_start {Y : Text} (y : Start Y) : skipBlank Y = Y := by
+theorem skipBlank_text {Y : Text} (y : Y ≠ [] → blank (line Y) = false) : skipBlank Y = Y := by
   unfold skipBlank
   rw [scanLines]
   split
   · rename_i none; rw [none]
-  · rename_i some; rw [y.visible some]; rfl
+  · rename_i some; rw [y some]; rfl
 
 /-- The lines of an item after the first one. -/
 theorem itemBody_rows {shape : Shape} {start : Loop} {opens : CanContinue}
     {l b : Text} (rows : Rows b) (text : blank l = false)
-    (x : Start X) (full : X ≠ []) (z : Start Z) (width : 0 < shape.width)
+    (x : blank (line X) = false) (full : X ≠ []) (z : Z ≠ [] → blank (line Z) = false) (width : 0 < shape.width)
     (body : Text → Loop × Text) (eq : ∀ y, body y = if start.blank && blank (line y)
       then (start, skipBlank y) else scanLines (Loop.next shape opens) start y)
     (apart : (body (b ++ X)).2.length ≤ X.length → Apart (blank (lastRow (l ++ 10 :: b))) X Z)
@@ -170,13 +170,17 @@ theorem itemBody_rows {shape : Shape} {start : Loop} {opens : CanContinue}
     rw [lastRow_line single, text] at apart
     simp only [nil_append] at apart ⊢
     have first : body X = scanLines (Loop.next shape opens) start X := by
-      rw [eq, x.visible full, Bool.and_false]; rfl
+      rw [eq, x, Bool.and_false]; rfl
     rw [first] at apart ⊢
-    rcases Apart.scan full width (by simp) apart with past | ⟨x', z'⟩
+    rcases Apart.scan full width (by simp) apart with past | ⟨r, x', z', empty⟩
     · exact .inl past
-    · refine .inr ⟨start, [], [], rfl, .nil, .nil, x', ?_⟩
-      rw [eq, z', skipBlank_start z]
-      simp
+    · refine .inr ⟨r, [], [], rfl, .nil, .nil, x', ?_⟩
+      rw [eq, z', skipBlank_text z]
+      split
+      · rename_i gap
+        have : Z = [] := Classical.byContradiction fun some => by rw [z some] at gap; simp at gap
+        rw [empty this]; rfl
+      · rfl
   · obtain ⟨m, c, split, one, _⟩ := rows_line rows more
     have same (Y : Text) : line (b ++ Y) = m := by
       rw [split, append_assoc, cons_append, line_line one]
@@ -190,11 +194,11 @@ theorem itemBody_rows {shape : Shape} {start : Loop} {opens : CanContinue}
         ⟨_, p, c, split, before, later, _, all⟩ | ⟨_, all, _⟩
       · exact .inr ⟨start, p, c, split, before, later, by simp only [skipBlank, all],
           by simp only [skipBlank, all]⟩
-      · have cut {Y : Text} (y : Start Y) : skipBlank (b ++ Y) = Y := by
-          have := skipBlank_start y
+      · have cut {Y : Text} (y : Y ≠ [] → blank (line Y) = false) : skipBlank (b ++ Y) = Y := by
+          have := skipBlank_text y
           unfold skipBlank at this ⊢
           rw [all]; exact this
-        exact .inr ⟨start, b, [], by simp, rows, .nil, by rw [cut x]; rfl, by rw [cut z]; rfl⟩
+        exact .inr ⟨start, b, [], by simp, rows, .nil, by rw [cut fun _ => x]; rfl, by rw [cut z]; rfl⟩
     | false =>
       simp only [gap, Bool.false_eq_true, ↓reduceIte] at apart ⊢
       rcases scanLines_rows (Loop.next shape opens) rows start with
@@ -203,14 +207,14 @@ theorem itemBody_rows {shape : Shape} {start : Loop} {opens : CanContinue}
       · rw [all] at apart
         rw [all, all]
         obtain ⟨_, r, read⟩ := own.resolve_left fun h => more h.1
-        rcases Apart.scan full width (fun h => by rw [next_blank read]; exact h) apart with past | ⟨x', z'⟩
+        rcases Apart.scan full width (fun h => by rw [next_blank read]; exact h) apart with past | ⟨r, x', z', _⟩
         · exact .inl past
-        · exact .inr ⟨t, b, [], by simp, rows, .nil, x', z'⟩
+        · exact .inr ⟨r, b, [], by simp, rows, .nil, x', z'⟩
 
 /-- An item reads the same lines, or it takes some of what is behind the cut. -/
 theorem readItem_rows (plain : context.column = none) (rows : Rows a) (more : a ≠ [])
     (marker : ∀ l b, a = l ++ 10 :: b → 10 ∉ l → bullet (l.drop (indent l)) ≠ 0)
-    (x : Start X) (full : X ≠ []) (z : Start Z)
+    (x : blank (line X) = false) (full : X ≠ []) (z : Z ≠ [] → blank (line Z) = false)
     (apart : (readItem lexer context (a ++ X)).2.length ≤ X.length → Apart (blank (lastRow a)) X Z) :
     (readItem lexer context (a ++ X)).2.length < X.length ∨
     ∃ item p b, a = p ++ b ∧ Rows p ∧ Rows b ∧ b.length < a.length ∧
@@ -276,7 +280,7 @@ theorem readItems_length (lexer : Lexer) (context : Context) (mark : Option UInt
 
 /-- The items stop in the complete lines or right at the cut, in both texts. -/
 theorem readItems_rows (plain : context.column = none) (rows : Rows a) (mark : Option UInt16)
-    (x : Start X) (full : X ≠ []) (z : Start Z) {isBlank : Bool}
+    (x : blank (line X) = false) (full : X ≠ []) (z : Z ≠ [] → blank (line Z) = false) {isBlank : Bool}
     (same : a ≠ [] → blank (lastRow a) = isBlank)
     (apart : (readItems lexer context mark (a ++ X)).2.length ≤ X.length → Apart isBlank X Z) :
     (readItems lexer context mark (a ++ X)).2.length < X.length ∨
@@ -335,7 +339,7 @@ theorem readItems_rows (plain : context.column = none) (rows : Rows a) (mark : O
 
 /-- A list stays the same. If it is the last block before the cut, the next line has to end it. -/
 theorem listStep_same (plain : context.column = none) (rows : Rows a) (more : a ≠ [])
-    (x : Start X) (full : X ≠ []) (z : Start Z) {s : Step}
+    (x : blank (line X) = false) (full : X ≠ []) (z : Z ≠ [] → blank (line Z) = false) {s : Step}
     (h : listStep lexer context last (a ++ X) = some s) (short : s.size ≤ a.length)
     (apart : (a.drop s.size).all blankUnit = true → Apart (blank (lastRow a)) X Z) :
     listStep lexer context last (a ++ Z) = some s := by
@@ -406,7 +410,7 @@ theorem listStep_same (plain : context.column = none) (rows : Rows a) (more : a 
         less | ⟨items, p, b, split, xs, zs⟩
       · exfalso
         obtain ⟨c, eq, blank⟩ := raw own short (Nat.le_of_lt less)
-        obtain ⟨u, member, hit⟩ := x.line_ne full
+        obtain ⟨u, member, hit⟩ := visible_of_line x
         have filled : c ≠ [] := by
           rintro rfl
           have := congrArg length eq

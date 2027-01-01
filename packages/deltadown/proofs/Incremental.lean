@@ -78,6 +78,7 @@ import Incremental.Marked.SameQuote
 import Incremental.Marked.SameList
 import Incremental.Marked.Laid
 import Incremental.Marked.SameStep
+import Incremental.Marked.QuoteEnds
 import Incremental.Marked.Follow
 import Incremental.Marked.Point
 import Incremental.Marked.Cuts

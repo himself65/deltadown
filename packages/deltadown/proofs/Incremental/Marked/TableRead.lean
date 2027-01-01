@@ -13,23 +13,6 @@ open List
 
 /-! ## Complete lines and the last one -/
 
-/-- Complete lines. -/
-def packed (rows : List Text) : Text := (rows.map (· ++ [10])).flatten
-
-theorem packed_cons (l : Text) (rows : List Text) (p : Text) :
-    packed (l :: rows) ++ p = l ++ 10 :: (packed rows ++ p) := by simp [packed]
-
-theorem packed_append (a b : List Text) : packed (a ++ b) = packed a ++ packed b := by simp [packed]
-
-theorem packed_rows {rows : List Text} (single : ∀ l ∈ rows, 10 ∉ l) : Rows (packed rows) := by
-  induction rows with
-  | nil => exact .nil
-  | cons l rows ih =>
-    have := packed_cons l rows []
-    simp only [append_nil] at this
-    rw [this]
-    exact .cons (single l mem_cons_self) (ih fun m h => single m (mem_cons_of_mem _ h))
-
 theorem parted (s : Text) : ∃ rows p, s = packed rows ++ p ∧ (∀ l ∈ rows, 10 ∉ l) ∧ 10 ∉ p := by
   generalize size : s.length = n
   induction n using Nat.strongRecOn generalizing s with

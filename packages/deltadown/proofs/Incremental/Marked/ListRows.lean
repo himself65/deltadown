@@ -301,13 +301,16 @@ theorem itemStart_next {shape : Shape} {opens : CanContinue} {s : Loop}
 /-- Two texts that start with an item of the same list end the item above in the same way. -/
 theorem apart_items {X Z : Text} {isBlank : Bool} (x : itemStart mark X = true)
     (z : Z = [] ∨ itemStart mark Z = true ∧ indent X = indent Z) : Apart isBlank X Z where
-  item shape opens s width _ stop := by
+  item shape opens s t width _ stop := by
     rcases itemStart_next (opens := opens) (s := s) x width with ⟨near, eq⟩ | ⟨_, on⟩
-    · refine ⟨eq, z.imp_right fun ⟨z, same⟩ => ?_⟩
+    · rw [eq] at stop
+      cases stop
+      refine ⟨fun _ => rfl, fun some => ?_⟩
+      obtain ⟨z, same⟩ := z.resolve_left some
       rcases itemStart_next (opens := opens) (s := s) z width with ⟨_, eq⟩ | ⟨far, _⟩
       · exact eq
       · omega
-    · rw [on] at stop; contradiction
+    · rw [stop] at on; contradiction
   start other no := by
     rcases z with rfl | ⟨z, _⟩
     · exact itemStart_nil other
@@ -336,7 +339,7 @@ theorem readItem_alone (plain : context.column = none) (start : itemStart mark s
   have more : (readItem lexer context src).1.raw ≠ [] := by
     intro none; rw [none] at ends; exact full (by simpa using ends)
   have out := readItem_rows (lexer := lexer) (Z := []) plain rows more (fun l b eq single => ?_)
-    (itemStart_start next) full (.inl rfl) fun _ => apart_items next (.inl rfl)
+    ((itemStart_start next).visible full) full (fun some => (some rfl).elim) fun _ => apart_items next (.inl rfl)
   · rw [← raw] at out
     rcases out with short | ⟨item, p, b, eq, _, _, _, one, two⟩
     · exact absurd short (Nat.lt_irrefl _)
@@ -598,7 +601,7 @@ theorem readItems_swap (plain : context.column = none) {X Z : Text} (z : itemSta
       refine ⟨go.2, start, by rw [indent_rows rows more, indent_rows rows more],
         fun _ => by rw [(marker_more alone _).2.2, (marker_more alone _).2.2], ?_⟩
       have out := readItem_rows (lexer := lexer) plain rows more (fun l b eq single => ?_)
-        (itemStart_start x') full (itemStart_start z') fun _ => apart_items x' (.inr ⟨z', same'⟩)
+        ((itemStart_start x').visible full) full (itemStart_start z').visible fun _ => apart_items x' (.inr ⟨z', same'⟩)
       · rcases out with short | ⟨item', p, b, eq, _, _, _, one, two⟩
         · rw [behind] at short; exact absurd short (Nat.lt_irrefl _)
         · have pair : readItem lexer context (item.raw ++ (rest ++ X)) = (item, rest ++ X) := Prod.ext first behind

@@ -214,6 +214,7 @@ These theorems are about the model itself:
 | [definition_same](Incremental/Marked/LabelScan.lean) | A definition that ends before a cut stays the same, if the next line cannot start its title |
 | [undefined_of_settled](Incremental/Marked/Laid.lean) | If the rules for `]:` hold, no label before the cut starts a definition later |
 | [step_same](Incremental/Marked/SameStep.lean) | A block that ends before a cut is the same block for other text behind it, if `Kept` holds |
+| [level_steady, quoteStep_below](Incremental/Marked/QuoteEnds.lean) | A list or a quote that ends above a line with text is the same for other text below this line, on every level. Marked looks for the end of a quote in the lines below it, also far below it, so the other rules for a cut do not say this |
 | [follows_cases, Twin.of_witness, Below.apart](Incremental/Marked/Follow.lean) | The old and the new text behind a cut start with the same kind of block. That block stops every scan of the lines above it, and it starts no item of the list above it |
 | [step_rule](Incremental/Marked/Kinds.lean) | The kind of a token says which rule made it |
 | [reads_same, Point.defined, Point.labels](Incremental/Marked/Point.lean) | All steps before a cut stay the same, if each of them does. What `Kept` says about definitions follows from the rules for `]:` |
