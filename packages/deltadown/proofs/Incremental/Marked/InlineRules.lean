@@ -96,13 +96,14 @@ def domainPart (s : Text) : Bool :=
   s.length ≤ 63 && s.head?.any alphanumeric && s.getLast?.any alphanumeric &&
     s.all fun u => alphanumeric u || u == 45
 
-/-- `autolink`: the size, and whether it is an address. -/
+/-- `autolink`: the size, and whether it is an address. Its source has a `^` among the marks of an
+address too, but Marked drops it when it puts the rule together. -/
 def autolinkSize (s : Text) : Option (Nat × Bool) :=
   match s with
   | 60 :: inner =>
     let scheme := inner.takeWhile fun u => alphanumeric u || (units "+.-").contains u
     let after := inner.drop scheme.length
-    let name := inner.takeWhile fun u => alphanumeric u || (units ".!#$%&'*+/=?^_`{|}~-").contains u
+    let name := inner.takeWhile fun u => alphanumeric u || (units ".!#$%&'*+/=?_`{|}~-").contains u
     if inner.head?.any letter && 2 ≤ scheme.length && scheme.length ≤ 32 && after.head? == some 58 then
       let whole := inner.takeWhile fun u => 32 < u && u != 60 && u != 62
       if (inner.drop whole.length).head? == some 62 then some (whole.length + 2, false) else none
