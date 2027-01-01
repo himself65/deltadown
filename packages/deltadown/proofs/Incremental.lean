@@ -100,5 +100,6 @@ import Incremental.Marked.ListLaws
 import Incremental.Marked.BlockLaws
 import Incremental.Marked.TaskLaws
 import Incremental.Marked.Shift
+import Incremental.Marked.Texts
 import Incremental.Marked.Stream
 import Incremental.Marked.Recall
