@@ -72,35 +72,37 @@ end
 /-- What a stream remembers about the old text, for each place where it can be: in the document,
 in a quote or in an item. `history` are the writes that it got. -/
 structure Memory where
-  finders : Context → Quick.Finders
-  count : Context → Whole.Cursor Token Links → Nat
-  rows : Context → Text → Option (Lists.Rows Token Links)
-  last : Context → Text → Option Lists.Last
-  pieces : Context → Text → List Blocks.Piece × Blocks.End
-  history : Context → Text → List Text
+  finders (context : Context) (plain : context.column = none) : Quick.Finders
+  count (context : Context) (plain : context.column = none) : Whole.Cursor Token Links → Nat
+  rows (context : Context) (plain : context.column = none) : Text → Option (Lists.Rows Token Links)
+  last (context : Context) (plain : context.column = none) : Text → Option Lists.Last
+  pieces (context : Context) (plain : context.column = none) : Text → List Blocks.Piece × Blocks.End
+  history (context : Context) (plain : context.column = none) : Text → List Text
 
 section
 variable {unicode : Unicode} (sound : unicode.Sound) (fenced : Token → Nat) (resumes : Resumes unicode)
 
 /-- It describes the old text: this block is open, these rows are complete. -/
 structure Memory.Right (m : Memory) : Prop where
-  finders : ∀ context plain,
-    (m.finders context).Right (grammarIn context plain sound fenced) (parts context plain sound fenced resumes)
-  rows : ∀ context plain src r, m.rows context src = some r →
+  finders : ∀ context plain, (m.finders context plain).Right (grammarIn context plain sound fenced)
+    (parts context plain sound fenced resumes)
+  rows : ∀ context plain src r, m.rows context plain src = some r →
     r.Valid (grammarIn context plain sound fenced) (listLaws context plain sound fenced) src
-  history : ∀ context old, (m.history context old).flatten = old
+  history : ∀ context plain old, (m.history context plain old).flatten = old
 
 /-- The cursors of a stream that has streams inside, down to this depth. -/
 def cursors (m : Memory) : Nat → (context : Context) → (plain : context.column = none) →
     Complete.Cursors (laws context plain sound fenced resumes)
-  | 0, context, _ =>
-    { finders := m.finders context, count := m.count context, rows := m.rows context, last := m.last context
-      pieces := m.pieces context, tag := fun _ => none, quoted := [], inner := [] }
+  | 0, context, plain =>
+    { finders := m.finders context plain, count := m.count context plain, rows := m.rows context plain
+      last := m.last context plain, pieces := m.pieces context plain, tag := fun _ => none
+      quoted := [], inner := [] }
   | depth + 1, context, plain =>
     let inside (context : Context) (plain : context.column = none) : Whole.Quick Token Links :=
-      Complete.inside (laws context plain sound fenced resumes) (cursors m depth context plain) (m.history context)
-    { finders := m.finders context, count := m.count context, rows := m.rows context, last := m.last context
-      pieces := m.pieces context, tag := fun _ => none
+      Complete.inside (laws context plain sound fenced resumes) (cursors m depth context plain)
+        (m.history context plain)
+    { finders := m.finders context plain, count := m.count context plain, rows := m.rows context plain
+      last := m.last context plain, pieces := m.pieces context plain, tag := fun _ => none
       quoted := [inside { context with top := true, inQuote := true } plain]
       inner := [inside { context with top := false } plain] }
 
@@ -111,7 +113,7 @@ theorem cursors_right {m : Memory} (right : m.Right sound fenced resumes) (depth
   | succ depth ih =>
     refine ⟨right.finders context plain, right.rows context plain, fun q known => ?_, fun q known => ?_⟩ <;>
     · rw [mem_singleton.mp known]
-      exact Complete.inside_reads _ _ (ih _ _) _ (right.history _)
+      exact Complete.inside_reads _ _ (ih _ _) _ (right.history _ _)
 
 /-- The stream with all its paths, in the document and in quotes and items down to any depth. After
 each call the tokens and the definitions are those that the model reads in the whole text. -/

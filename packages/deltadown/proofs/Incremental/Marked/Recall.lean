@@ -1,0 +1,345 @@
+import Incremental.Marked.Stream
+
+/-!
+# What the stream recalls
+
+`every_prefix_deep` holds for every stream that describes its old text right. Here is one. Each
+function looks for something in the old text and checks what it found, so that it is easy to see
+that it is right. The final theorem is then about a program, which a test runs next to the lexer.
+-/
+namespace Incremental.Marked.Recall
+open List
+
+/-! ## Open blocks -/
+
+/-- The marker of a code fence, its width, and the first line. -/
+def fenceHead (src : Text) : Option (UInt16 × Nat × Text) :=
+  let marker := src.head?.getD 0
+  let width := (src.takeWhile (· == marker)).length
+  let info := line (src.drop width)
+  let header := replicate width marker ++ info ++ [10]
+  if (marker = 96 ∨ marker = 126) ∧ 3 ≤ width ∧ info.head? ≠ some marker ∧ 10 ∉ info ∧
+      (marker = 96 → 96 ∉ info) ∧ header <+: src then
+    some (marker, width, header)
+  else none
+
+theorem fenceHead_right {src header : Text} {marker : UInt16} {width : Nat}
+    (h : fenceHead src = some (marker, width, header)) : Whole.FenceOpener marker width header ∧ header <+: src := by
+  unfold fenceHead at h
+  dsimp only at h
+  split at h
+  · rename_i ok
+    cases h
+    exact ⟨⟨ok.1, ok.2.1, _, rfl, ok.2.2.1, ok.2.2.2.1, ok.2.2.2.2.1⟩, ok.2.2.2.2.2⟩
+  · contradiction
+
+def openFence (src : Text) : Option Whole.Block := do
+  let (marker, width, header) ← fenceHead src
+  let inner := src.drop header.length
+  if FenceEnd.closes marker width inner = false ∧ Fence.trailing marker inner < width then
+    some (.fence marker width header (Fence.whole marker header inner))
+  else none
+
+def openRaw (src : Text) : Option Whole.Block :=
+  let pad := (src.takeWhile (· == 32)).length
+  let name := (src.drop (pad + 1)).takeWhile fun u => !([62, 32, 9, 10] : Text).contains u
+  match src.drop (pad + 1 + name.length) with
+  | u :: more =>
+    if pad < 4 ∧ name.map RawHtml.lower ∈ RawHtml.names ∧ (u = 62 ∨ u = 32 ∨ u = 9 ∨ u = 10) ∧
+        src = replicate pad 32 ++ [60] ++ name ++ u :: more ∧ RawHtml.isOpen src = true then
+      some (.rawHtml (RawHtml.full src))
+    else none
+  | [] => none
+
+def openTag (src : Text) : Option Whole.Block :=
+  if HtmlOpener.opener src = true then (HtmlGap.full src).map .htmlGap else none
+
+def openPlain (unicode : Unicode) (src : Text) : Option Whole.Block :=
+  if Plain.line unicode.toUnicode src = true then some (.plain (Plain.full src)) else none
+
+def openAscii (src : Text) : Option Whole.Block :=
+  if Tilde.valid src = true then some (.ascii src (Tilde.cursor src)) else none
+
+def openHeading (unicode : Unicode) (src : Text) : Option Whole.Block :=
+  let hashes := src.takeWhile (· == 35)
+  let marker := hashes ++ (src.drop hashes.length).takeWhile HtmlGap.horizontal
+  let text := src.drop marker.length
+  if src = marker ++ text ∧ Heading.title unicode.toUnicode marker text = true then
+    some (.heading marker (Heading.full marker text))
+  else none
+
+/-- The open block that is all of this text. -/
+def block (unicode : Unicode) (src : Text) : Option Whole.Block :=
+  [openFence, openRaw, openTag, openPlain unicode, openAscii, openHeading unicode].findSome? (· src)
+
+section
+variable {context : Context} {plain : context.column = none} {unicode : Unicode} {sound : unicode.Sound}
+  {fenced : Token → Nat}
+
+theorem block_right {src : Text} {b : Whole.Block} (h : block unicode src = some b) :
+    Whole.Open (grammarIn context plain sound fenced) src b := by
+  obtain ⟨find, known, h⟩ := exists_of_findSome?_eq_some h
+  simp only [mem_cons, not_mem_nil, or_false] at known
+  rcases known with rfl | rfl | rfl | rfl | rfl | rfl
+  · obtain ⟨⟨marker, width, header⟩, head, h⟩ := Option.bind_eq_some_iff.mp h
+    dsimp only at h
+    split at h
+    · rename_i ok
+      cases h
+      obtain ⟨opener, inner, rfl⟩ := fenceHead_right head
+      rw [drop_left] at ok ⊢
+      exact ⟨inner, rfl, opener, ok.1, ok.2, rfl⟩
+    · contradiction
+  · unfold openRaw at h
+    dsimp only at h
+    split at h
+    · split at h
+      · rename_i u more _ ok
+        cases h
+        exact ⟨⟨_, _, u, more, ok.1, ok.2.1, ok.2.2.1, ok.2.2.2.1⟩, ok.2.2.2.2, rfl⟩
+      · contradiction
+    · contradiction
+  · obtain ⟨ok, h⟩ := Option.ite_none_right_eq_some.mp h
+    obtain ⟨s, full, rfl⟩ := Option.map_eq_some_iff.mp h
+    exact ⟨ok, full⟩
+  · obtain ⟨ok, h⟩ := Option.ite_none_right_eq_some.mp h
+    cases h
+    exact ⟨ok, rfl⟩
+  · obtain ⟨ok, h⟩ := Option.ite_none_right_eq_some.mp h
+    cases h
+    exact ⟨rfl, ok, rfl⟩
+  · unfold openHeading at h
+    dsimp only at h
+    obtain ⟨ok, h⟩ := Option.ite_none_right_eq_some.mp h
+    cases h
+    exact ⟨_, ok.1, ok.2, rfl⟩
+
+end
+
+/-! ## Closed fences, and tables -/
+
+/-- The text above the first line that starts with this run. -/
+def above (run : Text) : Bool → Text → Text
+  | _, [] => []
+  | start, u :: more => if start && run.isPrefixOf (u :: more) then [] else u :: above run (u == 10) more
+
+/-- The closed fence at the start of this text. -/
+def ended (src : Text) : Option Quick.Ended := do
+  let (marker, width, header) ← fenceHead src
+  let e : Quick.Ended := ⟨marker, width, header, above (replicate width marker) true (src.drop header.length)⟩
+  if (e.header ++ e.inner).getLast? = some 10 ∧ FenceEnd.closes e.marker e.width e.inner = false ∧ e.raw <+: src then
+    some e
+  else none
+
+theorem ended_right {src : Text} {e : Quick.Ended} (h : ended src = some e) : e.Valid src := by
+  obtain ⟨⟨marker, width, header⟩, head, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨ok, h⟩ := Option.ite_none_right_eq_some.mp h
+  cases h
+  exact ⟨(fenceHead_right head).1, ok.1, ok.2.1, ok.2.2⟩
+
+/-- The header, the complete rows and the last line of the table that is all of this text. -/
+def grid (src : Text) : Option Quick.Grid :=
+  let header := src.take ((line src).length + 1 + (line (next src)).length + 1)
+  let body := src.drop header.length
+  let pending := (body.reverse.takeWhile (· != 10)).reverse
+  let done := body.take (body.length - pending.length)
+  if src = header ++ done ++ pending ∧ isHeader header = true ∧ 60 ∉ header ++ done ∧ 13 ∉ done ∧
+      (done = [] ∨ done.getLast? = some 10) ∧ Quick.unlabelled (header ++ done) = true ∧
+      (done = [] ∨ Pipes.skipProbe done = true ∨ isRows done = true) then
+    some ⟨header, done, pending⟩
+  else none
+
+/-! ## Lists -/
+
+/-- All rows of the list but the last one, and the text after them. -/
+def rows (context : Context) (unicode : Unicode) (src : Text) : Option (Lists.Rows Token Links) := do
+  let before ← findList context unicode src
+  let last ← before.rows.getLast?
+  some ⟨before.rows.dropLast, [last], src.drop (Siblings.raw before.rows.dropLast).length, before⟩
+
+/-- The marker of an item with the spaces after it. -/
+def markOfItem (src : Text) : Text :=
+  let pad := src.takeWhile (· == 32)
+  let rest := src.drop pad.length
+  let digits := rest.takeWhile BlockCuts.digit
+  let mark := digits ++ (rest.drop digits.length).take 1
+  pad ++ mark ++ (rest.drop mark.length).takeWhile (· == 32)
+
+/-- The last item, as its marker and its text. -/
+def last (context : Context) (unicode : Unicode) (src : Text) : Option Lists.Last :=
+  (rows context unicode src).map fun r => ⟨markOfItem r.tail, r.tail.drop (markOfItem r.tail).length⟩
+
+section
+variable {context : Context} {plain : context.column = none} {unicode : Unicode} {sound : unicode.Sound}
+  {fenced : Token → Nat} {resumes : Resumes unicode}
+
+theorem grid_right {src : Text} {t : Quick.Grid} (h : grid src = some t) :
+    t.Valid _ (parts context plain sound fenced resumes) src := by
+  obtain ⟨ok, h⟩ := Option.ite_none_right_eq_some.mp h
+  cases h
+  exact ⟨ok.1, ok.2.1, ok.2.2.1, ok.2.2.2.1, ok.2.2.2.2.1, fun links =>
+    (rows_law plain links ok.2.1 ok.2.2.1 ok.2.2.2.2.2.1 ok.2.2.2.2.2.2).1⟩
+
+theorem rows_right {src : Text} {r : Lists.Rows Token Links} (h : rows context unicode src = some r) :
+    r.Valid _ (listLaws context plain sound fenced) src := by
+  obtain ⟨before, found, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨last, known, h⟩ := Option.bind_eq_some_iff.mp h
+  cases h
+  have split : before.rows = before.rows.dropLast ++ [last] := by
+    obtain ⟨init, eq⟩ := getLast?_eq_some_iff.mp known
+    rw [eq, dropLast_concat]
+  have start : Siblings.raw before.rows.dropLast <+: src := by
+    refine IsPrefix.trans ?_ (list_partition plain found)
+    conv => rhs; rw [split]
+    exact ⟨Siblings.raw [last], by simp [Siblings.raw]⟩
+  exact ⟨(prefix_iff_eq_append.mp start).symm, found, split, by simp⟩
+
+end
+
+/-! ## Simple blocks -/
+
+def taskRow (bullet : UInt16) : Text → Option Tasks.Row
+  | b :: 32 :: 91 :: u :: 93 :: 32 :: text =>
+    if b != bullet then none
+    else if u == 32 then some ⟨.blank, text⟩
+    else if u == 120 then some ⟨.lower, text⟩
+    else if u == 88 then some ⟨.upper, text⟩
+    else none
+  | _ => none
+
+/-- The tasks at the start of these lines, and the lines below. There can be a blank line between two. -/
+def taskRun (bullet : UInt16) : List Text → Option (List Loose.Followed × Tasks.Row × List Text)
+  | [] => none
+  | [l] => (taskRow bullet l).map fun row => ([], row, [])
+  | l :: m :: more => (taskRow bullet l).map fun row =>
+    match taskRun bullet (m :: more), if m.isEmpty then taskRun bullet more else none with
+    | some (before, last, below), _ => (⟨row, false⟩ :: before, last, below)
+    | none, some (before, last, below) => (⟨row, true⟩ :: before, last, below)
+    | none, none => ([], row, m :: more)
+
+/-- What these lines start with if it is a simple block, and the lines below. -/
+def pieceAt (lines : List Text) : Blocks.Piece × List Text :=
+  let prose := lines.takeWhile (!·.isEmpty)
+  match lines with
+  | (35 :: title) :: more => (.title (35 :: title), more)
+  | (62 :: 32 :: text) :: more => (.quote text, more)
+  | (u :: _) :: _ => match taskRun u lines with
+    | some (before, last, below) => (.tasks u before last, below)
+    | none => (.paragraph (unlines prose), lines.drop prose.length)
+  | _ => (.paragraph [], lines)
+
+/-- Simple blocks with blank lines between them. Marked reads the rest. -/
+def piecesFrom (valid : Blocks.Piece → Bool) (follows : Blocks.Piece → Text → Bool) :
+    Nat → List Text → List Blocks.Piece × Blocks.End
+  | 0, _ => ([], .stop [])
+  | more + 1, lines =>
+    let (piece, below) := pieceAt lines
+    if !valid piece then ([], .stop []) else match below with
+    | [] => ([piece], .stop [])
+    | [[]] => ([piece], .stop [10])
+    | [[], []] => ([piece], .stop [10, 10])
+    | [] :: next =>
+      let rest := unlines next
+      if !follows piece rest then ([], .stop []) else match piecesFrom valid follows more next with
+      | ([], _) => ([piece], .marked rest)
+      | (pieces, ending) => (piece :: pieces, ending)
+    | _ => ([], .stop [])
+
+/-! ## The stream -/
+
+mutual
+/-- How many labels can end in the code of this block, in lists at any depth. -/
+def fenced : Token → Nat
+  | .node raw (.code _ (some _)) _ =>
+    let found := MarkerOwnership.positions raw
+    if 10 ∈ raw ∧ ∀ i ∈ found, raw.idxOf 10 < i then found.length else 0
+  | .node _ (.list ..) items => fencedAll items
+  | .node _ (.item ..) children => fencedAll children
+  | _ => 0
+
+def fencedAll : List Token → Nat
+  | [] => 0
+  | t :: tokens => fenced t + fencedAll tokens
+end
+
+/-- Where the closing line starts in the new text. -/
+def closing (old chunk : Text) : Nat :=
+  match fenceHead old with
+  | some (marker, width, _) => (above (replicate width marker) (old.getLast? == some 10) chunk).length
+  | none => 0
+
+/-- As many tokens as the rules for a cut allow. -/
+def lastCut (g : Whole.Grammar Token Links) (c : Whole.Cursor Token Links) : Nat :=
+  let shown := match c.live with
+    | .pending _ tokens | .tail _ tokens => tokens.length
+    | .block _ => 0
+  (((range shown).map (· + 1)).reverse.find? fun n =>
+    (Whole.moveCut g (fun _ => n) [] c).tokens.length != c.tokens.length).getD 0
+
+section
+variable {unicode : Unicode} (sound : unicode.Sound) (resumes : Resumes unicode)
+
+def memory : Memory where
+  finders _ _ := { block := block unicode, start := closing, texts := fun old => [old], ended, grid }
+  count context plain := lastCut (grammarIn context plain sound fenced)
+  rows context _ := rows context unicode
+  last context _ := last context unicode
+  pieces context plain src :=
+    let g := grammarIn context plain sound fenced
+    let p := parts context plain sound fenced resumes
+    piecesFrom (·.valid g p) (fun piece rest => piece.follows g p rest) src.length (lines src)
+  history _ _ old := [old]
+
+theorem memory_right : (memory sound resumes).Right sound fenced resumes where
+  finders _ _ := ⟨fun _ _ => block_right, fun _ _ => ended_right, fun _ _ => grid_right⟩
+  rows _ _ _ _ := rows_right
+  history _ _ old := by simp [memory]
+
+/-- One chunk more. -/
+def write (depth : Nat) (s : Retry.State (Whole.Cache Token Links)) (chunk : Text) :
+    Retry.State (Whole.Cache Token Links) :=
+  Complete.step (laws {} rfl sound fenced resumes) (cursors sound fenced resumes (memory sound resumes) depth {} rfl)
+    s (.append chunk none)
+
+/-- The stream after these chunks. -/
+def run (depth : Nat) (chunks : List Text) : Retry.State (Whole.Cache Token Links) :=
+  chunks.foldl (write sound resumes depth)
+    (Complete.start (laws {} rfl sound fenced resumes)
+      (cursors sound fenced resumes (memory sound resumes) depth {} rfl))
+
+theorem write_healthy (depth : Nat) (s : Retry.State (Whole.Cache Token Links)) (chunk : Text)
+    (healthy : s.failed = false) : (write sound resumes depth s chunk).failed = false := by
+  unfold write Complete.step Whole.step
+  simp only [Retry.step, Retry.write]
+  split
+  · exact healthy
+  · rfl
+
+/-- Whatever the chunks are, the stream shows the tokens and the definitions that the model reads
+in all of them together. -/
+theorem run_correct (depth : Nat) (chunks : List Text) :
+    let src := Normalize.whole chunks.flatten
+    Whole.view (grammar sound fenced) (run sound resumes depth chunks).cache.2 =
+      (lex unicode src, definitions {} unicode src) := by
+  let call (chunk : Text) : Retry.Call (Whole.Cache Token Links) := .append chunk none
+  have healthy : ∀ s : Retry.State (Whole.Cache Token Links), s.failed = false →
+      (chunks.foldl (write sound resumes depth) s).failed = false := by
+    induction chunks with
+    | nil => exact fun _ h => h
+    | cons chunk more ih => exact fun s h => ih _ (write_healthy sound resumes depth s chunk h)
+  have same := every_prefix_deep sound fenced resumes (memory_right sound resumes) depth (chunks.map call)
+    chunks.length
+  have all : (chunks.map call).take chunks.length = chunks.map call := by
+    rw [← length_map (f := call), take_length]
+  have source (src : Text) : (chunks.map call).foldl Retry.consume src = src ++ chunks.flatten := by
+    clear same all healthy
+    induction chunks generalizing src with
+    | nil => simp
+    | cons chunk more ih => simp [call, Retry.consume, ih]
+  dsimp only at same
+  rw [all, source, foldl_map] at same
+  exact same (healthy _ rfl)
+
+end
+
+end Incremental.Marked.Recall
