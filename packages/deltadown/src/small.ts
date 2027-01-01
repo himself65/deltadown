@@ -47,10 +47,15 @@ export function createSmallStream(grammar?: Grammar): Engine & { state(): Stream
     failed = recovering = previousCR = bracket = false;
   }
 
+  const noTokens = () => new BlockLexer(getDefaults()).tokens;
+
+  // What can throw comes before all changes, so that the old text keeps its tokens.
   function reset(): void {
+    const counters = noStats();
+    const empty = noTokens();
     clear();
-    stats = noStats();
-    snapshot = new BlockLexer(options).tokens;
+    stats = counters;
+    snapshot = empty;
   }
 
   function lex(): TokensList {
@@ -67,12 +72,14 @@ export function createSmallStream(grammar?: Grammar): Engine & { state(): Stream
 
   function write(chunk: string): TokensList {
     if (typeof chunk !== 'string') throw new TypeError('Expected a string chunk');
+    const input = source + chunk;
     if (failed) {
-      chunk = source + chunk;
       clear();
+      chunk = input;
     }
     if (!chunk) return snapshot;
-    // An error leaves this set, so that the next write starts again with the complete text.
+    // An error leaves these set, so that the next write starts again with the complete text.
+    source = input;
     failed = true;
     try {
       apply(chunk);
@@ -86,7 +93,6 @@ export function createSmallStream(grammar?: Grammar): Engine & { state(): Stream
 
   function apply(chunk: string): void {
     stats.writes++;
-    source += chunk;
     // The same normalization as in Marked.
     if (previousCR && chunk.startsWith('\n')) chunk = chunk.slice(1);
     previousCR = chunk.endsWith('\r');
@@ -127,8 +133,16 @@ export function createSmallStream(grammar?: Grammar): Engine & { state(): Stream
     if (hasPrefix(input, source)) write(source ? detach(input.slice(source.length)) : input);
     else {
       const before = snapshot;
-      reset();
-      write(input);
+      const empty = noTokens();
+      try {
+        reset();
+        write(input);
+      } catch (error) {
+        snapshot = empty;
+        source = input;
+        failed = true;
+        throw error;
+      }
       retain(before, 0, snapshot);
       retainItems(before, 0, snapshot);
     }

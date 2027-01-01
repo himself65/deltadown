@@ -146,6 +146,8 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
     return lexer.inlineTokens(text);
   }
 
+  const noTokens = () => new Lexer(getDefaults()).tokens;
+
   function clearCursor(): void {
     options = parent?.options ?? (grammar ? new Marked(grammar.extension).defaults : getDefaults());
     source = tail = '';
@@ -156,10 +158,13 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
     failed = recovering = previousCR = bracket = false;
   }
 
+  // What can throw comes before all changes, so that the old text keeps its tokens.
   function reset(): void {
+    const counters = parent?.stats ?? noStats();
+    const empty = noTokens();
     clearCursor();
-    stats = parent?.stats ?? noStats();
-    snapshot = new Lexer(options).tokens;
+    stats = counters;
+    snapshot = empty;
   }
 
   function showCloser(code: Tokens.Code, gap: string): TokensList {
@@ -529,35 +534,38 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
         return snapshot;
       }
     }
-    if (
-      !count ||
-      failed ||
-      recovering ||
-      links ||
-      !preservesCut(source, tail, input, isToken(snapshot[count], 'list'))
-    ) {
-      reset();
-      return write(input);
-    }
-
-    // Re-enter the normal write path at a neutral block boundary. Clear
-    // both cursors and keep the old list only for verification. The prefix
-    // ends with LF, so it cannot carry a CR or a pending closing bracket.
-    const old = snapshot[count];
-    const edited = isToken(old, 'list') && old.raw === tail ? old : undefined;
-    const offset = source.length - tail.length;
-    snapshot = withLinks(snapshot.slice(0, count), snapshot.links);
-    normalizedLength = offset;
-    if (firstBracket >= offset) firstBracket = Infinity;
-    tail = '';
-    open = provisional = undefined;
-    bracket = false;
+    const empty = noTokens();
     try {
+      if (
+        !count ||
+        failed ||
+        recovering ||
+        links ||
+        !preservesCut(source, tail, input, isToken(snapshot[count], 'list'))
+      ) {
+        reset();
+        return append(input, input);
+      }
+
+      // Re-enter the normal write path at a neutral block boundary. Clear
+      // both cursors and keep the old list only for verification. The prefix
+      // ends with LF, so it cannot carry a CR or a pending closing bracket.
+      const old = snapshot[count];
+      const edited = isToken(old, 'list') && old.raw === tail ? old : undefined;
+      const offset = source.length - tail.length;
+      snapshot = withLinks(snapshot.slice(0, count), snapshot.links);
+      normalizedLength = offset;
+      if (firstBracket >= offset) firstBracket = Infinity;
+      tail = '';
+      open = provisional = undefined;
+      bracket = false;
       return append(detach(input.slice(offset)), input, edited);
     } catch (error) {
       // A replacement failure must never expose a partial snapshot.
-      // append() already recorded the new source for the next full retry.
-      snapshot = new Lexer(options).tokens;
+      // The next call reads all of the new source, wherever this one stopped.
+      snapshot = empty;
+      source = input;
+      failed = true;
       throw error;
     }
   }

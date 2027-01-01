@@ -234,6 +234,39 @@ test('the fast stream repeats a write in which the small one failed', () => {
   assert.deepStrictEqual(fast.write('*'), marked.lexer('# A\n\nb *c*'));
 });
 
+/** Calls this with hardly any stack left, then with a little more each time, until it returns. */
+function squeeze(call: () => void, ...padding: number[]): void {
+  try {
+    squeeze(call, ...padding);
+  } catch {
+    call();
+  }
+}
+
+test('an update that runs out of stack leaves no old text for the next one', () => {
+  for (const create of [createSmallStream, createFastStream])
+    for (const settings of [undefined, options]) {
+      const grammar = settings && compileGrammar(settings);
+      const read = reader(settings);
+      let failures = 0;
+      for (const next of ['', 'New', '- a\n- b\n\n[c]: /d\n\n[c]'])
+        for (let size = 0; size < 20; size++) {
+          const stream = create(grammar);
+          stream.write('Old *text*\n\n- a\n- b');
+          failures--;
+          const update = () => {
+            failures++;
+            stream.update(next);
+          };
+          squeeze(update, ...Array.from({ length: size }, () => 0));
+          assert.deepStrictEqual(stream.end(), read(next), next);
+          assert.deepStrictEqual(stream.write('\n\nd'), read(`${next}\n\nd`));
+        }
+      // Once its code is warm, a small update can have enough stack at the first call.
+      assert.ok(failures > 60);
+    }
+});
+
 beforeEach(() => {
   vi.resetModules();
 });
