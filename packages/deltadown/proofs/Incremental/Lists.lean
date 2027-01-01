@@ -69,11 +69,13 @@ structure Laws {Token Links : Type} (g : Grammar Token Links) (Item : Type) wher
   partition : ∀ src l, find src = some l → Siblings.raw l.rows <+: src
   /-- In a loose list the texts of an item are paragraphs. -/
   promotes : ∀ links, Siblings.PromotionLaw (emit links) promote
+  /-- If one of these texts starts with an item, the other one starts with an item of the same list. -/
+  twin : Text → Text → Bool
   /-- Complete rows stay, and the text after them is a list like without them. A task can take
   its box from another item, and an anchor can end in a later one. So only one part has boxes,
   and there are no anchors in the first one. -/
   split : ∀ kept old before tail more after, find (Siblings.raw kept ++ tail) = some before →
-    before.rows = kept ++ old → old ≠ [] → tail <+: more →
+    before.rows = kept ++ old → kept ≠ [] → old ≠ [] → twin tail more = true →
     apart (Siblings.raw kept) more = true → find more = some after →
     before.start.isSome = after.start.isSome →
     g.defs (Siblings.raw kept ++ tail) = g.empty →
@@ -238,7 +240,7 @@ change its mode. -/
 def join (links : Links) (r : Rows Token Links) (more : Text) (after : Found Token Links)
     (block : Siblings.Block Item) : Option (List Token) :=
   if r.kept = [] then some (p.list block :: after.rest links)
-  else if r.tail <+: more ∧ apart (Siblings.raw r.kept) more = true ∧
+  else if p.twin r.tail more = true ∧ apart (Siblings.raw r.kept) more = true ∧
       r.before.start.isSome = after.start.isSome ∧
       Siblings.loose r.before.rows = Siblings.loose (r.kept ++ after.rows) then
     let prior := Siblings.render (p.emit links) r.before.start r.before.rows r.before.ending
@@ -261,48 +263,57 @@ theorem join_correct (links : Links) (r : Rows Token Links) (src more : Text)
   · rename_i empty
     rw [empty]
     exact ⟨by rw [← Option.some.inj hit]; exact (p.shown links more after found).symm, still⟩
-  · split at hit
+  · rename_i above
+    split at hit
     · rename_i ok
-      obtain ⟨grows, apart, order, mode⟩ := ok
-      obtain ⟨whole, nothing⟩ := p.split r.kept r.old r.before r.tail more after before rows some
-        grows apart found order none still
+      obtain ⟨twin, apart, order, mode⟩ := ok
+      obtain ⟨whole, nothing⟩ := p.split r.kept r.old r.before r.tail more after before rows above some
+        twin apart found order none still
       rw [rows] at mode
       dsimp only at hit
       rw [rows, Siblings.splice_correct (p.emit links) p.promote (p.promotes links) _ _ _ _ _ _ _ mode] at hit
       exact ⟨by rw [← Option.some.inj hit]; exact (p.shown links _ _ whole).symm, nothing⟩
     · contradiction
 
-/-- resumeList in src/list.ts: Marked reads the list again from a later item. Which one it is depends
-on the new text, because the last line can become a rule. -/
-def resumeList (rows : Text → Text → Option (Rows Token Links)) : Whole.Quick Token Links :=
-  fun links old _ chunk => match rows old chunk with
+/-- resumeList in src/list.ts and editSibling in src/item-tail.ts: Marked reads the list again from a
+later item. Which one it is depends on the new text, because the last line can become a rule. -/
+def editList (rows : Text → Text → Option (Rows Token Links)) : Whole.Quick Token Links :=
+  fun links old _ text => match rows old text with
     | some r =>
-      let more := r.tail ++ chunk
-      if g.defs more = g.empty then match p.find more with
+      let kept := Siblings.raw r.kept
+      let more := text.drop kept.length
+      if kept <+: text ∧ g.defs more = g.empty then match p.find more with
         | some after => join g p links r more after
             (Siblings.render (p.emit links) after.start after.rows after.ending)
         | none => none
       else none
     | none => none
 
-theorem resumeList_reads (rows : Text → Text → Option (Rows Token Links))
-    (right : ∀ src chunk r, rows src chunk = some r → r.Valid g p src) : Reads g (resumeList g p rows) := by
-  intro links old chunk out none hit
-  unfold resumeList at hit
+theorem editList_swaps (rows : Text → Text → Option (Rows Token Links))
+    (right : ∀ src text r, rows src text = some r → r.Valid g p src) : Whole.Swaps g (editList g p rows) := by
+  intro links old text out none hit
+  unfold editList at hit
   split at hit
   · rename_i r known
-    have valid := right _ _ _ known
     dsimp only at hit
     split at hit
-    · rename_i still
+    · rename_i ok
+      obtain ⟨⟨more, rfl⟩, still⟩ := ok
+      rw [drop_left] at hit still
       split at hit
       · rename_i after found
-        have result := join_correct g p links r old _ after _ out valid none found still rfl hit
-        rw [valid.1]
-        simpa only [append_assoc] using result
+        exact join_correct g p links r old more after _ out (right _ _ _ known) none found still rfl hit
       · contradiction
     · contradiction
   · contradiction
+
+/-- The same for a text that goes on with the old one. -/
+def resumeList (rows : Text → Text → Option (Rows Token Links)) : Whole.Quick Token Links :=
+  Whole.growing (editList g p rows)
+
+theorem resumeList_reads (rows : Text → Text → Option (Rows Token Links))
+    (right : ∀ src text r, rows src text = some r → r.Valid g p src) : Reads g (resumeList g p rows) :=
+  Whole.growing_reads g _ (editList_swaps g p rows right)
 
 /-- extendItemBody and extendList: only the text of the last item is read, and it goes on where
 it was. -/

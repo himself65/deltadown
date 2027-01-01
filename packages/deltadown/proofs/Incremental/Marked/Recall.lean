@@ -165,12 +165,13 @@ def rows (context : Context) (unicode : Unicode) (src : Text) : Option (Lists.Ro
   let before ← findList context unicode src
   if before.rows = [] then none else some (cutRows src before (before.rows.length - 1))
 
-/-- All rows above the last one that is still an item before the new text. -/
-def restart (context : Context) (unicode : Unicode) (src chunk : Text) : Option (Lists.Rows Token Links) := do
+/-- All rows that the new text still has, up to the last one with an item below it. -/
+def restart (context : Context) (unicode : Unicode) (src text : Text) : Option (Lists.Rows Token Links) := do
   let before ← findList context unicode src
   let n ← (range before.rows.length).reverse.find? fun n =>
-    let more := (cutRows src before n).tail ++ chunk
-    itemStart (markOf more) more
+    let kept := Siblings.raw (before.rows.take n)
+    let more := text.drop kept.length
+    kept.isPrefixOf text && itemStart (markOf more) more
   some (cutRows src before n)
 
 section
@@ -201,8 +202,8 @@ theorem rows_right {src : Text} {r : Lists.Rows Token Links} (h : rows context u
   cases h
   exact cutRows_right found (Nat.sub_one_lt fun none => some (length_eq_zero_iff.mp none))
 
-theorem restart_right {src chunk : Text} {r : Lists.Rows Token Links}
-    (h : restart context unicode src chunk = some r) : r.Valid _ (listLaws context plain sound fenced) src := by
+theorem restart_right {src text : Text} {r : Lists.Rows Token Links}
+    (h : restart context unicode src text = some r) : r.Valid _ (listLaws context plain sound fenced) src := by
   obtain ⟨before, found, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨n, known, h⟩ := Option.bind_eq_some_iff.mp h
   cases h

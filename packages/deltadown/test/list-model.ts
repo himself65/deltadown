@@ -16,7 +16,10 @@ const isList = (token: Token | undefined): token is Tokens.List => token?.type =
 const hasGap = (tokens: Token[]) =>
   tokens.some((token) => token.type === 'space' && /\n.*\n/.test(token.raw));
 
-const inputs = { quote: 0, grow: 0, tabs: 0, next: 0, split: 0, promoted: 0, tasks: 0, anchors: 0 };
+const inputs = {
+  ...{ quote: 0, grow: 0, tabs: 0, next: 0 },
+  ...{ split: 0, edits: 0, promoted: 0, tasks: 0, anchors: 0 },
+};
 
 function check(source: string, expected: unknown[]) {
   const actual = marked.lexer(source);
@@ -149,7 +152,7 @@ for (const line of vectors.trim().split('\n')) {
 }
 
 // Complete rows stay, and the text after them is a list like without them, if the mode of the
-// list stays. An anchor above them could stay open. Older versions of Marked can move a box, so
+// list stays. This text can also replace the old one. An anchor above it could stay open. Older versions of Marked can move a box, so
 // only one of the two parts has one with text behind it.
 const hasBox = (text: string) => /\[[\t\fxX\p{Z}]\][ \t]+\S/u.test(text);
 const pieces = [
@@ -204,34 +207,36 @@ const pieces = [
     ...['- [x] ', '\n- [ ] t', '[x]', '<a>', '<a href="x">', '</a>', 'http://x.y '],
   ],
 ];
-for (let i = 0; i < 600_000; i++) {
+/** Another item of the same list as the one at the start of this text. */
+function twin(text: string): string {
+  const [, indent = '', marker = ''] = /^( *)(\d*.)/.exec(text) ?? [];
+  const number = marker.length > 1 ? String(1 + random(12)) : '';
+  return `${indent}${number}${marker.slice(-1)} ${join(pieces, 4)}`;
+}
+for (let i = 0; i < 400_000; i++) {
   const old = (random(2) ? '- a\n' : '1. a\n') + join(pieces, 6);
-  const more = old + (random(3) ? join(pieces, 4) : '');
   const before = marked.lexer(old);
   const [list] = before;
   if (!isList(list) || Object.keys(before.links).length) continue;
+  const longer = old + (random(3) ? join(pieces, 4) : '');
   let offset = 0;
   for (const [n, item] of list.items.entries()) {
-    if (n) {
-      const [fresh, ...rest] = marked.lexer(more.slice(offset));
-      if (isList(fresh) && fresh.ordered === list.ordered) {
-        const kept = list.items.slice(0, n);
-        const same = list.loose === fresh.loose;
-        const seen = kept.some(({ raw, tokens }) => /\n[ \t]*\n$/.test(raw) || hasGap(tokens));
-        const above = more.slice(0, offset);
-        if (
-          list.loose === (seen || fresh.loose) &&
-          !/<a/i.test(above) &&
-          !(hasBox(above) && hasBox(more.slice(offset)))
-        ) {
-          const items = [...kept, ...(same ? fresh.items : fresh.items.map(promote))];
-          check(more, [{ ...list, raw: above + fresh.raw, items }, ...rest]);
-          inputs.split++;
-          if (!same) inputs.promoted++;
-          if (hasBox(more)) inputs.tasks++;
-          if (/<a/i.test(more)) inputs.anchors++;
-        }
-      }
+    const above = old.slice(0, offset);
+    for (const more of n ? [longer.slice(offset), twin(old.slice(offset))] : []) {
+      const [fresh, ...rest] = marked.lexer(more);
+      if (!isList(fresh) || fresh.ordered !== list.ordered) continue;
+      const kept = list.items.slice(0, n);
+      const same = list.loose === fresh.loose;
+      const seen = kept.some(({ raw, tokens }) => /\n[ \t]*\n$/.test(raw) || hasGap(tokens));
+      if (list.loose !== (seen || fresh.loose) || /<a/i.test(above)) continue;
+      if (hasBox(above) && hasBox(more)) continue;
+      const items = [...kept, ...(same ? fresh.items : fresh.items.map(promote))];
+      check(above + more, [{ ...list, raw: above + fresh.raw, items }, ...rest]);
+      inputs.split++;
+      if (!(above + more).startsWith(old)) inputs.edits++;
+      if (!same) inputs.promoted++;
+      if (hasBox(above + more)) inputs.tasks++;
+      if (/<a/i.test(more)) inputs.anchors++;
     }
     offset += item.raw.length;
   }
@@ -241,9 +246,10 @@ assert.deepStrictEqual(inputs, {
   grow: 239_782,
   tabs: 74_334,
   next: 310_443,
-  split: 126_330,
-  promoted: 60_316,
-  tasks: 31_580,
-  anchors: 17_367,
+  split: 165_399,
+  edits: 80_185,
+  promoted: 80_645,
+  tasks: 28_044,
+  anchors: 19_455,
 });
-console.log('Marked follows the laws of quotes and lists on 751664 inputs.');
+console.log('Marked follows the laws of quotes and lists on 790733 inputs.');

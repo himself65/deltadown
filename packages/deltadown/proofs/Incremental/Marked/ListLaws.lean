@@ -42,8 +42,9 @@ def listLaws : Lists.Laws (grammarIn context plain sound fenced) Token where
   shown links _ _ found := list_shown plain found links
   partition _ _ found := list_partition plain found
   promotes := list_promotes
-  split _ _ _ _ _ _ one rows rest pre _ two _ none₁ none₂ :=
-    ⟨findList_split plain one rows rest pre two, split_defs plain one rows rest pre two none₁ none₂⟩
+  twin := twin
+  split _ _ _ _ _ _ one rows above rest same _ two _ none₁ none₂ :=
+    ⟨findList_split plain one rows above rest same two, split_defs plain one rows above rest same two none₁ none₂⟩
   grow links _ _ _ _ _ _ found last grows tab projected rule free quiet none := by
     obtain ⟨found, token, defs⟩ := list_grow plain found last grows tab projected rule free quiet none
     exact ⟨found, token links, defs⟩

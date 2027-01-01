@@ -192,7 +192,7 @@ structure Parts {Token Links : Type} (g : Grammar Token Links) (Row : Type) wher
   /-- The rows of the table that these tokens start with, its raw after the header, and
   the other tokens. The raw is `none` if the table ends before the LF of its header. -/
   first : Links → Text → List Token → Option (List Row × Option Text × List Token)
-  nothing : ∀ links, g.parse links [] = []
+  nothing : (∀ links, g.parse links [] = []) ∧ g.defs [] = g.empty
   /-- Below blank lines at the start, Marked reads a new input. -/
   lead : ∀ links gap rest, gap ≠ [] → blankLines (gap ++ rest) = gap →
     g.parse links (gap ++ rest) = space gap :: g.parse links rest ∧
@@ -304,7 +304,7 @@ theorem afterFence_correct (links : Links) (marker : UInt16) (width : Nat)
     · cases found
       obtain ⟨shown, none⟩ := p.fenceGap links marker width header inner [] opener line isOpen
         (Or.inl rfl) (g.quiet [] (by decide))
-      simp only [append_nil, p.nothing] at shown none
+      simp only [append_nil, p.nothing.1] at shown none
       exact ⟨by rw [shown, ← Option.some.inj hit]; rfl, none⟩
     · split at found <;> contradiction
     · contradiction

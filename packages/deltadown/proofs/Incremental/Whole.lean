@@ -750,6 +750,20 @@ def Swaps (q : Quick Token Links) : Prop :=
   ∀ links old text out, g.defs old = g.empty → q links old (g.parse links old) text = some out →
     out = g.parse links text ∧ g.defs text = g.empty
 
+/-- Such a reader also reads a text that goes on with the old one. -/
+def growing (q : Quick Token Links) : Quick Token Links := fun links old tokens chunk => q links old tokens (old ++ chunk)
+
+omit [DecidableEq Links] in
+theorem growing_reads (q : Quick Token Links) (swaps : Swaps g q) : Reads g (growing q) :=
+  fun links old chunk => swaps links old (old ++ chunk)
+
+/-- A reader for more text also reads the text after a cut alone. The old one does not matter. -/
+def anew (q : Quick Token Links) : Quick Token Links := fun links _ _ text => q links [] (g.parse links []) text
+
+omit [DecidableEq Links] in
+theorem anew_swaps (q : Quick Token Links) (reads : Reads g q) (nothing : g.defs [] = g.empty) : Swaps g (anew g q) :=
+  fun links _ text out _ => reads links [] text out nothing
+
 /-- Show the tokens of this reader for the new text. -/
 def swapping (q : Quick Token Links) (c : Cursor Token Links) (text : Text) :
     Option (Cursor Token Links) :=
@@ -758,19 +772,22 @@ def swapping (q : Quick Token Links) (c : Cursor Token Links) (text : Text) :
       { c with labels := Cut.Labels.first c.labels.isSealed text, live := .tail text out }
   else none
 
-/-- preservesCut and replace: the input keeps the text before the cut, and what
-follows cannot change it. The other text is normalized on its own. `raw` is the old
-input before normalization, and `src` after it. -/
-def edit (swaps : List (Quick Token Links)) (raw src : Text) (c : Cursor Token Links)
-    (input : Text) : Option (Text × Cursor Token Links) :=
+/-- preservesCut: the input keeps the text before the cut, and what follows cannot change it. This gives
+that text and the new one after it, which is normalized on its own. `raw` is the old input before
+normalization, and `src` after it. -/
+def keeps (raw src : Text) (c : Cursor Token Links) (input : Text) : Option (Text × Text) :=
   let old := c.text g
   let start := raw.take (raw.length - old.length)
   let before := src.take (src.length - old.length)
   let text := Normalize.whole (input.drop start.length)
   if Normalize.whole start = before ∧ Normalize.endsCR start = false ∧ start <+: input ∧
-      Cut.follows g.letter before old text = true then
+      Cut.follows g.letter before old text = true then some (before, text) else none
+
+/-- replace: one of these readers or Marked reads the text after the cut, if the cut can stay. -/
+def edit (swaps : List (Quick Token Links)) (raw src : Text) (c : Cursor Token Links)
+    (input : Text) : Option (Text × Cursor Token Links) :=
+  (keeps g raw src c input).bind fun (before, text) =>
     ((swaps.findSome? fun q => swapping g q c text).or (reread g c text)).map (before ++ text, ·)
-  else none
 
 omit [DecidableEq Links] in
 theorem swapping_correct (q : Quick Token Links) (right : Swaps g q) {src : Text}
@@ -804,11 +821,14 @@ theorem edit_correct (swaps : List (Quick Token Links)) (right : ∀ q ∈ swaps
     {raw src : Text} {c : Cursor Token Links} {input : Text} {next : Text × Cursor Token Links}
     (valid : Inv g src c) (hit : edit g swaps raw src c input = some next) :
     next.1 = Normalize.whole input ∧ Inv g next.1 next.2 := by
-  unfold edit at hit
-  dsimp only at hit
-  split at hit
+  obtain ⟨⟨before, text⟩, kept, hit⟩ := Option.bind_eq_some_iff.mp hit
+  unfold keeps at kept
+  dsimp only at kept
+  split at kept
   · rename_i ok
     obtain ⟨whole, last, starts, follows⟩ := ok
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj kept)
+    clear kept
     obtain ⟨before, prior, same, base⟩ := text_correct g valid
     have cut : src.take (src.length - (c.text g).length) = before := by
       conv => lhs; rw [same]

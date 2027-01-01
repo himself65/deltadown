@@ -1,6 +1,6 @@
-// The lexer and the stream in Lean that is proved right get the same chunks. For each write Lean
-// says how much text the cheapest of its paths gives to the block lexer. If the lexer gives less
-// text to Marked than this, no theorem is about what it did.
+// The lexer and the stream in Lean that is proved right get the same calls. For each call Lean says
+// how much text the cheapest of its paths gives to the block lexer. If the lexer gives less text to
+// Marked than this, no theorem is about what it did.
 //
 // Usage: node test/stream-model.ts [seed] [streams per alphabet]
 import assert from 'node:assert/strict';
@@ -28,6 +28,22 @@ const words: Record<string, string[]> = {
   prose: [
     ...['Word', ' word', '\nline', '*', '**', '_', '`', '[', ']', '(u)', '.', ' ', '\n\n', 'x'],
     ...['~', '~~', '<b>', '\\', '!', 'http://a.b', '&amp;', 'é', '，'],
+  ],
+  edits: [
+    ...[
+      '- a',
+      '- a\n- b',
+      '\n- b',
+      '\n- b',
+      '\n- cd',
+      '\n- cd',
+      '\n  e',
+      '\n* f',
+      '\n1. g',
+      ' h',
+      'i',
+    ],
+    ...['**j**', '\n\n', '\n\n', '\n', 'K\n\n', '# L\n\n', '|m', '> n', '- [ ] o', '\n- [x] p'],
   ],
   ...alphabets,
 };
@@ -94,45 +110,70 @@ for (let i = 0; i < count; i++) {
   );
   streams.push(split(parts.join('\n\n'), 1 + random(20)));
 }
+// The end of a table below a blank line, and a word after it.
+streams.push(['\n|a|b|\n|-|-|\n|1|2|', '\n\nx y']);
 // Long documents. Lean takes minutes for these three, which have long lines with many delimiters.
 const slow = /^(?:rich-long|cue-review|departure-board)$/;
 for (const { id, chunks } of cases()) if (!slow.test(id)) streams.push(chunks);
 
+/** More text, or the complete text if `whole` is true. */
+type Call = [whole: boolean, text: string];
+/** Some of these chunks replace the end of the text, or all of it. */
+function edits(chunks: string[]): Call[] {
+  let source = '';
+  return chunks.map((chunk) => {
+    const whole = random(3) === 0;
+    const kept = random(8) ? Math.max(0, source.length - random(9)) : 0;
+    source = (whole ? source.slice(0, kept) : source) + (random(8) ? chunk : '');
+    return [whole, whole ? source : chunk];
+  });
+}
+const calls = streams.map((chunks) => chunks.map((chunk): Call => [false, chunk]));
+for (const pieces of Object.values(words))
+  for (let i = 0; i < count; i++) calls.push(edits(pick(pieces, 14)));
+for (let i = 0; i < 5 * count; i++) calls.push(edits(pick(words.edits ?? [], 14)));
+
 const codes = (text: string) => text.split('').map((unit) => unit.charCodeAt(0));
 const [names = '', ...answers] = await ask('StreamVectors', [
-  tables(streams.map((chunks) => chunks.join(''))),
-  ...streams.map((chunks) => chunks.map(codes)),
+  tables(calls.map((stream) => stream.map(([, text]) => text).join(''))),
+  ...calls.map((stream) => stream.map(([whole, text]) => [whole, codes(text)])),
 ]);
-assert.equal(answers.length, streams.length);
+assert.equal(answers.length, calls.length);
 
 const escaped = (value: unknown) =>
   JSON.stringify(value).replace(
     /[^ -~]/g,
     (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`,
   );
-let writes = 0;
 let same = 0;
 const taken = new Map<string, number>();
-for (const [i, chunks] of streams.entries()) {
+let replaced = 0;
+for (const [i, stream] of calls.entries()) {
+  const cheapest = JSON.parse(answers[i] ?? '') as [path: string, units: number][];
+  assert.equal(cheapest.length, stream.length);
   const lexer = createIncrementalLexer();
   let source = '';
-  const cheapest = JSON.parse(answers[i] ?? '') as [path: string, units: number][];
-  assert.equal(cheapest.length, chunks.length);
   for (const [j, [path, least]] of cheapest.entries()) {
-    const chunk = chunks[j] ?? '';
-    const before = lexer.stats.lexUnits;
-    source += chunk;
-    assert.deepStrictEqual(lexer.write(chunk), marked.lexer(source));
-    const units = lexer.stats.lexUnits - before;
-    assert.ok(units >= least, escaped({ chunks: chunks.slice(0, j + 1), units, path, least }));
-    taken.set(path, (taken.get(path) ?? 0) + 1);
+    const [whole, text] = stream[j] ?? [false, ''];
+    const old = source;
+    source = whole ? text : old + text;
+    const other = !source.startsWith(old);
+    const expected = marked.lexer(source);
+    const before = lexer.stats;
+    assert.deepStrictEqual(whole ? lexer.update(text) : lexer.write(text), expected);
+    // The stream counts from the start if no part of the old text can stay.
+    const { writes, lexUnits } = lexer.stats;
+    const units = lexUnits - (other && writes <= before.writes ? 0 : before.lexUnits);
+    assert.ok(units >= least, escaped({ calls: stream.slice(0, j + 1), units, path, least }));
     if (units === least) same++;
-    writes++;
+    taken.set(path, (taken.get(path) ?? 0) + 1);
+    if (other) replaced++;
   }
 }
 const unused = (JSON.parse(names) as string[]).filter((name) => !taken.has(name));
 if (process.argv.length === 2) assert.deepStrictEqual(unused, [], 'No stream needs these paths.');
 console.log(
-  `In ${String(writes)} writes of ${String(streams.length)} streams the lexer gives no less text to ` +
-    `Marked than the cheapest path that is proved in Lean, and ${String(same)} times as much.`,
+  `In ${String(calls.flat().length)} calls of ${String(calls.length)} streams, ${String(replaced)} of ` +
+    `which replace old text, the lexer gives no less text to Marked than the cheapest path that is ` +
+    `proved in Lean, and ${String(same)} times as much.`,
 );

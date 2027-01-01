@@ -33,7 +33,7 @@ structure Cursors {Token Links Row Item : Type} {g : Grammar Token Links}
   relinkable : Cursor Token Links → Nat
   /-- The last item and the rows above it. -/
   rows : Text → Option (Lists.Rows Token Links)
-  /-- The item from which a list is read again before this new text, and the rows above it. -/
+  /-- The item from which Marked reads the list again in this text after the cut, and the rows above it. -/
   restart : Text → Text → Option (Lists.Rows Token Links)
   pieces : Text → Option (List Blocks.Piece × Blocks.End)
   tag : Text → Option Edits.Line
@@ -46,7 +46,7 @@ variable {g : Grammar Token Links} (p : Laws g Row Item) (c : Cursors p)
 structure Cursors.Right : Prop where
   finders : c.finders.Right g p.parts
   rows : ∀ src r, c.rows src = some r → r.Valid g p.lists src
-  restart : ∀ src chunk r, c.restart src chunk = some r → r.Valid g p.lists src
+  restart : ∀ src text r, c.restart src text = some r → r.Valid g p.lists src
   quoted : ∀ q ∈ c.quoted, Reads p.lists.quoted q
   inner : ∀ q ∈ c.inner, Reads p.lists.inner q
 
@@ -105,10 +105,27 @@ theorem inside_reads (right : c.Right) (history : Text → List Text) (complete 
   Lists.streamed_reads g _ _ _ (Whole.settled_settles g _ _ _ right.finders.block fun _ _ valid => valid)
     (paths_sound p c right) complete
 
+/-- Readers for a text that replaces the one after the cut. Some of those above can start with it. -/
+def swaps : List (Quick Token Links) :=
+  [Edits.editTag g p.tags c.tag, Lists.editList g p.lists c.restart] ++
+  [Quick.growProse g p.parts c.finders.texts, Blocks.simple g p.parts p.lists p.blocks c.pieces,
+    Blocks.pipe g].map (Whole.anew g)
+
+theorem swaps_right (right : c.Right) : ∀ q ∈ swaps p c, Whole.Swaps g q := by
+  intro q known
+  simp only [swaps, map_cons, map_nil, cons_append, nil_append, mem_cons, not_mem_nil, or_false] at known
+  have new (q : Quick Token Links) (reads : Reads g q) := Whole.anew_swaps g q reads p.parts.nothing.2
+  rcases known with rfl | rfl | rfl | rfl | rfl
+  · exact Edits.editTag_swaps g p.tags c.tag
+  · exact Lists.editList_swaps g p.lists c.restart right.restart
+  · exact new _ (Quick.growProse_reads g p.parts _)
+  · exact new _ (Blocks.simple_reads g p.parts p.lists p.blocks c.pieces)
+  · exact new _ (Blocks.pipe_reads g p.parts p.lists p.blocks)
+
 /-- One call to write, update or reset, which can throw. -/
 def step : Retry.State (Cache Token Links) → Retry.Call (Cache Token Links) →
     Retry.State (Cache Token Links) :=
-  Whole.step g (settle p c) (paths p c) [Edits.editTag g p.tags c.tag]
+  Whole.step g (settle p c) (paths p c) (swaps p c)
 
 def start : Retry.State (Cache Token Links) := Retry.reset (Whole.parse g (settle p c))
 
@@ -118,11 +135,8 @@ theorem start_valid (right : c.Right) : Whole.Valid g [] (start p c) :=
 theorem step_valid (right : c.Right) {src : Text} {s : Retry.State (Cache Token Links)}
     (valid : Whole.Valid g src s) (call : Retry.Call (Cache Token Links)) :
     Whole.Valid g (Retry.consume src call) (step p c s call) := by
-  refine Whole.step_valid g _ _ _ (Whole.settled_settles g _ _ _ right.finders.block fun _ _ valid => valid)
-    (paths_sound p c right) ?_ valid call
-  intro q known
-  rw [mem_singleton.mp known]
-  exact Edits.editTag_swaps g p.tags c.tag
+  exact Whole.step_valid g _ _ _ (Whole.settled_settles g _ _ _ right.finders.block fun _ _ valid => valid)
+    (paths_sound p c right) (swaps_right p c right) valid call
 
 /-- After every prefix of the calls, the stream shows what Marked reads in everything it
 was given: the tokens and the links. -/
@@ -130,10 +144,7 @@ theorem every_prefix (right : c.Right) (calls : List (Retry.Call (Cache Token Li
     (healthy : ((calls.take n).foldl (step p c) (start p c)).failed = false) :
     Whole.view g ((calls.take n).foldl (step p c) (start p c)).cache.2 =
       g.lex (Normalize.whole ((calls.take n).foldl Retry.consume [])) := by
-  refine Whole.stream_correct g _ _ _ (Whole.settled_settles g _ _ _ right.finders.block fun _ _ valid => valid)
-    (paths_sound p c right) ?_ calls n _ rfl healthy
-  intro q known
-  rw [mem_singleton.mp known]
-  exact Edits.editTag_swaps g p.tags c.tag
+  exact Whole.stream_correct g _ _ _ (Whole.settled_settles g _ _ _ right.finders.block fun _ _ valid => valid)
+    (paths_sound p c right) (swaps_right p c right) calls n _ rfl healthy
 
 end Incremental.Complete

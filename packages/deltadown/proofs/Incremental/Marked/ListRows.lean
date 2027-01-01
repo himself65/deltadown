@@ -508,54 +508,6 @@ theorem indent_rows {a : Text} (rows : Rows a) (more : a ≠ []) (x : Text) : in
   obtain ⟨l, b, rfl, _, _⟩ := rows_line rows more
   rw [append_assoc, cons_append, indent_line, indent_line]
 
-/-- Complete rows stay, if an item of the same list with the same indentation follows. -/
-theorem readItems_swap (plain : context.column = none) {X Z : Text} (z : itemStart mark Z = true)
-    (same : indent X = indent Z) {kept old : List Item} {after : Text} (x : itemStart mark X = true)
-    (read : readItems lexer context mark (kept.flatMap Item.raw ++ X) = (kept ++ old, after)) :
-    itemStart mark (kept.flatMap Item.raw ++ X) = true ∧ itemStart mark (kept.flatMap Item.raw ++ Z) = true ∧
-      indent (kept.flatMap Item.raw ++ X) = indent (kept.flatMap Item.raw ++ Z) ∧
-      readItems lexer context mark (kept.flatMap Item.raw ++ Z) =
-        (kept ++ (readItems lexer context mark Z).1, (readItems lexer context mark Z).2) := by
-  induction kept with
-  | nil => exact ⟨x, z, same, rfl⟩
-  | cons item kept ih =>
-    rw [flatMap_cons, append_assoc] at read ⊢
-    rw [append_assoc]
-    generalize kept.flatMap Item.raw = rest at ih read ⊢
-    rw [readItems_cons] at read
-    split at read
-    · rename_i go
-      simp only [cons_append, Prod.mk.injEq, cons.injEq] at read
-      obtain ⟨⟨first, later⟩, last⟩ := read
-      have raw := readItem_raw (lexer := lexer) (context := context) (item.raw ++ (rest ++ X))
-      rw [first] at raw
-      have behind := (append_cancel_left raw).symm
-      rw [behind] at later last
-      obtain ⟨x', z', same', read'⟩ := ih (Prod.ext later last)
-      have full : rest ++ X ≠ [] := by intro none; rw [none, itemStart_nil] at x'; contradiction
-      have full' : rest ++ Z ≠ [] := by intro none; rw [none, itemStart_nil] at z'; contradiction
-      obtain ⟨rows, more⟩ := item_rows (lexer := lexer) (context := context) (src := item.raw ++ (rest ++ X))
-        (by rw [behind]; exact full)
-      rw [first] at rows more
-      have start : itemStart mark (item.raw ++ (rest ++ Z)) = true := by
-        rw [itemStart_rows rows more, ← itemStart_rows rows more (rest ++ X)]; exact go.2
-      refine ⟨go.2, start, by rw [indent_rows rows more, indent_rows rows more], ?_⟩
-      have out := readItem_rows (lexer := lexer) plain rows more (fun l b eq single => ?_)
-        (itemStart_start x') full (itemStart_start z') fun _ => apart_items x' (.inr ⟨z', same'⟩)
-      · rcases out with short | ⟨item', p, b, eq, _, _, _, one, two⟩
-        · rw [behind] at short; exact absurd short (Nat.lt_irrefl _)
-        · have pair : readItem lexer context (item.raw ++ (rest ++ X)) = (item, rest ++ X) := Prod.ext first behind
-          rw [pair] at one
-          obtain ⟨rfl, tail⟩ := Prod.mk.inj one
-          obtain rfl : b = [] := by simpa using tail
-          rw [readItems_cons, ite_eq_left ⟨by simp [more], start⟩, two, nil_append, read']
-          rfl
-      · have go := go.2
-        rw [eq, append_assoc, cons_append] at go
-        simp only [itemStart, Bool.and_eq_true] at go
-        exact listStart_marker go.1.1
-    · simp at read
-
 /-- The marker of an item. -/
 theorem bullet_label {s : Text} (some : bullet s ≠ 0) : ∃ label rest, s = label ++ rest ∧ Label label := by
   obtain ⟨u, t, rfl⟩ := exists_cons_of_ne_nil (show s ≠ [] by rintro rfl; exact some rfl)
@@ -610,6 +562,57 @@ theorem marker_more (start : itemStart mark src = true) (x : Text) :
     dsimp only
     rw [pad, drop, split, append_assoc, valid.bullet, valid.bullet, valid.digits, valid.digits]
 
+/-- Complete rows stay, if an item of the same list with the same indentation follows. -/
+theorem readItems_swap (plain : context.column = none) {X Z : Text} (z : itemStart mark Z = true)
+    (same : indent X = indent Z) {kept old : List Item} {after : Text} (x : itemStart mark X = true)
+    (read : readItems lexer context mark (kept.flatMap Item.raw ++ X) = (kept ++ old, after)) :
+    itemStart mark (kept.flatMap Item.raw ++ X) = true ∧ itemStart mark (kept.flatMap Item.raw ++ Z) = true ∧
+      indent (kept.flatMap Item.raw ++ X) = indent (kept.flatMap Item.raw ++ Z) ∧
+      (kept ≠ [] → numberOf (kept.flatMap Item.raw ++ X) = numberOf (kept.flatMap Item.raw ++ Z)) ∧
+      readItems lexer context mark (kept.flatMap Item.raw ++ Z) =
+        (kept ++ (readItems lexer context mark Z).1, (readItems lexer context mark Z).2) := by
+  induction kept with
+  | nil => exact ⟨x, z, same, fun none => absurd rfl none, rfl⟩
+  | cons item kept ih =>
+    rw [flatMap_cons, append_assoc] at read ⊢
+    rw [append_assoc]
+    generalize kept.flatMap Item.raw = rest at ih read ⊢
+    rw [readItems_cons] at read
+    split at read
+    · rename_i go
+      simp only [cons_append, Prod.mk.injEq, cons.injEq] at read
+      obtain ⟨⟨first, later⟩, last⟩ := read
+      have raw := readItem_raw (lexer := lexer) (context := context) (item.raw ++ (rest ++ X))
+      rw [first] at raw
+      have behind := (append_cancel_left raw).symm
+      rw [behind] at later last
+      obtain ⟨x', z', same', _, read'⟩ := ih (Prod.ext later last)
+      have full : rest ++ X ≠ [] := by intro none; rw [none, itemStart_nil] at x'; contradiction
+      have full' : rest ++ Z ≠ [] := by intro none; rw [none, itemStart_nil] at z'; contradiction
+      obtain ⟨rows, more⟩ := item_rows (lexer := lexer) (context := context) (src := item.raw ++ (rest ++ X))
+        (by rw [behind]; exact full)
+      rw [first] at rows more
+      have alone : itemStart mark item.raw = true := by
+        rw [← itemStart_rows rows more (rest ++ X)]; exact go.2
+      have start : itemStart mark (item.raw ++ (rest ++ Z)) = true := by rw [itemStart_rows rows more]; exact alone
+      refine ⟨go.2, start, by rw [indent_rows rows more, indent_rows rows more],
+        fun _ => by rw [(marker_more alone _).2.2, (marker_more alone _).2.2], ?_⟩
+      have out := readItem_rows (lexer := lexer) plain rows more (fun l b eq single => ?_)
+        (itemStart_start x') full (itemStart_start z') fun _ => apart_items x' (.inr ⟨z', same'⟩)
+      · rcases out with short | ⟨item', p, b, eq, _, _, _, one, two⟩
+        · rw [behind] at short; exact absurd short (Nat.lt_irrefl _)
+        · have pair : readItem lexer context (item.raw ++ (rest ++ X)) = (item, rest ++ X) := Prod.ext first behind
+          rw [pair] at one
+          obtain ⟨rfl, tail⟩ := Prod.mk.inj one
+          obtain rfl : b = [] := by simpa using tail
+          rw [readItems_cons, ite_eq_left ⟨by simp [more], start⟩, two, nil_append, read']
+          rfl
+      · have go := go.2
+        rw [eq, append_assoc, cons_append] at go
+        simp only [itemStart, Bool.and_eq_true] at go
+        exact listStart_marker go.1.1
+    · simp at read
+
 /-- More levels than the text has units make no difference for its items. -/
 theorem readItems_level (long : src.length ≤ n) : readItems (level unicode n) context mark src =
     readItems (level unicode src.length) context mark src :=
@@ -643,16 +646,60 @@ theorem raw_append (kept rows : List Siblings.Row) :
     Siblings.raw (kept ++ rows) = Siblings.raw kept ++ Siblings.raw rows := by
   simp [Siblings.raw]
 
+/-- If one of these texts starts with an item, the other one starts with an item of the same list. -/
+def twin (tail more : Text) : Bool := indent tail == indent more && markOf tail == markOf more
+
 /-- Complete rows stay, and the text behind them is a list like without them. -/
 theorem findList_split (plain : context.column = none) {kept old : List Siblings.Row} {tail more : Text}
     {before after : Lists.Found Token Links}
     (one : findList context unicode (Siblings.raw kept ++ tail) = some before)
-    (rows : before.rows = kept ++ old) (rest : old ≠ []) (pre : tail <+: more)
+    (rows : before.rows = kept ++ old) (above : kept ≠ []) (rest : old ≠ []) (same : twin tail more = true)
     (two : findList context unicode more = some after) :
     findList context unicode (Siblings.raw kept ++ more) =
       some { after with start := before.start, rows := kept ++ after.rows } := by
-  obtain ⟨start, items, final, last, read, same, own, rfl⟩ := findList_some.mp one
-  obtain ⟨start', items', final', last', read', same', own', rfl⟩ := findList_some.mp two
+  obtain ⟨start, items, final, last, read, spaced, own, rfl⟩ := findList_some.mp one
+  obtain ⟨start', items', final', last', read', spaced', own', rfl⟩ := findList_some.mp two
+  change (items ++ [final.trimmed]).map _ = _ at rows
+  obtain ⟨first, later, split, rfl, rfl⟩ := map_eq_append_iff.mp rows
+  obtain ⟨x, z, rfl⟩ : ∃ x z, later = x ++ [z] := by
+    rcases eq_nil_or_concat later with rfl | ⟨x, z, rfl⟩
+    · simp at rest
+    · exact ⟨x, z, by simp⟩
+  obtain ⟨rfl, _⟩ := append_inj' (split.trans (append_assoc ..).symm) rfl
+  simp only [twin, Bool.and_eq_true, beq_iff_eq] at same
+  rw [flatMap_raw] at start read ⊢
+  generalize size : (first.flatMap Item.raw ++ tail).length + (first.flatMap Item.raw ++ more).length = n
+  rw [← readItems_level (n := n) (by omega), append_assoc] at read
+  rw [← readItems_level (n := n) (by rw [length_append, length_append] at size; omega)] at read'
+  obtain ⟨x', _⟩ := readItems_peel (by simp) read
+  have tailMark : markOf tail = markOf (first.flatMap Item.raw ++ tail) := by
+    simp only [itemStart, Bool.and_eq_true, beq_iff_eq] at x'; exact x'.1.2
+  rw [← same.2, tailMark] at start' read'
+  have ⟨_, startM, _, number, readM⟩ := readItems_swap plain start' same.1 x' read
+  have markM : markOf (first.flatMap Item.raw ++ more) = markOf (first.flatMap Item.raw ++ tail) := by
+    simp only [itemStart, Bool.and_eq_true, beq_iff_eq] at startM; exact startM.1.2
+  rw [read', ← append_assoc] at readM
+  refine findList_some.mpr ⟨by rw [markM]; exact startM, first ++ items', final', last', ?_, spaced', ?_, ?_⟩
+  · rw [markM, ← readItems_level (n := n) (by omega)]; exact readM
+  · simp only [append_assoc, any_append, Bool.or_eq_false_iff] at own own' ⊢
+    exact ⟨own.1, own'⟩
+  · have parts : (first ++ items' ++ [final'.trimmed]).map (Item.row context unicode) =
+        first.map (Item.row context unicode) ++ (items' ++ [final'.trimmed]).map (Item.row context unicode) := by
+      rw [append_assoc, map_append]
+    rw [parts]
+    generalize (items' ++ [final'.trimmed]).map (Item.row context unicode) = rows'
+    have drop : (first.flatMap Item.raw ++ more).drop
+          (Siblings.raw (first.map (Item.row context unicode) ++ rows')).length =
+        more.drop (Siblings.raw rows').length := by
+      rw [raw_append, flatMap_raw, length_append, ← drop_drop, drop_left]
+    unfold foundList
+    rw [drop, number (by simpa using above)]
+
+/-- More text behind an item starts with the same item. -/
+theorem twin_more {kept old : List Siblings.Row} {tail more : Text} {before : Lists.Found Token Links}
+    (one : findList context unicode (Siblings.raw kept ++ tail) = some before)
+    (rows : before.rows = kept ++ old) (rest : old ≠ []) (pre : tail <+: more) : twin tail more = true := by
+  obtain ⟨_, items, final, _, read, _, _, rfl⟩ := findList_some.mp one
   change (items ++ [final.trimmed]).map _ = _ at rows
   obtain ⟨first, later, split, rfl, rfl⟩ := map_eq_append_iff.mp rows
   obtain ⟨x, z, rfl⟩ : ∃ x z, later = x ++ [z] := by
@@ -661,37 +708,9 @@ theorem findList_split (plain : context.column = none) {kept old : List Siblings
     · exact ⟨x, z, by simp⟩
   obtain ⟨rfl, _⟩ := append_inj' (split.trans (append_assoc ..).symm) rfl
   obtain ⟨d, rfl⟩ := pre
-  rw [flatMap_raw] at start read ⊢
-  have size : (first.flatMap Item.raw ++ (tail ++ d)).length =
-      (first.flatMap Item.raw).length + (tail.length + d.length) := by simp
-  generalize whole : first.flatMap Item.raw ++ (tail ++ d) = M at size ⊢
-  have join : first.flatMap Item.raw ++ tail ++ d = M := by rw [append_assoc]; exact whole
-  have ⟨_, markM, numberM⟩ := marker_more start d
-  rw [join] at markM numberM
-  rw [← readItems_level (n := M.length) (by rw [length_append]; omega), append_assoc] at read
-  rw [← readItems_level (n := M.length) (by rw [length_append]; omega)] at read'
-  obtain ⟨x', _⟩ := readItems_peel (by simp) read
-  have ⟨pad, mark, _⟩ := marker_more x' d
-  have tailMark : markOf tail = markOf (first.flatMap Item.raw ++ tail) := by
-    simp only [itemStart, Bool.and_eq_true, beq_iff_eq] at x'; exact x'.1.2
-  rw [mark, tailMark] at start' read'
-  have ⟨_, startM, _, readM⟩ := readItems_swap plain start' pad.symm x' read
-  rw [read', whole, ← append_assoc] at readM
-  rw [whole] at startM
-  refine findList_some.mpr ⟨by rw [markM]; exact startM, first ++ items', final', last', ?_, same', ?_, ?_⟩
-  · rw [markM]; exact readM
-  · simp only [append_assoc, any_append, Bool.or_eq_false_iff] at own own' ⊢
-    exact ⟨own.1, own'⟩
-  · have parts : (first ++ items' ++ [final'.trimmed]).map (Item.row context unicode) =
-        first.map (Item.row context unicode) ++ (items' ++ [final'.trimmed]).map (Item.row context unicode) := by
-      rw [append_assoc, map_append]
-    rw [parts]
-    generalize (items' ++ [final'.trimmed]).map (Item.row context unicode) = rows'
-    have drop : M.drop (Siblings.raw (first.map (Item.row context unicode) ++ rows')).length =
-        (tail ++ d).drop (Siblings.raw rows').length := by
-      rw [← whole, raw_append, flatMap_raw, length_append, ← drop_drop, drop_left]
-    unfold foundList
-    rw [drop, numberM]
+  rw [flatMap_raw, append_assoc] at read
+  have ⟨pad, mark, _⟩ := marker_more (readItems_peel (by simp) read).1 d
+  simp [twin, pad, mark]
 
 /-! ## The laws -/
 
@@ -749,14 +768,14 @@ theorem list_defs (plain : context.column = none) {l : Lists.Found Token Links}
 theorem split_defs (plain : context.column = none) {kept old : List Siblings.Row} {tail more : Text}
     {before after : Lists.Found Token Links}
     (one : findList context unicode (Siblings.raw kept ++ tail) = some before)
-    (rows : before.rows = kept ++ old) (rest : old ≠ []) (pre : tail <+: more)
+    (rows : before.rows = kept ++ old) (above : kept ≠ []) (rest : old ≠ []) (same : twin tail more = true)
     (two : findList context unicode more = some after)
     (none₁ : definitions context unicode (Siblings.raw kept ++ tail) = [])
     (none₂ : definitions context unicode more = []) :
     definitions context unicode (Siblings.raw kept ++ more) = [] := by
   rw [list_defs plain one, rows, flatMap_append] at none₁
   rw [list_defs plain two] at none₂
-  rw [list_defs plain (findList_split plain one rows rest pre two), flatMap_append]
+  rw [list_defs plain (findList_split plain one rows above rest same two), flatMap_append]
   simp only [append_eq_nil_iff] at none₁ none₂ ⊢
   refine ⟨⟨none₁.1.1, none₂.1⟩, ?_⟩
   rw [raw_append, length_append, ← drop_drop, drop_left]

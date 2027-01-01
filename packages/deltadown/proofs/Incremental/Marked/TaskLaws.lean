@@ -602,10 +602,13 @@ def blockLaws {Row : Type} (context : Context) (plain : context.column = none) {
       have made := task_gap_law plain sound links isBullet literal read (.inl rfl) none
       rw [append_nil, show parse context unicode links [] = [] by rw [parse, blocks_nil]; rfl] at made
       exact made
-  split _ _ _ _ _ _ _ one rows some pre _ two _ startOne startTwo none₁ none₂ := by
-    have made := findList_split plain one rows some pre two
+  split _ kept _ _ _ _ _ one rows some pre _ two _ startOne startTwo none₁ none₂ := by
+    by_cases above : kept = []
+    · subst above; exact ⟨two, none₂⟩
+    have same := twin_more one rows some pre
+    have made := findList_split plain one rows above some same two
     rw [startOne] at made
-    refine ⟨made.trans ?_, split_defs plain one rows some pre two none₁ none₂⟩
+    refine ⟨made.trans ?_, split_defs plain one rows above some same two none₁ none₂⟩
     rw [← startTwo]
 
 end Incremental.Marked

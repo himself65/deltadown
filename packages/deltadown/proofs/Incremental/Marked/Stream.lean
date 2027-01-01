@@ -30,7 +30,8 @@ def parts : Quick.Parts (grammarIn context plain sound fenced) Token where
   isHeader := isHeader
   isRows := isRows
   first := tableFirst unicode
-  nothing links := show parse context unicode links [] = [] by rw [parse, blocks_nil]; rfl
+  nothing := ⟨fun links => show parse context unicode links [] = [] by rw [parse, blocks_nil]; rfl,
+    show definitions context unicode [] = [] by rw [definitions, blocks_nil]⟩
   lead links _ _ some all := lead_law context unicode links some all
   fenceEnd links _ _ _ _ _ opener ended still ends := closed_law context links opener ended still ends
   fenceGap links _ _ _ _ _ opener ended still next none := closed_gap_law context links opener ended still next none
@@ -83,7 +84,7 @@ structure Memory.Right (m : Memory) : Prop where
     (parts context plain sound fenced)
   rows : ∀ context plain src r, m.rows context plain src = some r →
     r.Valid (grammarIn context plain sound fenced) (listLaws context plain sound fenced) src
-  restart : ∀ context plain src chunk r, m.restart context plain src chunk = some r →
+  restart : ∀ context plain src text r, m.restart context plain src text = some r →
     r.Valid (grammarIn context plain sound fenced) (listLaws context plain sound fenced) src
   history : ∀ context plain old, (m.history context plain old).flatten = old
 

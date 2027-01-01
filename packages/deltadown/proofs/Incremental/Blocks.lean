@@ -562,7 +562,7 @@ theorem simple_reads (cut : Text → Option (List Piece × End)) : Reads g (simp
 
 /-- resumeTightTasks and pendingTask: Marked reads the list again from a later task. -/
 def resumeTasks (rows : Text → Text → Option (Lists.Rows Token Links)) : Whole.Quick Token Links :=
-  fun links old _ chunk => match rows old chunk with
+  fun links old _ chunk => match rows old (old ++ chunk) with
     | some r =>
       let more := r.tail ++ chunk
       match lists.find more with
@@ -580,7 +580,7 @@ def resumeTasks (rows : Text → Text → Option (Lists.Rows Token Links)) : Who
 
 include p in
 theorem resumeTasks_reads (rows : Text → Text → Option (Lists.Rows Token Links))
-    (right : ∀ src chunk r, rows src chunk = some r → r.Valid g lists src) :
+    (right : ∀ src text r, rows src text = some r → r.Valid g lists src) :
     Reads g (resumeTasks g lists rows) := by
   intro links old chunk out none hit
   unfold resumeTasks at hit
