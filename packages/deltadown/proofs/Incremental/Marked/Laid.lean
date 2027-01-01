@@ -419,11 +419,11 @@ theorem body_rest {front label left u : Text} (body : Body label)
 
 /-- What `marks` says at the end of a label. -/
 theorem marks_end {p r : Text} (h : marks (p ++ 93 :: 58 :: r) p.length = false)
-    (possible : LabelEnd.endsLabel p = true) : Cut.dead r = true := by
+    (opened : 91 ∈ p) (possible : LabelEnd.endsLabel p = true) : Cut.dead r = true := by
   unfold Cut.marks at h
   rw [getElem?_append_right (Nat.le_refl _), getElem?_append_right (Nat.le_succ _), take_left,
     show (p ++ 93 :: 58 :: r).drop (p.length + 2) = r by rw [← drop_drop, drop_left]; rfl] at h
-  simpa [possible] using h
+  simpa [opened, possible] using h
 
 /-- A label that starts at `b` defines nothing, if the token there is no definition. `t` holds
 the start of the label, and `above` is the text before `b`. -/
@@ -453,7 +453,7 @@ theorem undefined_of_settled {fenced : Token → Nat} {left above b X : Text} {t
         refine LabelEnd.ends_complete _ (.inr ⟨above, spaces n, label, start, fun u m => ?_, body, by simp⟩)
         rw [eq_of_mem_replicate m]; decide
       rw [src, place] at here
-      exact marks_end here possible
+      exact marks_end here (by simp) possible
     have all : left ++ raws Token.raw (t :: ts) ++ X =
         (above ++ spaces n ++ 91 :: label) ++ 93 :: 58 :: (r ++ X) := by
       rw [raws_first, ← append_assoc, whole, split]; simp

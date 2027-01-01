@@ -621,10 +621,10 @@ def dead (after : Text) : Bool :=
   text.head?.any (fun u => u != 60 && !BlockCuts.space u) && rest.head? == some 32 &&
     (rest.dropWhile (· == 32)).head?.any fun u => (65 ≤ u && u ≤ 90) || (97 ≤ u && u ≤ 122)
 
-/-- A label can end at this `]:`. -/
+/-- A label of this text can end at this `]:`. It starts at a bracket before it. -/
 def marks (src : Text) (i : Nat) : Bool :=
   src[i]? == some 93 && src[i + 1]? == some 58 && !dead (src.drop (i + 2)) &&
-    LabelEnd.endsLabel (src.take i)
+    (src.take i).contains 91 && LabelEnd.endsLabel (src.take i)
 
 /-- The next text cannot become the title of a definition that ends here. -/
 def untitled (raw next : Text) : Bool :=
