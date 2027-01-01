@@ -143,7 +143,7 @@ These are the laws, and the consumers that check them against Marked:
 | `Blocks.Laws` | Simple blocks and tasks | [block-model](../test/block-model.ts) |
 | `Edits.Laws` | The spans before a closed tag do not depend on its body | [edit-model](../test/edit-model.ts), [tag-edit-model](../test/tag-edit-model.ts) |
 
-These checks use a finite number of inputs. That Marked follows the laws on all inputs is an assumption, and so is that the TypeScript code does what the model does. Lean knows neither of the two programs. The consumers use stock Marked, and declared tags only for `Edits.Laws`. For the other options, such as the CJK rules, there are only comparison tests.
+These checks use a finite number of inputs. Lean knows neither of the two programs: that the TypeScript code does what the model does is an assumption, and so is that Marked follows the laws on all inputs. For the laws of `Cut.Reader`, `Relink.Jobs` and `Grammar` there is more. They are theorems about a [model of Marked](#the-model-of-marked), which the consumers compare with Marked token by token. The consumers use stock Marked, and declared tags only for `Edits.Laws`. For the other options, such as the CJK rules, there are only comparison tests.
 
 A path that appends to one block only has to keep that block open (`Grows`). Every other path only has to give the tokens that Marked gives for the old and the new text after the last cut (`Reads`), or for the text that replaces it (`Swaps`). `reading_sound` and `edit_correct` turn these into the invariant of the stream.
 
@@ -219,6 +219,10 @@ These theorems are about the model itself:
 | [inline_same](Incremental/Marked/Local.lean) | The tokens in a text depend only on the targets of the labels in it |
 | [blocks_neat](Incremental/Marked/Neat.lean) | Before its text is read, a token has no children but the box of a task |
 | [linker](Incremental/Marked/Jobs.lean) | The model has the laws in `Relink.Jobs`: other links change only the children that come from the text of a token, and every label that the lexer looks up is one that the stream finds in this text |
+| [fence_alone](Incremental/Marked/Alone.lean), [rawHtml_alone](Incremental/Marked/AloneHtml.lean), [htmlGap_alone](Incremental/Marked/AloneTag.lean) | A code fence without its closing line is one token. So are raw HTML without its end tag and other HTML up to a blank line |
+| [inline_flat](Incremental/Marked/Flat.lean) | A text in which no marker can have a partner is one token of plain text |
+| [line_alone, heading_alone](Incremental/Marked/AloneLine.lean) | A line that the stream takes for plain text is one paragraph or one heading with one token of text |
+| [grammar, every_prefix](Incremental/Marked/Grammar.lean) | The model has all laws in `Whole.Grammar`. So `Whole.every_prefix` holds for it without an assumption about its grammar: eight paths of the stream show what the model reads in the whole text |
 
 [Marked vectors](MarkedVectors.lean) and the [consumer](../test/marked-model.ts) give the same documents to the model and to Marked and compare all tokens and definitions. A run has 17,000 random documents from 17 short alphabets, one for each group of rules. With `SPECS=1` it also has the 680 examples of CommonMark and GFM. Arguments for another seed, more documents and longer ones are in the file.
 

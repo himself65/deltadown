@@ -444,6 +444,14 @@ run_cmd do
     ``Incremental.Marked.blocks_neat,
     ``Incremental.Marked.normalize_infix,
     ``Incremental.Marked.linker,
+    ``Incremental.Marked.fence_alone,
+    ``Incremental.Marked.rawHtml_alone,
+    ``Incremental.Marked.htmlGap_alone,
+    ``Incremental.Marked.inline_flat,
+    ``Incremental.Marked.line_alone,
+    ``Incremental.Marked.heading_alone,
+    ``Incremental.Marked.grammar,
+    ``Incremental.Marked.every_prefix,
     ``Incremental.Marked.lex_raws]
   for decl in theorems do
     let axioms ← collectAxioms decl
