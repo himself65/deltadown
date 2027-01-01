@@ -95,3 +95,17 @@ test('a single closer after CJK text respects the emphasis grammar until the nex
     assert.equal(stats.inlineCalls, options ? 0 : 1);
   }
 });
+
+test('a bare opening run after text stays literal until the next write', () => {
+  for (const options of [undefined, cjk]) {
+    for (const lead of ['**开头** 多细节', '已知 **A** 继续', 'Here is ', '前文。']) {
+      for (const stars of ['*', '**']) {
+        const first = lead + stars;
+        replay([first, '消息', stars, '。'], options);
+        replay([lead, stars, '*', 'word', '***'], options);
+        replay([first, ' ', '[a](/b)'], options);
+        replay([first, '\n\n# Next'], options);
+      }
+    }
+  }
+});

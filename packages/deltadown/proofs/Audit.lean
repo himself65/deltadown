@@ -150,6 +150,7 @@ run_cmd do
     ``Incremental.Phrases.guarded,
     ``Incremental.Phrases.joined_words,
     ``Incremental.Phrases.preview_raw,
+    ``Incremental.Phrases.bare_stars,
     ``Incremental.Phrases.preview_reopen,
     ``Incremental.Phrases.leading_exact,
     ``Incremental.Phrases.leading_finish,

@@ -130,7 +130,7 @@ for (const row of rows) {
     previews++;
   } else replay(vector);
 }
-assert.equal(previews, 120);
+assert.equal(previews, 132);
 assert.equal(partials, 24);
 assert.equal(rows.length - previews - partials, 142);
 assert.equal(accepted, 124);

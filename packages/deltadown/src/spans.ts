@@ -133,6 +133,14 @@ export function simpleSpans(src: string, cjk?: boolean): Token[] | undefined {
     const opener = src[start];
     if (opener !== '*' && opener !== '[' && opener !== '~' && opener !== '`') return;
     if (start && src[start - 1] !== ' ' && !eastAsian.test(src.charAt(start - 1))) return;
+    // A bare opening run after literal text cannot close a phrase.
+    // Keep it in that text until the next write supplies the body.
+    if (
+      opener === '*' &&
+      start > offset &&
+      (start + 1 === src.length || (start + 2 === src.length && src[start + 1] === '*'))
+    )
+      break;
     phrase.lastIndex = start;
     let hit = phrase.exec(src);
     if (!hit) {

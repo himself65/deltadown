@@ -56,6 +56,10 @@ def main : IO Unit := do
         let body := word.toList.map (·.val.toUInt16)
         let some t := preview left k body | throw (IO.userError "missing provisional text")
         IO.println (Json.mkObj [("preview", spanJson t), ("close", units (closing k))]).compress
+    for k in [Kind.em, .strong] do
+      let some t := preview left k [] | throw (IO.userError "bare stars")
+      IO.println (Json.mkObj [
+        ("preview", spanJson t), ("close", units ([0x4e2d] ++ closing k))]).compress
     for word in ["消息", "花", "한국", "Café 42"] do
       let body := word.toList.map (·.val.toUInt16)
       let some ts := cjkPartial true (32 :: left) body | throw (IO.userError "CJK suffix")

@@ -89,6 +89,16 @@ theorem preview_raw {left body : Text} {k : Kind} {s : Span}
     simp [Span.raw, opening, closing]
   · contradiction
 
+/-- With no body yet, one or two stars after ordinary text can go
+straight into the literal. The next write recovers the entire source. -/
+theorem bare_stars (left more : Text) (k : Kind)
+    (stars : k = .em ∨ k = .strong)
+    (plain : left.all ordinary = true) (edge : left.getLast?.any boundary = true) :
+    let s : Span := ⟨.text, left ++ opening k⟩
+    preview left k [] = some s ∧ s.raw ++ more = left ++ (opening k ++ more) := by
+  rcases stars with rfl | rfl <;>
+    simp [preview, canPreview, plain, edge, Span.raw, opening, closing, List.append_assoc]
+
 /-- Even part of a closing run invalidates the literal preview. -/
 theorem preview_reopen (left body more : Text) (k : Kind) {u : UInt16}
     (mark : u ∈ closing k) : preview left k (body ++ u :: more) = none := by
