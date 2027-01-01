@@ -233,6 +233,7 @@ run_cmd do
     ``Incremental.TightSibling.splice,
     ``Incremental.TightSibling.edit_partition,
     ``Incremental.TightSibling.edit_correct,
+    ``Incremental.TightSibling.finish_correct,
     ``Incremental.TightSibling.push_correct,
     ``Incremental.TightSibling.every_prefix,
     ``Incremental.TightSibling.prefixed_correct,

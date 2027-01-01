@@ -86,7 +86,33 @@ private def edit (marker : Text) (earlier : List Text) (old next : String) : IO 
   let last ← encodeSnapshot (marker ++ revised.active) changed
   IO.println (Json.mkObj [("prior", toJson prior), ("first", first), ("last", last)]).compress
 
+private def finish (marker : String) (left : String) (paragraph : Option Text)
+    (sibling : String) : IO Unit := do
+  let initial : Input := ⟨[], bmp "**营收** rose"⟩
+  let state := full (bmp marker) parse initial
+  let earlier := bmp "First"
+  let closed := if sibling.isEmpty then [] else
+    [(bmp sibling ++ earlier ++ [10], ItemTail.Child.mk false earlier earlier (parse earlier))]
+  let frame := ItemTail.Frame.mk closed (bmp marker) false
+  let input := (step state left "").finish
+  let some (out, rest) := finishLine frame suffix state.active input paragraph
+    | throw (IO.userError "Clean list ending was rejected")
+  let source := closed.flatMap Prod.fst ++ initial.source (bmp marker)
+  let ending := match paragraph with
+    | none => [10]
+    | some text => [10, 10] ++ text
+  let chunk := input.chunk ++ ending
+  unless out.raw ++ rest = source ++ chunk do
+    throw (IO.userError "A list ending lost part of its source")
+  let result ← encodeSnapshot chunk out
+  IO.println (Json.mkObj [("source", str source), ("ending", result),
+    ("rest", str rest), ("ordered", toJson (decide (marker.length > 2)))]).compress
+
 def main : IO Unit := do
+  for (marker, earlier) in [("- ", "- "), ("3. ", "2. "), ("4) ", "3) ")] do
+    for sibling in ["", earlier] do
+      for delta in ["", " today"] do finish marker delta none sibling
+      finish marker "" (some (bmp "下一段")) sibling
   for bullet in ["- ", "* ", "+ "] do
     let marker := bmp bullet
     for earlier in [[bmp "**First** one"], [bmp "**First** one", bmp "Second", bmp "**第三** row"]] do

@@ -1,6 +1,6 @@
 import type { Links, Token, Tokens, TokensList } from 'marked';
 import { classifyItemInline, extendInline, type OpenInline } from './inline.js';
-import { literalLine, literalTail } from './literals.js';
+import { literalLine, literalTail, paragraphs } from './literals.js';
 import { detach, hasPrefix, isToken, noLinks, withLinks } from './snapshot.js';
 import { literal, simpleSpans } from './spans.js';
 
@@ -168,16 +168,27 @@ export function appendSibling(
   lex: (text: string) => TokensList,
   inline: (text: string) => Token[],
 ): TokensList | undefined {
-  if (!state.inline || state.token.loose || state.token.ordered) return;
+  if (!state.inline || state.token.loose) return;
+  // An unindented literal paragraph after a blank line ends the list.
+  if (!state.spaces && chunk.startsWith('\n\n') && !chunk.includes('\n', 2)) {
+    const blocks = paragraphs(chunk.slice(2), true);
+    if (blocks?.length !== 1) return;
+    blocks.unshift(state.token, { type: 'space', raw: '\n\n' });
+    return blocks;
+  }
   const lf = chunk.indexOf('\n');
   if (lf < 0 || chunk.includes('\n', lf + 1) || /[<\t\r\u2028\u2029[\]\\\x60]/.test(chunk)) return;
   const line = chunk.slice(lf + 1);
   const marker = state.token.raw[0];
-  if (!marker || !line.startsWith(marker) || !wordItem.test(line)) return;
+  if (!marker) return;
+  if (line && (state.token.ordered || !line.startsWith(marker) || !wordItem.test(line))) return;
+  if (!line && state.spaces) return;
   const prefix = chunk.slice(0, lf);
   if (/[*_~]/.test(prefix)) return;
   const done = lf ? extendList(state, prefix, links, inline)?.next : state;
   if (!done || done.spaces) return;
+  // One terminal LF belongs to list.raw, not to the last item or its text.
+  if (!line) return withLinks([{ ...done.token, raw: done.token.raw + '\n' }], links);
   return joinSibling(done.token, done.token.raw + '\n', marker, line, lex);
 }
 

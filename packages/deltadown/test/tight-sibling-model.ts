@@ -17,6 +17,13 @@ interface Fixture {
   steps: (Step | { chunk: string })[];
 }
 
+interface Ending {
+  source: string;
+  ending: Step;
+  rest: string;
+  ordered: boolean;
+}
+
 interface Edit {
   prior: string[];
   first: Step;
@@ -30,14 +37,15 @@ const vectors = execFileSync(
 )
   .trim()
   .split('\n')
-  .map((row) => JSON.parse(row) as Fixture | Edit);
+  .map((row) => JSON.parse(row) as Fixture | Edit | Ending);
+const endings = vectors.filter((row) => 'ending' in row);
 const edits = vectors.filter((row) => 'first' in row);
 const appends = vectors.filter((row) => 'steps' in row);
 
-function compare(step: Step, tokens: Token[]) {
+function compare(step: Step, tokens: Token[], ordered = false) {
   const list = tokenAt(tokens, 0, 'list');
   assert.equal(list.loose, false);
-  assert.equal(list.ordered, false);
+  assert.equal(list.ordered, ordered);
   assert.equal(list.raw, step.raw);
   assert.equal(tokens[1]?.raw ?? '', step.spacer);
   assert.equal(list.items.length, step.items.length);
@@ -103,6 +111,46 @@ function checkEdit(
   return history.length;
 }
 
+function checkEnding(
+  { source, ending, rest, ordered }: Ending,
+  options: MarkdownOptions | undefined,
+  reader: Marked,
+  newline: string,
+) {
+  const stream = createIncrementalLexer(options);
+  const renderer = new Marked(createIncrementalLexer(options).extension);
+  const start = source.replaceAll('\n', newline);
+  const delta = ending.chunk.replaceAll('\n', newline);
+  const previous = stream.write(start);
+  const expected = reader.lexer(start);
+  assert.deepStrictEqual(previous, expected);
+  assert.equal(renderer.parse(start), reader.parse(start));
+  const cost = stream.stats;
+  const actual = stream.write(delta);
+  assert.deepStrictEqual(actual, reader.lexer(start + delta));
+  assert.equal(renderer.parse(start + delta), reader.parse(start + delta));
+  assert.equal(stream.stats.lexCalls, cost.lexCalls);
+  const before = tokenAt(previous, 0, 'list');
+  const list = compare(ending, actual.slice(0, 1), ordered);
+  assert.equal(
+    actual
+      .slice(1)
+      .map((token) => token.raw)
+      .join(''),
+    rest,
+  );
+  if (rest) assert.strictEqual(list, before);
+  else {
+    const last = list.items.at(-1);
+    const prior = before.items.at(-1);
+    assert.ok(last && prior);
+    assert.strictEqual(strong(last), strong(prior));
+  }
+  stream.reset();
+  assert.deepStrictEqual(previous, expected);
+}
+
+let finished = 0;
 let joins = 0;
 let prefixed = 0;
 let blocked = 0;
@@ -122,6 +170,10 @@ for (const options of [
   const reader = options ? new Marked(createMarkdownExtension(options)) : new Marked();
   for (const edit of edits) editPrefixes += checkEdit(edit, options, reader);
   for (const newline of ['\n', '\r\n']) {
+    for (const ending of endings) {
+      checkEnding(ending, options, reader, newline);
+      finished++;
+    }
     for (const { prior: blocks, steps, independent } of appends) {
       let kept: Token[] | undefined;
       const stream = createIncrementalLexer(options);
@@ -191,7 +243,8 @@ assert.deepStrictEqual(
   [appends.length, prefixes, joins, reused, rejected, prefixed, blocked],
   [96, 1464, 936, 288, 36, 72, 108],
 );
+assert.equal(finished, 72);
 assert.deepStrictEqual([edits.length, editPrefixes], [54, 432]);
 console.log(
-  `Lean / JS / Marked agree on ${String(editPrefixes)} last-item edit prefixes and ${String(prefixes)} tight list prefixes, with ${String(joins)} new siblings, including ${String(prefixed)} after settled links, ${String(blocked)} label rejections and ${String(rejected)} space rejections.`,
+  `Lean / JS / Marked agree on ${String(finished)} list endings, ${String(editPrefixes)} last-item edit prefixes and ${String(prefixes)} tight list prefixes, with ${String(joins)} new siblings, including ${String(prefixed)} after settled links, ${String(blocked)} label rejections and ${String(rejected)} space rejections.`,
 );

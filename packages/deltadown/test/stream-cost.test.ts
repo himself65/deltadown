@@ -376,3 +376,39 @@ test('a plain pipe header stays provisional until the delimiter row', () => {
     replay(['| ', part, ' | Next', ' |\r', '\n|---|---|', '\n| A | B |', '\n\n[key]: /label']);
   }
 });
+
+test('a list ending keeps its raw line break separate from the editable item', () => {
+  const start = '1. First\n2. **价格** 上涨';
+  for (const [delta, follow] of [
+    ['。\n', '3. **成本** 下降'],
+    ['\r', '\n   more'],
+    ['\n\n下一段', ' [id]'],
+  ] as const) {
+    const stream = replay([start, delta]);
+    assert.equal(stream.stats.lexCalls, 1);
+    const before = stream.end();
+    const original = start + delta;
+    const next = original + follow;
+    assert.deepStrictEqual(stream.write(follow), full.lexer(next));
+    const revised = next.replace('上涨', '下跌');
+    assert.deepStrictEqual(stream.update(revised), full.lexer(revised));
+    assert.deepStrictEqual(
+      stream.write('\n\n[id]: /later'),
+      full.lexer(revised + '\n\n[id]: /later'),
+    );
+    assert.deepStrictEqual(before, full.lexer(original));
+    replay([start, delta, follow, '\n\n[id]: /later']);
+  }
+  for (const [initial, delta] of [
+    ['- [x] **Done** today', '\n'],
+    ['- **Label** text ', '\n'],
+    ['- **Label** text', ' \n'],
+    ['- **Label** text', '\n\n  indented'],
+    ['- **Label** text', '\n\n- next'],
+    ['- **Label** text', '\n\n[label]: /url'],
+    ['1. First\n\n2. **Next** row', '\n\nLast'],
+  ] as const) {
+    assert.ok(replay([initial, delta]).stats.lexCalls > 1, initial + delta);
+    replay([initial, delta, ' text', '\n\nMore']);
+  }
+});
