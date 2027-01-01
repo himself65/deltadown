@@ -331,19 +331,6 @@ theorem behind_lf {z : Text} (start : AtLF z) : (behind {} unicode z).1 = [] ∨
       exact .inr rfl
   · exact .inl rfl
 
-theorem trimEnd_behind {p : UInt16 → Bool} {a b : Text} (h : ∃ u ∈ b, p u = false) :
-    trimEnd p (a ++ b) = a ++ trimEnd p b := by
-  obtain ⟨u, member, keep⟩ := h
-  have some : b.reverse.dropWhile p ≠ [] := fun none => by
-    have all := takeWhile_append_dropWhile (p := p) (l := b.reverse)
-    rw [none, append_nil] at all
-    have inside : u ∈ b.reverse.takeWhile p := by rw [all]; exact mem_reverse.mpr member
-    have := all_eq_true.mp all_takeWhile u inside
-    rw [keep] at this; contradiction
-  unfold trimEnd
-  rw [reverse_append, dropWhile_append, ite_eq_right (by rwa [isEmpty_iff])]
-  simp
-
 /-- If the table is the only token, its rule takes each of the lines. -/
 theorem done_rows {done lf : Text} (ok : isHeader header = true) (last : done.getLast? = some 10)
     (eq : trimEnd (· == 10) (header ++ tableRows done) ++ lf = header ++ done) (small : lf = [] ∨ lf = [10]) :

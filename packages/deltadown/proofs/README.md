@@ -143,7 +143,7 @@ These are the laws, and the consumers that check them against Marked:
 | `Blocks.Laws` | Simple blocks and tasks | [block-model](../test/block-model.ts) |
 | `Edits.Laws` | The spans before a closed tag do not depend on its body | [edit-model](../test/edit-model.ts), [tag-edit-model](../test/tag-edit-model.ts) |
 
-These checks use a finite number of inputs. Lean knows neither of the two programs: that the TypeScript code does what the model does is an assumption, and so is that Marked follows the laws on all inputs. For the laws of `Cut.Reader`, `Relink.Jobs` and `Grammar` there is more. They are theorems about a [model of Marked](#the-model-of-marked), which the consumers compare with Marked token by token. The consumers use stock Marked, and declared tags only for `Edits.Laws`. For the other options, such as the CJK rules, there are only comparison tests.
+These checks use a finite number of inputs. Lean knows neither of the two programs: that the TypeScript code does what the model does is an assumption, and so is that Marked follows the laws on all inputs. For the laws of `Cut.Reader`, `Relink.Jobs`, `Grammar` and `Lists.Laws` there is more. They are theorems about a [model of Marked](#the-model-of-marked), which the consumers compare with Marked token by token. The consumers use stock Marked, and declared tags only for `Edits.Laws`. For the other options, such as the CJK rules, there are only comparison tests.
 
 A path that appends to one block only has to keep that block open (`Grows`). Every other path only has to give the tokens that Marked gives for the old and the new text after the last cut (`Reads`), or for the text that replaces it (`Swaps`). `reading_sound` and `edit_correct` turn these into the invariant of the stream.
 
@@ -227,6 +227,10 @@ These theorems are about the model itself:
 | [closed_law, closed_gap_law](Incremental/Marked/Closed.lean) | The same for a code fence with its closing line |
 | [grid_step, rowLines_packed](Incremental/Marked/TableRead.lean), [rows_law, rows_gap_law](Incremental/Marked/TableLaws.lean) | Below the two first lines of a table, the lexer reads the rows that the stream reads. Lines that start with a pipe are always rows, and a blank line ends the table |
 | [rows_split_law, tableFirst_law](Incremental/Marked/TableLaws.lean) | The lexer can read the lines after complete rows right below the header, without those rows. The tokens of the whole text are the same with the rows put back |
+| [list_blocks, findList_split](Incremental/Marked/ListRows.lean) | Each complete item of a list is the same item if it is read alone. So other text can stand below complete items, and the list in this text is read like one of its own. A definition in an item stays in this item |
+| [list_body, list_next](Incremental/Marked/ListBody.lean) | The blocks of an item without tabs are those of its text without the marker and the indentation, and the blank lines below are not part of the item. An item with one line of prose ends before the next marker |
+| [scan_blocks](Incremental/Marked/QuoteLaws.lean) | Lines that all have a marker are one quote, and its blocks are those of the text that `QuoteLines.scan` gives |
+| [listLaws, line_law](Incremental/Marked/ListLaws.lean) | The model has all laws in `Lists.Laws`, for a document and for the inside of an item or a quote, and the one in `Lists.Lines` |
 
 [Marked vectors](MarkedVectors.lean) and the [consumer](../test/marked-model.ts) give the same documents to the model and to Marked and compare all tokens and definitions. A run has 17,000 random documents from 17 short alphabets, one for each group of rules. With `SPECS=1` it also has the 680 examples of CommonMark and GFM. Arguments for another seed, more documents and longer ones are in the file.
 

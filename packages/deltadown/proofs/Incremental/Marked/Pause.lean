@@ -120,6 +120,20 @@ end
 
 /-! ## Behind a block that is no prose -/
 
+/-- Trimming stops at a unit that stays. -/
+theorem trimEnd_behind {p : UInt16 → Bool} {a b : Text} (h : ∃ u ∈ b, p u = false) :
+    trimEnd p (a ++ b) = a ++ trimEnd p b := by
+  obtain ⟨u, member, keep⟩ := h
+  have some : b.reverse.dropWhile p ≠ [] := fun none => by
+    have all := takeWhile_append_dropWhile (p := p) (l := b.reverse)
+    rw [none, append_nil] at all
+    have inside : u ∈ b.reverse.takeWhile p := by rw [all]; exact mem_reverse.mpr member
+    have := all_eq_true.mp all_takeWhile u inside
+    rw [keep] at this; contradiction
+  unfold trimEnd
+  rw [reverse_append, dropWhile_append, ite_eq_right (by rwa [isEmpty_iff])]
+  simp
+
 /-- Behind white space there is no more of it. -/
 theorem space_once (s : Text) : space (s.drop (space s).length) = [] := by
   by_cases shown : ∃ u ∈ s, blankUnit u = false

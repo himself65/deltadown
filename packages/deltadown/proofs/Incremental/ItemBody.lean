@@ -23,6 +23,29 @@ def trim (src : Text) : ListTail.State :=
 theorem restore (src : Text) : (trim src).body ++ (trim src).spaces = src := by
   simp only [trim, ← List.reverse_append, List.takeWhile_append_dropWhile, List.reverse_reverse]
 
+theorem trim_blank {src : Text} : ∀ u ∈ (trim src).spaces, u = 32 ∨ u = 10 := by
+  intro u member
+  have := List.all_eq_true.mp List.all_takeWhile u (by simpa [trim] using member)
+  simpa [gap] using this
+
+theorem trim_last {src : Text} {v : UInt16} (h : (trim src).body.getLast? = some v) : v ≠ 32 ∧ v ≠ 10 := by
+  have first := List.head?_dropWhile_not gap src.reverse
+  rw [trim, List.getLast?_reverse] at h
+  rw [h] at first
+  simpa [gap] using first
+
+theorem trim_twice (src : Text) : trim (trim src).body = ⟨(trim src).body, []⟩ := by
+  have first := List.head?_dropWhile_not gap src.reverse
+  unfold trim
+  dsimp only
+  generalize src.reverse.dropWhile gap = xs at first
+  rw [List.reverse_reverse]
+  cases xs with
+  | nil => rfl
+  | cons v xs =>
+    rw [List.head?_cons] at first
+    simp [first]
+
 private theorem retrim (src chunk : Text) :
     let more := trim ((trim src).spaces ++ chunk)
     trim (src ++ chunk) = ⟨(trim src).body ++ more.body, more.spaces⟩ := by
@@ -80,6 +103,94 @@ theorem short_line (width k : Nat) (rest : Text) (short : k < width)
   · cases out : project width width rest <;> simp [step, lf, cat, out]
   · simp [step, nonspace, need, lf, cat]
 
+/-- Behind the indentation every unit of the line stays. -/
+theorem project_unit (width : Nat) (u : UInt16) (rest : Text) (other : u ≠ 10) :
+    project width 0 (u :: rest) = (project width 0 rest).map (u :: ·) := by
+  rw [project]
+  cases out : project width 0 rest <;> simp [step, other, cat, out]
+
+theorem project_lf (width need : Nat) (rest : Text) :
+    project width need (10 :: rest) = (project width width rest).map (10 :: ·) := by
+  rw [project]
+  cases out : project width width rest <;> simp [step, cat, out]
+
+/-- The projection only leaves units out. -/
+theorem project_units {width need : Nat} {src out : Text} (h : project width need src = some out) :
+    ∀ u ∈ out, u ∈ src := by
+  induction src generalizing need out with
+  | nil => obtain rfl : out = [] := by simpa [project] using h.symm
+           simp
+  | cons v rest ih =>
+    rw [project] at h
+    have inside : ∀ x, (step width need v).2 = some x → ∀ u ∈ x, u = v := by
+      intro x eq
+      unfold step at eq
+      split at eq
+      · rename_i lf; cases eq; simp [lf]
+      · split at eq
+        · cases eq; simp
+        · split at eq
+          · cases eq; simp
+          · contradiction
+    cases one : (step width need v).2 with
+    | none => rw [one] at h; simp [cat] at h
+    | some x =>
+      cases two : project width (step width need v).1 rest with
+      | none => rw [one, two] at h; simp [cat] at h
+      | some y =>
+        rw [one, two] at h
+        obtain rfl : x ++ y = out := by simpa [cat] using h
+        intro u member
+        rcases List.mem_append.mp member with member | member
+        · rw [inside x one u member]; simp
+        · exact List.mem_cons_of_mem _ (ih two u member)
+
+/-- A visible unit at the end stays there. -/
+theorem project_last {width need : Nat} {src out : Text} {v : UInt16} (h : project width need src = some out)
+    (last : src.getLast? = some v) (other : v ≠ 32) : out.getLast? = some v := by
+  induction src generalizing need out with
+  | nil => simp at last
+  | cons w rest ih =>
+    rw [project] at h
+    cases one : (step width need w).2 with
+    | none => rw [one] at h; simp [cat] at h
+    | some x =>
+      cases two : project width (step width need w).1 rest with
+      | none => rw [one, two] at h; simp [cat] at h
+      | some y =>
+        rw [one, two] at h
+        obtain rfl : x ++ y = out := by simpa [cat] using h
+        by_cases more : rest = []
+        · subst more
+          obtain rfl : w = v := by simpa using last
+          obtain rfl : y = [] := by simpa [project] using two.symm
+          unfold step at one
+          split at one
+          · rename_i lf; cases one; simp [lf]
+          · split at one
+            · cases one; simp
+            · contradiction
+        · rw [List.getLast?_cons_of_ne_nil more] at last
+          rw [List.getLast?_append, ih two last]; rfl
+
+/-- Blank lines always have a projection. -/
+theorem project_blank (width need : Nat) {src : Text} (h : ∀ u ∈ src, u = 32 ∨ u = 10) :
+    ∃ out, project width need src = some out := by
+  induction src generalizing need with
+  | nil => exact ⟨[], rfl⟩
+  | cons u rest ih =>
+    obtain ⟨y, eq⟩ := ih (step width need u).1 fun v member => h v (List.mem_cons_of_mem _ member)
+    rw [project, eq]
+    have : ∃ x, (step width need u).2 = some x := by
+      unfold step
+      rcases h u (by simp) with rfl | rfl
+      · split
+        · exact ⟨_, rfl⟩
+        · split <;> exact ⟨_, rfl⟩
+      · exact ⟨_, rfl⟩
+    obtain ⟨x, eq⟩ := this
+    rw [eq]; exact ⟨_, rfl⟩
+
 /-- At a visible boundary there is no partially consumed indentation. -/
 private theorem resume (width need : Nat) (xs ys : Text) (u : UInt16) (h : gap u = false) :
     project width need (xs ++ [u] ++ ys) =
@@ -105,6 +216,14 @@ theorem project_append (width : Nat) (src delta : Text) :
     · rename_i h
       rw [List.reverse_cons]
       exact resume width 0 xs.reverse delta u (by simpa using h)
+
+/-- The units behind the last visible one only add blanks to the text. -/
+theorem project_cut {width : Nat} {src text : Text} (h : project width 0 (trim src).body = some text) :
+    ∃ more, project width 0 src = some (text ++ more) ∧ ∀ u ∈ more, u ∈ (trim src).spaces := by
+  obtain ⟨more, eq⟩ := project_blank width 0 (trim_blank (src := src))
+  refine ⟨more, ?_, project_units eq⟩
+  conv => lhs; rw [← restore src]
+  rw [project_append, h, eq]; rfl
 
 structure State where
   outer : ListTail.State

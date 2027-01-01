@@ -658,13 +658,15 @@ theorem definition_unlabelled {src : Text} (h : Quick.unlabelled src = true) : d
 def proseText (raw : Text) : Text :=
   if !raw.contains 10 && raw.head?.any (32 < ·) then raw else stripLines true raw
 
-theorem prose_step {unicode : Unicode} {lexer : Lexer} {context : Context} {n : Nat} {u : UInt16} {t after : Text}
-    {more : List Text} (top : context.top = true) (plain : context.column = none) (near : n ≤ 3)
+/-- No rule takes a line of prose before the last two. -/
+theorem prose_rules {unicode : Unicode} {lexer : Lexer} {context : Context} {n : Nat} {u : UInt16} {t after : Text}
+    {more : List Text} (plain : context.column = none) (near : n ≤ 3)
     (single : 10 ∉ spaces n ++ u :: t) (h : Textual u (t ++ under more after)) (runs : Runs after more)
-    (stops : Stops after) (free : Quick.unlabelled (spaces n ++ u :: t ++ under more after) = true) :
-    step unicode lexer context none (spaces n ++ u :: t ++ under more after) =
-      some (Marked.single (spaces n ++ u :: t ++ under more [])
-        (.paragraph (proseText (spaces n ++ u :: t ++ under more [])) (proseText (spaces n ++ u :: t ++ under more [])))) := by
+    (stops : Stops after) (free : Quick.unlabelled (spaces n ++ u :: t ++ under more after) = true) {s : Step}
+    (made : paragraphStep context none (spaces n ++ u :: t ++ under more after) = some s ∨
+      paragraphStep context none (spaces n ++ u :: t ++ under more after) = none ∧
+        textStep context none (spaces n ++ u :: t ++ under more after) = some s) :
+    step unicode lexer context none (spaces n ++ u :: t ++ under more after) = some s := by
   have blanks : ∀ v ∈ spaces n, spaceTab v = true := by simp [spaces, HtmlGap.horizontal]
   have header := runs_header runs stops single
   obtain ⟨first, left⟩ := line_whole_under (more := more) single stops
@@ -686,20 +688,44 @@ theorem prose_step {unicode : Unicode} {lexer : Lexer} {context : Context} {n : 
     rfl
   have noDefinition : definitionStep unicode none (spaces n ++ u :: t ++ under more after) = none :=
     definitionStep_none (definition_unlabelled free)
+  rw [step_iff]
+  rw [whole] at made noSetext noTable noDefinition ⊢
+  rw [spaceStep_no solid, codeStep_no solid near, htmlStep_no solid other, noSetext, noTable, noDefinition,
+    quoteStep_none.mpr quotes, (listStep_none (by simp)).mpr (.inl lists)]
+  simpa [fenceStep, fence, fences, headingStep, heading, headings, hrStep, rules] using made
+
+theorem prose_step {unicode : Unicode} {lexer : Lexer} {context : Context} {n : Nat} {u : UInt16} {t after : Text}
+    {more : List Text} (top : context.top = true) (plain : context.column = none) (near : n ≤ 3)
+    (single : 10 ∉ spaces n ++ u :: t) (h : Textual u (t ++ under more after)) (runs : Runs after more)
+    (stops : Stops after) (free : Quick.unlabelled (spaces n ++ u :: t ++ under more after) = true) :
+    step unicode lexer context none (spaces n ++ u :: t ++ under more after) =
+      some (Marked.single (spaces n ++ u :: t ++ under more [])
+        (.paragraph (proseText (spaces n ++ u :: t ++ under more [])) (proseText (spaces n ++ u :: t ++ under more [])))) := by
+  refine prose_rules plain near single h runs stops free (.inl ?_)
+  have header := runs_header runs stops single
+  obtain ⟨first, left⟩ := line_whole_under (more := more) single stops
   have body : paragraph false (tableHeader (spaces n ++ u :: t ++ under more after)).isNone
       (spaces n ++ u :: t ++ under more after) = spaces n ++ u :: t ++ under more [] := by
     rw [paragraph, first, left, runs_more runs stops]
-  have yes : paragraphStep context none (spaces n ++ u :: t ++ under more after) =
-      some (Marked.single (spaces n ++ u :: t ++ under more [])
-        (.paragraph (proseText (spaces n ++ u :: t ++ under more [])) (proseText (spaces n ++ u :: t ++ under more [])))) := by
-    unfold paragraphStep
-    dsimp only
-    rw [top, body]
-    simp [proseText]
-  rw [step_iff]
-  rw [whole] at yes noSetext noTable noDefinition ⊢
-  rw [spaceStep_no solid, codeStep_no solid near, htmlStep_no solid other, noSetext, noTable, noDefinition, yes,
-    quoteStep_none.mpr quotes, (listStep_none (by simp)).mpr (.inl lists)]
-  simp [fenceStep, fence, fences, headingStep, heading, headings, hrStep, rules]
+  unfold paragraphStep
+  dsimp only
+  rw [top, body]
+  simp [proseText]
+
+/-- In an item a line of prose is a text token. -/
+theorem prose_text {unicode : Unicode} {lexer : Lexer} {context : Context} {u : UInt16} {t : Text}
+    (item : context.top = false) (plain : context.column = none) (single : 10 ∉ u :: t) (h : Textual u t)
+    (free : Quick.unlabelled (u :: t) = true) :
+    step unicode lexer context none (u :: t) = some (Marked.single (u :: t) (.textBlock (u :: t) (u :: t))) := by
+  have made := prose_rules (unicode := unicode) (lexer := lexer) (context := context) (n := 0) (u := u) (t := t) (after := [])
+    (more := []) (s := Marked.single (u :: t) (.textBlock (u :: t) (u :: t))) plain (by omega) single
+    (by simpa [under] using h) trivial (.inl rfl) (by simpa [under, spaces] using free)
+  simp only [spaces, replicate_zero, nil_append, under, map_nil, flatten_nil, append_nil] at made
+  refine made (.inr ⟨by unfold paragraphStep; rw [item]; rfl, ?_⟩)
+  have whole := line_whole_under (more := []) (after := []) single (.inl rfl)
+  simp only [under, map_nil, flatten_nil, append_nil] at whole
+  unfold textStep
+  rw [whole.1, whole.2]
+  simp [indentedLines, Context.isLazy, plain]
 
 end Incremental.Marked

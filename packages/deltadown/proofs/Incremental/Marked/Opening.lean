@@ -96,14 +96,14 @@ theorem Label.first {label : Text} (h : Label label) : ∃ u t, label = u :: t �
     exact ⟨d, ds ++ [p], rfl, this.1, this.2.2⟩
 
 theorem Label.bullet {label : Text} (h : Label label) (r : Text) :
-    Marked.bullet (label ++ 32 :: r) = label.length := by
+    Marked.bullet (label ++ r) = label.length := by
   unfold Marked.bullet
   rcases h with ⟨u, rfl, hit⟩ | ⟨ds, p, rfl, hit, more, short, all⟩
   · simp [hit]
-  · have first : (ds ++ [p] ++ 32 :: r).head?.any BlockCuts.bullet = false := by
+  · have first : (ds ++ [p] ++ r).head?.any BlockCuts.bullet = false := by
       obtain ⟨d, ds, rfl⟩ := exists_cons_of_ne_nil more
       simpa using (digit_visible (all d mem_cons_self)).2.1
-    have run : (ds ++ [p] ++ 32 :: r).takeWhile digit = ds := by
+    have run : (ds ++ [p] ++ r).takeWhile digit = ds := by
       rw [append_assoc, takeWhile_append_of_pos all]
       simp [stop_digit hit]
     have pos := length_pos_iff.mpr more

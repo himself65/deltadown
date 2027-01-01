@@ -89,3 +89,7 @@ import Incremental.Marked.Closed
 import Incremental.Marked.Grid
 import Incremental.Marked.TableRead
 import Incremental.Marked.TableLaws
+import Incremental.Marked.ListRows
+import Incremental.Marked.ListBody
+import Incremental.Marked.QuoteLaws
+import Incremental.Marked.ListLaws
