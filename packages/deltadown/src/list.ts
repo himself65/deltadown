@@ -83,9 +83,10 @@ interface Cut {
 }
 const taskCuts = new WeakMap<Tokens.List, Cut>();
 
-// Allow inline formatting, but no links, HTML or child checkboxes.
+// The checkbox already starts the parent line, so its text can start
+// with formatting. Keep links, HTML and child checkboxes out.
 // A partial indented '-' can still turn the last child into a Setext heading.
-const taskParent = /^[-+*] \[[ xX]\] \p{L}[^\n<[]*(?:\n {2}[-+*] \p{L}[^\n<[]*)*\n?$/u;
+const taskParent = /^[-+*] \[[ xX]\] [^\n<[]+(?:\n {2}[-+*] \p{L}[^\n<[]*)*\n?$/u;
 
 function taskCut(list: Tokens.List): Cut | undefined {
   if (list.loose || list.ordered) return;
