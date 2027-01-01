@@ -46,11 +46,28 @@ assert.deepEqual(stream.end(), marked.lexer(''));
 const options = {tags: {stock: {}}, cjkEmphasis: true, singleTilde: false, cjkUrlBoundary: true};
 const answer = createIncrementalLexer(options);
 const full = new Marked(createMarkdownExtension(options));
+// A different ESM URL gives the host a separate copy of the same Marked release.
+const { Marked: Host, Hooks }: typeof import('marked') = await import(import.meta.resolve('marked') + '?host');
+assert.notEqual(Host, Marked);
+const hosted = new Host(createIncrementalLexer(options).extension);
 let source = '';
 for (const chunk of ['见 <stock>A', 'BC</stock> **提示：**中', ' 5~6，7~8，https://x.test/，文']) {
   source += chunk;
   assert.deepEqual(answer.write(chunk), full.lexer(source));
+  assert.equal(hosted.parse(source), full.parse(source));
+  assert.equal(hosted.parseInline(source), full.parseInline(source));
 }
+
+// A host can replace hooks on an instance or on a subclass prototype.
+class Consumer extends Hooks {
+  override provideParser() { return () => 'custom'; }
+}
+const delegated = createIncrementalLexer(options);
+const custom = new Host().setOptions({ hooks: new Consumer() }).use(delegated.extension);
+assert.equal(custom.parse(source), 'custom');
+const filtered = new Host(delegated.extension).use({ hooks: { processAllTokens: () => [] } });
+assert.equal(filtered.parse(source), '');
+assert.equal(delegated.stats.writes, 0);
 
 const view = createView();
 const before: readonly View[] = view.update('# A &amp; B\n\n**b');

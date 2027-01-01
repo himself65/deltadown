@@ -9,6 +9,18 @@ import {
 
 import { RenderCache, type RenderTail, SnapshotRenderer } from './render.js';
 
+// A host can load its own copy of Marked. Compare hooks with that copy's
+// defaults, never with overrides on a consumer's subclass or instance.
+function hookDefaults(hooks: MarkedOptions['hooks']): typeof Hooks.prototype {
+  if (!hooks || hooks instanceof Hooks) return Hooks.prototype;
+  const host = Object.getPrototypeOf(hooks) as Hooks | null;
+  return host &&
+    Object.hasOwn(host, 'provideLexer') &&
+    Object.hasOwn(host.constructor, 'passThroughHooks')
+    ? host
+    : Hooks.prototype;
+}
+
 export function extensionFor(
   update: (source: string) => TokensList,
   /** The block that is still open. Without it, Marked writes the complete HTML by itself. */
@@ -23,6 +35,7 @@ export function extensionFor(
         if (!block && !configured) return Lexer.lexInline;
         return (input, options) => {
           const o = options ?? getDefaults();
+          const defaults = hookDefaults(o.hooks);
           // Custom syntax can change block boundaries, and token consumers
           // can mutate arrays shared by earlier snapshots.
           if (
@@ -33,9 +46,9 @@ export function extensionFor(
             o.extensions ||
             o.walkTokens ||
             o.renderer ||
-            o.hooks?.provideParser !== Hooks.prototype.provideParser ||
-            o.hooks.processAllTokens !== Hooks.prototype.processAllTokens ||
-            o.hooks.emStrongMask !== Hooks.prototype.emStrongMask
+            o.hooks?.provideParser !== defaults.provideParser ||
+            o.hooks.processAllTokens !== defaults.processAllTokens ||
+            o.hooks.emStrongMask !== defaults.emStrongMask
           ) {
             return block ? Lexer.lex(input, o) : Lexer.lexInline(input, o);
           }
@@ -49,8 +62,8 @@ export function extensionFor(
           // renderer on the shared instance or on a caller's custom options.
           if (
             current &&
-            o.hooks.postprocess === Hooks.prototype.postprocess &&
-            o.hooks.preprocess === Hooks.prototype.preprocess
+            o.hooks.postprocess === defaults.postprocess &&
+            o.hooks.preprocess === defaults.preprocess
           ) {
             cache ??= new RenderCache();
             Object.assign(o, { renderer: new SnapshotRenderer(cache, current) });
