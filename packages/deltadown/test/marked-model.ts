@@ -135,6 +135,8 @@ for (let c = 0; c < 128; c++) {
   if (/[A-Za-z0-9]/.test(text)) assert.ok(!/[\p{P}\p{S}]/u.test(text));
   assert.equal(fold(text), letter ? String.fromCharCode(c | 32) : text);
 }
+for (let c = 0; c < 0x10000; c++)
+  if (/\s/.test(String.fromCharCode(c))) assert.ok(!/\p{L}/u.test(String.fromCharCode(c)));
 
 /** The classes of Unicode that Marked uses, for the characters in the documents. */
 function tables() {

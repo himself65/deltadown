@@ -1,16 +1,18 @@
 import Incremental.Marked.Token
 
 /-!
-# What the tables say about ASCII
+# What the tables of Unicode say
 
 The tables of Unicode and the case mapping are parameters of the model. This is all that the
-theorems assume about them. [A test](../../../test/marked-model.ts) checks it.
+theorems assume about them, and nearly all of it is about ASCII.
+[A test](../../../test/marked-model.ts) checks it.
 -/
 namespace Incremental.Marked
 open List
 
 /-- In ASCII the letters are the letters and the digits are the numbers. None of them is
-punctuation or a symbol, no character is a mark, and only capital letters change their case. -/
+punctuation or a symbol, no character is a mark, and only capital letters change their case.
+No white space is a letter. -/
 structure Unicode.Sound (unicode : Unicode) : Prop where
   letter : ∀ c, c < 128 → (unicode.letter c = true ↔ (65 ≤ c ∧ c ≤ 90) ∨ (97 ≤ c ∧ c ≤ 122))
   number : ∀ c, c < 128 → (unicode.number c = true ↔ 48 ≤ c ∧ c ≤ 57)
@@ -18,6 +20,7 @@ structure Unicode.Sound (unicode : Unicode) : Prop where
   word : ∀ c, c < 128 → unicode.letter c = true ∨ unicode.number c = true →
     unicode.punctuation c = false ∧ unicode.symbol c = false
   fold : ∀ s, (∀ u ∈ s, u ≤ 127) → unicode.fold s = s.map lower
+  space : ∀ u, white u = true → unicode.letter u.toNat = false
 
 /-! ## Labels -/
 

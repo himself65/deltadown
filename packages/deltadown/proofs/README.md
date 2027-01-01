@@ -193,7 +193,7 @@ The consumer fails if a kind of open block in `src/` is missing here.
 | [InlineRules](Incremental/Marked/InlineRules.lean), [Mask](Incremental/Marked/Mask.lean), [Emphasis](Incremental/Marked/Emphasis.lean) | The rules for text, and the pairs of delimiters |
 | [Inline](Incremental/Marked/Inline.lean), [Parse](Incremental/Marked/Parse.lean) | `inlineTokens` and `lex` |
 
-The rules are functions on lists of UTF-16 units and not regular expressions. Two things are not in the model. The tables of Unicode and the case mapping for labels come from the JavaScript engine, so they are parameters. Some theorems assume what these tables say about ASCII. This is the premise [Unicode.Sound](Incremental/Marked/Ascii.lean), and the consumer checks it. Marked also limits how much text it lexes ahead to find out whether a lazy line continues a paragraph, and the model has no such limit. `Complete.every_limited_prefix` is about that limit.
+The rules are functions on lists of UTF-16 units and not regular expressions. Two things are not in the model. The tables of Unicode and the case mapping for labels come from the JavaScript engine, so they are parameters. Some theorems assume what these tables say about ASCII, and that no white space is a letter. This is the premise [Unicode.Sound](Incremental/Marked/Ascii.lean), and the consumer checks it. Marked also limits how much text it lexes ahead to find out whether a lazy line continues a paragraph, and the model has no such limit. `Complete.every_limited_prefix` is about that limit.
 
 These theorems are about the model itself:
 

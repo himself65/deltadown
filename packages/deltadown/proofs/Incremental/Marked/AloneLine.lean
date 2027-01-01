@@ -189,6 +189,33 @@ theorem letter_first {unicode : Unicode} (sound : unicode.Sound) {s : Text}
   · refine ⟨_, _, rfl, ?_⟩
     split at h <;> exact first h
 
+/-- No white space is a letter. -/
+theorem letter_seen {unicode : Unicode} (sound : unicode.Sound) {u : UInt16} {t : Text}
+    (h : Plain.startsWithLetter unicode.toUnicode (u :: t) = true) : white u = false := by
+  have pair (isHigh : Plain.high u = true) : white u = false := by
+    simp only [Plain.high, Bool.and_eq_true, decide_eq_true_eq, UInt16.le_iff_toNat_le] at isHigh
+    rw [Bool.eq_false_iff]
+    intro space
+    simp only [HtmlOpener.space, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, UInt16.le_iff_toNat_le,
+      contains_eq_mem, mem_cons, not_mem_nil, or_false, ← UInt16.toNat_inj] at space
+    simp at isHigh space
+    omega
+  have one (h : Plain.every unicode.letter [u] = true) : white u = false := by
+    simp only [Plain.every, Bool.and_eq_true] at h
+    rw [Bool.eq_false_iff]
+    intro space
+    rw [sound.space u space] at h
+    simp at h
+  unfold Plain.startsWithLetter at h
+  split at h
+  · contradiction
+  · rename_i v eq; cases eq; exact one h
+  · rename_i v w r eq
+    cases eq
+    split at h
+    · rename_i isHigh; exact pair isHigh
+    · exact one h
+
 theorem tilde_first {s : Text} (h : Tilde.valid s = true) : ∃ u t, s = u :: t ∧ Leads u := by
   simp only [Tilde.valid, Bool.and_eq_true] at h
   cases s with
