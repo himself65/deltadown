@@ -1,4 +1,4 @@
-import Incremental.Marked.Prose
+import Incremental.Marked.ItemProse
 import Incremental.Marked.Grammar
 
 /-!
@@ -116,27 +116,27 @@ theorem view_parts (raw : Text) : ∃ body ended, raw = body ++ heldLF ended ∧
       (body ++ [10]).getLast? == some 10⟩ : HeldLine.State) = _
     rw [lf]; simp
 
-theorem stripLines_row {l : Text} (clean : ∀ u ∈ l, terminator u = false) (start : Bool) (x : Text) :
-    stripLines start (l ++ x) =
-      (if start then l.dropWhile spaceTab else l) ++ stripLines (start && l.all spaceTab) x := by
-  induction l generalizing start with
-  | nil => cases start <;> rfl
-  | cons u l ih =>
-    have here := clean u mem_cons_self
-    have later := ih fun v m => clean v (mem_cons_of_mem _ m)
-    rw [cons_append, stripLines]
-    cases start with
-    | false =>
-      have := later false
-      simp only [Bool.false_eq_true, ↓reduceIte, Bool.false_and] at this
-      simp [here, this]
-    | true =>
-      cases pad : spaceTab u with
-      | true => simp [later true, pad]
-      | false =>
-        have := later false
-        simp only [Bool.false_eq_true, ↓reduceIte, Bool.false_and] at this
-        simp [here, this, pad]
+/-- The view tells where the LF is. -/
+theorem view_whole {raw body : Text} {ended : Bool} (view : HeldLine.view raw = ⟨raw, body, ended⟩) :
+    raw = body ++ heldLF ended ∧ (ended = false → body.getLast? ≠ some 10) := by
+  obtain ⟨b, e, whole, eq, last⟩ := view_parts raw
+  rw [eq] at view
+  obtain ⟨_, rfl, rfl⟩ := HeldLine.State.mk.injEq .. ▸ view
+  exact ⟨whole, last⟩
+
+theorem view_lf (body : Text) : HeldLine.view (body ++ [10]) = ⟨body ++ [10], body, true⟩ := by
+  obtain ⟨b, e, eq, view, no⟩ := view_parts (body ++ [10])
+  cases e with
+  | true => rw [view, append_cancel_right eq]
+  | false =>
+    refine absurd ?_ (no rfl)
+    rw [show b = body ++ [10] by simpa [heldLF] using eq.symm, getLast?_concat]
+
+theorem view_open {body : Text} (last : body.getLast? ≠ some 10) : HeldLine.view body = ⟨body, body, false⟩ := by
+  obtain ⟨b, e, eq, view, _⟩ := view_parts body
+  cases e with
+  | true => exact absurd (by rw [eq]; simp [heldLF]) last
+  | false => rw [view]; simpa [heldLF] using eq.symm
 
 theorem stripLines_unlines {rows : List Text} (clean : ∀ l ∈ rows, ∀ u ∈ l, terminator u = false) :
     stripLines true (unlines rows) = unlines (rows.map (dropWhile spaceTab)) := by
@@ -157,18 +157,33 @@ theorem stripLines_unlines {rows : List Text} (clean : ∀ l ∈ rows, ∀ u ∈
       rw [this]
       rfl
 
+theorem lines_unlines {rows : List Text} (single : ∀ l ∈ rows, 10 ∉ l) (some : rows ≠ []) :
+    lines (unlines rows) = rows := splitOn_intercalate 10 single some
+
+theorem unlines_mem {rows : List Text} {l : Text} {v : UInt16} (member : l ∈ rows) (inside : v ∈ l) :
+    v ∈ unlines rows := by
+  induction rows with
+  | nil => simp at member
+  | cons m rows ih =>
+    cases rows with
+    | nil => simp only [mem_cons, not_mem_nil, or_false] at member; subst member; simpa [unlines] using inside
+    | cons k rows =>
+      rw [unlines_cons m (by simp)]
+      rcases mem_cons.mp member with rfl | member
+      · exact mem_append_left _ inside
+      · exact mem_append_right _ (mem_cons_of_mem _ (ih member))
+
 theorem quick_text {raw body : Text} {ended : Bool} (view : HeldLine.view raw = ⟨raw, body, ended⟩) :
     Quick.text raw = unlines ((lines body).map (dropWhile spaceTab)) := by
   rw [Quick.text, view]; rfl
 
 /-- The checks of the stream give the lines of the paragraph, and the text is the one of Marked. -/
-theorem prose_parts (sound : unicode.Sound) {raw : Text} (h : Quick.prose unicode.toUnicode raw = true) :
-    ∃ ended n u t more, raw = spaces n ++ u :: t ++ under more [] ++ heldLF ended ∧ n ≤ 3 ∧
-      10 ∉ spaces n ++ u :: t ∧ Quick.unlabelled raw = true ∧
-      (ended = false → (spaces n ++ u :: t ++ under more []).getLast? ≠ some 10) ∧
-      proseText (spaces n ++ u :: t ++ under more []) = Quick.text raw ∧
+theorem prose_parts (sound : unicode.Sound) {raw body : Text} {ended : Bool}
+    (view : HeldLine.view raw = ⟨raw, body, ended⟩) (h : Quick.prose unicode.toUnicode raw = true) :
+    ∃ n u t more, body = spaces n ++ u :: t ++ under more [] ∧ n ≤ 3 ∧ 10 ∉ spaces n ++ u :: t ∧
+      Quick.unlabelled raw = true ∧ proseText body = Quick.text raw ∧
       ∀ after, Follows ended after → Textual u (t ++ under more after) ∧ Runs after more := by
-  obtain ⟨body, ended, whole, view, last⟩ := view_parts raw
+  obtain ⟨whole, last⟩ := view_whole view
   have text := quick_text view
   unfold Quick.prose at h
   rw [view] at h
@@ -212,10 +227,10 @@ theorem prose_parts (sound : unicode.Sound) {raw : Text} (h : Quick.prose unicod
       rw [nil_append, ← gap] at start
       split at start <;> simp [startsText, BlockCuts.space, HtmlOpener.digit] at start
     | cons u t => exact ⟨n, u, t, eq, by simpa [spaces] using start.2, start.1⟩
-  refine ⟨ended, n, u, t, more, by rw [parts]; exact whole, near, one, free, by rw [parts]; exact last, ?_, ?_⟩
+  refine ⟨n, u, t, more, parts.symm, near, one, free, ?_, ?_⟩
   · have full : body.head? = some ((spaces n ++ u :: t).head?.getD 0) := by
       rw [← parts]; cases n <;> simp [spaces, replicate_succ]
-    rw [parts, text, proseText]
+    rw [text, proseText]
     split
     · rename_i alone
       simp only [Bool.and_eq_true, Bool.not_eq_true', contains_eq_mem, decide_eq_false_iff_not] at alone
@@ -257,7 +272,7 @@ theorem prose_parts (sound : unicode.Sound) {raw : Text} (h : Quick.prose unicod
       have other : v ≠ 10 := by rintro rfl; exact lines_single l member inside
       have inRaw : v ∈ raw := by
         rw [whole, ← unlines_lines body, mem_append]
-        exact .inl (mem_intercalate member inside)
+        exact .inl (unlines_mem member inside)
       have a : v ≠ 13 := by rintro rfl; exact clean.1 inRaw
       have b : v ≠ 0x2028 := by rintro rfl; exact clean.2.1 inRaw
       have c : v ≠ 0x2029 := by rintro rfl; exact clean.2.2 inRaw
@@ -286,95 +301,231 @@ theorem prose_parts (sound : unicode.Sound) {raw : Text} (h : Quick.prose unicod
       obtain ⟨init, rfl⟩ := getLast?_eq_some_iff.mp lastLine
       rw [← parts, show under (init ++ [[]]) [] = (init.map (10 :: ·)).flatten ++ [10] by simp [under],
         ← append_assoc, getLast?_concat]
-where
-  mem_intercalate {rows : List Text} {l : Text} {v : UInt16} (member : l ∈ rows) (inside : v ∈ l) :
-      v ∈ unlines rows := by
-    induction rows with
-    | nil => simp at member
-    | cons m rows ih =>
-      cases rows with
-      | nil => simp only [mem_cons, not_mem_nil, or_false] at member; subst member; simpa [unlines] using inside
-      | cons k rows =>
-        rw [unlines_cons m (by simp)]
+
+/-! ## In an item -/
+
+/-- Several lines of prose have no angle bracket and no other line end. -/
+theorem prose_clean {raw : Text} (h : Quick.prose unicode.toUnicode raw = true) (lf : 10 ∈ raw) :
+    60 ∉ raw ∧ ∀ v ∈ raw, v ≠ 10 → terminator v = false := by
+  unfold Quick.prose at h
+  dsimp only at h
+  split at h
+  · contradiction
+  have has : raw.contains 10 = true := by simpa using lf
+  simp only [has, Bool.and_eq_true, Bool.not_true, Bool.false_or, Bool.true_or, Bool.not_eq_true', any_eq_false,
+    contains_eq_mem, decide_eq_false_iff_not, decide_eq_true_eq, mem_cons, not_mem_nil, or_false, forall_eq_or_imp,
+    forall_eq] at h
+  obtain ⟨⟨⟨_, angle⟩, one, two, three⟩, _⟩ := h
+  refine ⟨angle, fun v member other => ?_⟩
+  have a : v ≠ 13 := by rintro rfl; exact one member
+  have b : v ≠ 0x2028 := by rintro rfl; exact two member
+  have c : v ≠ 0x2029 := by rintro rfl; exact three member
+  simp [terminator, other, a, b, c]
+
+theorem lines_under {l : Text} {more : List Text} (single : 10 ∉ l) (runs : Runs after more) (stops : Stops after) :
+    ∃ tail, lines (l ++ under more after) = l :: more ++ tail := by
+  induction more generalizing l with
+  | nil =>
+    rw [show under [] after = after by simp [under]]
+    rcases stops with rfl | rfl | ⟨rest, rfl⟩
+    · exact ⟨[], by rw [append_nil, lines, splitOn_eq_singleton single, append_nil]⟩
+    · exact ⟨[[]], by rw [lines, splitOn_append_cons_self_of_not_mem single]; rfl⟩
+    · exact ⟨lines (10 :: rest), by rw [lines, splitOn_append_cons_self_of_not_mem single]; rfl⟩
+  | cons m more ih =>
+    obtain ⟨tail, eq⟩ := ih runs.1 runs.2.2
+    exact ⟨tail, by rw [under_cons, lines, splitOn_append_cons_self_of_not_mem single, ← lines, eq]; rfl⟩
+
+/-- What `Quick.flush` says about the lines. -/
+theorem flush_lines {l : Text} {more : List Text} (some : l ≠ []) (single : 10 ∉ l) (runs : Runs after more)
+    (stops : Stops after) (h : Quick.flush (l ++ under more after) = true) :
+    ∀ m ∈ l :: more, ∃ u t, m = u :: t ∧ blankUnit u = false ∧ (u ≠ 91 ∨ Cut.Quiet (l ++ under more after)) := by
+  obtain ⟨tail, eq⟩ := lines_under single runs stops
+  have full : ∀ m ∈ l :: more, 10 ∉ m ∧ m ≠ [] := by
+    intro m member
+    rcases mem_cons.mp member with rfl | member
+    · exact ⟨single, some⟩
+    · clear eq h
+      induction more with
+      | nil => simp at member
+      | cons k more ih =>
         rcases mem_cons.mp member with rfl | member
-        · exact mem_append_left _ inside
-        · exact mem_append_right _ (mem_cons_of_mem _ (ih member))
+        · refine ⟨runs.1, ?_⟩
+          rintro rfl
+          have := runs.2.1.more
+          rw [nil_append] at this
+          rcases under_start (more := more) stops with none | ⟨x, eq⟩
+          · rw [none] at this; exact this rfl
+          · rw [eq] at this; exact this (by simp [line])
+        · exact ih runs.2.2 (mem_cons_of_mem _ member) member
+  intro m member
+  obtain ⟨alone, more'⟩ := full m member
+  unfold Quick.flush at h
+  rw [show (l ++ under more after).splitOn 10 = lines (l ++ under more after) from rfl, eq,
+    takeWhile_append_of_pos (fun m member => by simpa using (full m member).2)] at h
+  have here := all_eq_true.mp h m (mem_append_left _ member)
+  cases m with
+  | nil => exact absurd rfl more'
+  | cons u t =>
+    refine ⟨u, t, rfl, ?_⟩
+    simp only [head?_cons, Option.any_some, Quick.blank, Bool.and_eq_true, Bool.not_eq_true', Bool.or_eq_false_iff,
+      beq_eq_false_iff_ne, Bool.or_eq_true, bne_iff_ne, decide_eq_true_eq] at here
+    refine ⟨?_, here.2⟩
+    simp only [blankUnit, Bool.or_eq_false_iff, beq_eq_false_iff_ne]
+    exact ⟨here.1, fun lf => alone (by simp [lf])⟩
 
 /-! ## The laws -/
 
-/-- A paragraph at the end of the text, and maybe the LF after it. -/
-theorem prose_first {context : Context} (top : context.top = true) (plain : context.column = none)
-    (sound : unicode.Sound) {raw : Text} (h : Quick.prose unicode.toUnicode raw = true) :
-    ∃ body ending, raw = body ++ ending ∧ (ending = [] ∨ ending = [10]) ∧
-      First context unicode body ending (.paragraph (Quick.text raw) (Quick.text raw)) [] := by
-  obtain ⟨ended, n, u, t, more, whole, near, one, free, last, text, runs⟩ := prose_parts sound h
-  have joined (after : Text) : spaces n ++ u :: t ++ under more [] ++ after = spaces n ++ u :: t ++ under more after := by
-    rw [append_assoc, under_append]
+/-- Which prose is one block in this context. -/
+def Context.admits (context : Context) (src : Text) : Bool := context.top || Quick.flush src
+
+theorem lines_append (a b : Text) : lines (a ++ 10 :: b) = lines a ++ lines b := by
+  have rows (rows : List Text) (single : ∀ l ∈ rows, 10 ∉ l) (some : rows ≠ []) :
+      lines (unlines rows ++ 10 :: b) = rows ++ lines b := by
+    induction rows with
+    | nil => exact absurd rfl some
+    | cons l rows ih =>
+      have one := single l mem_cons_self
+      cases rows with
+      | nil => simpa [unlines, lines] using splitOn_append_cons_self_of_not_mem one b
+      | cons m rows =>
+        rw [unlines_cons l (by simp), append_assoc, cons_append, lines, splitOn_append_cons_self_of_not_mem one, ← lines,
+          ih (fun l member => single l (mem_cons_of_mem _ member)) (by simp)]
+        rfl
+  have := rows (lines a) lines_single (by simp [lines])
+  rwa [unlines_lines] at this
+
+/-- Above an LF the lines are the same. -/
+theorem Context.admits_less {context : Context} {raw x : Text} (h : context.admits (raw ++ 10 :: x) = true) :
+    context.admits raw = true := by
+  unfold Context.admits at h ⊢
+  refine Bool.or_eq_true_iff.mpr ((Bool.or_eq_true_iff.mp h).imp_right fun h => ?_)
+  unfold Quick.flush at h ⊢
+  rw [show (raw ++ 10 :: x).splitOn 10 = lines raw ++ lines x from lines_append raw x] at h
+  refine all_eq_true.mpr fun l member => ?_
+  have inside : l ∈ (lines raw ++ lines x).takeWhile (!·.isEmpty) := by
+    rw [takeWhile_append]
+    split
+    · rename_i all
+      have : (lines raw).takeWhile (!·.isEmpty) = lines raw := (takeWhile_prefix _).eq_of_length all
+      exact mem_append_left _ (this ▸ member)
+    · exact member
+  have here := all_eq_true.mp h l inside
+  cases l with
+  | nil => exact here
+  | cons u t =>
+    simp only [head?_cons, Option.any_some, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at here ⊢
+    exact ⟨here.1, here.2.imp_right fun quiet found => quiet (found.trans (infix_append' [] raw _))⟩
+
+/-- All lines are one block. The end of the text, one LF or a blank line is below them. -/
+theorem prose_first {context : Context} (plain : context.column = none) (sound : unicode.Sound) {raw body after : Text}
+    {ended : Bool} (view : HeldLine.view raw = ⟨raw, body, ended⟩) (h : Quick.prose unicode.toUnicode raw = true)
+    (follows : Follows ended after) (stops : Stops after) (free : Quick.unlabelled (body ++ after) = true)
+    (admits : context.admits (body ++ after) = true) :
+    First context unicode body after (context.prose (Quick.text raw) (Quick.text raw)) [] := by
+  obtain ⟨n, u, t, more, eq, near, single, _, text, runs⟩ := prose_parts sound view h
+  obtain ⟨start, runs⟩ := runs after follows
+  have joined : body ++ after = spaces n ++ u :: t ++ under more after := by rw [eq, append_assoc, under_append]
+  rw [joined] at free admits
+  cases top : context.top with
+  | true =>
+    refine .of_step (by rw [eq]; simp) ?_
+    rw [joined, prose_step top plain near single start runs stops free, ← eq, text, Context.prose, top]
+    rfl
+  | false =>
+    rw [Context.admits, top, Bool.false_or] at admits
+    have flush := flush_lines (by simp) single runs stops admits
+    obtain rfl : n = 0 := by
+      obtain ⟨v, r, eq, seen, _⟩ := flush _ mem_cons_self
+      cases n with
+      | zero => rfl
+      | succ n =>
+        rw [spaces, replicate_succ, cons_append] at eq
+        obtain ⟨rfl, _⟩ := cons.inj eq
+        exact absurd seen (by decide)
+    simp only [show spaces 0 = [] from rfl, nil_append] at *
+    have next (a : List Text) (l : Text) (b : List Text) (split : more = a ++ l :: b) : Flush l (l ++ under b after) := by
+      obtain ⟨v, r, rfl, seen, label⟩ := flush l (by rw [split]; simp)
+      have within : ∀ w ∈ v :: r, w ∈ raw := fun w member => by
+        rw [(view_whole view).1, eq, split]
+        refine mem_append_left _ (mem_append_right _ ?_)
+        simp only [under, map_append, map_cons, flatten_append, flatten_cons, append_nil]
+        exact mem_append_right _ (mem_append_left _ (mem_cons_of_mem _ member))
+      obtain ⟨angle, clean⟩ := prose_clean h (by rw [(view_whole view).1, eq, split]; simp [under])
+      have alone : 10 ∉ v :: r := runs.single _ (by rw [split]; simp)
+      refine ⟨⟨v, r, rfl, seen, fun same => angle (same ▸ within v mem_cons_self)⟩, ?_, fun w member =>
+        clean w (within w member) fun lf => alone (lf ▸ member)⟩
+      have tab := blank_tab seen
+      simp only [spaceTab, HtmlGap.horizontal, Bool.or_eq_false_iff, beq_eq_false_iff_ne] at tab
+      rw [Quick.unlabelled, cons_append, dropWhile_cons_of_neg (by simp [Quick.blank, tab])]
+      rcases label with other | quiet
+      · simp [other]
+      · have : Cut.Quiet (v :: (r ++ under b after)) := fun found => quiet (found.trans (by
+          rw [split]
+          exact ⟨u :: t ++ under a [] ++ [10], [], by simp [under]⟩))
+        rw [decide_eq_true this, Bool.or_true]
+    have same : Quick.text raw = u :: t ++ under more [] := by
+      rw [quick_text view, eq, ← unlines_under, lines_unlines (fun l member => ?_) (by simp)]
+      · congr 1
+        refine (map_congr_left fun l member => ?_).trans (map_id _)
+        obtain ⟨v, r, rfl, seen, _⟩ := flush l member
+        exact dropWhile_cons_of_neg (by simp [blank_tab seen])
+      · rcases mem_cons.mp member with rfl | member
+        · exact single
+        · exact runs.single l member
+    have first := prose_text (unicode := unicode) (lexer := level unicode (body ++ after).length) top plain single start runs
+      stops (fun m member => by
+        cases more with
+        | nil => simp at member
+        | cons k more =>
+          obtain rfl : k = m := by simpa using member
+          obtain ⟨v, r, eq, seen, _⟩ := (next [] k more rfl).seen
+          exact ⟨v, r, eq, seen⟩) free
+    unfold First
+    dsimp only
+    generalize level unicode (body ++ after).length = lexer at first ⊢
+    rw [joined, run_takes (by simp) first,
+      show (Marked.single (u :: t) (.textBlock (u :: t) (u :: t))).size = (u :: t).length from rfl, drop_left,
+      Context.prose, top, same, eq]
+    exact run_lines top plain stops runs next
+
+theorem prose_fill (context : Context) (links : Links) (raw text : Text) :
+    fill (inline unicode links) (.node raw (context.prose text text) []) =
+      .node raw (context.prose text text) (inline unicode links text) := by
+  unfold Context.prose
+  split <;> rfl
+
+/-- One LF more does not change the text. -/
+theorem text_lf {raw : Text} (last : raw.getLast? ≠ some 10) : Quick.text (raw ++ [10]) = Quick.text raw := by
+  rw [quick_text (view_lf raw), quick_text (view_open last)]
+
+/-- One paragraph, and maybe the LF after it. -/
+theorem prose_law {context : Context} (plain : context.column = none) (sound : unicode.Sound) (links : Links)
+    (raw : Text) (h : Quick.prose unicode.toUnicode raw = true) (admits : context.admits raw = true) :
+    parse context unicode links raw = [.node raw (context.prose (Quick.text raw) (Quick.text raw))
+      (inline unicode links (Quick.text raw))] ∧ definitions context unicode raw = [] := by
+  obtain ⟨body, ended, whole, view, _⟩ := view_parts raw
+  obtain ⟨_, _, _, _, _, _, _, free, _⟩ := prose_parts sound view h
   obtain ⟨follows, stops⟩ : Follows ended (heldLF ended) ∧ Stops (heldLF ended) := by
     cases ended with
     | false => exact ⟨rfl, .inl rfl⟩
     | true => exact ⟨⟨[], rfl⟩, .inr (.inl rfl)⟩
-  obtain ⟨start, runs⟩ := runs _ follows
-  refine ⟨_, _, whole, by cases ended <;> simp [heldLF], by simp, ?_⟩
-  rw [whole, joined] at free
-  rw [joined, prose_step top plain near one start runs stops free, text]
-
-/-- A paragraph before a blank line. -/
-theorem prose_gap_first {context : Context} (top : context.top = true) (plain : context.column = none)
-    (sound : unicode.Sound) {raw rest : Text} (ended : Quick.prose unicode.toUnicode (raw ++ [10]) = true)
-    (last : raw.getLast? ≠ some 10) (free : Quick.unlabelled (raw ++ ([10, 10] ++ rest)) = true) :
-    First context unicode raw ([10, 10] ++ rest) (.paragraph (Quick.text raw) (Quick.text raw)) [] := by
-  obtain ⟨isEnded, n, u, t, more, whole, near, one, _, other, text, runs⟩ := prose_parts sound ended
-  have same : Quick.text (raw ++ [10]) = Quick.text raw := by
-    have one : HeldLine.view raw = ⟨raw, raw, false⟩ := by
-      obtain ⟨body, e, eq, view, _⟩ := view_parts raw
-      cases e with
-      | true => exact absurd (by rw [eq]; simp [heldLF]) last
-      | false => rw [view]; simpa [heldLF] using eq.symm
-    have two : HeldLine.view (raw ++ [10]) = ⟨raw ++ [10], raw, true⟩ := by
-      obtain ⟨body, e, eq, view, no⟩ := view_parts (raw ++ [10])
-      cases e with
-      | true => rw [view, append_cancel_right eq]
-      | false =>
-        refine absurd ?_ (no rfl)
-        rw [show body = raw ++ [10] by simpa [heldLF] using eq.symm, getLast?_concat]
-    rw [quick_text one, quick_text two]
-  obtain rfl : isEnded = true := by
-    cases isEnded with
-    | true => rfl
-    | false =>
-      refine absurd ?_ (other rfl)
-      have : raw ++ [10] = spaces n ++ u :: t ++ under more [] := by simpa [heldLF] using whole
-      rw [← this, getLast?_concat]
-  have eq : raw = spaces n ++ u :: t ++ under more [] := append_cancel_right whole
-  obtain ⟨start, runs⟩ := runs (10 :: 10 :: rest) ⟨_, rfl⟩
-  have joined : raw ++ ([10, 10] ++ rest) = spaces n ++ u :: t ++ under more (10 :: 10 :: rest) := by
-    rw [eq, append_assoc, under_append]; rfl
-  refine ⟨by rw [eq]; simp, ?_⟩
-  rw [joined] at free ⊢
-  rw [prose_step top plain near one start runs (.inr (.inr ⟨rest, rfl⟩)) free, ← eq, show proseText raw = Quick.text raw by
-    rw [← same, ← text, ← eq]]
-
-/-- One paragraph, and maybe the LF after it. -/
-theorem prose_law {context : Context} (top : context.top = true) (plain : context.column = none)
-    (sound : unicode.Sound) (links : Links) (raw : Text) (h : Quick.prose unicode.toUnicode raw = true) :
-    parse context unicode links raw = [.node raw (.paragraph (Quick.text raw) (Quick.text raw))
-      (inline unicode links (Quick.text raw))] ∧ definitions context unicode raw = [] := by
-  obtain ⟨body, ending, whole, ends, first⟩ := prose_first top plain sound h
-  have := first.alone ends links
-  rwa [← whole] at this
+  have made := (prose_first plain sound view h follows stops (by rwa [← whole]) (by rwa [← whole])).alone
+    (by cases ended <;> simp [heldLF]) links
+  rwa [← whole, prose_fill] at made
 
 /-- After the blank line the lexer goes on as in a new text. -/
-theorem prose_gap_law {context : Context} (top : context.top = true) (plain : context.column = none)
-    (sound : unicode.Sound) (links : Links) (raw rest : Text)
-    (ended : Quick.prose unicode.toUnicode (raw ++ [10]) = true) (last : raw.getLast? ≠ some 10)
-    (free : Quick.unlabelled (raw ++ ([10, 10] ++ rest)) = true) (next : Quick.visible rest)
+theorem prose_gap_law {context : Context} (plain : context.column = none) (sound : unicode.Sound) (links : Links)
+    (raw rest : Text) (ended : Quick.prose unicode.toUnicode (raw ++ [10]) = true) (last : raw.getLast? ≠ some 10)
+    (free : Quick.unlabelled (raw ++ ([10, 10] ++ rest)) = true)
+    (admits : context.admits (raw ++ ([10, 10] ++ rest)) = true) (next : Quick.visible rest)
     (none : definitions context unicode rest = []) :
     parse context unicode links (raw ++ ([10, 10] ++ rest)) =
-      .node raw (.paragraph (Quick.text raw) (Quick.text raw)) (inline unicode links (Quick.text raw)) ::
+      .node raw (context.prose (Quick.text raw) (Quick.text raw)) (inline unicode links (Quick.text raw)) ::
         spaceToken [10, 10] :: parse context unicode links rest ∧
-    definitions context unicode (raw ++ ([10, 10] ++ rest)) = [] :=
-  (prose_gap_first top plain sound ended last free).gap (anew_visible (.inr next)) none links
+    definitions context unicode (raw ++ ([10, 10] ++ rest)) = [] := by
+  have made := (prose_first plain sound (view_lf raw) ended (after := [10, 10] ++ rest) ⟨_, rfl⟩ (.inr (.inr ⟨rest, rfl⟩))
+    free admits).gap (anew_visible (.inr next)) none links
+  rwa [text_lf last, prose_fill] at made
 
 end
 

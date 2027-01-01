@@ -137,9 +137,9 @@ These are the laws, and the consumers that check them against Marked:
 | `Cut.Reader`: `quiet`, `keep`, `join` | An input without `]:` has no definition. Tokens that have ended stay the same before all other text that can follow, and both parts can be read alone | [cut-model](../test/cut-model.ts) |
 | `Relink.Jobs`: `cached`, `rebuild`, `visible`, `isLocal` | Another dictionary changes only the results of the inline jobs that read a changed label | [cut-model](../test/cut-model.ts), [affected-model](../test/affected-model.ts) |
 | `Grammar`: `fence`, `rawHtml`, `htmlGap`, `plainLine`, `asciiLine`, `headingLine` | An input that is one block of this kind is this token | [whole-model](../test/whole-model.ts) |
-| `Quick.Parts` | Closed fences, paragraphs and tables, alone and before other text. `isHeader` and `isRows` stand for the table rule of Marked, which the lexer uses as well. Complete rows have no CR, because the stream replaces it first: Marked drops rows of CR alone if the table has no other row | [quick-model](../test/quick-model.ts) |
+| `Quick.Parts` | Closed fences, paragraphs and tables, alone and before other text. In an item the lines of a paragraph are one text, if each of them starts with a visible unit (`flush`). `isHeader` and `isRows` stand for the table rule of Marked, which the lexer uses as well. Complete rows have no CR, because the stream replaces it first: Marked drops rows of CR alone if the table has no other row | [quick-model](../test/quick-model.ts) |
 | `Quick.Parts.resume` | More text in a paragraph does not change the spans before a cut that the rules in `Settle` find | [settle-model](../test/settle-model.ts), [settled.test](../test/settled.test.ts) |
-| `Lists.Laws`, `Lists.Lines` | The inside of quotes and items, and complete rows before other text. An item has no tab here. The lexer also goes on with an item that has one if no line of it can be the delimiter row of a table, and only tests check this | [list-model](../test/list-model.ts) |
+| `Lists.Laws` | The inside of quotes and items, and complete rows before other text. An item has no tab here. The lexer also goes on with an item that has one if no line of it can be the delimiter row of a table, and only tests check this | [list-model](../test/list-model.ts) |
 | `Blocks.Laws` | Simple blocks and tasks | [block-model](../test/block-model.ts) |
 | `Edits.Laws` | The spans before a closed tag do not depend on its body | [edit-model](../test/edit-model.ts), [tag-edit-model](../test/tag-edit-model.ts) |
 
@@ -164,7 +164,7 @@ A path may always decline, so additional guards at run time need no proof (`guar
 | Append to a paragraph with inline syntax | `inline` | Connected: `growProse_reads`. [Settle](Incremental/Settle.lean) has the rules of `advance` for a cut in the text. That these cuts are safe is the law `resume`. Related models: Rich, Continuation, ProseBreak |
 | Close a paragraph at a blank line | `closed` | Connected: `closeProse_reads` |
 | Append to a table | `table` | Connected, without `<`: `growTable_reads`, `closeTable_reads`, `restTable_reads` |
-| Append to a list | `list` | Connected: `growItem_reads` with `growLine_reads`, `nextItem_reads`. Related models: List, ItemTail, ItemReopen, TightSibling |
+| Append to a list | `list` | Connected: `growItem_reads`, `nextItem_reads`, with `growProse_reads` for the text in an item. Related models: List, ItemTail, ItemReopen, TightSibling |
 | Append to the body of an item or a quote | `item-body`, `quote` | Connected: `growItem_reads`, `growQuote_reads`, with a stream inside (`streamed_reads`) |
 | Close a code fence, also provisionally | `closeFence`, `showCloser` | Connected: `closeFence_reads`, `afterCloser_reads` |
 | Read only the text after the last cut | `lex(tail)` | Connected: `tail_reads` |
@@ -224,16 +224,17 @@ These theorems are about the model itself:
 | [line_alone, heading_alone](Incremental/Marked/AloneLine.lean) | A line that the stream takes for plain text is one paragraph or one heading with one token of text. Inside an item the paragraph is a text token |
 | [grammarIn, every_prefix](Incremental/Marked/Grammar.lean) | The model has all laws in `Whole.Grammar`, for a document and for the inside of an item or a quote. So `Whole.every_prefix` holds for it without an assumption about its grammar: eight paths of the stream show what the model reads in the whole text |
 | [textual](Incremental/Marked/Prose.lean), [prose_law, prose_gap_law](Incremental/Marked/ProseLaws.lean) | No block starts with a line that `Quick.prose` accepts. So all these lines are one paragraph, and its text is the one that the stream gives to the inline lexer. After a blank line the lexer goes on as in a new text |
+| [run_lines](Incremental/Marked/ItemProse.lean) | In an item the lexer reads such lines one by one and puts each of them behind the text above it. So there they are one text token, and the two laws hold as well |
 | [closed_law, closed_gap_law](Incremental/Marked/Closed.lean) | The same for a code fence with its closing line |
 | [grid_step, rowLines_packed](Incremental/Marked/TableRead.lean), [rows_law, rows_gap_law](Incremental/Marked/TableLaws.lean) | Below the two first lines of a table, the lexer reads the rows that the stream reads. Lines that start with a pipe are always rows, and a blank line ends the table |
 | [rows_split_law, tableFirst_law](Incremental/Marked/TableLaws.lean) | The lexer can read the lines after complete rows right below the header, without those rows. The tokens of the whole text are the same with the rows put back |
 | [list_blocks, findList_split](Incremental/Marked/ListRows.lean) | Each complete item of a list is the same item if it is read alone. So other text can stand below complete items, and the list in this text is read like one of its own. A definition in an item stays in this item |
 | [list_body, list_next](Incremental/Marked/ListBody.lean) | The blocks of an item without tabs are those of its text without the marker and the indentation, and the blank lines below are not part of the item. An item with one line of prose ends before the next marker |
 | [scan_blocks](Incremental/Marked/QuoteLaws.lean) | Lines that all have a marker are one quote, and its blocks are those of the text that `QuoteLines.scan` gives |
-| [listLaws, line_law](Incremental/Marked/ListLaws.lean) | The model has all laws in `Lists.Laws`, for a document and for the inside of an item or a quote, and the one in `Lists.Lines` |
+| [listLaws](Incremental/Marked/ListLaws.lean) | The model has all laws in `Lists.Laws`, for a document and for the inside of an item or a quote |
 | [heading_law, quote_law, block_gap_law](Incremental/Marked/BlockLaws.lean) | A title, a quote of one line or a paragraph is one block, also with a blank line and other text below it |
 | [tasks_read](Incremental/Marked/TaskLaws.lean) | The lexer reads each row of a list of tasks as the stream does, with the box in the right place and the blank lines on the right item |
-| [blockLaws](Incremental/Marked/TaskLaws.lean) | The model has all laws in `Blocks.Laws`, for a document and for the inside of a quote |
+| [blockLaws](Incremental/Marked/TaskLaws.lean) | The model has all laws in `Blocks.Laws`, for a document and for the inside of an item or a quote |
 
 [Marked vectors](MarkedVectors.lean) and the [consumer](../test/marked-model.ts) give the same documents to the model and to Marked and compare all tokens and definitions. A run has 17,000 random documents from 17 short alphabets, one for each group of rules. With `SPECS=1` it also has the 680 examples of CommonMark and GFM. Arguments for another seed, more documents and longer ones are in the file.
 

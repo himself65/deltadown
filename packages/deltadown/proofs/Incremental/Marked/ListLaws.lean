@@ -53,15 +53,6 @@ def listLaws : Lists.Laws (grammarIn context plain sound fenced) Token where
     obtain ⟨found, token, defs⟩ := list_next sound plain isBullet prose single first last free clean found
     exact ⟨found, token links, defs⟩
 
-include sound plain in
-/-- The law in `Lists.Lines`: a line of prose in an item is one token of text. -/
-theorem line_law (item : context.top = false) (links : Links) (raw : Text)
-    (h : Quick.prose unicode.toUnicode raw = true) (single : 10 ∉ raw) (start : raw.head? ≠ some 32) :
-    parse context unicode links raw = [.node raw (.textBlock raw raw) (inline unicode links raw)] ∧
-      definitions context unicode raw = [] := by
-  have read := line_item sound plain item h single start
-  exact ⟨by rw [parse, read]; rfl, by rw [definitions, read]⟩
-
 end
 
 end Incremental.Marked

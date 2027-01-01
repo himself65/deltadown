@@ -420,36 +420,4 @@ theorem nextItem_reads (rows : Text → Option (Rows Token Links)) (last : Text 
     · contradiction
   · contradiction
 
-/-! ## One line inside an item -/
-
-/-- In an item, a line of prose is a text token with the spans of a paragraph. -/
-structure Lines {Row : Type} (parts : Quick.Parts g Row) where
-  text : Text → List Token → Token
-  line : ∀ links raw, prose g.unicode raw = true → 10 ∉ raw → raw.head? ≠ some 32 →
-    p.inner.parse links raw = [text raw (parts.inline links raw)] ∧ p.inner.defs raw = p.inner.empty
-
-/-- extendInline in a list: the spans before the last cut in the line stay. -/
-def growLine {Row : Type} (parts : Quick.Parts g Row) (l : Lines g p parts)
-    (texts : Text → List Text) :
-    Whole.Quick Token Links := fun links old _ chunk =>
-  let more := old ++ chunk
-  if prose g.unicode more = true ∧ 10 ∉ more ∧
-      more.head? ≠ some 32 ∧ Quick.text more = more then
-    some [l.text more (Quick.resumed g parts links (texts old) more)]
-  else none
-
-theorem growLine_reads {Row : Type} (parts : Quick.Parts g Row) (l : Lines g p parts)
-    (texts : Text → List Text) : Reads p.inner (growLine g p parts l texts) := by
-  intro links old chunk out _ found
-  unfold growLine at found
-  dsimp only at found
-  split at found
-  · rename_i ok
-    obtain ⟨after, single, start, same⟩ := ok
-    obtain ⟨shown, none⟩ := l.line links _ after single start
-    refine ⟨?_, none⟩
-    rw [shown, ← Option.some.inj found,
-      Quick.resumed_correct g parts links, same]
-  · contradiction
-
 end Incremental.Lists

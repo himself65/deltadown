@@ -100,6 +100,12 @@ def prose (unicode : Plain.Unicode) (raw : Text) : Bool :=
       (!(raw.contains 10 || raw.head?.any (· ≤ 32)) || ![13, 0x2028, 0x2029].any raw.contains) &&
       unlabelled raw
 
+/-- In an item each line starts like a block, so its indentation counts and a label in it can be
+a definition. No line above the first blank one is like this. -/
+def flush (src : Text) : Bool :=
+  ((src.splitOn 10).takeWhile (!·.isEmpty)).all fun line =>
+    line.head?.any fun u => !blank u && (u != 91 || decide (Cut.Quiet src))
+
 /-- Marked drops the white space before every line, and the last LF. -/
 def text (raw : Text) : Text :=
   [10].intercalate (((HeldLine.view raw).text.splitOn 10).map (dropWhile blank))
@@ -147,6 +153,8 @@ structure Parts {Token Links : Type} (g : Grammar Token Links) (Row : Type) wher
   space : Text → Token
   inline : Links → Text → List Token
   paragraph : Text → List Token → Token
+  /-- Which of these lines are one block here too. In an item it is `flush`. -/
+  admits : Text → Bool := fun _ => true
   /-- The same grammar options govern every cut and the corresponding resume law. -/
   rules : Settle.Rules := {}
   /-- What the rules for cuts read from a span. -/
@@ -182,13 +190,14 @@ structure Parts {Token Links : Type} (g : Grammar Token Links) (Row : Type) wher
       g.code header (header ++ inner ++ replicate width marker)
         (Fence.parseOpen header inner).text :: space [10, 10] :: g.parse links rest ∧
     g.defs (header ++ inner ++ replicate width marker ++ ([10, 10] ++ rest)) = g.empty
-  prose : ∀ links body, Quick.prose g.unicode body = true →
+  prose : ∀ links body, Quick.prose g.unicode body = true → admits body = true →
     g.parse links body = [paragraph body (inline links (text body))] ∧ g.defs body = g.empty
   /-- The last line is more than spaces, or the gap would start with it. A label can go on
   after a blank line, if a backslash stands before it. -/
   proseGap : ∀ links body rest, Quick.prose g.unicode body = true →
     Quick.prose g.unicode (body ++ [10]) = true → body.getLast? ≠ some 10 →
-    60 ∉ body → unlabelled (body ++ ([10, 10] ++ rest)) = true → visible rest → g.defs rest = g.empty →
+    60 ∉ body → unlabelled (body ++ ([10, 10] ++ rest)) = true → admits (body ++ ([10, 10] ++ rest)) = true →
+    visible rest → g.defs rest = g.empty →
     g.parse links (body ++ ([10, 10] ++ rest)) =
       paragraph body (inline links (text body)) :: space [10, 10] :: g.parse links rest ∧
     g.defs (body ++ ([10, 10] ++ rest)) = g.empty
@@ -432,7 +441,7 @@ theorem resumed_correct (links : Links) (texts : List Text) (more : Text) :
 /-- More text in the paragraph, also with new lines. `texts` is where the stream
 looked for a cut. -/
 def growProse (texts : Text → List Text) : Quick Token Links := fun links old _ chunk =>
-  if prose g.unicode (old ++ chunk) = true then
+  if prose g.unicode (old ++ chunk) = true ∧ p.admits (old ++ chunk) = true then
     some [p.paragraph (old ++ chunk) (resumed g p links (texts old) (old ++ chunk))]
   else none
 
@@ -441,7 +450,7 @@ theorem growProse_reads (texts : Text → List Text) : Reads g (growProse g p te
   unfold growProse at found
   split at found
   · rename_i ok
-    obtain ⟨shown, none⟩ := p.prose links (old ++ chunk) ok
+    obtain ⟨shown, none⟩ := p.prose links (old ++ chunk) ok.1 ok.2
     exact ⟨by rw [shown, ← Option.some.inj found,
       resumed_correct g p links], none⟩
   · contradiction
@@ -466,7 +475,7 @@ def closeProse (texts : Text → List Text) : Quick Token Links := fun links old
     let raw := body old ++ delta
     if prose g.unicode raw = true ∧ prose g.unicode (raw ++ [10]) = true ∧
         raw.getLast? ≠ some 10 ∧ 60 ∉ raw ∧ unlabelled (raw ++ ([10, 10] ++ rest)) = true ∧
-        g.defs rest = g.empty then
+        p.admits (raw ++ ([10, 10] ++ rest)) = true ∧ g.defs rest = g.empty then
       some (p.paragraph raw (resumed g p links (texts old) raw) :: p.space [10, 10] ::
         g.parse links rest)
     else none
@@ -480,13 +489,13 @@ theorem closeProse_reads (texts : Text → List Text) : Reads g (closeProse g p 
     dsimp only at found
     split at found
     · rename_i ok
-      obtain ⟨after, solid, last, angle, label, nothing⟩ := ok
+      obtain ⟨after, solid, last, angle, label, here, nothing⟩ := ok
       obtain ⟨_, input, next⟩ := Paragraph.split_exact parts
       have same : old ++ chunk = body old ++ delta ++ ([10, 10] ++ rest) := by
         calc old ++ chunk = body old ++ (heldLF old ++ chunk) := by
               rw [← append_assoc, body_held]
           _ = _ := by rw [input]; simp only [append_assoc]
-      obtain ⟨shown, none⟩ := p.proseGap links _ rest after solid last angle label next nothing
+      obtain ⟨shown, none⟩ := p.proseGap links _ rest after solid last angle label here next nothing
       rw [same]
       exact ⟨by rw [shown, ← Option.some.inj found,
         resumed_correct g p links], none⟩

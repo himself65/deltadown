@@ -285,12 +285,12 @@ variable {context : Context} {unicode : Unicode} {raw z rest : Text}
 
 theorem titleLine_first (h : Blocks.title raw = true) (stops : Stops z) :
     First context unicode raw z (.heading (raw.takeWhile (· == 35)).length (Blocks.titleText raw)) [] :=
-  ⟨title_more h, title_step h stops⟩
+  .of_step (title_more h) (title_step h stops)
 
 theorem quotedLine_first {u : UInt16} {t : Text} (leads : Leads u) (single : 10 ∉ u :: t) (plain : context.column = none)
     (stops : Stops z) : First context unicode (62 :: 32 :: u :: t) z (.quote (u :: t))
       [.node (u :: t) (.paragraph (u :: t) (u :: t)) []] := by
-  refine ⟨by simp, ?_⟩
+  refine .of_step (by simp) ?_
   obtain ⟨n, size⟩ : ∃ n, (62 :: 32 :: u :: t ++ z).length = n + 1 := ⟨(32 :: u :: t ++ z).length, rfl⟩
   have inside : (level unicode (n + 1)).run { context with top := true, inQuote := true, column := none } [] (u :: t) =
       ([.node (u :: t) (.paragraph (u :: t) (u :: t)) []], []) := by
@@ -376,10 +376,9 @@ theorem first_law {info : Info} {children : List Token} {links : Links} {token :
   exact gap.gap anew none links
 
 /-- A title, a quote of one line or a paragraph, a blank line, and other text. -/
-theorem block_gap_law (top : context.top = true) (plain : context.column = none) (sound : unicode.Sound)
-    (links : Links) {token : Token}
+theorem block_gap_law (plain : context.column = none) (sound : unicode.Sound) (links : Links) {token : Token}
     (h : Blocks.title raw = true ∨ Blocks.quoted unicode.toUnicode raw = true ∨
-      Blocks.paragraph unicode.toUnicode raw = true)
+      Blocks.paragraph unicode.toUnicode raw = true ∧ context.admits (raw ++ ([10, 10] ++ rest)) = true)
     (read : parse context unicode links raw = [token])
     (free : Blocks.paragraph unicode.toUnicode raw = true → Quick.unlabelled (raw ++ ([10, 10] ++ rest)) = true)
     (anew : Anew rest) (none : definitions context unicode rest = []) :
@@ -391,17 +390,15 @@ theorem block_gap_law (top : context.top = true) (plain : context.column = none)
   · obtain ⟨u, t, rfl, leads, single⟩ := quoted_parts sound h
     exact first_law (quotedLine_first leads single plain (.inl rfl)) (quotedLine_first leads single plain stops)
       read anew none
-  · have free := free h
+  · obtain ⟨h, admits⟩ := h
+    have free := free h
     simp only [Blocks.paragraph, Bool.and_eq_true, bne_iff_ne] at h
     obtain ⟨⟨⟨prose, ended⟩, last⟩, _⟩ := h
-    obtain ⟨body, ending, whole, ends, first⟩ := prose_first top plain sound prose
-    obtain rfl : ending = [] := by
-      rcases ends with rfl | rfl
-      · rfl
-      · exact absurd (by rw [whole]; simp) last
-    rw [append_nil] at whole
-    subst whole
-    exact first_law first (prose_gap_first top plain sound ended last free) read anew none
+    obtain ⟨_, _, _, _, _, _, _, here, _⟩ := prose_parts sound (view_open last) prose
+    have below := prose_first plain sound (view_lf raw) ended (after := [10, 10] ++ rest) ⟨_, rfl⟩ stops free admits
+    rw [text_lf last] at below
+    exact first_law (prose_first plain sound (view_open last) prose (after := []) rfl (.inl rfl)
+      (by rwa [append_nil]) (by rw [append_nil]; exact Context.admits_less admits)) below read anew none
 
 /-- One more LF starts no definition. -/
 theorem unlabelled_lf (h : Quick.unlabelled (raw ++ [10]) = true) : Quick.unlabelled (raw ++ [10, 10]) = true := by
@@ -420,20 +417,20 @@ theorem unlabelled_lf (h : Quick.unlabelled (raw ++ [10]) = true) : Quick.unlabe
   rwa [append_assoc] at this
 
 /-- The blank line alone below such a block. -/
-theorem block_end_law (top : context.top = true) (plain : context.column = none) (sound : unicode.Sound)
-    (links : Links) {token : Token}
+theorem block_end_law (plain : context.column = none) (sound : unicode.Sound) (links : Links) {token : Token}
     (h : Blocks.title raw = true ∨ Blocks.quoted unicode.toUnicode raw = true ∨
-      Blocks.paragraph unicode.toUnicode raw = true)
+      Blocks.paragraph unicode.toUnicode raw = true ∧ context.admits (raw ++ [10, 10]) = true)
     (read : parse context unicode links raw = [token]) :
     parse context unicode links (raw ++ [10, 10]) = [token, spaceToken [10, 10]] ∧
     definitions context unicode (raw ++ [10, 10]) = [] := by
-  have made := block_gap_law (rest := []) top plain sound links h read ?_ (by simp [Anew]) (by rw [definitions, blocks_nil])
+  have made := block_gap_law (rest := []) plain sound links (by rwa [append_nil]) read ?_ (by simp [Anew])
+    (by rw [definitions, blocks_nil])
   · rw [append_nil, show parse context unicode links [] = [] by rw [parse, blocks_nil]; rfl] at made
     exact made
   · intro h
     simp only [Blocks.paragraph, Bool.and_eq_true] at h
     obtain ⟨⟨⟨_, ended⟩, _⟩, _⟩ := h
-    obtain ⟨_, _, _, _, _, _, _, _, free, _⟩ := prose_parts sound ended
+    obtain ⟨_, _, _, _, _, _, _, free, _⟩ := prose_parts sound (view_lf raw) ended
     rw [append_nil]
     exact unlabelled_lf free
 

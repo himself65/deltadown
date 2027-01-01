@@ -20,7 +20,6 @@ open Whole (Text Grammar Quick Reads Cursor Cache)
 structure Laws {Token Links : Type} (g : Grammar Token Links) (Row Item : Type) where
   parts : Quick.Parts g Row
   lists : Lists.Laws g Item
-  lines : Lists.Lines g lists parts
   blocks : Blocks.Laws g parts lists
   tags : Edits.Laws g
 
@@ -32,8 +31,6 @@ structure Cursors {Token Links Row Item : Type} {g : Grammar Token Links}
   count : Text → Nat
   rows : Text → Option (Lists.Rows Token Links)
   last : Text → Option Lists.Last
-  /-- The starts of an open line in an item in which the stream looked for a cut. -/
-  texts : Text → List Text
   pieces : Text → List Blocks.Piece × Blocks.End
   tag : Text → Option Edits.Line
   quoted : List (Quick Token Links)
@@ -52,7 +49,7 @@ structure Cursors.Right : Prop where
 def readers : List (Quick Token Links) :=
   Quick.readers g p.parts c.finders ++
   c.quoted.map (Lists.growQuote g p.lists) ++
-  (Lists.growLine g p.lists p.parts p.lines c.texts :: c.inner).flatMap (fun q =>
+  c.inner.flatMap (fun q =>
     [Lists.growItem g p.lists c.rows c.last q, Lists.nextItem g p.lists c.rows c.last q]) ++
   [Lists.resumeList g p.lists c.rows, Blocks.simple g p.parts p.lists p.blocks c.pieces,
     Blocks.resumeTasks g p.lists c.rows]
@@ -63,13 +60,8 @@ theorem readers_read (right : c.Right) : ∀ q ∈ readers p c, Reads g q := by
   rcases known with ((known | ⟨q, known, rfl⟩) | ⟨q, known, rfl | rfl⟩) | rfl | rfl | rfl
   · exact Quick.readers_read g p.parts c.finders right.finders q known
   · exact Lists.growQuote_reads g p.lists q (right.quoted q known)
-  all_goals try
-    have reads : Reads p.lists.inner q := by
-      rcases known with rfl | known
-      · exact Lists.growLine_reads g p.lists p.parts p.lines _
-      · exact right.inner q known
-  · exact Lists.growItem_reads g p.lists c.rows c.last q right.rows reads
-  · exact Lists.nextItem_reads g p.lists c.rows c.last q right.rows reads
+  · exact Lists.growItem_reads g p.lists c.rows c.last q right.rows (right.inner q known)
+  · exact Lists.nextItem_reads g p.lists c.rows c.last q right.rows (right.inner q known)
   · exact Lists.resumeList_reads g p.lists c.rows right.rows
   · exact Blocks.simple_reads g p.parts p.lists p.blocks c.pieces
   · exact Blocks.resumeTasks_reads g p.parts p.lists p.blocks c.rows right.rows

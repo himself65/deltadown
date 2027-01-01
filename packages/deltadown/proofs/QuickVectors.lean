@@ -65,7 +65,7 @@ def main : IO Unit := do
       let units := utf16 (first ++ s)
       if Quick.prose unicode units then
         let gap := Quick.prose unicode (units ++ [10]) && !units.contains 60 && units.getLast? != some 10
-        lines := lines.push (first ++ s, string? (Quick.text units), gap)
+        lines := lines.push (first ++ s, string? (Quick.text units), gap, Quick.flush units)
       else
         -- Outside prose, the whole suffix can still be a provisional pipe
         -- line. The consumer appends a literal x to test the next read.

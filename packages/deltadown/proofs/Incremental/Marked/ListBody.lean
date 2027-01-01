@@ -836,11 +836,8 @@ theorem readItem_line (plain : context.column = none) {b u : UInt16} {t X : Text
 theorem prose_line (sound : unicode.Sound) {raw : Text} (h : Quick.prose unicode.toUnicode raw = true)
     (single : 10 ∉ raw) (start : raw.head? ≠ some 32) :
     ∃ u t, raw = u :: t ∧ Textual u t ∧ Quick.unlabelled raw = true := by
-  obtain ⟨ended, n, u, t, more, whole, _, _, free, _, _, textual⟩ := prose_parts sound h
-  obtain rfl : ended = false := by
-    cases ended with
-    | false => rfl
-    | true => exact absurd (by rw [whole]; simp [heldLF]) single
+  have last : raw.getLast? ≠ some 10 := fun last => single (mem_of_getLast? last)
+  obtain ⟨n, u, t, more, whole, _, _, free, _, textual⟩ := prose_parts sound (view_open last) h
   obtain rfl : more = [] := by
     cases more with
     | nil => rfl
@@ -851,17 +848,17 @@ theorem prose_line (sound : unicode.Sound) {raw : Text} (h : Quick.prose unicode
     | succ n => exact absurd (by rw [whole]; simp [spaces, replicate_succ]) start
   have text := (textual [] rfl).1
   simp only [under, map_nil, flatten_nil, append_nil] at text
-  exact ⟨u, t, by rw [whole]; simp [spaces, under, heldLF], text, free⟩
+  exact ⟨u, t, by rw [whole]; simp [spaces, under], text, free⟩
 
 /-- In an item it is one text token. -/
 theorem line_item (sound : unicode.Sound) (plain : context.column = none) (item : context.top = false)
     {raw : Text} (h : Quick.prose unicode.toUnicode raw = true) (single : 10 ∉ raw) (start : raw.head? ≠ some 32) :
     blocks context unicode raw = ([.node raw (.textBlock raw raw) []], []) := by
   obtain ⟨u, t, rfl, text, free⟩ := prose_line sound h single start
-  have made := prose_text (unicode := unicode) (lexer := level unicode (u :: t ++ []).length) item plain single
-    (after := []) (by rwa [append_nil]) (.inl rfl) (by rwa [append_nil])
-  rw [append_nil] at made
-  exact blocks_single (by simp) made rfl
+  have made := prose_text (unicode := unicode) (lexer := level unicode (u :: t).length) (more := []) (after := [])
+    item plain single (by simpa [under] using text) trivial (.inl rfl) (by simp) (by simpa [under] using free)
+  rw [show u :: t ++ under [] [] = u :: t by simp [under]] at made
+  exact blocks_single (cons_ne_nil _ _) made rfl
 
 theorem start_line {b u : UInt16} {t z : Text} (isBullet : BlockCuts.bullet b = true) (single : 10 ∉ u :: t)
     (h : Textual u t) (ends : z = [] ∨ ∃ X, z = 10 :: X) : itemStart (some b) (b :: 32 :: u :: t ++ z) = true := by

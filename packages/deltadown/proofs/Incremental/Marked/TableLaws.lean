@@ -172,7 +172,7 @@ theorem rows_law (plain : context.column = none) (links : Links) (ok : isHeader 
   have ends : (if p = [] then [10] else []) = ([] : Text) ∨ (if p = [] then [10] else []) = ([10] : Text) := by
     split <;> simp
   rw [taken.whole, eq, trimLF_line one some ends] at step
-  have made := (First.mk (by simp [some]) step).alone ends links
+  have made := (First.of_step (by simp [some]) step).alone ends links
   rwa [← eq, table_fill, ← stream] at made
 
 /-! ## A blank line below the table -/
@@ -265,7 +265,7 @@ theorem rows_gap_law (plain : context.column = none) (links : Links) {rest : Tex
   have more : header ++ body ≠ [] := by
     obtain ⟨a, l, rfl, _⟩ := isHeader_ends ok
     simp
-  have made := (First.mk more step).gap (anew_visible (.inr next)) none links
+  have made := (First.of_step more step).gap (anew_visible (.inr next)) none links
   rwa [table_fill, ← stream] at made
 
 /-! ## Complete rows before other text -/

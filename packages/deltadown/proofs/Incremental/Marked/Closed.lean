@@ -44,7 +44,7 @@ theorem closed_first {context : Context} {after : Text} (opener : Whole.FenceOpe
     (ends : after = [] ∨ ∃ x, after = 10 :: x) :
     First context unicode (header ++ inner ++ replicate width marker) after
       (codeToken header (header ++ inner ++ replicate width marker) (Fence.parseOpen header inner).text).info [] :=
-  ⟨closed_more opener, closed_step opener ended still ends⟩
+  .of_step (closed_more opener) (closed_step opener ended still ends)
 
 /-- One LF after the closing line belongs to the raw. -/
 theorem closed_law (context : Context) (links : Links) {after : Text} (opener : Whole.FenceOpener marker width header)

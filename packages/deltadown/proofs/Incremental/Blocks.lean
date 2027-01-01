@@ -109,7 +109,8 @@ structure Laws {Token Links Row Item : Type} (g : Grammar Token Links)
     g.defs (Loose.source bullet before last ++ ending) = g.empty
   /-- A blank line separates such a block from any other text, if it is not part of a label. -/
   gap : ∀ links raw token rest,
-    title raw = true ∨ quoted g.unicode raw = true ∨ paragraph g.unicode raw = true →
+    title raw = true ∨ quoted g.unicode raw = true ∨
+      paragraph g.unicode raw = true ∧ parts.admits (raw ++ ([10, 10] ++ rest)) = true →
     g.parse links raw = [token] → Quick.unlabelled (raw ++ ([10, 10] ++ rest)) = true →
     visible rest → g.defs rest = g.empty →
     g.parse links (raw ++ ([10, 10] ++ rest)) =
@@ -125,7 +126,8 @@ structure Laws {Token Links Row Item : Type} (g : Grammar Token Links)
     g.defs (Loose.source bullet before last ++ ([10, 10] ++ rest)) = g.empty
   /-- The same for no text at all after the blank line. -/
   gapEnd : ∀ links raw token,
-    (title raw = true ∨ quoted g.unicode raw = true ∨ paragraph g.unicode raw = true ∨
+    (title raw = true ∨ quoted g.unicode raw = true ∨
+      paragraph g.unicode raw = true ∧ parts.admits (raw ++ [10, 10]) = true ∨
       ∃ bullet before last, BlockCuts.bullet bullet = true ∧ raw = Loose.source bullet before last ∧
         ∀ row ∈ before.map Loose.Followed.row ++ [last], literal g.unicode row.text = true) →
     g.parse links raw = [token] →
@@ -217,7 +219,8 @@ def Piece.raw : Piece → Text
 def Piece.valid : Piece → Bool
   | .title line => Blocks.title line
   | .quote text => quoted g.unicode (62 :: 32 :: text)
-  | .paragraph raw => Blocks.paragraph g.unicode raw
+  | .paragraph raw => Blocks.paragraph g.unicode raw &&
+      ([[], [10], [10, 10]] : List Text).all fun ending => parts.admits (raw ++ ending)
   | .tasks bullet before last => BlockCuts.bullet bullet &&
       (before.map Loose.Followed.row ++ [last]).all fun row => literal g.unicode row.text
 
@@ -231,7 +234,7 @@ def Piece.token (links : Links) (ending : Text) : Piece → Token
       (Loose.source bullet before last ++ ending)
 
 omit [DecidableEq Links] in
-theorem piece_alone (links : Links) (piece : Piece) (ending : Text) (ok : piece.valid g = true)
+theorem piece_alone (links : Links) (piece : Piece) (ending : Text) (ok : piece.valid g parts = true)
     (last : ending = [] ∨ ending = [10]) :
     g.parse links (piece.raw ++ ending) = [piece.token g parts lists p links ending] ∧
       g.defs (piece.raw ++ ending) = g.empty := by
@@ -239,10 +242,10 @@ theorem piece_alone (links : Links) (piece : Piece) (ending : Text) (ok : piece.
   | title line => exact p.headings links line ending ok last
   | quote text => exact p.quotes links text ending ok last
   | paragraph raw =>
-    simp only [Piece.valid, Blocks.paragraph, Bool.and_eq_true] at ok
+    simp only [Piece.valid, Blocks.paragraph, Bool.and_eq_true, all_cons, append_nil] at ok
     rcases last with rfl | rfl
-    · simpa [Piece.raw, Piece.token] using parts.prose links raw ok.1.1.1
-    · exact parts.prose links (raw ++ [10]) ok.1.1.2
+    · simpa [Piece.raw, Piece.token] using parts.prose links raw ok.1.1.1.1 ok.2.1
+    · exact parts.prose links (raw ++ [10]) ok.1.1.1.2 ok.2.2.1
   | tasks bullet before row =>
     simp only [Piece.valid, Bool.and_eq_true, all_eq_true] at ok
     exact p.taskRows links bullet before row ending ok.1 ok.2 last
@@ -254,11 +257,13 @@ def starts : Text → Bool
 /-- What can follow the blank line after this block. -/
 def Piece.follows (rest : Text) : Piece → Bool
   | .tasks .. => Plain.startsWithLetter g.unicode rest
+  | .paragraph raw => starts rest && Quick.unlabelled (raw ++ ([10, 10] ++ rest)) &&
+      parts.admits (raw ++ ([10, 10] ++ rest))
   | piece => starts rest && Quick.unlabelled (piece.raw ++ ([10, 10] ++ rest))
 
 omit [DecidableEq Links] in
-theorem piece_gap (links : Links) (piece : Piece) (rest : Text) (ok : piece.valid g = true)
-    (next : piece.follows g rest = true) (none : g.defs rest = g.empty) :
+theorem piece_gap (links : Links) (piece : Piece) (rest : Text) (ok : piece.valid g parts = true)
+    (next : piece.follows g parts rest = true) (none : g.defs rest = g.empty) :
     g.parse links (piece.raw ++ ([10, 10] ++ rest)) =
       piece.token g parts lists p links [] :: parts.space [10, 10] :: g.parse links rest ∧
     g.defs (piece.raw ++ ([10, 10] ++ rest)) = g.empty := by
@@ -273,7 +278,10 @@ theorem piece_gap (links : Links) (piece : Piece) (rest : Text) (ok : piece.vali
   cases piece with
   | title line => exact p.gap links line _ rest (.inl ok) alone (both next).2 (seen (both next).1) none
   | quote text => exact p.gap links _ _ rest (.inr (.inl ok)) alone (both next).2 (seen (both next).1) none
-  | paragraph raw => exact p.gap links raw _ rest (.inr (.inr ok)) alone (both next).2 (seen (both next).1) none
+  | paragraph raw =>
+    obtain ⟨next, admits⟩ := Bool.and_eq_true_iff.mp next
+    exact p.gap links raw _ rest (.inr (.inr ⟨(Bool.and_eq_true_iff.mp ok).1, admits⟩)) alone (both next).2
+      (seen (both next).1) none
   | tasks bullet before row =>
     simp only [Piece.valid, Bool.and_eq_true, all_eq_true] at ok
     exact p.taskGap links bullet before row _ rest ok.1 ok.2 alone next none
@@ -288,19 +296,19 @@ inductive End where
 /-- The tokens of simple blocks with blank lines between them. -/
 def assemble (links : Links) (ending : End) : List Piece → Option (Text × List Token)
   | [] => none
-  | [piece] => if piece.valid g then match ending with
+  | [piece] => if piece.valid g parts then match ending with
       | .stop [] => some (piece.raw, [piece.token g parts lists p links []])
       | .stop [10] => some (piece.raw ++ [10], [piece.token g parts lists p links [10]])
       | .stop [10, 10] => some (piece.raw ++ [10, 10],
           [piece.token g parts lists p links [], parts.space [10, 10]])
       | .stop _ => none
-      | .marked rest => if piece.follows g rest = true ∧ g.defs rest = g.empty then
+      | .marked rest => if piece.follows g parts rest = true ∧ g.defs rest = g.empty then
           some (piece.raw ++ ([10, 10] ++ rest),
             piece.token g parts lists p links [] :: parts.space [10, 10] :: g.parse links rest)
         else none
     else none
   | piece :: more => (assemble links ending more).bind fun (rest, tokens) =>
-      if piece.valid g = true ∧ piece.follows g rest = true then
+      if piece.valid g parts = true ∧ piece.follows g parts rest = true then
         some (piece.raw ++ ([10, 10] ++ rest),
           piece.token g parts lists p links [] :: parts.space [10, 10] :: tokens)
       else none
@@ -331,7 +339,9 @@ theorem assemble_correct (links : Links) (ending : End) (pieces : List Piece) (s
             cases piece with
             | title => exact .inl ok
             | quote => exact .inr (.inl ok)
-            | paragraph => exact .inr (.inr (.inl ok))
+            | paragraph =>
+              simp only [Piece.valid, Bool.and_eq_true, all_cons] at ok
+              exact .inr (.inr (.inl ⟨ok.1, ok.2.2.2.1⟩))
             | tasks bullet before row =>
               simp only [Piece.valid, Bool.and_eq_true, all_eq_true] at ok
               exact .inr (.inr (.inr ⟨bullet, before, row, ok.1, rfl, ok.2⟩))) alone

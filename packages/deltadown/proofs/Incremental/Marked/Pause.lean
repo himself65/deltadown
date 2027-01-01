@@ -92,47 +92,30 @@ end
 section
 variable {context : Context} {unicode : Unicode} {raw rest : Text} {s : Step}
 
-/-- The first block ends before the blank line. -/
-theorem blocks_gap (more : raw ≠ []) (anew : Anew rest)
-    (first : step unicode (level unicode (raw ++ ([10, 10] ++ rest)).length) context none
-      (raw ++ ([10, 10] ++ rest)) = some s)
-    (size : s.size = raw.length) :
-    blocks context unicode (raw ++ ([10, 10] ++ rest)) =
-      (s.token :: spaceToken [10, 10] :: (blocks context unicode rest).1, s.defs ++ (blocks context unicode rest).2) := by
-  rw [blocks_level unicode (n := (raw ++ ([10, 10] ++ rest)).length) (src := rest)
-    (by simp only [length_append]; omega)]
-  unfold blocks
-  rw [run_takes (by simp [more]) first, size, drop_left]
-  change ((if s.amends then [] else []) ++ (run unicode _ _ (some s.token) (10 :: 10 :: rest)).1,
-    s.defs ++ (run unicode _ _ (some s.token) (10 :: 10 :: rest)).2) = _
-  rw [run_gap anew, ite_self]
-  rfl
-
-/-- One LF after the block belongs to its source. -/
-theorem blocks_lf (more : raw ≠ [])
-    (first : step unicode (level unicode (raw ++ [10]).length) context none (raw ++ [10]) = some s)
-    (size : s.size = raw.length) :
-    blocks context unicode (raw ++ [10]) = ([.node (s.token.raw ++ [10]) s.token.info s.token.children], s.defs) := by
-  unfold blocks
-  rw [run_takes (by simp [more]) first, size, drop_left, run_lf]
-  simp
-
-/-- The first block of `raw ++ after` is this one, and it takes all of `raw`. -/
-structure First (context : Context) (unicode : Unicode) (raw after : Text) (info : Info) (children : List Token) :
-    Prop where
-  more : raw ≠ []
-  step : step unicode (level unicode (raw ++ after).length) context none (raw ++ after) = some (single raw info children)
+/-- The first block of `raw ++ after` is this one, and it takes all of `raw`. The lexer can read it
+in several steps, for instance the lines of a text in an item. -/
+def First (context : Context) (unicode : Unicode) (raw after : Text) (info : Info) (children : List Token) : Prop :=
+  let lexer := level unicode (raw ++ after).length
+  run unicode lexer context none (raw ++ after) = run unicode lexer context (some (.node raw info children)) after
 
 variable {info : Info} {children : List Token}
+
+theorem First.of_step {after : Text} (more : raw ≠ [])
+    (made : step unicode (level unicode (raw ++ after).length) context none (raw ++ after) =
+      some (single raw info children)) : First context unicode raw after info children := by
+  unfold First
+  dsimp only
+  rw [run_takes (by simp [more]) made, show (single raw info children).size = raw.length from rfl, drop_left]
+  rfl
 
 theorem First.blocks {ending : Text} (first : First context unicode raw ending info children)
     (ends : ending = [] ∨ ending = [10]) :
     Marked.blocks context unicode (raw ++ ending) = ([.node (raw ++ ending) info children], []) := by
-  have made := first.step
+  unfold Marked.blocks
+  rw [first]
   rcases ends with rfl | rfl
-  · rw [append_nil] at made ⊢
-    exact blocks_single first.more made rfl
-  · exact blocks_lf first.more made rfl
+  · rw [run_nil, append_nil]; rfl
+  · exact run_lf _
 
 theorem First.alone {ending : Text} (first : First context unicode raw ending info children)
     (ends : ending = [] ∨ ending = [10]) (links : Links) :
@@ -147,7 +130,14 @@ theorem First.gap (first : First context unicode raw ([10, 10] ++ rest) info chi
     parse context unicode links (raw ++ ([10, 10] ++ rest)) =
       fill (inline unicode links) (.node raw info children) :: spaceToken [10, 10] :: parse context unicode links rest ∧
       definitions context unicode (raw ++ ([10, 10] ++ rest)) = [] := by
-  have read := blocks_gap first.more anew first.step rfl
+  have read : Marked.blocks context unicode (raw ++ ([10, 10] ++ rest)) =
+      (.node raw info children :: spaceToken [10, 10] :: (Marked.blocks context unicode rest).1,
+        (Marked.blocks context unicode rest).2) := by
+    rw [blocks_level unicode (n := (raw ++ ([10, 10] ++ rest)).length) (src := rest)
+      (by simp only [length_append]; omega)]
+    unfold Marked.blocks
+    rw [first]
+    exact run_gap anew _
   exact ⟨by rw [parse, read]; rfl, by rw [definitions, read]; exact none⟩
 
 end

@@ -9,7 +9,7 @@ type Law =
   | { law: 'fence'; header: string; run: string; inners: [string, string][]; rests: Rests }
   | {
       law: 'prose';
-      lines: [line: string, [text: string, gap: boolean]][];
+      lines: [line: string, [text: string, [gap: boolean, flush: boolean]]][];
       other: [text: string, pipe: boolean][];
       rests: Rests;
     }
@@ -30,7 +30,7 @@ const vectors = execFileSync(
   },
 );
 
-const inputs = { fence: 0, prose: 0, table: 0, gaps: 0, other: 0, pipes: 0, splits: 0 };
+const inputs = { fence: 0, prose: 0, items: 0, table: 0, gaps: 0, other: 0, pipes: 0, splits: 0 };
 const rule = Lexer.rules.block.gfm.table;
 const space: Token = { type: 'space', raw: '\n\n' };
 
@@ -38,6 +38,29 @@ function check(source: string, expected: Token[]) {
   const actual = marked.lexer(source);
   assert.deepStrictEqual([...actual], expected, JSON.stringify(source));
   assert.equal(Object.keys(actual.links).length, 0);
+}
+
+/** What Marked reads in an item, which can be in a quote. */
+function inItem(text: string, quoted: boolean): Token[] {
+  const lexer = new Lexer();
+  lexer.state.top = false;
+  lexer.state.inBlockquote = quoted;
+  return [...lexer.lex(text)];
+}
+
+/** In an item the same lines are a text. Marked has another rule for them in a quote. */
+function checkItem(raw: string, text: Token, below: Rests[number] | undefined): void {
+  const [rest, visible] = below ?? ['', false];
+  for (const quoted of [false, true]) {
+    assert.deepStrictEqual(inItem(raw, quoted), [text], JSON.stringify(raw));
+    if (visible && rest)
+      assert.deepStrictEqual(
+        inItem(`${raw}\n\n${rest}`, quoted),
+        [text, space, ...inItem(rest, quoted)],
+        JSON.stringify([raw, rest]),
+      );
+    inputs.items++;
+  }
 }
 
 /** After a gap Marked goes on as in a new input. */
@@ -62,7 +85,7 @@ for (const line of vectors.trim().split('\n')) {
       inputs.fence++;
     }
   } else if (row.law === 'prose') {
-    for (const [raw, [text, gap]] of row.lines) {
+    for (const [raw, [text, [gap, flush]]] of row.lines) {
       const block = { type: 'paragraph', raw, text, tokens: Lexer.lexInline(text) };
       check(raw, [block]);
       // Every rest after some lines, and one rest after every line.
@@ -75,6 +98,12 @@ for (const line of vectors.trim().split('\n')) {
           some.filter(([rest]) => rest),
         );
       inputs.prose++;
+      if (flush)
+        checkItem(
+          raw,
+          { ...block, type: 'text' },
+          gap ? rests[inputs.prose % rests.length] : undefined,
+        );
     }
     // Outside prose, only a provisional pipe line can skip the block read.
     // As before, the model leaves out potential definitions.
@@ -204,6 +233,7 @@ for (const header of ['|a|b|\n|-|-|\n', 'a\n:-:|\n', 'a | *b*\n--|:--\n', '  |a|
 assert.deepStrictEqual(inputs, {
   fence: 936,
   prose: 143452,
+  items: 226658,
   table: 15057,
   gaps: 177141,
   other: 72270,
@@ -211,5 +241,5 @@ assert.deepStrictEqual(inputs, {
   splits: 175560,
 });
 console.log(
-  'Marked follows the laws of fences, paragraphs and tables on 159445 inputs, 177141 gaps and 175560 splits of rows.',
+  'Marked follows the laws of fences, paragraphs and tables on 159445 inputs, 226658 texts in items, 177141 gaps and 175560 splits of rows.',
 );

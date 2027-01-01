@@ -128,7 +128,11 @@ theorem oneItem_blocks (plain : context.column = none) (single : 10 ∉ u :: t) 
     unfold Quick.unlabelled
     rw [decide_eq_true this, Bool.or_true]
   have first : First { context with top := false } unicode (u :: t) (gap.drop 1) (.textBlock (u :: t) (u :: t)) [] :=
-    ⟨by simp, prose_text rfl plain single (h _) (ends.imp_right .inl) free⟩
+    .of_step (by simp) (by
+      have made := prose_text (unicode := unicode) (lexer := level unicode (u :: t ++ gap.drop 1).length)
+        (context := { context with top := false }) (more := []) rfl plain single (by simpa [under] using h _) trivial
+        (ends.imp_right .inl) (by simp) (by simpa [under] using free)
+      simpa [under] using made)
   have read := first.blocks ends
   obtain ⟨top, inQuote, column, ahead⟩ := context
   obtain rfl : column = Option.none := plain
@@ -614,10 +618,9 @@ end
 
 /-- What the paths for simple blocks assume about Marked, for the model. The laws use only the
 inline lexer and the space token of `Quick.Parts`. -/
-def blockLaws {Row : Type} (context : Context) (top : context.top = true) (plain : context.column = none)
-    {unicode : Unicode} (sound : unicode.Sound) (fenced : Token → Nat)
+def blockLaws {Row : Type} (context : Context) (plain : context.column = none) {unicode : Unicode} (sound : unicode.Sound) (fenced : Token → Nat)
     (parts : Quick.Parts (grammarIn context plain sound fenced) Row)
-    (spans : parts.inline = inline unicode) (gaps : parts.space = spaceToken) :
+    (spans : parts.inline = inline unicode) (gaps : parts.space = spaceToken) (lines : parts.admits = context.admits) :
     Blocks.Laws (grammarIn context plain sound fenced) parts (listLaws context plain sound fenced) where
   heading := titleToken
   quoteLine := quotedToken
@@ -631,16 +634,18 @@ def blockLaws {Row : Type} (context : Context) (top : context.top = true) (plain
   taskRows links _ _ _ _ isBullet literal ends := task_rows_law plain sound links isBullet literal ends
   gap links _ _ _ h read free next none := by
     rw [gaps]
-    exact block_gap_law top plain sound links h read (fun _ => free) (anew_visible (.inr next)) none
+    rw [lines] at h
+    exact block_gap_law plain sound links h read (fun _ => free) (anew_visible (.inr next)) none
   taskGap links _ _ _ _ _ isBullet literal read next none := by
     rw [gaps]
     exact task_gap_law plain sound links isBullet literal read (.inr next) none
   gapEnd links _ _ h read := by
     rw [gaps]
+    rw [lines] at h
     rcases h with h | h | h | ⟨b, before, last, isBullet, rfl, literal⟩
-    · exact block_end_law top plain sound links (.inl h) read
-    · exact block_end_law top plain sound links (.inr (.inl h)) read
-    · exact block_end_law top plain sound links (.inr (.inr h)) read
+    · exact block_end_law plain sound links (.inl h) read
+    · exact block_end_law plain sound links (.inr (.inl h)) read
+    · exact block_end_law plain sound links (.inr (.inr h)) read
     · have none : definitions context unicode [] = [] := by rw [definitions, blocks_nil]
       have made := task_gap_law plain sound links isBullet literal read (.inl rfl) none
       rw [append_nil, show parse context unicode links [] = [] by rw [parse, blocks_nil]; rfl] at made

@@ -484,16 +484,10 @@ theorem Running.more {s : Text} (run : Running s) : line s ≠ [] := by
     rw [this]
     simp [more]
 
-/-- Nothing ends the paragraph here but a table. -/
-theorem Running.goes {s : Text} (run : Running s) {table : Bool} :
-    paragraphEnds false table s = (table && (tableHeader s).isSome) := by
-  have some := run.more
-  have noEmpty : (line s).isEmpty = false := by rwa [Bool.eq_false_iff, ne_eq, isEmpty_iff]
-  suffices all : (blank (line s) && !(rest s).isEmpty) = false ∧ hr 3 s = false ∧ headingStart 3 s = false ∧
-      quoteStart 3 s = false ∧ fenceStart 3 s = false ∧ listInterrupts s = false ∧
-      htmlStart 3 false false s = false by
-    obtain ⟨a, b, c, d, e, f, g⟩ := all
-    simp [paragraphEnds, noEmpty, a, b, c, d, e, f, g]
+/-- The line is not blank, and no block starts here. A list needs a paragraph or a text above it. -/
+theorem Running.starts {s : Text} (run : Running s) : (blank (line s) && !(rest s).isEmpty) = false ∧
+    hr 3 s = false ∧ headingStart 3 s = false ∧ quoteStart 3 s = false ∧ fenceStart 3 s = false ∧
+    listInterrupts s = false ∧ htmlStart 3 false false s = false := by
   cases run with
   | text blanks h =>
     refine ⟨?_, h.hr blanks, h.heading blanks, h.quote blanks, h.fence blanks, h.interrupts blanks, h.html blanks⟩
@@ -524,6 +518,13 @@ theorem Running.goes {s : Text} (run : Running s) {table : Bool} :
       simpa using this
     refine ⟨by simp [last], ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
       exact within_blank blanks (fun s => rfl) rfl
+
+/-- Nothing ends the paragraph here but a table. -/
+theorem Running.goes {s : Text} (run : Running s) {table : Bool} :
+    paragraphEnds false table s = (table && (tableHeader s).isSome) := by
+  have noEmpty : (line s).isEmpty = false := by rw [Bool.eq_false_iff, ne_eq, isEmpty_iff]; exact run.more
+  obtain ⟨a, b, c, d, e, f, g⟩ := run.starts
+  simp [paragraphEnds, noEmpty, a, b, c, d, e, f, g]
 
 theorem Running.underline {s : Text} (run : Running s) : underline (line s) = false := by
   cases run with
@@ -563,6 +564,11 @@ def under (more : List Text) (after : Text) : Text := (more.map (10 :: ·)).flat
 def Runs (after : Text) : List Text → Prop
   | [] => True
   | l :: more => 10 ∉ l ∧ Running (l ++ under more after) ∧ Runs after more
+
+theorem Runs.single {after : Text} {more : List Text} (runs : Runs after more) : ∀ l ∈ more, 10 ∉ l := by
+  induction more with
+  | nil => simp
+  | cons l more ih => exact forall_mem_cons.mpr ⟨runs.1, ih runs.2.2⟩
 
 /-- The end of the text, or a blank line. -/
 def Stops (after : Text) : Prop := after = [] ∨ after = [10] ∨ ∃ rest, after = 10 :: 10 :: rest
@@ -711,25 +717,5 @@ theorem prose_step {unicode : Unicode} {lexer : Lexer} {context : Context} {n : 
   dsimp only
   rw [top, body]
   simp [proseText]
-
-/-- In an item a line of prose is a text token. -/
-theorem prose_text {unicode : Unicode} {lexer : Lexer} {context : Context} {u : UInt16} {t after : Text}
-    (item : context.top = false) (plain : context.column = none) (single : 10 ∉ u :: t) (h : Textual u (t ++ after))
-    (stops : Stops after) (free : Quick.unlabelled (u :: t ++ after) = true) :
-    step unicode lexer context none (u :: t ++ after) = some (Marked.single (u :: t) (.textBlock (u :: t) (u :: t))) := by
-  have made := prose_rules (unicode := unicode) (lexer := lexer) (context := context) (n := 0) (u := u) (t := t) (after := after)
-    (more := []) (s := Marked.single (u :: t) (.textBlock (u :: t) (u :: t))) plain (by omega) single
-    (by simpa [under] using h) trivial stops (by simpa [under, spaces] using free)
-  simp only [spaces, replicate_zero, nil_append, under, map_nil, flatten_nil] at made
-  refine made (.inr ⟨by unfold paragraphStep; rw [item]; rfl, ?_⟩)
-  have whole := line_whole_under (more := []) single stops
-  simp only [under, map_nil, flatten_nil, nil_append] at whole
-  have none : indentedLines after = [] := by
-    rcases stops with rfl | rfl | ⟨rest, rfl⟩ <;> rw [indentedLines]
-    · rfl
-    · rw [show codeStart (10 :: rest) = false from rfl]; rfl
-  unfold textStep
-  rw [whole.1, whole.2, none]
-  simp [Context.isLazy, plain]
 
 end Incremental.Marked

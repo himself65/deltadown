@@ -84,6 +84,7 @@ import Incremental.Marked.Levels
 import Incremental.Marked.Reader
 import Incremental.Marked.Jobs
 import Incremental.Marked.Grammar
+import Incremental.Marked.ItemProse
 import Incremental.Marked.ProseLaws
 import Incremental.Marked.Closed
 import Incremental.Marked.Grid
