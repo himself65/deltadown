@@ -1,6 +1,6 @@
 import Incremental.DefinitionRun
 import Incremental.Interrupt
-import Incremental.LabelEnd
+import Incremental.Labels
 import Incremental.ListEdit
 import Incremental.Rewind
 
@@ -20,209 +20,12 @@ not start before the cut and end after it. `Local` is the reason why it does not
 namespace Incremental.Cut
 open List
 
-abbrev Text := List UInt16
-
-/-- No label ends here, so there is no definition. -/
-def Quiet (src : Text) : Prop := ¬ [93, 58] <:+: src
-
-instance (src : Text) : Decidable (Quiet src) := by unfold Quiet; infer_instance
-
-/-- No label from before this text ends in it. The first bracket without a
-backslash is an opening one, or it closes something that is no definition. -/
-def fits : Text → Bool
-  | [] => true
-  | [_] => true
-  | u :: v :: rest =>
-    if u = 92 then fits rest
-    else if u = 91 then true
-    else if u = 93 then v != 58
-    else fits (v :: rest)
-
-/-- A bracket of any kind. -/
-def bracketed (src : Text) : Bool := src.any fun u => u == 91 || u == 93
-
 /-- The kinds of blocks that the rules of boundaries.ts tell apart. -/
 inductive Kind where
   | list (ordered : Bool) | heading | hr | fence | code | table | paragraph | text | quote | other
   deriving DecidableEq
 
 def blank (raw : Text) : Bool := raw.all BlockCuts.space
-
-/-- No label is open at the end: there is no `[` after the last `]`. An escaped
-`]` closes nothing. -/
-def closed (before : Text) : Bool :=
-  match before.reverse.dropWhile fun u => u != 91 && u != 93 with
-  | [] => true
-  | u :: rest => u == 93 && rest.head? != some 92
-
-/-- Whether no label is open after `first`, if this was `isSealed` before it. -/
-def sealing (isSealed : Bool) (first : Text) : Bool :=
-  if bracketed first then closed first else isSealed
-
-def Local (isSealed : Bool) (tail : Text) : Prop := isSealed = true ∨ fits tail = true
-
-instance (isSealed : Bool) (tail : Text) : Decidable (Local isSealed tail) := by
-  unfold Local; infer_instance
-
-theorem quiet_fits (src : Text) (quiet : Quiet src) : fits src = true := by
-  fun_induction fits src with
-  | case1 | case2 => rfl
-  | case3 v rest ih =>
-    exact ih fun h => quiet (h.trans ((suffix_cons v rest).trans (suffix_cons 92 _)).isInfix)
-  | case4 => rfl
-  | case5 v rest _ _ =>
-    simp only [bne_iff_ne, ne_eq]
-    rintro rfl
-    exact quiet (prefix_append [93, 58] rest).isInfix
-  | case6 u v rest _ _ _ ih => exact ih fun h => quiet (h.trans (suffix_cons u _).isInfix)
-
-/-- Text without a colon ends no label of a definition. -/
-theorem fits_append {a b : Text} (h : fits a = true) (plain : 58 ∉ b) : fits (a ++ b) = true := by
-  have alone {b : Text} (plain : 58 ∉ b) : fits b = true :=
-    quiet_fits b fun found => plain (found.subset (by simp))
-  fun_induction fits a with
-  | case1 => exact alone plain
-  | case2 u =>
-    cases b with
-    | nil => rfl
-    | cons v b =>
-      have tail := alone (b := b) fun m => plain (mem_cons_of_mem _ m)
-      have all := alone plain
-      have colon : v ≠ 58 := fun h => plain (h ▸ mem_cons_self)
-      simp only [singleton_append]
-      unfold fits
-      split
-      · exact tail
-      · split
-        · rfl
-        · split
-          · simpa using colon
-          · exact all
-  | case3 v rest ih => simpa [fits] using ih h
-  | case4 => simp [fits]
-  | case5 v rest => simpa [fits] using h
-  | case6 u v rest no₁ no₂ no₃ ih => simpa [fits, no₁, no₂, no₃] using ih h
-
-/-- The verdict about a text with an unescaped `]` does not need what follows. -/
-private theorem fits_early (a b : Text) (last : a.getLast? ≠ some 92) (more : b ≠ [])
-    (x y : Text) : fits (a ++ 93 :: b ++ x) = fits (a ++ 93 :: b ++ y) := by
-  obtain ⟨c, b, rfl⟩ := exists_cons_of_ne_nil more
-  match a with
-  | [] => simp [fits]
-  | [u] =>
-    have h : u ≠ 92 := by simpa using last
-    by_cases o : u = 91 <;> by_cases e : u = 93 <;> simp [fits, h, o, e]
-  | u :: v :: a =>
-    have one := fits_early (v :: a) (c :: b) (by simpa using last) more x y
-    have two := fits_early a (c :: b) (by
-      cases a with
-      | nil => simp
-      | cons => simpa using last) more x y
-    simp only [cons_append, append_assoc] at one two ⊢
-    unfold fits
-    split
-    · exact two
-    · split
-      · rfl
-      · split
-        · rfl
-        · exact one
-
-private theorem fits_join (first tail other : Text) (line : first = [] ∨ first.getLast? = some 10)
-    (old : fits (first ++ tail) = true) (new : fits other = true) :
-    fits (first ++ other) = true := by
-  match first with
-  | [] => exact new
-  | [u] =>
-    have h : u = 10 := by simpa using line
-    subst h
-    cases other <;> simp [fits, new]
-  | u :: v :: first =>
-    have next : (v :: first).getLast? = some 10 := by simpa using line
-    have one := fits_join (v :: first) tail other (.inr next)
-    have two := fits_join first tail other (by
-      cases first with
-      | nil => exact .inl rfl
-      | cons => exact .inr (by simpa using line))
-    simp only [cons_append] at old one ⊢
-    unfold fits at old ⊢
-    split
-    · rename_i h; simp only [h, ↓reduceIte] at old; exact two old new
-    · rename_i h
-      simp only [h, ↓reduceIte] at old
-      split
-      · rfl
-      · rename_i h
-        simp only [h, ↓reduceIte] at old
-        split
-        · rename_i h; simpa only [h, ↓reduceIte] using old
-        · rename_i h; simp only [h, ↓reduceIte] at old; exact one old new
-
-private theorem dropWhile_nil {p : UInt16 → Bool} {l : Text} (h : l.dropWhile p = []) :
-    ∀ u ∈ l, p u = true := by
-  have := takeWhile_append_dropWhile (p := p) (l := l)
-  rw [h, append_nil] at this
-  rw [← this]
-  exact fun u member => all_eq_true.mp all_takeWhile u member
-
-private theorem dropWhile_nil_of {p : UInt16 → Bool} {l : Text} (h : ∀ u ∈ l, p u = true) :
-    l.dropWhile p = [] := by
-  induction l with
-  | nil => rfl
-  | cons u l ih => simp_all
-
-theorem closed_split (first : Text) (has : bracketed first = true)
-    (h : closed first = true) :
-    ∃ a b, first = a ++ 93 :: b ∧ a.getLast? ≠ some 92 := by
-  unfold closed at h
-  split at h
-  · rename_i none
-    replace none := dropWhile_nil none
-    obtain ⟨u, member, hit⟩ := any_eq_true.mp has
-    have := none u (mem_reverse.mpr member)
-    simp only [Bool.and_eq_true, bne_iff_ne, Bool.or_eq_true, beq_iff_eq] at this hit
-    grind
-  · rename_i u rest found
-    simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at h
-    obtain ⟨rfl, slash⟩ := h
-    have whole := takeWhile_append_dropWhile (p := fun u : UInt16 => u != 91 && u != 93)
-      (l := first.reverse)
-    rw [found] at whole
-    have := congrArg reverse whole
-    simp only [reverse_append, reverse_cons, reverse_reverse, append_assoc] at this
-    exact ⟨rest.reverse, _, by simpa using this.symm, by simpa using slash⟩
-
-/-- No label from before `first` reaches across the later cut either. -/
-theorem local_join {isSealed : Bool} {first tail other : Text} (line : first.getLast? = some 10)
-    (old : Local isSealed (first ++ tail)) (new : Local (sealing isSealed first) other) :
-    Local isSealed (first ++ other) := by
-  rcases old with old | old
-  · exact .inl old
-  rcases new with new | new
-  · unfold sealing at new
-    split at new
-    · rename_i has
-      obtain ⟨a, b, rfl, last⟩ := closed_split first has new
-      have more : b ≠ [] := by
-        rintro rfl
-        simp at line
-      exact .inr (fits_early a b last more other tail ▸ old)
-    · exact .inl new
-  · exact .inr (fits_join first tail other (.inr line) old new)
-
-theorem local_closed {isSealed : Bool} {first other : Text}
-    (new : Local (sealing isSealed first) other) :
-    closed first = true ∨ fits other = true := by
-  refine new.imp_left fun h => ?_
-  unfold sealing at h
-  split at h
-  · exact h
-  · rename_i none
-    unfold closed
-    rw [dropWhile_nil_of]
-    intro u member
-    simp only [bracketed, any_eq_true, not_exists, not_and] at none
-    simpa [not_or] using none u (mem_reverse.mp member)
 
 /-! ## Other text after a cut -/
 
@@ -604,13 +407,6 @@ def stops (tokens : List Token) (next : Option Kind) (tail : Text) : Bool :=
 
 variable (defines : Token → Bool) (fenced : Token → Nat)
 
-/-- A destination with a word behind it is no definition. -/
-def dead (after : Text) : Bool :=
-  let text := (after.take 128).dropWhile (· == 32)
-  let rest := text.dropWhile fun u => !BlockCuts.space u
-  text.head?.any (fun u => u != 60 && !BlockCuts.space u) && rest.head? == some 32 &&
-    (rest.dropWhile (· == 32)).head?.any fun u => (65 ≤ u && u ≤ 90) || (97 ≤ u && u ≤ 122)
-
 /-- A label of this text can end at this `]:`. It starts at a bracket before it. -/
 def marks (src : Text) (i : Nat) : Bool :=
   src[i]? == some 93 && src[i + 1]? == some 58 && !dead (src.drop (i + 2)) &&
@@ -791,85 +587,5 @@ theorem advance {links : Links} {first rest : List Token}
   · exact (r.join links first rest tail tail shown stop (follows_self _ _ _)
       (local_closed next) safe l).2
   · exact append_cancel_left (shown.symm.trans alone)
-
-/-- What the text after the cut says about a label that is open before it. -/
-inductive Label where
-  /-- It has no bracket. -/
-  | silent
-  /-- It has none, and ends with a backslash. -/
-  | escaped
-  /-- Its first bracket is the last unit, and it is a closing one. A colon can follow. -/
-  | closing
-  /-- Its first bracket is an opening one, or no colon follows it. -/
-  | free
-  /-- Its first bracket is the end of a definition. -/
-  | taken
-  deriving DecidableEq
-
-def Label.read : Label → UInt16 → Label
-  | .silent, u => if u = 92 then .escaped else if u = 91 then .free else if u = 93 then .closing else .silent
-  | .escaped, _ => .silent
-  | .closing, u => if u = 58 then .taken else .free
-  | label, _ => label
-
-/-- So a stream does not read the old text again. -/
-theorem fits_read (tail : Text) : fits tail = decide (tail.foldl Label.read .silent ≠ .taken) := by
-  have free (text : Text) : text.foldl Label.read .free = .free := by
-    induction text with
-    | nil => rfl
-    | cons u text ih => exact ih
-  have taken (text : Text) : text.foldl Label.read .taken = .taken := by
-    induction text with
-    | nil => rfl
-    | cons u text ih => exact ih
-  fun_induction fits tail with
-  | case1 => rfl
-  | case2 u =>
-    simp only [foldl_cons, foldl_nil, Label.read]
-    split
-    · rfl
-    · split
-      · rfl
-      · split <;> rfl
-  | case3 v rest ih => exact ih
-  | case4 v rest =>
-    change true = decide (rest.foldl Label.read .free ≠ .taken)
-    rw [free]; rfl
-  | case5 v rest no₁ no₂ =>
-    change _ = decide (rest.foldl Label.read (if v = 58 then .taken else .free) ≠ .taken)
-    by_cases colon : v = 58
-    · rw [colon, ite_eq_left rfl, taken]; rfl
-    · rw [ite_eq_right colon, free]; simpa using colon
-  | case6 u v rest no₁ no₂ no₃ ih =>
-    rw [foldl_cons, Label.read, ite_eq_right no₁, ite_eq_right no₂, ite_eq_right no₃]
-    exact ih
-
-/-- What a stream remembers about labels. -/
-structure Labels where
-  label : Label
-  isSealed : Bool
-
-def Labels.next (s : Labels) (chunk : Text) : Labels := ⟨chunk.foldl Label.read s.label, s.isSealed⟩
-
-def Labels.first (isSealed : Bool) (tail : Text) : Labels := ⟨tail.foldl Label.read .silent, isSealed⟩
-
-/-- One of the two reasons why no label reaches across the cut. -/
-def Labels.clear (s : Labels) : Bool := s.label ≠ .taken || s.isSealed
-
-def Labels.Valid (s : Labels) (tail : Text) : Prop := s.label = tail.foldl Label.read .silent
-
-theorem Labels.first_valid (isSealed : Bool) (tail : Text) : (Labels.first isSealed tail).Valid tail := rfl
-
-theorem Labels.next_valid {s : Labels} {tail : Text} (valid : s.Valid tail) (chunk : Text) :
-    (s.next chunk).Valid (tail ++ chunk) := by
-  simp only [Labels.Valid, Labels.next, foldl_append]
-  rw [valid]
-
-theorem Labels.free {s : Labels} {tail : Text} (valid : s.Valid tail) (clear : s.clear = true) :
-    Local s.isSealed tail := by
-  simp only [Labels.clear, Bool.or_eq_true] at clear
-  rw [Labels.Valid] at valid
-  rw [Local, fits_read, ← valid]
-  exact clear.symm
 
 end Incremental.Cut

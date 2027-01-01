@@ -11,6 +11,7 @@ same unit before every other text. Only a title can be missing because of what f
 namespace Incremental.Marked
 open List
 open LabelEnd (Body)
+open Cut (Dead dead_parts)
 
 section
 variable {a b g label after X Z : Text}
@@ -83,23 +84,6 @@ theorem labelEnd_same (body : Body label) (lf : 10 ∈ g)
       true_and] at h ⊢
     obtain ⟨r, found, rfl, same⟩ := h
     exact ⟨_, ih (by rw [found, ← same]), rfl, rfl⟩
-
-/-- A label that is still open at the cut does not end with a colon. -/
-theorem fits_body {p : Text} (body : Body p) (h : Cut.fits (p ++ 93 :: after) = true) :
-    after.head? ≠ some 58 := by
-  induction body with
-  | empty =>
-    cases after with
-    | nil => simp
-    | cons v s => simpa [Cut.fits] using h
-  | @plain u rest no₁ no₂ no₃ _ ih =>
-    refine ih ?_
-    cases rest with
-    | nil => simpa [Cut.fits, no₁, no₂, no₃] using h
-    | cons v s => simpa [Cut.fits, no₁, no₂, no₃] using h
-  | @escaped u rest _ ih =>
-    refine ih ?_
-    simpa [Cut.fits] using h
 
 theorem body_split {p q : Text} (body : Body (p ++ q)) (last : p.getLast? = some 10) :
     Body p ∧ Body q := by
@@ -582,133 +566,6 @@ theorem definition_same {d : Definition} (x : Start X) (full : X ≠ [])
 
 /-! ## Labels that define nothing -/
 
-/-- A bare destination, and a word behind it in the same line. -/
-structure Dead (s : Text) (pad word gap : Text) (u : UInt16) : Prop where
-  starts : pad ++ word ++ gap ++ [u] <+: s
-  short : (pad ++ word ++ gap ++ [u]).length ≤ 128
-  pads : ∀ v ∈ pad, v = 32
-  words : ∀ v ∈ word, BlockCuts.space v = false
-  filled : word ≠ []
-  bare : word.head? ≠ some 60
-  gaps : ∀ v ∈ gap, v = 32
-  apart : gap ≠ []
-  letter : 65 ≤ u ∧ u ≤ 90 ∨ 97 ≤ u ∧ u ≤ 122
-
-theorem Dead.range {s pad word gap : Text} {u : UInt16} (dead : Dead s pad word gap u) : 65 ≤ u ∧ u ≤ 122 := by
-  have letter := dead.letter
-  simp only [UInt16.le_iff_toNat_le] at letter ⊢
-  rcases letter with l | l <;>
-  · have a := l.1; have b := l.2
-    simp at a b ⊢
-    omega
-
-theorem dead_parts {s : Text} (h : Cut.dead s = true) : ∃ pad word gap u, Dead s pad word gap u := by
-  unfold Cut.dead at h
-  dsimp only at h
-  have one := takeWhile_append_dropWhile (p := (· == (32 : UInt16))) (l := s.take 128)
-  have pads := all_eq_true.mp (all_takeWhile (p := (· == (32 : UInt16))) (l := s.take 128))
-  generalize (s.take 128).takeWhile (· == 32) = pad at one pads
-  generalize (s.take 128).dropWhile (· == 32) = text at h one
-  have two := takeWhile_append_dropWhile (p := fun u => !BlockCuts.space u) (l := text)
-  have words := all_eq_true.mp (all_takeWhile (p := fun u => !BlockCuts.space u) (l := text))
-  have has : text ≠ [] → (∀ u, text.head? = some u → BlockCuts.space u = false) →
-      text.takeWhile (fun u => !BlockCuts.space u) ≠ [] ∧
-        (text.takeWhile fun u => !BlockCuts.space u).head? = text.head? := by
-    intro more visible
-    cases text with
-    | nil => contradiction
-    | cons u t =>
-      have := visible u rfl
-      simp [this]
-  generalize (text.takeWhile fun u => !BlockCuts.space u) = word at two words has
-  generalize (text.dropWhile fun u => !BlockCuts.space u) = rest at h two
-  have three := takeWhile_append_dropWhile (p := (· == (32 : UInt16))) (l := rest)
-  have gaps := all_eq_true.mp (all_takeWhile (p := (· == (32 : UInt16))) (l := rest))
-  generalize rest.takeWhile (· == 32) = gap at three gaps
-  generalize rest.dropWhile (· == 32) = more at h three
-  simp only [Bool.and_eq_true, Option.any_eq_true, bne_iff_ne, Bool.not_eq_true', beq_iff_eq,
-    Bool.or_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨⟨v, first, bare, visible⟩, space⟩, u, last, letter⟩ := h
-  cases more with
-  | nil => simp at last
-  | cons w t =>
-    obtain rfl : w = u := by simpa using last
-    obtain ⟨filled, head⟩ := has (by rintro rfl; simp at first) fun u hit => by
-      rw [first] at hit; cases hit; exact visible
-    obtain ⟨starts, short⟩ := prefix_take_iff.mp (show pad ++ word ++ gap ++ [w] <+: s.take 128 from
-      ⟨t, by rw [← one, ← two, ← three]; simp⟩)
-    refine ⟨pad, word, gap, w, starts, short, fun v m => by simpa using pads v m,
-      fun v m => by simpa using words v m, filled, ?_, fun v m => by simpa using gaps v m, ?_, letter⟩
-    · rw [head, first]; simpa using bare
-    · rintro rfl
-      rw [← three] at space
-      obtain rfl : w = 32 := by simpa using space
-      rcases letter with l | l <;> exact absurd l.1 (by decide)
-
-theorem Dead.dead {s pad word gap : Text} {u : UInt16} (dead : Dead s pad word gap u) : Cut.dead s = true := by
-  obtain ⟨t, whole⟩ := prefix_take_iff.mpr ⟨dead.starts, dead.short⟩
-  obtain ⟨v, word', rfl⟩ := exists_cons_of_ne_nil dead.filled
-  obtain ⟨w, gap', rfl⟩ := exists_cons_of_ne_nil dead.apart
-  obtain rfl : w = 32 := dead.gaps w mem_cons_self
-  have visible := dead.words v mem_cons_self
-  have pad' : (v == (32 : UInt16)) = false := by
-    rw [beq_eq_false_iff_ne]; rintro rfl; revert visible; decide
-  have bare : v ≠ 60 := by simpa using dead.bare
-  have last : (u == (32 : UInt16)) = false := by
-    rw [beq_eq_false_iff_ne]; rintro rfl
-    rcases dead.letter with l | l <;> exact absurd l.1 (by decide)
-  have one : (s.take 128).dropWhile (· == 32) = v :: word' ++ (32 :: gap' ++ u :: t) := by
-    rw [← whole, append_assoc, append_assoc, append_assoc, dropWhile_append_of_pos (by simpa using dead.pads)]
-    simp [pad']
-  have two : (v :: word' ++ (32 :: gap' ++ u :: t)).dropWhile (fun u => !BlockCuts.space u) = 32 :: gap' ++ u :: t := by
-    rw [dropWhile_append_of_pos (by simpa using dead.words)]
-    simp [show BlockCuts.space 32 = true by decide]
-  have three : (32 :: gap' ++ u :: t).dropWhile (· == 32) = u :: t := by
-    rw [dropWhile_append_of_pos (by simpa using dead.gaps)]
-    simp [last]
-  unfold Cut.dead
-  dsimp only
-  rw [one, two, three]
-  simpa [bare, visible] using dead.letter
-
-theorem Dead.single {s pad word gap : Text} {u : UInt16} (dead : Dead s pad word gap u) :
-    10 ∉ pad ++ word ++ gap ++ [u] := by
-  intro inside
-  simp only [append_assoc, mem_append, mem_singleton] at inside
-  rcases inside with h | h | h | h
-  · have := dead.pads 10 h; contradiction
-  · have := dead.words 10 h; revert this; decide
-  · have := dead.gaps 10 h; contradiction
-  · have := dead.range.1; rw [← h] at this; revert this; decide
-
-/-- It stands in the first line, so nothing behind that line matters. -/
-theorem Dead.swap {r pad word gap : Text} {u : UInt16} (lf : 10 ∈ r)
-    (dead : Dead (r ++ X) pad word gap u) : Dead (r ++ Z) pad word gap u := by
-  refine { dead with starts := ?_ }
-  rcases prefix_or_prefix_of_prefix dead.starts (prefix_append r X) with inside | long
-  · exact inside.trans (prefix_append r Z)
-  · exact (dead.single (long.subset lf)).elim
-
-theorem dead_append {a b : Text} (h : Cut.dead a = true) : Cut.dead (a ++ b) = true := by
-  obtain ⟨_, _, _, _, dead⟩ := dead_parts h
-  exact Dead.dead { dead with starts := dead.starts.trans (prefix_append a b) }
-
-/-- The whole line is in the first part. -/
-theorem dead_prefix {a b : Text} (lf : a.getLast? = some 10 ∨ b.head? = some 10) (h : Cut.dead (a ++ b) = true) :
-    Cut.dead a = true := by
-  obtain ⟨_, _, _, _, dead⟩ := dead_parts h
-  refine Dead.dead { dead with starts := ?_ }
-  rcases lf with last | first
-  · rcases prefix_or_prefix_of_prefix dead.starts (prefix_append a b) with inside | long
-    · exact inside
-    · exact (dead.single (long.subset (mem_of_getLast? last))).elim
-  · obtain ⟨x, rfl⟩ := head?_eq_some_iff.mp first
-    rcases prefix_or_prefix_of_prefix dead.starts (show a ++ [10] <+: a ++ 10 :: x from ⟨x, by simp⟩) with inside | long
-    · rcases prefix_concat_iff.mp inside with whole | inside
-      · exact (dead.single (by rw [whole]; simp)).elim
-      · exact inside
-    · exact (dead.single (long.subset (by simp))).elim
-
 theorem visible_unit {v : UInt16} (h : BlockCuts.space v = false) : spaceTab v = false ∧ v ≠ 10 := by
   constructor
   · cases tab : spaceTab v with
@@ -718,7 +575,7 @@ theorem visible_unit {v : UInt16} (h : BlockCuts.space v = false) : spaceTab v =
       rcases tab with rfl | rfl <;> revert h <;> decide
   · rintro rfl; revert h; decide
 
-theorem Dead.visible {s pad word gap : Text} {u : UInt16} (dead : Dead s pad word gap u) :
+theorem dead_visible {s pad word gap : Text} {u : UInt16} (dead : Dead s pad word gap u) :
     (spaceTab u = false ∧ u ≠ 10) ∧ u ≠ 34 ∧ u ≠ 39 ∧ u ≠ 40 := by
   have low : 65 ≤ u.toNat := UInt16.le_iff_toNat_le.mp dead.range.1
   have other (v : UInt16) (h : v.toNat < 65) : u ≠ v := by rintro rfl; omega
@@ -740,11 +597,12 @@ theorem visible_text {v : UInt16} (r : Text) (h : spaceTab v = false ∧ v ≠ 1
   rw [takeWhile_cons_of_pos (by simpa using h.2)]
   simp [blank, h.1]
 
-theorem Dead.fails {s pad word gap target after : Text} {u : UInt16} (dead : Dead s pad word gap u)
+theorem dead_fails {s target after : Text} (h : Cut.dead s = true)
     (hit : destination (skipLine s) = some (target, after)) :
     title after = none ∧ blank (line after) = false := by
+  obtain ⟨pad, word, gap, u, dead⟩ := dead_parts h
   obtain ⟨t, eq⟩ := dead.starts
-  have letter := dead.visible
+  have letter := dead_visible dead
   obtain ⟨v, word', rfl⟩ := exists_cons_of_ne_nil dead.filled
   have first := visible_unit (dead.words v mem_cons_self)
   have skip : skipLine s = v :: word' ++ (gap ++ u :: t) := by
@@ -807,8 +665,8 @@ structure Undefined (X b : Text) : Prop where
   dead : ∀ n label r, n ≤ 3 → b = spaces n ++ 91 :: (label ++ 93 :: 58 :: r) → Body label →
     Cut.dead (r ++ X) = true
 
-/-- If a label is open at the end of `b`, then `Z` does not close it. -/
-def Shut (b Z : Text) : Prop := ∀ p q, b = p ++ 91 :: q → Body q → Cut.fits Z = true
+/-- If a label starts at the start of `b` and is open at its end, then it ends no definition in `Z`. -/
+def Shut (b Z : Text) : Prop := ∀ n q, b = spaces n ++ 91 :: q → Body q → Cut.fits Z = true
 
 theorem Undefined.none (rows : Rows b) (more : b ≠ []) (labels : Undefined X b) (shut : Shut b Z) :
     definition (b ++ Z) = none := by
@@ -835,29 +693,29 @@ theorem Undefined.none (rows : Rows b) (more : b ≠ []) (labels : Undefined X b
       cases p with
       | nil => simp at last
       | cons v t => simpa [getLast?_append] using last
-    rcases append_eq_append_iff.mp inner with ⟨q, label, tail⟩ | ⟨q, own, tail⟩
-    · rw [label] at body
-      obtain ⟨one, two⟩ := body_split body last
-      have := fits_body two (by rw [← tail]; exact shut (spaces n) p rfl one)
-      simp at this
-    · match q with
-      | [] =>
-        have := fits_body .empty (by rw [nil_append, tail]; exact shut (spaces n) p rfl (by simpa [own] using body))
-        simp at this
-      | [v] =>
-        obtain ⟨rfl, _⟩ : 93 = v ∧ 58 :: after = Z := by simpa using tail
-        rw [own] at last; simp at last
-      | v :: w :: r =>
-        obtain ⟨rfl, rfl, rfl⟩ : 93 = v ∧ 58 = w ∧ after = r ++ Z := by simpa using tail
-        have lf : 10 ∈ r := by
-          cases r with
-          | nil => rw [own] at last; simp at last
-          | cons v t => rw [own] at last; exact mem_of_getLast? (by simpa [getLast?_append] using last)
-        obtain ⟨pad, word, gap, u, dead⟩ := dead_parts (labels.dead n d.label r near (by rw [own]) body)
-        obtain ⟨one, two⟩ := (dead.swap (Z := Z) lf).fails hit
-        rcases rest with ⟨_, _, isBlank, _⟩ | ⟨_, _, has⟩
-        · rw [isBlank] at two; contradiction
-        · rw [has] at one; contradiction
+    -- Wherever the label ends, there is a word behind the destination.
+    have dead : Cut.dead after = true := by
+      rcases append_eq_append_iff.mp inner with ⟨q, label, tail⟩ | ⟨q, own, tail⟩
+      · rw [label] at body
+        obtain ⟨one, two⟩ := body_split body last
+        exact Cut.fits_body two (by rw [← tail]; exact shut n p rfl one)
+      · match q with
+        | [] => exact Cut.fits_body .empty (by rw [nil_append, tail]; exact shut n p rfl (by simpa [own] using body))
+        | [v] =>
+          obtain ⟨rfl, _⟩ : 93 = v ∧ 58 :: after = Z := by simpa using tail
+          rw [own] at last; simp at last
+        | v :: w :: r =>
+          obtain ⟨rfl, rfl, rfl⟩ : 93 = v ∧ 58 = w ∧ after = r ++ Z := by simpa using tail
+          have line : r.getLast? = some 10 := by
+            cases r with
+            | nil => rw [own] at last; simp at last
+            | cons v t => rw [own] at last; simpa [getLast?_append] using last
+          rw [Cut.dead_line line Z X]
+          exact labels.dead n d.label r near (by rw [own]) body
+    obtain ⟨one, two⟩ := dead_fails dead hit
+    rcases rest with ⟨_, _, isBlank, _⟩ | ⟨_, _, has⟩
+    · rw [isBlank] at two; contradiction
+    · rw [has] at one; contradiction
 
 /-- No definition ends before the cut either. -/
 theorem Undefined.inside {d : Definition} (labels : Undefined X b) (h : definition (b ++ X) = some d)
@@ -880,9 +738,7 @@ theorem Undefined.inside {d : Definition} (labels : Undefined X b) (h : definiti
     rw [← own, append_assoc] at split
     exact (append_cancel_left split).symm
   subst tail
-  obtain ⟨pad, word, gap, u, dead⟩ := dead_parts
-    (labels.dead n d.label r near (by rw [← own]; simp) (labelEnd_body found))
-  obtain ⟨one, two⟩ := dead.fails hit
+  obtain ⟨one, two⟩ := dead_fails (labels.dead n d.label r near (by rw [← own]; simp) (labelEnd_body found)) hit
   rcases rest with ⟨_, _, isBlank, _⟩ | ⟨_, _, has⟩
   · rw [isBlank] at two; contradiction
   · rw [has] at one; contradiction

@@ -82,21 +82,10 @@ def tableRaw (start : Text) : Option Text → Text
   | some raw => start ++ raw
   | none => start.dropLast
 
-/-- The text behind a bracket is no definition. The next bracket without a backslash does not end a
-label with a colon, or there is a word behind the destination. -/
-def undefined : Text → Bool
-  | [] => true
-  | [_] => true
-  | u :: v :: rest =>
-    if u = 92 then undefined rest
-    else if u = 91 then true
-    else if u = 93 then v != 58 || Cut.dead rest
-    else undefined (v :: rest)
-
 /-- No definition starts here. -/
 def unlabelled (src : Text) : Bool :=
   let text := src.dropWhile blank
-  text.head? != some 91 || undefined text.tail
+  text.head? != some 91 || Cut.fits text.tail
 
 /-- Lines that stay one paragraph. The last one can end with an LF. An angle bracket is
 fine in a single line without an LF. A line separator is fine in a single line that starts

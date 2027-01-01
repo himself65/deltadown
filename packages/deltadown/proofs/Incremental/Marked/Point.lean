@@ -146,41 +146,21 @@ theorem reads_same {tokens : List Token} {steps : List Step}
 open LabelEnd (Body)
 open Cut (settled closed fits)
 
-/-- The last bracket opens something, or it has a backslash. -/
-def Hangs (s : Text) : Prop :=
-  ∃ u r, s.reverse.dropWhile (fun u => u != 91 && u != 93) = u :: r ∧ (u = 91 ∨ r.head? = some 92)
-
-theorem hangs_body {f r : Text} (h : Hangs f) (body : Body r) : Hangs (f ++ r) := by
-  induction body generalizing f with
-  | empty => simpa using h
-  | @plain u rest no₁ no₂ _ _ ih =>
-    rw [show f ++ u :: rest = (f ++ [u]) ++ rest by simp]
-    refine ih ?_
-    obtain ⟨v, r, eq, hit⟩ := h
-    exact ⟨v, r, by rw [reverse_append]; simpa [no₁, no₂] using eq, hit⟩
-  | @escaped w rest _ ih =>
-    rw [show f ++ 92 :: w :: rest = (f ++ [92, w]) ++ rest by simp]
-    refine ih ?_
-    obtain ⟨v, r, eq, hit⟩ := h
-    by_cases bracket : w = 91 ∨ w = 93
-    · exact ⟨w, 92 :: f.reverse, by rw [reverse_append]; rcases bracket with rfl | rfl <;> simp,
-        .inr rfl⟩
-    · have no : w ≠ 91 ∧ w ≠ 93 := ⟨fun h => bracket (.inl h), fun h => bracket (.inr h)⟩
-      exact ⟨v, r, by rw [reverse_append]; simpa [no.1, no.2] using eq, hit⟩
-
-/-- No label reaches from `b` into the text behind the cut. -/
-theorem shut_of_closed {q b : Text} (h : closed (q ++ b) = true ∨ fits Z = true) : Shut b Z := by
-  intro p r eq body
+/-- No label reaches from a line of the text before the cut into the text behind it. -/
+theorem shut_of_closed {q b : Text} (start : q = [] ∨ q.getLast? = some 10)
+    (h : closed (q ++ b) = true ∨ fits Z = true) : Shut b Z := by
+  intro n r eq body
   refine h.resolve_left fun h => ?_
-  obtain ⟨u, rest, found, hit⟩ := hangs_body (f := q ++ p ++ [91]) ⟨91, _, by rw [reverse_append]; rfl,
-    .inl rfl⟩ body
-  rw [show q ++ b = q ++ p ++ [91] ++ r by rw [eq]; simp] at h
-  unfold Cut.closed at h
-  rw [found] at h
-  simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at h
-  rcases hit with rfl | slash
-  · exact absurd h.1 (by decide)
-  · exact h.2 slash
+  have margin : LabelEnd.margin (q ++ spaces n).reverse = true := by
+    rw [reverse_append]
+    refine LabelEnd.margin_append _ _ (fun u m => ?_) ?_
+    · rw [eq_of_mem_replicate (mem_reverse.mp m)]; decide
+    · rcases start with rfl | last
+      · rfl
+      · obtain ⟨p, rfl⟩ := getLast?_eq_some_iff.mp last
+        simp [LabelEnd.margin]
+  rw [eq, ← append_assoc, closed, Cut.shuts_body margin body] at h
+  contradiction
 
 theorem settled_drop {fenced : Token → Nat} {left : Text} {xs ys : List Token}
     (h : settled Token.kind Token.raw Token.isDefinition fenced left (xs ++ ys) X = true) :
@@ -572,7 +552,7 @@ theorem Point.labels (point : Point unicode lexer context tokens X last q b s la
   rw [← point.kind] at kind
   rw [← point.defines] at plain
   exact (point.undefined shown labels kind plain text).none rows point.more
-    (shut_of_closed (by rw [point.whole]; exact free))
+    (shut_of_closed (point.line_start text) (by rw [point.whole]; exact free))
 
 end
 

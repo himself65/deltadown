@@ -641,62 +641,7 @@ end
 
 /-! ## The first step -/
 
-theorem undefined_fits {s : Text} (h : Cut.fits s = true) : Quick.undefined s = true := by
-  fun_induction Quick.undefined s with
-  | case1 | case2 | case4 => rfl
-  | case3 v rest ih => exact ih (by simpa [Cut.fits] using h)
-  | case5 v rest => rw [show (v != 58) = true by simpa [Cut.fits] using h, Bool.true_or]
-  | case6 u v rest no₁ no₂ no₃ ih => exact ih (by simpa [Cut.fits, no₁, no₂, no₃] using h)
-
-theorem undefined_close {v : UInt16} {rest : Text} :
-    Quick.undefined (93 :: v :: rest) = (v != 58 || Cut.dead rest) := by
-  rw [Quick.undefined, ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left rfl]
-
-/-- The label ends with a colon, so there is a word behind its destination. -/
-theorem undefined_body {p after : Text} (body : LabelEnd.Body p) (h : Quick.undefined (p ++ 93 :: 58 :: after) = true) :
-    Cut.dead after = true := by
-  induction body with
-  | empty => simpa [Quick.undefined] using h
-  | @plain u rest no₁ no₂ no₃ _ ih =>
-    refine ih ?_
-    cases rest with
-    | nil => simpa [Quick.undefined, no₁, no₂, no₃] using h
-    | cons v s => simpa [Quick.undefined, no₁, no₂, no₃] using h
-  | @escaped u rest _ ih => exact ih (by simpa [Quick.undefined] using h)
-
-theorem undefined_prefix {a b : Text} (lf : a = [] ∨ a.getLast? = some 10 ∨ b.head? = some 10)
-    (h : Quick.undefined (a ++ b) = true) : Quick.undefined a = true := by
-  have less {u v : UInt16} {rest : Text} (lf : u :: v :: rest = [] ∨ (u :: v :: rest).getLast? = some 10 ∨ b.head? = some 10) :
-      rest = [] ∨ rest.getLast? = some 10 ∨ b.head? = some 10 := by
-    cases rest with
-    | nil => exact .inl rfl
-    | cons w rest => exact .inr (by simpa using lf)
-  fun_induction Quick.undefined a with
-  | case1 | case2 | case4 => rfl
-  | case3 v rest ih => exact ih (less lf) (by simpa [Quick.undefined] using h)
-  | case5 v rest =>
-    rw [cons_append, cons_append, undefined_close, Bool.or_eq_true] at h
-    rw [Bool.or_eq_true]
-    by_cases colon : v = 58
-    · refine h.imp_right (dead_prefix ?_)
-      subst colon
-      cases rest with
-      | nil => exact lf.resolve_left (by simp) |>.imp_left (by simp)
-      | cons w rest => simpa using lf
-    · exact .inl (by simpa using colon)
-  | case6 u v rest no₁ no₂ no₃ ih => exact ih (by simpa using lf) (by simpa [Quick.undefined, no₁, no₂, no₃] using h)
-
-theorem undefined_append {a b : Text} (h : Quick.undefined a = true) (colon : 58 ∉ b) : Quick.undefined (a ++ b) = true := by
-  fun_induction Quick.undefined a with
-  | case1 | case2 => exact undefined_fits (Cut.fits_append rfl colon)
-  | case3 v rest ih => simpa [Quick.undefined] using ih h
-  | case4 => simp [Quick.undefined]
-  | case5 v rest =>
-    rw [cons_append, cons_append, undefined_close, Bool.or_eq_true]
-    exact (Bool.or_eq_true_iff.mp h).imp_right dead_append
-  | case6 u v rest no₁ no₂ no₃ ih => simpa [Quick.undefined, no₁, no₂, no₃] using ih h
-
-theorem unlabelled_first {rest : Text} {n : Nat} : Quick.unlabelled (spaces n ++ 91 :: rest) = Quick.undefined rest := by
+theorem unlabelled_first {rest : Text} {n : Nat} : Quick.unlabelled (spaces n ++ 91 :: rest) = Cut.fits rest := by
   rw [Quick.unlabelled, dropWhile_append_of_pos (by simp [spaces, Quick.blank])]
   rfl
 
@@ -706,8 +651,7 @@ theorem definition_unlabelled {src : Text} (h : Quick.unlabelled src = true) : d
   | some d =>
     obtain ⟨n, after, _, _, _, whole, label, _, hit, _, _, _, rest⟩ := definition_parts found
     rw [whole, unlabelled_first] at h
-    obtain ⟨_, _, _, _, dead⟩ := dead_parts (undefined_body (labelEnd_body label) h)
-    obtain ⟨one, two⟩ := dead.fails hit
+    obtain ⟨one, two⟩ := dead_fails (Cut.fits_body (labelEnd_body label) h) hit
     rcases rest with ⟨_, _, isBlank, _⟩ | ⟨_, _, has⟩
     · rw [isBlank] at two; contradiction
     · rw [has] at one; contradiction
@@ -721,7 +665,7 @@ theorem unlabelled_prefix {a b : Text} (lf : a.getLast? = some 10 ∨ b.head? = 
   | nil => rfl
   | cons u t =>
     simp only [first, isEmpty_cons, Bool.false_eq_true, ↓reduceIte, cons_append, head?_cons, tail_cons, Bool.or_eq_true] at h ⊢
-    refine h.imp_right (undefined_prefix ?_)
+    refine h.imp_right (Cut.fits_prefix ?_)
     obtain ⟨p, whole⟩ := first ▸ dropWhile_suffix (l := a) Quick.blank
     cases t with
     | nil => exact .inl rfl
@@ -738,7 +682,7 @@ theorem unlabelled_append {a b : Text} (h : Quick.unlabelled a = true) (colon : 
     simp [this]
   | cons u t =>
     simp only [first, isEmpty_cons, Bool.false_eq_true, ↓reduceIte, cons_append, head?_cons, tail_cons, Bool.or_eq_true] at h ⊢
-    exact h.imp_right (undefined_append · colon)
+    exact h.imp_right (Cut.fits_append · colon)
 
 /-- The text of a paragraph. -/
 def proseText (raw : Text) : Text :=

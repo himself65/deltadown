@@ -314,14 +314,14 @@ assert.deepStrictEqual(
   [counts, reads, equal, less],
   [
     {
-      cuts: 93097,
+      cuts: 93101,
       ends: 47622,
-      stops: 43092,
+      stops: 43096,
       run: 2383,
       defined: 9476,
-      kept: 399563,
-      swapped: 69790,
-      joined: 390007,
+      kept: 399781,
+      swapped: 69827,
+      joined: 390208,
       linked: 103124,
       turned: 17751,
     },
@@ -331,5 +331,5 @@ assert.deepStrictEqual(
   ],
 );
 console.log(
-  'Lean and Marked agree on 399563 texts after 93097 cuts and on the jobs of 103124 documents, and the bundled JS reads no more than the model in 39893 streams.',
+  'Lean and Marked agree on 399781 texts after 93101 cuts and on the jobs of 103124 documents, and the bundled JS reads no more than the model in 39893 streams.',
 );

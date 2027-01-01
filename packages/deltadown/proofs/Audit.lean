@@ -82,6 +82,8 @@ run_cmd do
     ``Incremental.Cut.quiet_fits,
     ``Incremental.Cut.local_join,
     ``Incremental.Cut.local_closed,
+    ``Incremental.Cut.shuts_body,
+    ``Incremental.Cut.fits_body,
     ``Incremental.Cut.follows_trans,
     ``Incremental.Cut.follows_join,
     ``Incremental.Cut.follows_first,

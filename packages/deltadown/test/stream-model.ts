@@ -29,6 +29,13 @@ const words: Record<string, string[]> = {
     ...['Word', ' word', '\nline', '*', '**', '_', '`', '[', ']', '(u)', '.', ' ', '\n\n', 'x'],
     ...['~', '~~', '<b>', '\\', '!', 'http://a.b', '&amp;', 'é', '，'],
   ],
+  // A label can be open at the end of a block. It can only end in the next one if no other text
+  // stands before it on its line, and if there is no word behind the destination.
+  openLabels: [
+    ...['[a\n\n', 'x [a\n\n', '- [a\n\n', '> [a\n\n', '# [a\n', '[', '[a', ']', '\\[', '\\]\n\n'],
+    ...['b]: c', '- b]: c', '> b]: c\n', '1. b]: c', '| b]: | c |\n|---|---|\n| 1 |', 'b]: c d'],
+    ...['```\nb]: c', ']: c', ':', 'd', ' ', '\n', '\n\n', '\n- ', '[a]', '[a](u)', ' "t"', '<e>'],
+  ],
   edits: [
     ...[
       '- a',
@@ -110,8 +117,17 @@ for (let i = 0; i < count; i++) {
   );
   streams.push(split(parts.join('\n\n'), 1 + random(20)));
 }
-// The end of a table below a blank line, and a word after it.
-streams.push(['\n|a|b|\n|-|-|\n|1|2|', '\n\nx y']);
+streams.push(
+  // The end of a table below a blank line, and a word after it.
+  ['\n|a|b|\n|-|-|\n|1|2|', '\n\nx y'],
+  // Labels that are open at the cut, but no definition ends after it.
+  ['x [a\n\n- b]: c', 'd'],
+  ['[\n- d', ']: c d', 'e'],
+  ['\\]\n\nb', ']: c', 'd'],
+  // Here the lexer has to look at the last bracket before the cut.
+  ['x [\n\n', 'a', ']: /u'],
+  ['[l', '\r\na', '\u2028 b', '\r\n', '-', ' ', ']', ':', ' ', '/'],
+);
 // Long documents. Lean takes minutes for these three, which have long lines with many delimiters.
 const slow = /^(?:rich-long|cue-review|departure-board)$/;
 for (const { id, chunks } of cases()) if (!slow.test(id)) streams.push(chunks);
