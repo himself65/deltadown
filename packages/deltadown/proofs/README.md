@@ -137,7 +137,7 @@ These are the laws, and the consumers that check them against Marked:
 | `Cut.Reader`: `quiet`, `keep`, `join` | An input without `]:` has no definition. Tokens that have ended stay the same before all other text that can follow, and both parts can be read alone | [cut-model](../test/cut-model.ts) |
 | `Relink.Jobs`: `cached`, `rebuild`, `visible`, `isLocal` | Another dictionary changes only the results of the inline jobs that read a changed label | [cut-model](../test/cut-model.ts), [affected-model](../test/affected-model.ts) |
 | `Grammar`: `fence`, `rawHtml`, `htmlGap`, `plainLine`, `asciiLine`, `headingLine` | An input that is one block of this kind is this token | [whole-model](../test/whole-model.ts) |
-| `Quick.Parts` | Closed fences, paragraphs and tables, alone and before other text. `isHeader` and `isRows` stand for the table rule of Marked, which the lexer uses as well | [quick-model](../test/quick-model.ts) |
+| `Quick.Parts` | Closed fences, paragraphs and tables, alone and before other text. `isHeader` and `isRows` stand for the table rule of Marked, which the lexer uses as well. Complete rows have no CR, because the stream replaces it first: Marked drops rows of CR alone if the table has no other row | [quick-model](../test/quick-model.ts) |
 | `Quick.Parts.resume` | More text in a paragraph does not change the spans before a cut that the rules in `Settle` find | [settle-model](../test/settle-model.ts), [settled.test](../test/settled.test.ts) |
 | `Lists.Laws`, `Lists.Lines` | The inside of quotes and items, and complete rows before other text | [list-model](../test/list-model.ts) |
 | `Blocks.Laws` | Simple blocks and tasks | [block-model](../test/block-model.ts) |
