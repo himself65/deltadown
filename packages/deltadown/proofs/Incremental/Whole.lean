@@ -176,12 +176,15 @@ theorem open_correct {body : Text} {b : Block} (isOpen : Open g body b) (links :
 def Relinks (prior : Links → List Token) : Prop :=
   ∀ old new out, g.jobs.relink old new (prior old) = some out → out = prior new
 
+/-- Every label has the same target in both. A definition that comes again changes nothing. -/
+def Same (a b : Links) : Prop := ∀ k, (g.jobs.dict a).lookup k = (g.jobs.dict b).lookup k
+
 /-- The dictionaries for which the cut is known to be safe. -/
-def Cursor.known (c : Cursor Token Links) (l : Links) : Prop := c.wide = true ∨ l = c.links
+def Cursor.known (c : Cursor Token Links) (l : Links) : Prop := c.wide = true ∨ Same g l c.links
 
 /-- What holds at the cut, for the text after it. -/
 structure Base (c : Cursor Token Links) (before tail : Text) (prior : Links → List Token) : Prop where
-  cut : Cut.Cut g.toReader c.known c.labels.isSealed before tail prior c.own
+  cut : Cut.Cut g.toReader (c.known g) c.labels.isSealed before tail prior c.own
   tokens : c.tokens = prior c.links
   relinks : c.wide = true → Relinks g prior
   labels : c.labels.Valid tail
@@ -203,7 +206,7 @@ theorem view_correct (src : Text) (c : Cursor Token Links) (valid : Inv g src c)
   have same := base.links
   have first := base.tokens
   dsimp only at same first
-  have whole := Cut.read base.cut base.free (Or.inr same.symm)
+  have whole := Cut.read base.cut base.free (.inr fun _ => by rw [same])
   dsimp only at whole
   rw [← same, ← first] at whole
   rw [whole]
@@ -458,11 +461,12 @@ def reread (c : Cursor Token Links) (tail : Text) : Option (Cursor Token Links) 
       labels := Cut.Labels.first c.labels.isSealed tail
       live := .pending tail (g.parse links tail) }
   if Cut.Local c.labels.isSealed tail then
-    if links = c.links then some (next c.tokens)
+    if Affected.changed (g.jobs.dict links) (g.jobs.dict c.links) = [] then some (next c.tokens)
     else if c.wide then (g.jobs.relink c.links links c.tokens).map next
     else none
   else none
 
+omit [DecidableEq Links] in
 theorem reread_correct {c next : Cursor Token Links} {before old tail : Text}
     {prior : Links → List Token} (base : Base g c before old prior)
     (follows : Cut.follows g.letter before old tail = true) (hit : reread g c tail = some next) :
@@ -474,14 +478,21 @@ theorem reread_correct {c next : Cursor Token Links} {before old tail : Text}
   split at hit
   · rename_i free
     split at hit
-    · rename_i same
+    · rename_i none
       cases hit
+      have same : Same g (g.merge c.own (g.defs tail)) c.links := fun k =>
+        Classical.byContradiction fun other => by
+          have := (Affected.changed_iff _ _ k).mpr other
+          rw [none] at this; contradiction
       refine ⟨before, tail, prior, rfl, ⟨?_, ?_, base.relinks, Cut.Labels.first_valid _ _, free,
         rfl⟩, rfl, rfl⟩
       · intro other h lbl
         obtain ⟨tokens, defs⟩ := base.cut other (longer other h) lbl
-        exact ⟨fun l known => tokens l (known.imp id fun h => h.trans same), defs⟩
-      · dsimp only; rw [same]; exact base.tokens
+        exact ⟨fun l known => tokens l (known.imp id fun h k => (h k).trans (same k)), defs⟩
+      · obtain ⟨tokens, _⟩ := base.cut tail follows free
+        have read := tokens _ (.inr same)
+        rw [g.jobs.targets _ _ same, g.jobs.targets _ _ same, tokens _ (.inr fun _ => rfl)] at read
+        exact base.tokens.trans (append_cancel_right read)
     · split at hit
       · rename_i wide
         obtain ⟨tokens, found, rfl⟩ := Option.map_eq_some_iff.mp hit
@@ -517,6 +528,7 @@ theorem text_correct {src : Text} {c : Cursor Token Links} (valid : Inv g src c)
 /-- Recovery: Marked reads the text after the last cut again, with all definitions. -/
 def again : Path Token Links := fun _ c chunk => reread g c (c.text g ++ chunk)
 
+omit [DecidableEq Links] in
 theorem again_sound : Sound g (again g) := by
   intro src c chunk next valid hit
   obtain ⟨before, prior, same, base⟩ := text_correct g valid
@@ -606,7 +618,7 @@ theorem moveCut_settles (count : Cursor Token Links → Nat) : Settles g (moveCu
     rintro ⟨⟨after, rfl⟩, stop, free⟩
     simp only [drop_left] at stop free ⊢
     have shown := read.symm.trans parts
-    obtain ⟨narrow, wide, same⟩ := Cut.advance base.cut base.free (.inr rfl) shown stop free
+    obtain ⟨narrow, wide, same⟩ := Cut.advance base.cut base.free (.inr fun _ => rfl) shown stop free
     have defs := (g.keep c.links first rest after after shown stop (Cut.follows_self _ _ _)
       (Cut.local_closed free)).2
     have links : c.links = g.merge (g.merge c.own (g.defs (Cut.raws g.raw first))) (g.defs after) := by
@@ -617,7 +629,10 @@ theorem moveCut_settles (count : Cursor Token Links → Nat) : Settles g (moveCu
         ⟨?_, ?_, ?_, Cut.Labels.first_valid _ _, free, links⟩, rfl, same⟩
       · intro other h lbl
         obtain ⟨tokens, defs⟩ := narrow other h lbl
-        exact ⟨fun l known => tokens l (by simpa [Cursor.known] using known), defs⟩
+        refine ⟨fun l known => ?_, defs⟩
+        have same := g.jobs.targets _ _ (known.resolve_left (by simp))
+        rw [same, same]
+        exact tokens _ rfl
       · dsimp only; rw [base.tokens]
       · simp
     | true =>
@@ -683,6 +698,7 @@ def earlier (count : Cursor Token Links → Nat) : Path Token Links := fun src c
   let all := rewind g src c
   again g src (moveCuts g count all.live.count src all) chunk
 
+omit [DecidableEq Links] in
 theorem earlier_sound (count : Cursor Token Links → Nat) : Sound g (earlier g count) :=
   fun src _ chunk next valid hit =>
     again_sound g src _ chunk next (moveCuts_settles g count _ src _ (rewind_valid g valid)) hit
@@ -783,6 +799,7 @@ theorem swapping_correct (q : Quick Token Links) (right : Swaps g q) {src : Text
     · rw [still, ← none]; exact base.links
   · contradiction
 
+omit [DecidableEq Links] in
 theorem edit_correct (swaps : List (Quick Token Links)) (right : ∀ q ∈ swaps, Swaps g q)
     {raw src : Text} {c : Cursor Token Links} {input : Text} {next : Text × Cursor Token Links}
     (valid : Inv g src c) (hit : edit g swaps raw src c input = some next) :
@@ -919,6 +936,7 @@ private theorem plain_valid {src : Text} {s : Retry.State (Cache Token Links)}
 variable (right : ∀ q ∈ swaps, Swaps g q)
 include right
 
+omit [DecidableEq Links] in
 private theorem step_valid {src : Text} {s : Retry.State (Cache Token Links)}
     (valid : Valid g src s) (call : Retry.Call (Cache Token Links)) :
     Valid g (Retry.consume src call) (step g settle paths swaps s call) := by
@@ -946,6 +964,7 @@ private theorem step_valid {src : Text} {s : Retry.State (Cache Token Links)}
           exact this
       · exact other
 
+omit [DecidableEq Links] in
 /-- After every call that did not throw, the stream shows a fresh parse of
 everything it was given. -/
 theorem stream_correct (calls : List (Retry.Call (Cache Token Links))) (n : Nat)

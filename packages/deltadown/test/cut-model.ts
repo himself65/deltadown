@@ -218,6 +218,7 @@ const counts = {
   swapped: 0,
   joined: 0,
   linked: 0,
+  turned: 0,
 };
 let reads = 0;
 let equal = 0;
@@ -236,6 +237,13 @@ for (const [i, { tokens, links, source, more, swaps }] of documents.entries()) {
     const next = tokens.map((token) => build(token, (job) => inline(other, job)));
     assert.deepStrictEqual(next, parse(other, source).tokens, JSON.stringify(source));
     if (source.includes('[')) counts.linked++;
+  }
+  // Only the targets of the labels matter, not how the dictionary came about.
+  const labels = Object.entries(links).reverse();
+  if (labels.length > 1) {
+    const turned = parse(Object.fromEntries(labels), source).tokens;
+    assert.deepStrictEqual(turned, tokens, JSON.stringify(source));
+    counts.turned++;
   }
   let last = 0;
   let end = 0;
@@ -313,6 +321,7 @@ assert.deepStrictEqual(
       swapped: 66616,
       joined: 366408,
       linked: 101347,
+      turned: 17751,
     },
     39893,
     39569,

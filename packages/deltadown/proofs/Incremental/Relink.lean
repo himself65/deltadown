@@ -28,6 +28,9 @@ structure Jobs {Token Links : Type} (r : Cut.Reader Token Links) where
   reads : Text → Text → Prop
   visible : Affected.Visible reads
   isLocal : Affected.Local project reads
+  /-- Only the targets of the labels matter, also for tasks and behind an anchor. -/
+  targets : ∀ old new, (∀ k, (dict old).lookup k = (dict new).lookup k) →
+    ∀ src, r.parse old src = r.parse new src
   /-- What a token holds is the result of its jobs. -/
   cached : ∀ links src t jobs, (r.parse links src).all (Cut.linkable r.raw r.leaks) = true →
     t ∈ r.parse links src → read t = some jobs →

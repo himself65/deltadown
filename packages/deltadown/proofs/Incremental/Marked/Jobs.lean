@@ -201,6 +201,10 @@ def linker (context : Context) (plain : context.column = none) {unicode : Unicod
   reads := Looks unicode
   visible := looks_visible sound
   isLocal := looks_local unicode
+  targets old new same src := by
+    have texts : inline unicode old = inline unicode new := funext fun _ => inline_same unicode fun _ _ _ => same _
+    show parse context unicode old src = parse context unicode new src
+    rw [parse, parse, texts]
   cached links src t found _ member read := by
     obtain ⟨block, inside, rfl⟩ := mem_map.mp member
     split at read
