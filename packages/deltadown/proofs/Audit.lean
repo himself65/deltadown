@@ -421,6 +421,10 @@ run_cmd do
     ``Incremental.Marked.Halts.quoteStep,
     ``Incremental.Marked.listStep_same,
     ``Incremental.Marked.step_same,
+    ``Incremental.Marked.follows_cases,
+    ``Incremental.Marked.Twin.of_witness,
+    ``Incremental.Marked.Twin.halt,
+    ``Incremental.Marked.Below.apart,
     ``Incremental.Marked.lex_raws]
   for decl in theorems do
     let axioms ← collectAxioms decl

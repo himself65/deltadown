@@ -145,7 +145,7 @@ private theorem dropWhile_nil_of {p : UInt16 → Bool} {l : Text} (h : ∀ u ∈
   | nil => rfl
   | cons u l ih => simp_all
 
-private theorem closed_split (first : Text) (has : bracketed first = true)
+theorem closed_split (first : Text) (has : bracketed first = true)
     (h : closed first = true) :
     ∃ a b, first = a ++ 93 :: b ∧ a.getLast? ≠ some 92 := by
   unfold closed at h
@@ -267,7 +267,7 @@ def listHead (letter : Text → Bool) (text : Text) : Bool :=
 
 variable {letter : Text → Bool}
 
-private theorem listHead_iff (text : Text) :
+theorem listHead_iff (text : Text) :
     listHead letter text = true ↔ ∃ w, w <+: text ∧ head letter w = true := by
   simp only [listHead, any_eq_true]
   constructor
@@ -311,7 +311,7 @@ def follows (letter : Text → Bool) (fixed tail other : Text) : Bool :=
   (tail.count 10 == 0 && c.contains 60) ||
   ([10, 10].isSuffixOf fixed && (other.head?.any (Rewind.simple fixed) || listHead letter c))
 
-private theorem follows_iff (fixed tail other : Text) :
+theorem follows_iff (fixed tail other : Text) :
     follows letter fixed tail other = true ↔
       tail <+: other ∨ 2 ≤ (common tail other).count 10 ∨
       ((common tail other).count 10 = 1 ∧ tail.count 10 = 1) ∨

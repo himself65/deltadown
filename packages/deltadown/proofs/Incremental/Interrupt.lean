@@ -23,12 +23,12 @@ inductive Above where
   | paragraph | text | list | table | heading | hr | code | other
   deriving DecidableEq, Repr
 
-private def blank (u : UInt16) := u == 32
+def blank (u : UInt16) := u == 32
 
-private def indented (test : Text → Bool) (s : Text) : Bool :=
+def indented (test : Text → Bool) (s : Text) : Bool :=
   (s.takeWhile blank).length ≤ 3 && test (s.dropWhile blank)
 
-private def atx (s : Text) : Bool :=
+def atx (s : Text) : Bool :=
   let n := (s.takeWhile (· == 35)).length
   1 ≤ n && n ≤ 6 && match s.drop n with
     | [u] => [32, 9, 10].contains u
@@ -36,14 +36,14 @@ private def atx (s : Text) : Bool :=
 
 -- After prose the line has to be complete. A line separator or a
 -- paragraph separator turns the heading back into prose, which joins it.
-private def headingLine (s : Text) : Bool :=
+def headingLine (s : Text) : Bool :=
   let n := (s.takeWhile (· == 35)).length
   1 ≤ n && n ≤ 6 && match (s.drop n).splitOn 10 with
     | [title, []] => title.head?.all ([32, 9] : Text).contains &&
       title.all fun u => u != 13 && u != 0x2028 && u != 0x2029
     | _ => false
 
-private def fence (s : Text) : Bool :=
+def fence (s : Text) : Bool :=
   match s.splitOn 10 with
   | [line, []] =>
     [126, 126, 126].isPrefixOf line ||
@@ -55,11 +55,11 @@ private def fence (s : Text) : Bool :=
 def delimiterUnit (u : UInt16) : Bool :=
   space u || [124, 58, 42, 95, 61, 45].contains u
 
-private def body (s : Text) : Bool :=
+def body (s : Text) : Bool :=
   let marks := (s.dropWhile blank).dropLast
   s.head? == some 32 && marks.length ≤ 3 && marks.all (fun u => u == 42 || u == 95)
 
-private def item : Text → Bool
+def item : Text → Bool
   | 49 :: p :: rest => stop p && body rest
   | u :: rest => bullet u && body rest
   | [] => false
@@ -87,7 +87,7 @@ def numberWitness (s : Text) : Bool :=
 -- table token from Marked independently checks columns and alignment.
 -- Some headers only continue the paragraph because they cannot interrupt it.
 -- Parsed alone they start a definition, HTML, code or a list.
-private def opensOther (header : Text) : Bool :=
+def opensOther (header : Text) : Bool :=
   [32, 32, 32, 32].isPrefixOf header || indented (fun t =>
     let n := (t.takeWhile digit).length
     let ends := fun (rest : Text) => rest.head?.any ([32, 9] : Text).contains
