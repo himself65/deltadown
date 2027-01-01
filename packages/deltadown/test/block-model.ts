@@ -141,7 +141,7 @@ assert.deepStrictEqual(inputs, {
   quote: 8738,
   tasks: 1764,
   gaps: 146141,
-  rows: 14760,
-  resumed: 23876,
+  rows: 15437,
+  resumed: 24351,
 });
-console.log('Marked follows the laws of simple blocks and tasks on 276291 inputs.');
+console.log('Marked follows the laws of simple blocks and tasks on 276766 inputs.');

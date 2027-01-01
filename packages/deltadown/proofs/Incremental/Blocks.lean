@@ -50,13 +50,13 @@ def paragraph (unicode : Plain.Unicode) (raw : Text) : Bool :=
 
 /-! ## Rows of tasks -/
 
-/-- A checkbox and a line that starts with a letter, without another bracket. -/
-def taskLine (unicode : Plain.Unicode) : Text → Bool
+/-- The first line already has a checkbox. Its body may start with formatting. -/
+def taskLine : Text → Bool
   | b :: 32 :: 91 :: u :: 93 :: 32 :: text => BlockCuts.bullet b && (u == 32 || u == 120 || u == 88) &&
-      Plain.startsWithLetter unicode text && !text.any fun u => u == 60 || u == 91
+      !text.isEmpty && !text.any fun u => u == 60 || u == 91
   | _ => false
 
-/-- A nested bullet with such a line and no checkbox. -/
+/-- A nested bullet still needs a letter at the start and no checkbox. -/
 def childLine (unicode : Plain.Unicode) : Text → Bool
   | 32 :: 32 :: b :: 32 :: text => BlockCuts.bullet b && Plain.startsWithLetter unicode text &&
       !text.any fun u => u == 60 || u == 91
@@ -66,8 +66,30 @@ def childLine (unicode : Plain.Unicode) : Text → Bool
 def parent (unicode : Plain.Unicode) (raw : Text) : Bool :=
   match raw.splitOn 10 with
   | [] => false
-  | first :: rest => taskLine unicode first && (rest == [[], []] ||
+  | first :: rest => taskLine first && (rest == [[], []] ||
       (if rest.getLast? == some [] then rest.dropLast else rest).all (childLine unicode))
+
+/-- A completed parent owns one LF. For any allowed children it is eligible
+exactly when its body is nonempty and excludes tag and label openers. -/
+theorem closed_parent_iff (unicode : Plain.Unicode) (b : UInt16) (row : Tasks.Row)
+    (children : List Text) (bullet : BlockCuts.bullet b = true) (single : 10 ∉ row.text)
+    (valid : ∀ c ∈ children, 10 ∉ c ∧ childLine unicode c = true) :
+    parent unicode ([10].intercalate (Tasks.line b row :: (children ++ [[]]))) = true ↔
+      row.text ≠ [] ∧ 60 ∉ row.text ∧ 91 ∉ row.text := by
+  have first : 10 ∉ Tasks.line b row := by
+    obtain ⟨mark, text⟩ := row
+    simp [BlockCuts.bullet] at bullet
+    cases mark <;> simp [Tasks.line, Tasks.Mark.unit] <;> grind
+  have lines : ∀ c ∈ Tasks.line b row :: (children ++ [[]]), 10 ∉ c := by
+    simp [first]
+    rintro c (h | rfl)
+    · exact (valid c h).1
+    · simp
+  have all : children.all (childLine unicode) = true :=
+    List.all_eq_true.mpr fun c h => (valid c h).2
+  rw [parent, List.splitOn_intercalate 10 lines (by simp)]
+  obtain ⟨mark, text⟩ := row
+  cases mark <;> simp [Tasks.line, Tasks.Mark.unit, taskLine, bullet, all] <;> grind
 
 /-- `incomplete` in src/list.ts: this can still become a task. -/
 def incomplete : Text → Bool
