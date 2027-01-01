@@ -35,7 +35,7 @@ structure Cursors {Token Links Row Item : Type} {g : Grammar Token Links}
   rows : Text → Option (Lists.Rows Token Links)
   /-- The item from which a list is read again before this new text, and the rows above it. -/
   restart : Text → Text → Option (Lists.Rows Token Links)
-  pieces : Text → List Blocks.Piece × Blocks.End
+  pieces : Text → Option (List Blocks.Piece × Blocks.End)
   tag : Text → Option Edits.Line
   quoted : List (Quick Token Links)
   inner : List (Quick Token Links)

@@ -71,7 +71,7 @@ structure Memory where
   relinkable (context : Context) (plain : context.column = none) : Whole.Cursor Token Links → Nat
   rows (context : Context) (plain : context.column = none) : Text → Option (Lists.Rows Token Links)
   restart (context : Context) (plain : context.column = none) : Text → Text → Option (Lists.Rows Token Links)
-  pieces (context : Context) (plain : context.column = none) : Text → List Blocks.Piece × Blocks.End
+  pieces (context : Context) (plain : context.column = none) : Text → Option (List Blocks.Piece × Blocks.End)
   history (context : Context) (plain : context.column = none) : Text → List Text
 
 section

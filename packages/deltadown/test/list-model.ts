@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { Lexer, marked, type Token, type Tokens } from 'marked';
+import { promote } from './promote.ts';
 
 /** The grammar inside a quote or an item. */
 function inside(text: string, item: boolean) {
@@ -11,27 +12,6 @@ function inside(text: string, item: boolean) {
 }
 
 const isList = (token: Token | undefined): token is Tokens.List => token?.type === 'list';
-
-const isBlock = (token: Token | undefined): token is Tokens.Text | Tokens.Paragraph =>
-  token?.type === 'text' || token?.type === 'paragraph';
-
-/** In a loose list the texts of an item are paragraphs. The first one has the box of a task. */
-function promote(item: Tokens.ListItem): Tokens.ListItem {
-  const [box, first, ...more] = item.tokens;
-  let { tokens } = item;
-  if (box?.type === 'checkbox' && isBlock(first)) {
-    const text = box.raw + first.text;
-    tokens = [{ ...first, raw: box.raw + first.raw, text, tokens: [box, ...(first.tokens ?? [])] }];
-    tokens.push(...more);
-  }
-  return {
-    ...item,
-    loose: true,
-    tokens: tokens.map((token) =>
-      token.type === 'text' ? { ...token, type: 'paragraph' } : token,
-    ),
-  };
-}
 
 const hasGap = (tokens: Token[]) =>
   tokens.some((token) => token.type === 'space' && /\n.*\n/.test(token.raw));

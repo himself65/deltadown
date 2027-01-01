@@ -105,6 +105,72 @@ def tasks (unicode : Plain.Unicode) : List Row → Bool
   | [row] => parent unicode row.raw || incomplete row.raw
   | row :: rest => parent unicode row.raw && tasks unicode rest
 
+/-- A literal task and the line feeds before the next one. -/
+def taskRow (bullet : UInt16) (p : Loose.Followed) : Row :=
+  ⟨Tasks.line bullet p.row ++ (if p.blank then [10, 10] else [10]), p.blank⟩
+
+def taskRows (bullet : UInt16) (before : List Loose.Followed) (last : Tasks.Row) : List Row :=
+  before.map (taskRow bullet) ++ [⟨Tasks.line bullet last, false⟩]
+
+theorem source_cons (bullet : UInt16) (p : Loose.Followed) (ps : List Loose.Followed) (last : Tasks.Row) :
+    Loose.source bullet (p :: ps) last = (taskRow bullet p).raw ++ Loose.source bullet ps last := by
+  have more : Loose.lines bullet ps last ≠ [] := by cases ps <;> simp [Loose.lines]
+  obtain ⟨l, rows, eq⟩ := exists_cons_of_ne_nil more
+  unfold Loose.source taskRow
+  rw [Loose.lines, eq]
+  cases p.blank <;> simp [intercalate_cons_cons]
+
+theorem source_rows (bullet : UInt16) (before : List Loose.Followed) (last : Tasks.Row) :
+    Loose.source bullet before last = Siblings.raw (before.map (taskRow bullet)) ++ Tasks.line bullet last := by
+  induction before with
+  | nil => simp [Loose.source, Loose.lines, Siblings.raw]
+  | cons p ps ih => rw [source_cons, ih]; simp [Siblings.raw]
+
+theorem rows_raw (bullet : UInt16) (before : List Loose.Followed) (last : Tasks.Row) :
+    Siblings.raw (taskRows bullet before last) = Loose.source bullet before last := by
+  rw [source_rows]; simp [taskRows, Siblings.raw]
+
+/-- A literal task does not end with an LF, so only a blank line makes the list loose. -/
+theorem literal_witness {unicode : Plain.Unicode} {row : Tasks.Row} (ok : literal unicode row.text = true)
+    (bullet : UInt16) (isBlank : Bool) (gap : Text) (short : gap = [] ∨ gap = [10]) :
+    Siblings.witness ⟨Tasks.line bullet row ++ gap, isBlank⟩ = false := by
+  simp only [literal, Bool.and_eq_true, Bool.not_eq_true'] at ok
+  obtain ⟨⟨⟨letter, _⟩, _⟩, last⟩ := ok
+  simp only [Siblings.witness, decide_eq_false_iff_not]
+  rintro ⟨p, eq⟩
+  have final : (Tasks.line bullet row).getLast? = some 10 := by
+    rcases short with rfl | rfl
+    · rw [append_nil] at eq; rw [← eq]; simp
+    · rw [show p ++ [10, 10] = (p ++ [10]) ++ [10] by simp] at eq
+      rw [← append_cancel_right eq]; simp
+  rw [Tasks.line, getLast?_append] at final
+  cases text : row.text.getLast? with
+  | none => rw [getLast?_eq_none_iff.mp text] at letter; contradiction
+  | some v =>
+    rw [text] at final last
+    cases final
+    contradiction
+
+theorem kept_loose {unicode : Plain.Unicode} (bullet : UInt16) {before : List Loose.Followed}
+    (ok : ∀ p ∈ before, literal unicode p.row.text = true) :
+    Siblings.loose (before.map (taskRow bullet)) = Loose.mode before := by
+  unfold Siblings.loose Loose.mode
+  rw [any_map, Bool.eq_iff_iff, any_eq_true, any_eq_true]
+  refine exists_congr fun p => and_congr_right fun member => ?_
+  rw [Function.comp_apply]
+  unfold taskRow
+  cases h : p.blank with
+  | true => simp
+  | false => simpa using literal_witness (ok p member) bullet false [10] (.inr rfl)
+
+theorem rows_loose {unicode : Plain.Unicode} (bullet : UInt16) {before : List Loose.Followed} {last : Tasks.Row}
+    (ok : ∀ row ∈ before.map Loose.Followed.row ++ [last], literal unicode row.text = true) :
+    Siblings.loose (taskRows bullet before last) = Loose.mode before := by
+  have final := literal_witness (ok last (by simp)) bullet false [] (.inl rfl)
+  rw [append_nil] at final
+  rw [← kept_loose bullet fun p member => ok p.row (by simp; exact .inl ⟨p, member, rfl⟩)]
+  simp [taskRows, Siblings.loose, final]
+
 /-- The inline markers in `plainSpan`. The angle bracket is already
 excluded by `Pipes.allowed`, along with the non-LF line separators. -/
 def pipeMarker (raw : Text) : Bool :=
@@ -120,7 +186,8 @@ structure Laws {Token Links Row Item : Type} (g : Grammar Token Links)
   /-- The heading with this raw, text and spans. -/
   heading : Text → Text → List Token → Token
   quoteLine : Text → Text → List Token → Token
-  taskList : UInt16 → Bool → List Loose.Fields → Text → Token
+  /-- The item of a literal task. -/
+  task : Loose.Fields → Item
   headings : ∀ links line ending, title line = true → ending = [] ∨ ending = [10] →
     g.parse links (line ++ ending) =
       [heading (line ++ ending) (titleText line) (parts.inline links (titleText line))] ∧
@@ -133,13 +200,16 @@ structure Laws {Token Links Row Item : Type} (g : Grammar Token Links)
   /-- A line that starts with a pipe is text as long as there is no second line. -/
   pipes : ∀ links raw, pipeLine raw = true → g.parse links raw = [g.plain raw] ∧ g.defs raw = g.empty
   /-- Literal tasks with single or blank lines between them. -/
-  taskRows : ∀ links bullet before last ending, BlockCuts.bullet bullet = true →
+  rows : ∀ bullet before last ending, BlockCuts.bullet bullet = true →
     (∀ row ∈ before.map Loose.Followed.row ++ [last], literal g.unicode row.text = true) →
     ending = [] ∨ ending = [10] →
-    g.parse links (Loose.source bullet before last ++ ending) =
-      [taskList bullet (Loose.mode before) (Loose.render bullet (Loose.mode before) before last)
-        (Loose.source bullet before last ++ ending)] ∧
+    lists.find (Loose.source bullet before last ++ ending) =
+      some { start := none, rows := taskRows bullet before last, ending, rest := fun _ => [] } ∧
     g.defs (Loose.source bullet before last ++ ending) = g.empty
+  items : ∀ links loose bullet row more isBlank, BlockCuts.bullet bullet = true →
+    literal g.unicode row.text = true → (isBlank = true → more = true) →
+    lists.emit links loose ⟨(Loose.fields bullet loose row more isBlank).raw, isBlank⟩ =
+      task (Loose.fields bullet loose row more isBlank)
   /-- A blank line separates such a block from any other text, if it is not part of a label. -/
   gap : ∀ links raw token rest,
     title raw = true ∨ quoted g.unicode raw = true ∨
@@ -166,12 +236,11 @@ structure Laws {Token Links Row Item : Type} (g : Grammar Token Links)
     g.parse links raw = [token] →
     g.parse links (raw ++ [10, 10]) = [token, parts.space [10, 10]] ∧
     g.defs (raw ++ [10, 10]) = g.empty
-  /-- Complete tasks stay if the list after them has only tasks and the same mode. -/
+  /-- Complete tasks stay if the list after them has only tasks. -/
   split : ∀ links kept old before tail more after,
     lists.find (Siblings.raw kept ++ tail) = some before → before.rows = kept ++ old → old ≠ [] →
     tail <+: more → tasks g.unicode (kept ++ after.rows) = true → lists.find more = some after →
     after.rest links = [] → before.start = none → after.start = none →
-    Siblings.loose before.rows = Siblings.loose after.rows →
     g.defs (Siblings.raw kept ++ tail) = g.empty → g.defs more = g.empty →
     lists.find (Siblings.raw kept ++ more) = some { after with rows := kept ++ after.rows } ∧
     g.defs (Siblings.raw kept ++ more) = g.empty
@@ -233,14 +302,54 @@ def Piece.valid : Piece → Bool
   | .tasks bullet before last => BlockCuts.bullet bullet &&
       (before.map Loose.Followed.row ++ [last]).all fun row => literal g.unicode row.text
 
+/-- A list of literal tasks. -/
+def taskBlock (bullet : UInt16) (before : List Loose.Followed) (last : Tasks.Row) (ending : Text) :
+    Siblings.Block Item where
+  start := none
+  raw := Loose.source bullet before last ++ ending
+  loose := Loose.mode before
+  items := (Loose.render bullet (Loose.mode before) before last).map p.task
+
 /-- Its token. The LF at the end of the input belongs to the raw only. -/
 def Piece.token (links : Links) (ending : Text) : Piece → Token
   | .title line => p.heading (line ++ ending) (titleText line) (parts.inline links (titleText line))
   | .quote text => p.quoteLine (62 :: 32 :: text ++ ending) text (parts.inline links text)
   | .paragraph raw => parts.paragraph (raw ++ ending) (parts.inline links (Quick.text (raw ++ ending)))
-  | .tasks bullet before last => p.taskList bullet (Loose.mode before)
-      (Loose.render bullet (Loose.mode before) before last)
-      (Loose.source bullet before last ++ ending)
+  | .tasks bullet before last => lists.list (taskBlock g parts lists p bullet before last ending)
+
+omit [DecidableEq Links] in
+theorem kept_items (links : Links) (loose : Bool) {bullet : UInt16} {before : List Loose.Followed}
+    (isBullet : BlockCuts.bullet bullet = true) (ok : ∀ q ∈ before, literal g.unicode q.row.text = true) :
+    (before.map (taskRow bullet)).map (lists.emit links loose) =
+      before.map fun q => p.task (Loose.completed bullet loose q) := by
+  rw [map_map]
+  refine map_congr_left fun q member => ?_
+  have made := p.items links loose bullet q.row true q.blank isBullet (ok q member) (fun _ => rfl)
+  rw [Function.comp_apply, Loose.completed, ← made]
+  unfold taskRow Loose.fields
+  cases q.blank <;> rfl
+
+omit [DecidableEq Links] in
+theorem tasks_alone (links : Links) (bullet : UInt16) (before : List Loose.Followed) (last : Tasks.Row) (ending : Text)
+    (isBullet : BlockCuts.bullet bullet = true)
+    (ok : ∀ row ∈ before.map Loose.Followed.row ++ [last], literal g.unicode row.text = true)
+    (ends : ending = [] ∨ ending = [10]) :
+    g.parse links (Loose.source bullet before last ++ ending) =
+      [lists.list (taskBlock g parts lists p bullet before last ending)] ∧
+    g.defs (Loose.source bullet before last ++ ending) = g.empty := by
+  obtain ⟨found, none⟩ := p.rows bullet before last ending isBullet ok ends
+  refine ⟨?_, none⟩
+  have kept := kept_items g parts lists p links (Loose.mode before) isBullet
+    fun q member => ok q.row (by simp; exact .inl ⟨q, member, rfl⟩)
+  have final := p.items links (Loose.mode before) bullet last false false isBullet (ok last (by simp)) (by simp)
+  rw [show (Loose.fields bullet (Loose.mode before) last false false).raw = Tasks.line bullet last by
+    simp [Loose.fields]] at final
+  rw [lists.shown links _ _ found]
+  unfold Siblings.render taskBlock
+  dsimp only
+  rw [rows_raw, rows_loose bullet ok, taskRows, map_append, map_singleton, kept, final, Loose.render, map_append,
+    map_map, map_singleton]
+  rfl
 
 omit [DecidableEq Links] in
 theorem piece_alone (links : Links) (piece : Piece) (ending : Text) (ok : piece.valid g parts = true)
@@ -257,7 +366,7 @@ theorem piece_alone (links : Links) (piece : Piece) (ending : Text) (ok : piece.
     · exact parts.prose links (raw ++ [10]) ok.1.1.1.2 ok.2.2.1
   | tasks bullet before row =>
     simp only [Piece.valid, Bool.and_eq_true, all_eq_true] at ok
-    exact p.taskRows links bullet before row ending ok.1 ok.2 last
+    exact tasks_alone g parts lists p links bullet before row ending ok.1 ok.2 last
 
 def starts : Text → Bool
   | u :: _ => !BlockCuts.space u
@@ -295,27 +404,120 @@ theorem piece_gap (links : Links) (piece : Piece) (rest : Text) (ok : piece.vali
     simp only [Piece.valid, Bool.and_eq_true, all_eq_true] at ok
     exact p.taskGap links bullet before row _ rest ok.1 ok.2 alone next none
 
-/-- What comes after the last simple block. -/
+/-- Literal tasks above the list that Marked reads: the last complete task and what can still become
+one. This is pendingTask in src/list.ts. -/
+def pending (links : Links) (bullet : UInt16) (before : List Loose.Followed) (last : Tasks.Row) (more : Text) :
+    Option (Text × List Token) :=
+  let kept := before.map (taskRow bullet)
+  let text := Tasks.line bullet last ++ more
+  match lists.find text with
+  | some after =>
+    let loose := Siblings.loose after.rows
+    if (Piece.tasks bullet before last).valid g parts = true ∧ tasks g.unicode (kept ++ after.rows) = true ∧
+        after.start = none ∧ (Loose.mode before = true → loose = true) ∧ g.defs text = g.empty ∧
+        (after.rest links).isEmpty = true then
+      let block := Siblings.render (lists.emit links) none after.rows after.ending
+      some (Siblings.raw kept ++ text, [lists.list { block with
+        raw := Siblings.raw kept ++ block.raw
+        items := (before.map fun q => p.task (Loose.completed bullet loose q)) ++ block.items }])
+    else none
+  | none => none
+
+theorem pending_correct (links : Links) (bullet : UInt16) (before : List Loose.Followed) (last : Tasks.Row)
+    (more src : Text) (out : List Token)
+    (hit : pending g parts lists p links bullet before last more = some (src, out)) :
+    out = g.parse links src ∧ g.defs src = g.empty := by
+  unfold pending at hit
+  dsimp only at hit
+  split at hit
+  · rename_i after found
+    split at hit
+    · rename_i ok
+      obtain ⟨valid, all, first, mode, still, single⟩ := ok
+      cases hit
+      simp only [Piece.valid, Bool.and_eq_true, all_eq_true] at valid
+      obtain ⟨isBullet, literal⟩ := valid
+      have empty := isEmpty_iff.mp single
+      have old := p.rows bullet before last [] isBullet literal (.inl rfl)
+      rw [append_nil, source_rows] at old
+      obtain ⟨whole, nothing⟩ := p.split links _ _ _ _ _ after old.1 rfl (by simp) (prefix_append _ more)
+        all found empty rfl first old.2 still
+      refine ⟨?_, nothing⟩
+      have literal : ∀ q ∈ before, Blocks.literal g.unicode q.row.text = true :=
+        fun q member => literal q.row (by simp; exact .inl ⟨q, member, rfl⟩)
+      have same : Siblings.loose (before.map (taskRow bullet) ++ after.rows) = Siblings.loose after.rows := by
+        rw [show ∀ a b, Siblings.loose (a ++ b) = (Siblings.loose a || Siblings.loose b) by simp [Siblings.loose],
+          kept_loose bullet literal]
+        cases h : Loose.mode before with
+        | false => rfl
+        | true => rw [mode h]; rfl
+      rw [lists.shown links _ _ whole]
+      unfold Siblings.render
+      dsimp only
+      rw [same, map_append, kept_items g parts lists p links _ isBullet literal, empty, first]
+      simp [Siblings.raw]
+    · contradiction
+  · contradiction
+
+/-- The end of a run of simple blocks. -/
 inductive End where
-  /-- Nothing, one LF or a blank line. -/
-  | stop (text : Text)
-  /-- A blank line and text for Marked. -/
+  /-- The last block, and nothing, one LF or a blank line after it. -/
+  | stop (last : Piece) (below : Text)
+  /-- Text for Marked. -/
   | marked (rest : Text)
+  /-- Tasks of which Marked only reads the last one. -/
+  | pending (bullet : UInt16) (before : List Loose.Followed) (last : Tasks.Row) (more : Text)
+
+/-- Its text and tokens, if the rules allow it. -/
+def End.read (links : Links) : End → Option (Text × List Token)
+  | .stop piece below => if piece.valid g parts = true then match below with
+      | [] => some (piece.raw, [piece.token g parts lists p links []])
+      | [10] => some (piece.raw ++ [10], [piece.token g parts lists p links [10]])
+      | [10, 10] => some (piece.raw ++ [10, 10], [piece.token g parts lists p links [], parts.space [10, 10]])
+      | _ => none
+    else none
+  | .marked rest => if g.defs rest = g.empty then some (rest, g.parse links rest) else none
+  | .pending bullet before last more => Blocks.pending g parts lists p links bullet before last more
+
+theorem end_correct (links : Links) (ending : End) (src : Text) (tokens : List Token)
+    (hit : ending.read g parts lists p links = some (src, tokens)) :
+    tokens = g.parse links src ∧ g.defs src = g.empty := by
+  cases ending with
+  | stop piece below =>
+    unfold End.read at hit
+    dsimp only at hit
+    split at hit
+    · rename_i ok
+      have alone := piece_alone g parts lists p links piece [] ok (.inl rfl)
+      rw [append_nil] at alone
+      split at hit
+      · cases hit; exact ⟨alone.1.symm, alone.2⟩
+      · cases hit
+        have h := piece_alone g parts lists p links piece [10] ok (.inr rfl)
+        exact ⟨h.1.symm, h.2⟩
+      · cases hit
+        have h := p.gapEnd links piece.raw _ (by
+          cases piece with
+          | title => exact .inl ok
+          | quote => exact .inr (.inl ok)
+          | paragraph =>
+            simp only [Piece.valid, Bool.and_eq_true, all_cons] at ok
+            exact .inr (.inr (.inl ⟨ok.1, ok.2.2.2.1⟩))
+          | tasks bullet before row =>
+            simp only [Piece.valid, Bool.and_eq_true, all_eq_true] at ok
+            exact .inr (.inr (.inr ⟨bullet, before, row, ok.1, rfl, ok.2⟩))) alone.1
+        exact ⟨h.1.symm, h.2⟩
+      · contradiction
+    · contradiction
+  | marked rest =>
+    obtain ⟨none, hit⟩ := Option.ite_none_right_eq_some.mp hit
+    cases hit
+    exact ⟨rfl, none⟩
+  | pending bullet before last more => exact pending_correct g parts lists p links bullet before last more src tokens hit
 
 /-- The tokens of simple blocks with blank lines between them. -/
 def assemble (links : Links) (ending : End) : List Piece → Option (Text × List Token)
-  | [] => none
-  | [piece] => if piece.valid g parts then match ending with
-      | .stop [] => some (piece.raw, [piece.token g parts lists p links []])
-      | .stop [10] => some (piece.raw ++ [10], [piece.token g parts lists p links [10]])
-      | .stop [10, 10] => some (piece.raw ++ [10, 10],
-          [piece.token g parts lists p links [], parts.space [10, 10]])
-      | .stop _ => none
-      | .marked rest => if piece.follows g parts rest = true ∧ g.defs rest = g.empty then
-          some (piece.raw ++ ([10, 10] ++ rest),
-            piece.token g parts lists p links [] :: parts.space [10, 10] :: g.parse links rest)
-        else none
-    else none
+  | [] => ending.read g parts lists p links
   | piece :: more => (assemble links ending more).bind fun (rest, tokens) =>
       if piece.valid g parts = true ∧ piece.follows g parts rest = true then
         some (piece.raw ++ ([10, 10] ++ rest),
@@ -326,66 +528,27 @@ theorem assemble_correct (links : Links) (ending : End) (pieces : List Piece) (s
     (tokens : List Token) (hit : assemble g parts lists p links ending pieces = some (src, tokens)) :
     tokens = g.parse links src ∧ g.defs src = g.empty := by
   induction pieces generalizing src tokens with
-  | nil => simp [assemble] at hit
+  | nil => exact end_correct g parts lists p links ending src tokens hit
   | cons piece more ih =>
-    cases more with
-    | nil =>
-      unfold assemble at hit
-      split at hit
-      · rename_i ok
-        split at hit
-        · cases hit
-          have h := piece_alone g parts lists p links piece [] ok (.inl rfl)
-          rw [append_nil] at h
-          exact ⟨h.1.symm, h.2⟩
-        · cases hit
-          have h := piece_alone g parts lists p links piece [10] ok (.inr rfl)
-          exact ⟨h.1.symm, h.2⟩
-        · cases hit
-          have alone := (piece_alone g parts lists p links piece [] ok (.inl rfl)).1
-          rw [append_nil] at alone
-          have h := p.gapEnd links piece.raw _ (by
-            cases piece with
-            | title => exact .inl ok
-            | quote => exact .inr (.inl ok)
-            | paragraph =>
-              simp only [Piece.valid, Bool.and_eq_true, all_cons] at ok
-              exact .inr (.inr (.inl ⟨ok.1, ok.2.2.2.1⟩))
-            | tasks bullet before row =>
-              simp only [Piece.valid, Bool.and_eq_true, all_eq_true] at ok
-              exact .inr (.inr (.inr ⟨bullet, before, row, ok.1, rfl, ok.2⟩))) alone
-          exact ⟨h.1.symm, h.2⟩
-        · contradiction
-        · split at hit
-          · rename_i next
-            cases hit
-            have h := piece_gap g parts lists p links piece _ ok next.1 next.2
-            exact ⟨h.1.symm, h.2⟩
-          · contradiction
-      · contradiction
-    | cons second rest =>
-      rw [assemble] at hit
-      · obtain ⟨⟨text, found⟩, inner, hit⟩ := Option.bind_eq_some_iff.mp hit
-        obtain ⟨rfl, none⟩ := ih text found inner
-        dsimp only at hit
-        split at hit
-        · rename_i ok
-          cases hit
-          have h := piece_gap g parts lists p links piece text ok.1 ok.2 none
-          exact ⟨h.1.symm, h.2⟩
-        · contradiction
-      · simp
+    obtain ⟨⟨text, found⟩, inner, hit⟩ := Option.bind_eq_some_iff.mp hit
+    obtain ⟨rfl, none⟩ := ih text found inner
+    dsimp only at hit
+    split at hit
+    · rename_i ok
+      cases hit
+      have h := piece_gap g parts lists p links piece text ok.1 ok.2 none
+      exact ⟨h.1.symm, h.2⟩
+    · contradiction
 
 /-- paragraphs and simpleBlocks. `cut` finds the blocks. The reader checks each of them. -/
-def simple (cut : Text → List Piece × End) : Whole.Quick Token Links := fun links old _ chunk =>
-  let (pieces, ending) := cut (old ++ chunk)
-  (assemble g parts lists p links ending pieces).bind fun (src, tokens) =>
-    if src = old ++ chunk then some tokens else none
+def simple (cut : Text → Option (List Piece × End)) : Whole.Quick Token Links := fun links old _ chunk =>
+  (cut (old ++ chunk)).bind fun (pieces, ending) =>
+    (assemble g parts lists p links ending pieces).bind fun (src, tokens) =>
+      if src = old ++ chunk then some tokens else none
 
-theorem simple_reads (cut : Text → List Piece × End) : Reads g (simple g parts lists p cut) := by
+theorem simple_reads (cut : Text → Option (List Piece × End)) : Reads g (simple g parts lists p cut) := by
   intro links old chunk out _ found
-  unfold simple at found
-  dsimp only at found
+  obtain ⟨⟨pieces, ending⟩, _, found⟩ := Option.bind_eq_some_iff.mp found
   obtain ⟨⟨src, tokens⟩, hit, same⟩ := Option.bind_eq_some_iff.mp found
   dsimp only at same
   split at same
@@ -433,7 +596,7 @@ theorem resumeTasks_reads (rows : Text → Text → Option (Lists.Rows Token Lin
         have empty := isEmpty_iff.mp single
         rw [source] at none before
         obtain ⟨whole, nothing⟩ := p.split links r.kept r.old r.before r.tail (r.tail ++ chunk) after
-          before found some ⟨chunk, rfl⟩ all more empty first second same none still
+          before found some ⟨chunk, rfl⟩ all more empty first second none still
         rw [source, append_assoc]
         refine ⟨?_, nothing⟩
         have mode := Siblings.same_mode r.kept r.old after.rows (by rw [← found]; exact same)

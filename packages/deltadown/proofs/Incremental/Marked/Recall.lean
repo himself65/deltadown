@@ -239,22 +239,34 @@ def pieceAt (lines : List Text) : Blocks.Piece × List Text :=
     | none => (.paragraph (unlines prose), lines.drop prose.length)
   | _ => (.paragraph [], lines)
 
-/-- Simple blocks with blank lines between them. Marked reads the rest. -/
-def piecesFrom (valid : Blocks.Piece → Bool) (follows : Blocks.Piece → Text → Bool) :
+/-- Tasks of which only the last one is for Marked. Another one can start on the line below them, or
+the last line is not literal yet. -/
+def pendingAt (lines : List Text) : List Blocks.End :=
+  match pieceAt lines with
+  | (.tasks bullet before last, below) =>
+    let final := match before.getLast? with
+      | some p => [.pending bullet before.dropLast p.row ((if p.blank then [10, 10] else [10]) ++ Tasks.line bullet last)]
+      | none => []
+    if below.isEmpty then final else [.pending bullet before last (10 :: unlines below)]
+  | _ => []
+
+/-- Simple blocks with blank lines between them. Marked reads the rest, but not all of it if `reads`
+accepts another end. -/
+def piecesFrom (valid : Blocks.Piece → Bool) (follows : Blocks.Piece → Text → Bool) (reads : Blocks.End → Bool) :
     Nat → List Text → List Blocks.Piece × Blocks.End
-  | 0, _ => ([], .stop [])
+  | 0, lines => ([], .marked (unlines lines))
   | more + 1, lines =>
     let (piece, below) := pieceAt lines
-    if !valid piece then ([], .stop []) else match below with
-    | [] => ([piece], .stop [])
-    | [[]] => ([piece], .stop [10])
-    | [[], []] => ([piece], .stop [10, 10])
+    let other := ([], ((pendingAt lines).find? reads).getD (.marked (unlines lines)))
+    if !valid piece then other else match below with
+    | [] => ([], .stop piece [])
+    | [[]] => ([], .stop piece [10])
+    | [[], []] => ([], .stop piece [10, 10])
     | [] :: next =>
-      let rest := unlines next
-      if !follows piece rest then ([], .stop []) else match piecesFrom valid follows more next with
-      | ([], _) => ([piece], .marked rest)
-      | (pieces, ending) => (piece :: pieces, ending)
-    | _ => ([], .stop [])
+      if !follows piece (unlines next) then other else
+        let (pieces, ending) := piecesFrom valid follows reads more next
+        (piece :: pieces, ending)
+    | _ => other
 
 /-! ## The stream -/
 
@@ -300,8 +312,11 @@ def memory : Memory where
   restart context _ := restart context unicode
   pieces context plain src :=
     let g := grammarIn context plain sound fenced
-    let p := parts context plain sound fenced
-    piecesFrom (·.valid g p) (fun piece rest => piece.follows g p rest) src.length (lines src)
+    let p := laws context plain sound fenced
+    let reads (ending : Blocks.End) := (ending.read g p.parts p.lists p.blocks []).isSome
+    match piecesFrom (·.valid g p.parts) (fun piece rest => piece.follows g p.parts rest) reads src.length (lines src) with
+    | ([], .marked _) => none
+    | found => some found
   history _ _ old := [old]
 
 theorem memory_right : (memory sound).Right sound fenced where

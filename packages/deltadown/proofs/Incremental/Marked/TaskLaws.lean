@@ -180,15 +180,14 @@ def boxed (r : Tasks.Row) : Text := [91, r.mark.unit, 93, 32] ++ r.text
 /-- What is between a row and the next one. -/
 def between (p : Loose.Followed) : Text := if p.blank then [10, 10] else [10]
 
+theorem line_boxed (b : UInt16) (r : Tasks.Row) : Tasks.line b r = [b, 32] ++ boxed r := rfl
+
 /-- The item with these fields. -/
 def taskItem (f : Loose.Fields) : Token :=
   let box := .node f.checkbox (.checkbox f.checked) []
   .node f.raw (.item f.text true (some f.checked) f.paragraph) (if f.paragraph
     then [.node f.childRaw (.paragraph f.childText f.literal) [box, wordsToken f.literal]]
     else [box, .node f.childRaw (.textBlock f.childText f.literal) [wordsToken f.literal]])
-
-def taskList (loose : Bool) (fields : List Loose.Fields) (raw : Text) : Token :=
-  .node raw (.list none loose) (fields.map taskItem)
 
 section
 variable {context : Context} {unicode : Unicode} {lexer : Lexer} {b : UInt16} {r : Tasks.Row}
@@ -265,18 +264,11 @@ theorem Worded.row (word : Worded r) (plain : context.column = none) {gap : Text
 /-! ### The rows -/
 
 theorem source_cons (b : UInt16) (p : Loose.Followed) (ps : List Loose.Followed) (last : Tasks.Row) :
-    Loose.source b (p :: ps) last = [b, 32] ++ boxed p.row ++ between p ++ Loose.source b ps last := by
-  have more : Loose.lines b ps last ≠ [] := by cases ps <;> simp [Loose.lines]
-  obtain ⟨l, rows, eq⟩ := exists_cons_of_ne_nil more
-  unfold Loose.source
-  rw [Loose.lines, eq]
-  have one : Tasks.line b p.row = [b, 32] ++ boxed p.row := rfl
-  rw [one]
-  unfold between
-  cases p.blank <;> simp [intercalate_cons_cons]
+    Loose.source b (p :: ps) last = [b, 32] ++ boxed p.row ++ between p ++ Loose.source b ps last :=
+  Blocks.source_cons b p ps last
 
-theorem source_nil (b : UInt16) (last : Tasks.Row) : Loose.source b [] last = [b, 32] ++ boxed last := by
-  simp [Loose.source, Loose.lines, Tasks.line, boxed]
+theorem source_nil (b : UInt16) (last : Tasks.Row) : Loose.source b [] last = [b, 32] ++ boxed last :=
+  (Blocks.source_rows b [] last).trans (nil_append _)
 
 theorem between_cases (p : Loose.Followed) : (between p = [10] ∨ between p = [10, 10]) ∧
     decide (between p = [10, 10]) = p.blank := by
@@ -360,17 +352,13 @@ theorem Worded.trimmed (word : Worded r) {gap : Text} (below : gap = [] ∨ gap 
   rw [one, two]
   simp
 
-/-- The row of a task before another one. -/
-def taskRow (b : UInt16) (p : Loose.Followed) : Siblings.Row := ⟨[b, 32] ++ boxed p.row ++ between p, p.blank⟩
-
 theorem findList_tasks (plain : context.column = none) (isBullet : BlockCuts.bullet b = true)
     {before : List Loose.Followed} {last : Tasks.Row}
     (good : ∀ r ∈ before.map Loose.Followed.row ++ [last], Worded r) {gap X : Text}
     (below : gap = [] ∧ X = [] ∨ gap = [10] ∨ gap = [10, 10]) (leaves : Leaves context (decide (gap = [10, 10])) X)
     (stop : X = [] ∨ itemStart (some b) X = false) :
     findList context unicode (Loose.source b before last ++ (gap ++ X)) =
-      some (foundList context unicode (Loose.source b before last ++ (gap ++ X))
-        (before.map (taskRow b) ++ [⟨[b, 32] ++ boxed last, false⟩])) := by
+      some (foundList context unicode (Loose.source b before last ++ (gap ++ X)) (Blocks.taskRows b before last)) := by
   have ends : gap ++ X = [] ∨ ∃ Y, gap ++ X = 10 :: Y := by
     rcases below with ⟨rfl, rfl⟩ | rfl | rfl
     · exact .inl rfl
@@ -385,7 +373,7 @@ theorem findList_tasks (plain : context.column = none) (isBullet : BlockCuts.bul
   · have := word.alone (unicode := unicode) plain isBullet (gap := []) (.inl rfl)
     rw [append_nil] at this
     rw [word.trimmed gaps, show (oneItem b (boxed last) []).raw = [b, 32] ++ boxed last by simp [oneItem], this]
-  · rw [word.trimmed gaps, map_append, map_singleton, word.row plain (.inl rfl), append_nil, map_map]
+  · rw [word.trimmed gaps, map_append, map_singleton, word.row plain (.inl rfl), append_nil, map_map, Blocks.taskRows]
     congr 2
     exact map_congr_left fun p member => by
       have word := good p.row (by simp; exact .inl ⟨p, member, rfl⟩)
@@ -451,69 +439,23 @@ theorem emit_task (word : Worded r) (plain : context.column = none) (isBullet : 
   · simp [fill, fillAll, promote, Info.job, taskItem, words]
   · simp [fill, fillAll, promote, Info.job, taskItem, words]
 
-/-! ### The law -/
+/-! ### The laws -/
 
-theorem taskRows_raw (b : UInt16) (before : List Loose.Followed) (last : Tasks.Row) :
-    Siblings.raw (before.map (taskRow b) ++ [⟨[b, 32] ++ boxed last, false⟩]) = Loose.source b before last := by
-  induction before with
-  | nil => rw [source_nil]; simp [Siblings.raw]
-  | cons p ps ih =>
-    rw [source_cons, ← ih]
-    simp [Siblings.raw, taskRow]
-
-theorem Worded.noWitness (word : Worded r) {gap : Text} (below : gap = [] ∨ gap = [10]) (a : Text) (isBlank : Bool) :
-    Siblings.witness ⟨a ++ boxed r ++ gap, isBlank⟩ = false := by
-  simp only [Siblings.witness, decide_eq_false_iff_not]
-  rintro ⟨p, eq⟩
-  have last : (a ++ boxed r).getLast? = some 10 := by
-    rcases below with rfl | rfl
-    · rw [append_nil] at eq; rw [← eq]; simp
-    · rw [show p ++ [10, 10] = (p ++ [10]) ++ [10] by simp] at eq
-      rw [← append_cancel_right eq]; simp
-  rw [getLast?_append] at last
-  cases final : (boxed r).getLast? with
-  | none => simp [boxed] at final
-  | some v =>
-    rw [final] at last
-    have := word.ends v final
-    cases last
-    exact absurd this (by decide)
-
-theorem taskRows_loose (b : UInt16) {before : List Loose.Followed} {last : Tasks.Row}
-    (good : ∀ r ∈ before.map Loose.Followed.row ++ [last], Worded r) :
-    Siblings.loose (before.map (taskRow b) ++ [⟨[b, 32] ++ boxed last, false⟩]) = Loose.mode before := by
-  have final := (good last (by simp)).noWitness (gap := []) (.inl rfl) [b, 32] false
-  rw [append_nil] at final
-  unfold Siblings.loose Loose.mode
-  rw [any_append, any_cons, any_nil, final, any_map]
-  simp only [Bool.or_false]
-  rw [Bool.eq_iff_iff, any_eq_true, any_eq_true]
-  refine exists_congr fun p => and_congr_right fun member => ?_
-  have word := good p.row (by simp; exact .inl ⟨p, member, rfl⟩)
-  rw [Function.comp_apply]
-  unfold taskRow between
-  cases h : p.blank with
-  | true => simp
-  | false =>
-    simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [word.noWitness (.inr rfl)]
-    simp
-
-/-- The list of tasks at the start of a text, and the tokens below it. -/
-theorem tasks_read (plain : context.column = none) (isBullet : BlockCuts.bullet b = true) (sound : unicode.Sound)
+/-- The list of tasks at the start of a text, and what is below it. -/
+theorem tasks_found (plain : context.column = none) (isBullet : BlockCuts.bullet b = true)
     {before : List Loose.Followed} {last : Tasks.Row}
     (good : ∀ r ∈ before.map Loose.Followed.row ++ [last], Worded r) {gap X : Text}
     (below : gap = [] ∧ X = [] ∨ gap = [10] ∨ gap = [10, 10]) (leaves : Leaves context (decide (gap = [10, 10])) X)
-    (stop : X = [] ∨ itemStart (some b) X = false) (links : Links) :
-    parse context unicode links (Loose.source b before last ++ (gap ++ X)) =
-      taskList (Loose.mode before) (Loose.render b (Loose.mode before) before last)
-        (Loose.source b before last ++ (behind context unicode (gap ++ X)).1) ::
-        (behind context unicode (gap ++ X)).2.1.map (fill (inline unicode links)) ∧
-    definitions context unicode (Loose.source b before last ++ (gap ++ X)) = (behind context unicode (gap ++ X)).2.2 := by
+    (stop : X = [] ∨ itemStart (some b) X = false) :
+    let behind := behind context unicode (gap ++ X)
+    findList context unicode (Loose.source b before last ++ (gap ++ X)) =
+      some { start := none, rows := Blocks.taskRows b before last, ending := behind.1
+             rest := fun links => behind.2.1.map (fill (inline unicode links)) } ∧
+    definitions context unicode (Loose.source b before last ++ (gap ++ X)) = behind.2.2 := by
   have found := findList_tasks (unicode := unicode) plain isBullet good below leaves stop
   have drop : (Loose.source b before last ++ (gap ++ X)).drop
-      (Siblings.raw (before.map (taskRow b) ++ [⟨[b, 32] ++ boxed last, false⟩])).length = gap ++ X := by
-    rw [taskRows_raw, drop_left]
+      (Siblings.raw (Blocks.taskRows b before last)).length = gap ++ X := by
+    rw [Blocks.rows_raw, drop_left]
   have number : numberOf (Loose.source b before last ++ (gap ++ X)) = none := by
     obtain ⟨x, eq⟩ : ∃ x, Loose.source b before last ++ (gap ++ X) = b :: 32 :: x := by
       cases before with
@@ -527,32 +469,13 @@ theorem tasks_read (plain : context.column = none) (isBullet : BlockCuts.bullet 
     dsimp only
     rw [marker]
     rfl
-  have loose := taskRows_loose b good
   have word := good last (by simp)
   have words (p : Loose.Followed) (member : p ∈ before) : Worded p.row := good p.row (by simp; exact .inl ⟨p, member, rfl⟩)
   constructor
-  · rw [list_shown plain found links]
+  · rw [found]
     unfold foundList
     dsimp only
     rw [drop, number]
-    congr 1
-    unfold listBlock Siblings.render taskList
-    dsimp only
-    rw [taskRows_raw, loose]
-    congr 1
-    unfold Loose.render
-    rw [map_append, map_append, map_singleton, map_singleton, map_map, map_map]
-    congr 1
-    · refine map_congr_left fun p member => ?_
-      rw [Function.comp_apply, Function.comp_apply, taskRow,
-        emit_task (words p member) plain isBullet (.inr (between_cases p).1) sound]
-      unfold Loose.completed Loose.fields between
-      cases p.blank <;> simp [Tasks.line, boxed]
-    · have := emit_task (unicode := unicode) word plain isBullet (gap := []) (.inl rfl) sound links (Loose.mode before) false
-      rw [append_nil] at this
-      rw [this]
-      unfold Loose.fields
-      simp [Tasks.line, boxed]
   · rw [list_defs plain found]
     unfold foundList
     dsimp only
@@ -560,31 +483,46 @@ theorem tasks_read (plain : context.column = none) (isBullet : BlockCuts.bullet 
     refine flatMap_eq_nil_iff.mpr fun row member => ?_
     rcases mem_append.mp member with member | member
     · obtain ⟨p, inside, rfl⟩ := mem_map.mp member
-      rw [taskRow, (words p inside).alone plain isBullet (.inr (between_cases p).1),
+      change ((itemAt context unicode ([b, 32] ++ boxed p.row ++ between p)).blocks context unicode).2 = []
+      rw [(words p inside).alone plain isBullet (.inr (between_cases p).1),
         (words p inside).blocks plain (.inr (between_cases p).1)]
     · obtain rfl := mem_singleton.mp member
       have := word.alone (unicode := unicode) plain isBullet (gap := []) (.inl rfl)
       rw [append_nil] at this
-      rw [this, word.blocks plain (.inl rfl)]
+      rw [line_boxed, this, word.blocks plain (.inl rfl)]
 
 theorem task_words (sound : unicode.Sound) {before : List Loose.Followed} {last : Tasks.Row}
     (literal : ∀ r ∈ before.map Loose.Followed.row ++ [last], Blocks.literal unicode.toUnicode r.text = true) :
     ∀ r ∈ before.map Loose.Followed.row ++ [last], Worded r := fun r member => worded sound (literal r member)
 
-theorem task_rows_law (plain : context.column = none) (sound : unicode.Sound) (links : Links)
+theorem task_rows_law (plain : context.column = none) (sound : unicode.Sound)
     {before : List Loose.Followed} {last : Tasks.Row} {ending : Text} (isBullet : BlockCuts.bullet b = true)
     (literal : ∀ r ∈ before.map Loose.Followed.row ++ [last], Blocks.literal unicode.toUnicode r.text = true)
     (ends : ending = [] ∨ ending = [10]) :
-    parse context unicode links (Loose.source b before last ++ ending) =
-      [taskList (Loose.mode before) (Loose.render b (Loose.mode before) before last)
-        (Loose.source b before last ++ ending)] ∧
+    findList context unicode (Loose.source b before last ++ ending) =
+      some { start := none, rows := Blocks.taskRows b before last, ending, rest := fun _ => [] } ∧
     definitions context unicode (Loose.source b before last ++ ending) = [] := by
-  have made := tasks_read (gap := ending) (X := []) plain isBullet sound (task_words sound literal)
-    (ends.elim (fun none => .inl ⟨none, rfl⟩) fun lf => .inr (.inl lf)) (leaves_end _) (.inl rfl) links
+  have made := tasks_found (unicode := unicode) (gap := ending) (X := []) plain isBullet (task_words sound literal)
+    (ends.elim (fun none => .inl ⟨none, rfl⟩) fun lf => .inr (.inl lf)) (leaves_end _) (.inl rfl)
   have behind : behind context unicode ending = (ending, [], []) := by
     rw [behind_blank (by rcases ends with rfl | rfl <;> simp [blankUnit]),
       ite_eq_left (by rcases ends with rfl | rfl <;> simp)]
   rwa [append_nil, behind] at made
+
+theorem task_items_law (plain : context.column = none) (sound : unicode.Sound) (links : Links) (loose : Bool)
+    {more isBlank : Bool} (isBullet : BlockCuts.bullet b = true) (literal : Blocks.literal unicode.toUnicode r.text = true)
+    (valid : isBlank = true → more = true) :
+    emitItem context unicode links loose ⟨(Loose.fields b loose r more isBlank).raw, isBlank⟩ =
+      taskItem (Loose.fields b loose r more isBlank) := by
+  have item (gap : Text) (below : gap = [] ∨ gap = [10] ∨ gap = [10, 10]) :=
+    emit_task (gap := gap) (worded sound literal) plain isBullet below sound links loose isBlank
+  cases more with
+  | false =>
+    obtain rfl : isBlank = false := by cases isBlank <;> simp_all
+    simpa [Loose.fields, Tasks.line, boxed] using item [] (.inl rfl)
+  | true => cases isBlank with
+    | false => simpa [Loose.fields, Tasks.line, boxed] using item [10] (.inr (.inl rfl))
+    | true => simpa [Loose.fields, Tasks.line, boxed] using item [10, 10] (.inr (.inr rfl))
 
 theorem behind_gap {rest : Text} (anew : Anew rest) : behind context unicode ([10, 10] ++ rest) =
     ([], spaceToken [10, 10] :: (blocks context unicode rest).1, (blocks context unicode rest).2) := by
@@ -610,12 +548,15 @@ theorem task_gap_law (plain : context.column = none) (sound : unicode.Sound) (li
       refine ⟨leaves_letter leads, .inr (by simp [itemStart, leads.noList]), fun v first => ?_⟩
       cases first
       exact leads.seen
-  have alone := (task_rows_law plain sound links isBullet literal (.inl rfl)).1
-  rw [append_nil, read, cons.injEq] at alone
-  have made := tasks_read (gap := [10, 10]) (X := rest) plain isBullet sound (task_words sound literal)
-    (.inr (.inr rfl)) leaves stop links
-  rw [behind_gap anew, append_nil, ← alone.1] at made
-  exact ⟨made.1, made.2.trans none⟩
+  have alone := (task_rows_law (context := context) plain sound isBullet literal (.inl rfl)).1
+  have shown := list_shown plain alone links
+  rw [append_nil, read] at shown
+  have made := tasks_found (unicode := unicode) (gap := [10, 10]) (X := rest) plain isBullet (task_words sound literal)
+    (.inr (.inr rfl)) leaves stop
+  rw [behind_gap anew] at made
+  refine ⟨?_, made.2.trans none⟩
+  rw [list_shown plain made.1 links, (cons.inj shown).1]
+  rfl
 
 end
 
@@ -629,7 +570,7 @@ def blockLaws {Row : Type} (context : Context) (plain : context.column = none) {
     Blocks.Laws (grammarIn context plain sound fenced) parts (listLaws context plain sound fenced) where
   heading := titleToken
   quoteLine := quotedToken
-  taskList _ := taskList
+  task := taskItem
   headings links _ _ h ends := by
     rw [spans]
     exact heading_law links h ends
@@ -637,7 +578,10 @@ def blockLaws {Row : Type} (context : Context) (plain : context.column = none) {
     rw [spans]
     exact quote_law sound plain links h ends
   pipes links _ h := pipe_law plain sound links h
-  taskRows links _ _ _ _ isBullet literal ends := task_rows_law plain sound links isBullet literal ends
+  rows _ _ _ _ isBullet literal ends := task_rows_law plain sound isBullet literal ends
+  items links loose _ _ _ _ isBullet literal valid := by
+    have made := task_items_law (context := context) plain sound links loose isBullet literal valid
+    exact made
   gap links _ _ _ h read free next none := by
     rw [gaps]
     rw [lines] at h
@@ -656,7 +600,7 @@ def blockLaws {Row : Type} (context : Context) (plain : context.column = none) {
       have made := task_gap_law plain sound links isBullet literal read (.inl rfl) none
       rw [append_nil, show parse context unicode links [] = [] by rw [parse, blocks_nil]; rfl] at made
       exact made
-  split _ _ _ _ _ _ _ one rows some pre _ two _ startOne startTwo _ none₁ none₂ := by
+  split _ _ _ _ _ _ _ one rows some pre _ two _ startOne startTwo none₁ none₂ := by
     have made := findList_split plain one rows some pre two
     rw [startOne] at made
     refine ⟨made.trans ?_, split_defs plain one rows some pre two none₁ none₂⟩

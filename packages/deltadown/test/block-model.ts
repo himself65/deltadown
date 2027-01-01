@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { Lexer, marked, type Token, type Tokens } from 'marked';
+import { promote } from './promote.ts';
 
 type Fields = [
   raw: string,
@@ -26,7 +27,7 @@ const vectors = execFileSync(
   },
 );
 
-const inputs = { title: 0, quote: 0, pipe: 0, tasks: 0, gaps: 0, rows: 0, resumed: 0 };
+const inputs = { title: 0, quote: 0, pipe: 0, tasks: 0, gaps: 0, rows: 0, resumed: 0, promoted: 0 };
 const space: Token = { type: 'space', raw: '\n\n' };
 
 function check(source: string, expected: Token[]) {
@@ -105,7 +106,8 @@ for (const line of vectors.trim().split('\n')) {
   } else (law.law === 'parent' ? parents : ends).push(...law.rows);
 }
 
-// Complete tasks stay if the list after them has only tasks and the same mode.
+// Complete tasks stay if the list after them has only tasks. One of the two parts can make the
+// other one loose.
 let state = 20_261_228;
 function random(limit: number): number {
   state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
@@ -127,16 +129,23 @@ for (let i = 0; i < 600_000; i++) {
     if (n) {
       if (!known.has(list.items[n - 1]?.raw ?? '')) break;
       const [fresh, ...rest] = marked.lexer(more.slice(offset));
-      if (!isList(fresh) || fresh.ordered || rest.length || fresh.loose !== list.loose) continue;
+      if (!isList(fresh) || fresh.ordered || rest.length) continue;
       if (
         !fresh.items.every(
           ({ raw }, at) => known.has(raw) || (at === fresh.items.length - 1 && open.has(raw)),
         )
       )
         continue;
-      const items = [...list.items.slice(0, n), ...fresh.items];
-      check(more, [{ ...fresh, raw: more.slice(0, offset) + fresh.raw, items }]);
+      const kept = list.items.slice(0, n);
+      const loose = fresh.loose || kept.some(({ raw: text }) => text.endsWith('\n\n'));
+      // A row that is no longer there made the old list loose.
+      if (list.loose && !loose) continue;
+      const items = [...kept, ...fresh.items].map((item) =>
+        loose && !item.loose ? promote(item) : item,
+      );
+      check(more, [{ ...fresh, raw: more.slice(0, offset) + fresh.raw, loose, items }]);
       inputs.resumed++;
+      if (fresh.loose !== list.loose) inputs.promoted++;
     }
     offset += item.raw.length;
   }
@@ -149,6 +158,7 @@ assert.deepStrictEqual(inputs, {
   tasks: 1764,
   gaps: 146265,
   rows: 15437,
-  resumed: 24351,
+  resumed: 25520,
+  promoted: 1169,
 });
-console.log('Marked follows the laws of simple blocks and tasks on 387047 inputs.');
+console.log('Marked follows the laws of simple blocks and tasks on 388216 inputs.');
