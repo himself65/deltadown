@@ -436,6 +436,7 @@ run_cmd do
     ``Incremental.Marked.listToken_same,
     ``Incremental.Marked.quoteToken_same,
     ``Incremental.Marked.levels_enough,
+    ``Incremental.Marked.definitions_inert,
     ``Incremental.Marked.definitions_quiet,
     ``Incremental.Marked.blocks_cut,
     ``Incremental.Marked.reader,

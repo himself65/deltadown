@@ -412,11 +412,12 @@ theorem rows_split_law (links : Links) {done tail : Text} {before found : List T
   have inHeader : 60 ∉ header := fun m => angle (mem_append_left _ m)
   rw [append_assoc] at free ⊢
   have freeDone : Quick.unlabelled (header ++ done) = true :=
-    unlabelled_below ok free fun h => quiet_sub h ⟨[], tail, by simp⟩
+    unlabelled_below ok free fun h => inert_sub (k := true) h ⟨[], tail, by simp⟩
   have freeTail : Quick.unlabelled (header ++ tail) = true := unlabelled_below ok free fun h => by
     obtain ⟨a, l, rfl, _⟩ := isHeader_ends ok
     rw [append_assoc (a ++ l), singleton_append] at h ⊢
-    exact quiet_lf (quiet_sub h ⟨[], _, rfl⟩) (quiet_sub h ⟨a ++ l ++ 10 :: done, [], by simp⟩)
+    exact inert_lf (k := true) (inert_sub (k := true) h ⟨[], _, rfl⟩)
+      (inert_sub (k := true) h ⟨a ++ l ++ 10 :: done, [], by simp⟩)
   obtain ⟨z₁, _, lf₁, read₁⟩ := table_blocks (unicode := unicode) ok inHeader freeDone
   obtain ⟨z₂, src₂, lf₂, read₂⟩ := table_blocks (unicode := unicode) ok inHeader freeTail
   obtain ⟨z₃, src₃, lf₃, read₃⟩ := table_blocks (unicode := unicode) ok inHeader free

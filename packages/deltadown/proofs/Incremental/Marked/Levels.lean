@@ -6,7 +6,7 @@ import Incremental.Marked.Parse
 
 The lexer for what is inside of a container is one level below. A text inside of another one
 has fewer visible units, so more levels than visible units change nothing. And a text without
-`]:` has no definitions, on any level.
+`]:` or without `[` has no definitions, on any level.
 -/
 namespace Incremental.Marked
 open List
@@ -68,7 +68,7 @@ theorem step_pale {s : Step} (more : src ≠ []) (h : step unicode lexer context
 /-- The tokens hold the text and the token before it. No `]:` arises between two lines. -/
 theorem run_keeps (unicode : Unicode) (lexer : Lexer) (context : Context) (last : Option Token) (src : Text) :
     weight (raws Token.raw (run unicode lexer context last src).1) = weight (rawOf last) + weight src ∧
-    (Quiet (rawOf last) → Quiet src → ∀ t ∈ (run unicode lexer context last src).1, Quiet t.raw) ∧
+    (∀ k, Inert k (rawOf last) → Inert k src → ∀ t ∈ (run unicode lexer context last src).1, Inert k t.raw) ∧
     ((∀ l, last = some l → Pale l) → ∀ t ∈ (run unicode lexer context last src).1, Pale t) := by
   generalize size : src.length = n
   induction n using Nat.strongRecOn generalizing last src with
@@ -78,44 +78,44 @@ theorem run_keeps (unicode : Unicode) (lexer : Lexer) (context : Context) (last 
       rw [run_nil]
       cases last with
       | none => simp [raws, rawOf]
-      | some l => exact ⟨by simp [raws, rawOf], fun q _ t h => by simpa [rawOf, mem_singleton.mp h] using q,
+      | some l => exact ⟨by simp [raws, rawOf], fun _ q _ t h => by simpa [rawOf, mem_singleton.mp h] using q,
           fun all t h => all t (by simpa [eq_comm] using h)⟩
     · obtain ⟨s, h⟩ := step_some (unicode := unicode) (lexer := lexer) (context := context) (last := last) more
       have takes := step_takes more h
       have pos := takes.pos
       have fits := takes.fits
-      obtain ⟨light, quiet, pale⟩ := ih _ (by rw [length_drop]; omega) (some s.token) (src.drop s.size) rfl
+      obtain ⟨light, inert, pale⟩ := ih _ (by rw [length_drop]; omega) (some s.token) (src.drop s.size) rfl
       have whole := congrArg weight (take_append_drop s.size src)
       rw [weight_append] at whole
       rw [run_takes more h]
       have first : weight (rawOf (some s.token)) = (if s.amends then weight (rawOf last) else 0) +
-          weight (src.take s.size) ∧ (Quiet (rawOf last) → Quiet src → Quiet s.token.raw) ∧
+          weight (src.take s.size) ∧ (∀ k, Inert k (rawOf last) → Inert k src → Inert k s.token.raw) ∧
           ((∀ l, last = some l → Pale l) → Pale s.token) := by
-        have part (q : Quiet src) : Quiet (src.take s.size) := quiet_sub q (take_prefix _ _).isInfix
+        have part {k : Bool} (q : Inert k src) : Inert k (src.take s.size) := inert_sub q (take_prefix _ _).isInfix
         cases amends : s.amends with
         | false =>
           have raw := takes.raw amends
-          refine ⟨by simp [rawOf, raw], fun _ q => raw ▸ part q, fun _ isSpace => ?_⟩
+          refine ⟨by simp [rawOf, raw], fun _ _ q => raw ▸ part q, fun _ isSpace => ?_⟩
           rw [raw]; exact (step_pale more h isSpace).1
         | true =>
           obtain ⟨t, gap, rfl, raw, apart, _⟩ := takes.amended amends
-          refine ⟨?_, fun q q' => ?_, fun all isSpace => ?_⟩
+          refine ⟨?_, fun _ q q' => ?_, fun all isSpace => ?_⟩
           · have none : weight gap = 0 := by
               rcases apart with ⟨rfl, _⟩ | ⟨rfl, _⟩ <;> simp
             simp only [rawOf, Option.elim, raw, weight_append, ↓reduceIte, none]; omega
           · rw [raw]
             simp only [rawOf, Option.elim] at q
             rcases apart with ⟨rfl, lf | first⟩ | ⟨rfl, _⟩
-            · rw [append_nil]; exact quiet_join q (part q') (.inl (by rw [lf]; simp))
+            · rw [append_nil]; exact inert_join q (part q') (.inl (by rw [lf]; simp))
             · rw [append_nil]
-              refine quiet_join q (part q') (.inr fun colon => ?_)
+              refine inert_join q (part q') (.inr fun colon => ?_)
               cases src with
               | nil => contradiction
               | cons u src =>
                 rw [head?_take, ite_eq_right (by omega)] at colon
                 simp only [head?_cons, Option.any_some, Option.some.injEq] at first colon
                 rw [colon] at first; revert first; decide
-            · rw [append_assoc]; exact quiet_lf q (part q')
+            · rw [append_assoc]; exact inert_lf q (part q')
           · obtain ⟨pads, same⟩ := step_pale more h isSpace
             obtain ⟨t', same, isSpace'⟩ := same amends
             obtain rfl : t = t' := Option.some.inj same
@@ -129,7 +129,7 @@ theorem run_keeps (unicode : Unicode) (lexer : Lexer) (context : Context) (last 
               · rw [mem_singleton.mp member]; decide
             · exact pads u member
       obtain ⟨one, two, three⟩ := first
-      refine ⟨?_, fun q q' t member => ?_, fun all t member => ?_⟩
+      refine ⟨?_, fun k q q' t member => ?_, fun all t member => ?_⟩
       · rw [raws_append, weight_append, light, one]
         cases s.amends with
         | false => simp only [Bool.false_eq_true, ↓reduceIte, raws_last]; omega
@@ -140,7 +140,7 @@ theorem run_keeps (unicode : Unicode) (lexer : Lexer) (context : Context) (last 
           | some l =>
             obtain rfl : t = l := by cases s.amends <;> simp_all
             exact q
-        · exact quiet (two q q') (quiet_sub q' (drop_suffix _ _).isInfix) t member
+        · exact inert k (two k q q') (inert_sub q' (drop_suffix _ _).isInfix) t member
       · rcases mem_append.mp member with member | member
         · cases last with
           | none => simp at member
@@ -164,10 +164,10 @@ theorem level_good (unicode : Unicode) (n : Nat) : Good (level unicode n) := by
       (h : tokens.getLast? = some l) : P l := all l (mem_of_getLast? h)
   cases n with
   | zero =>
-    exact ⟨fun _ _ _ => Nat.le_add_right _ _, fun _ _ _ all _ => all, fun _ _ _ all => all,
+    exact ⟨fun _ _ _ => Nat.le_add_right _ _, fun _ _ _ _ all _ => all, fun _ _ _ all => all,
       fun _ _ _ _ _ h => by simp [level] at h, fun _ _ _ _ h => by simp [level] at h⟩
   | succ n =>
-    refine ⟨fun context tokens text => ?_, fun context tokens text all q t member => ?_,
+    refine ⟨fun context tokens text => ?_, fun k context tokens text all q t member => ?_,
       fun context tokens text all t member => ?_, fun context last text t defs h => ?_,
       fun context text t defs h => ?_⟩
     · have := (run_keeps unicode (level unicode n) context tokens.getLast? text).1
@@ -176,9 +176,9 @@ theorem level_good (unicode : Unicode) (n : Nat) : Good (level unicode n) := by
     · simp only [level, mem_append] at member
       rcases member with member | member
       · exact all t (dropLast_subset _ member)
-      · refine (run_keeps unicode (level unicode n) context tokens.getLast? text).2.1 ?_ q t member
+      · refine (run_keeps unicode (level unicode n) context tokens.getLast? text).2.1 k ?_ q t member
         cases h : tokens.getLast? with
-        | none => exact quiet_nil
+        | none => exact inert_nil
         | some l => exact last all l h
     · simp only [level, mem_append] at member
       rcases member with member | member
@@ -245,25 +245,26 @@ def Lexer.forget (L : Lexer) : Lexer where
   list context last text := (L.list context last text).map fun (t, _) => (t, [])
   quote context text := (L.quote context text).map fun (t, _) => (t, [])
 
-/-- A text without `]:` gives no definitions. -/
+/-- A text without `]:` or without `[` gives no definitions. -/
 structure Mute (L : Lexer) : Prop where
-  run : ∀ context tokens text, Quiet text → (L.run context tokens text).2 = []
-  list : ∀ context last text t defs, Quiet text → L.list context last text = some (t, defs) → defs = []
-  quote : ∀ context text t defs, Quiet text → L.quote context text = some (t, defs) → defs = []
+  run : ∀ k context tokens text, Inert k text → (L.run context tokens text).2 = []
+  list : ∀ k context last text t defs, Inert k text → L.list context last text = some (t, defs) → defs = []
+  quote : ∀ k context text t defs, Inert k text → L.quote context text = some (t, defs) → defs = []
 
-theorem Mute.agree {L : Lexer} (mute : Mute L) {src : Text} (quiet : Quiet src) : Agree L L.forget src := by
+theorem Mute.agree {L : Lexer} (mute : Mute L) {k : Bool} {src : Text} (inert : Inert k src) :
+    Agree L L.forget src := by
   intro text less
-  have quiet := less.2 quiet
+  have inert := less.2 k inert
   refine ⟨fun context tokens => ?_, fun context last => ?_, fun context => ?_⟩
-  · simp only [Lexer.forget, ← mute.run context tokens text quiet]
+  · simp only [Lexer.forget, ← mute.run k context tokens text inert]
   · simp only [Lexer.forget]
     cases h : L.list context last text with
     | none => rfl
-    | some out => obtain ⟨t, defs⟩ := out; rw [mute.list _ _ _ _ _ quiet h]; rfl
+    | some out => obtain ⟨t, defs⟩ := out; rw [mute.list _ _ _ _ _ _ inert h]; rfl
   · simp only [Lexer.forget]
     cases h : L.quote context text with
     | none => rfl
-    | some out => obtain ⟨t, defs⟩ := out; rw [mute.quote _ _ _ _ quiet h]; rfl
+    | some out => obtain ⟨t, defs⟩ := out; rw [mute.quote _ _ _ _ _ inert h]; rfl
 
 section
 variable {L : Lexer} {context : Context} {src : Text} {t : Token} {defs : Links}
@@ -345,7 +346,7 @@ theorem quote_forgets (h : quoteToken L.forget context src = some (t, defs)) : d
 end
 
 theorem step_mute {unicode : Unicode} {L : Lexer} {context : Context} {last : Option Token} {src : Text}
-    {s : Step} (good : Good L) (mute : Mute L) (quiet : Quiet src)
+    {s : Step} {k : Bool} (good : Good L) (mute : Mute L) (inert : Inert k src)
     (h : step unicode L context last src = some s) : s.defs = [] := by
   rcases step_rule h with h | ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | h | ⟨h, _⟩ |
     ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩
@@ -364,10 +365,10 @@ theorem step_mute {unicode : Unicode} {L : Lexer} {context : Context} {last : Op
     · cases h; rfl
     · contradiction
   · obtain ⟨⟨t, defs⟩, found, rfl⟩ := Option.map_eq_some_iff.mp h
-    rw [quoteToken_same good (mute.agree quiet)] at found
+    rw [quoteToken_same good (mute.agree inert)] at found
     exact quote_forgets found
   · obtain ⟨⟨t, defs⟩, found, rfl⟩ := Option.map_eq_some_iff.mp h
-    rw [listToken_same (mute.agree quiet)] at found
+    rw [listToken_same (mute.agree inert)] at found
     exact list_forgets found
   · obtain ⟨_, _, h⟩ := Option.bind_eq_some_iff.mp h
     dsimp only at h
@@ -378,7 +379,11 @@ theorem step_mute {unicode : Unicode} {L : Lexer} {context : Context} {last : Op
     obtain ⟨d, found, _⟩ := definitionStep_some h
     obtain ⟨_, _, left, _, whole, _⟩ := definition_raw found
     obtain ⟨p, r, raw⟩ := definition_own found
-    exact quiet ⟨p, r ++ left, by rw [whole, raw]; simp⟩
+    cases k with
+    | true => exact inert ⟨p, r ++ left, by rw [whole, raw]; simp⟩
+    | false =>
+      obtain ⟨_, _, _, _, _, opens, _⟩ := definition_parts found
+      exact inert (by rw [opens]; simp)
   · obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp h; rfl
   · obtain ⟨_, _, h⟩ := Option.bind_eq_some_iff.mp h
     dsimp only at h
@@ -398,7 +403,7 @@ theorem step_mute {unicode : Unicode} {L : Lexer} {context : Context} {last : Op
       · cases h; rfl
 
 theorem run_mute {unicode : Unicode} {L : Lexer} (good : Good L) (mute : Mute L) (context : Context)
-    (last : Option Token) {src : Text} (quiet : Quiet src) : (run unicode L context last src).2 = [] := by
+    (last : Option Token) {k : Bool} {src : Text} (inert : Inert k src) : (run unicode L context last src).2 = [] := by
   generalize size : src.length = n
   induction n using Nat.strongRecOn generalizing last src with
   | ind n ih =>
@@ -408,26 +413,30 @@ theorem run_mute {unicode : Unicode} {L : Lexer} (good : Good L) (mute : Mute L)
       have takes := step_takes more h
       have pos := takes.pos
       have fits := takes.fits
-      have none : s.defs = [] := step_mute good mute quiet h
+      have none : s.defs = [] := step_mute good mute inert h
       rw [run_takes more h, none, nil_append]
-      exact ih _ (by rw [length_drop]; omega) (some s.token) (quiet_sub quiet (drop_suffix _ _).isInfix) rfl
+      exact ih _ (by rw [length_drop]; omega) (some s.token) (inert_sub inert (drop_suffix _ _).isInfix) rfl
 
 theorem level_mute (unicode : Unicode) (n : Nat) : Mute (level unicode n) := by
   induction n with
-  | zero => exact ⟨fun _ _ _ _ => rfl, fun _ _ _ _ _ _ h => by simp [level] at h,
-      fun _ _ _ _ _ h => by simp [level] at h⟩
+  | zero => exact ⟨fun _ _ _ _ _ => rfl, fun _ _ _ _ _ _ _ h => by simp [level] at h,
+      fun _ _ _ _ _ _ h => by simp [level] at h⟩
   | succ n ih =>
     have good := level_good unicode n
-    refine ⟨fun context tokens text quiet => run_mute good ih context _ quiet,
-      fun context last text t defs quiet h => ?_, fun context text t defs quiet h => ?_⟩
-    · simp only [level, listToken_same (ih.agree quiet)] at h
+    refine ⟨fun k context tokens text inert => run_mute good ih context _ inert,
+      fun k context last text t defs inert h => ?_, fun k context text t defs inert h => ?_⟩
+    · simp only [level, listToken_same (ih.agree inert)] at h
       exact list_forgets h
-    · simp only [level, quoteToken_same good (ih.agree quiet)] at h
+    · simp only [level, quoteToken_same good (ih.agree inert)] at h
       exact quote_forgets h
 
-/-- A definition needs a `]:`. -/
+/-- A definition needs a `[` and a `]:`. -/
+theorem definitions_inert (context : Context) (unicode : Unicode) {k : Bool} {src : Text} (inert : Inert k src) :
+    definitions context unicode src = [] :=
+  run_mute (level_good ..) (level_mute ..) _ _ inert
+
 theorem definitions_quiet (context : Context) (unicode : Unicode) (src : Text) (quiet : Quiet src) :
     definitions context unicode src = [] :=
-  run_mute (level_good ..) (level_mute ..) _ _ quiet
+  definitions_inert context unicode (k := true) quiet
 
 end Incremental.Marked

@@ -10,7 +10,7 @@ lexers that agree about these texts make the same token.
 -/
 namespace Incremental.Marked
 open List
-open Cut (Quiet raws)
+open Cut (raws)
 
 /-- Both lexers read this text in the same way. -/
 structure Alike (L L' : Lexer) (text : Text) : Prop where
@@ -122,7 +122,7 @@ theorem openItem_less {context : Context} {parent : Int} {l : Text}
     rwa [take_append_drop] at this
   have first := (expandIndent_fade (parent + marker).toNat (l.drop marker)).inner
   have cut {k : Nat} := part (first.trans (drop_inner k _))
-  have none : Less l [] := part ⟨Nat.zero_le _, fun _ => by decide⟩
+  have none : Less l [] := part ⟨Nat.zero_le _, fun _ _ => inert_nil⟩
   repeat' split
   all_goals first
     | exact none
@@ -256,16 +256,16 @@ theorem weight_unlines (rows : List Text) : weight (unlines rows) = weights rows
     · subst more; simp [unlines]
     · rw [unlines_cons l more, weight_append, weight_lf, ih, weights_cons]
 
-theorem quiet_unlines {rows : List Text} (h : ∀ l ∈ rows, Quiet l) : Quiet (unlines rows) := by
+theorem inert_unlines {k : Bool} {rows : List Text} (h : ∀ l ∈ rows, Inert k l) : Inert k (unlines rows) := by
   induction rows with
-  | nil => exact quiet_nil
+  | nil => exact inert_nil
   | cons l rows ih =>
     have rest := ih fun l member => h l (mem_cons_of_mem _ member)
     by_cases more : rows = []
     · subst more; simpa [unlines] using h l (by simp)
-    · rw [unlines_cons l more]; exact quiet_lf (h l (by simp)) rest
+    · rw [unlines_cons l more]; exact inert_lf (h l (by simp)) rest
 
-theorem quiet_lines {rows : List Text} (h : Quiet (unlines rows)) : ∀ l ∈ rows, Quiet l := by
+theorem inert_lines {k : Bool} {rows : List Text} (h : Inert k (unlines rows)) : ∀ l ∈ rows, Inert k l := by
   induction rows with
   | nil => simp
   | cons l rows ih =>
@@ -276,8 +276,8 @@ theorem quiet_lines {rows : List Text} (h : Quiet (unlines rows)) : ∀ l ∈ ro
       simpa [unlines] using h
     · rw [unlines_cons l more] at h
       rcases mem_cons.mp member with rfl | member
-      · exact quiet_sub h infix_append_left
-      · exact ih (quiet_sub h ((suffix_cons 10 _).isInfix.trans infix_append_right)) r member
+      · exact inert_sub h infix_append_left
+      · exact ih (inert_sub h ((suffix_cons 10 _).isInfix.trans infix_append_right)) r member
 
 section
 variable {source rows : List Text}
@@ -292,13 +292,14 @@ theorem Rowwise.weights (h : Rowwise source rows) : weights rows ≤ weights sou
   | nil => exact Nat.le_refl _
   | cons one _ ih => have := one.1; simp only [weights_cons]; omega
 
-theorem Rowwise.quiet (h : Rowwise source rows) (clean : ∀ l ∈ source, Quiet l) : ∀ r ∈ rows, Quiet r := by
+theorem Rowwise.inert {k : Bool} (h : Rowwise source rows) (clean : ∀ l ∈ source, Inert k l) :
+    ∀ r ∈ rows, Inert k r := by
   induction h with
   | nil => simp
   | @cons l r source rows one _ ih =>
     intro t member
     rcases mem_cons.mp member with rfl | member
-    · exact one.2 (clean l (by simp))
+    · exact one.2 k (clean l (by simp))
     · exact ih (fun l m => clean l (mem_cons_of_mem _ m)) t member
 
 theorem Rowwise.length (h : Rowwise source rows) : rows.length = source.length := by
@@ -318,14 +319,11 @@ end
 
 /-! ## Quotes -/
 
-theorem quiet_clean {a b : Text} (clean : 93 ∉ a) (quiet : Quiet b) : Quiet (a ++ b) :=
-  quiet_join (fun found => clean (found.subset (by simp))) quiet (.inl fun last => clean (mem_of_getLast? last))
-
 /-- What `expandBlockquoteTabs` knows about the start of a line: each marker in the new start
 is a marker in the line. -/
 structure Starts (l : Text) (i depth start : Nat) (marked : Text) : Prop where
   order : start ≤ i
-  clean : 93 ∉ marked
+  clean : ∀ u ∈ marked, u = 32 ∨ u = 62
   light : weight marked ≤ weight (l.take start)
 
 theorem quotePrefix_starts (fence : Text) (fenceDepth : Nat) (l : Text) (n i column content depth start : Nat)
@@ -349,10 +347,10 @@ theorem quotePrefix_starts (fence : Text) (fenceDepth : Nat) (l : Text) (n i col
             obtain ⟨rfl, _⟩ := mark
             refine ih _ _ _ _ _ _ ⟨Nat.le_refl _, ?_, ?_⟩
             · simp only [spaces, mem_append, mem_replicate, mem_singleton]
-              rintro ((no | ⟨_, no⟩) | no)
-              · exact h.clean no
-              · contradiction
-              · contradiction
+              rintro v ((old | ⟨_, rfl⟩) | rfl)
+              · exact h.clean v old
+              · exact .inl rfl
+              · exact .inr rfl
             · obtain ⟨short, hit⟩ := List.getElem?_eq_some_iff.mp here
               have more : l.take (i + 1) = l.take i ++ [62] := by rw [take_succ_eq_append_getElem short, hit]
               have := h.light
@@ -364,7 +362,7 @@ theorem quotePrefix_starts (fence : Text) (fenceDepth : Nat) (l : Text) (n i col
 
 theorem Starts.inner {l marked : Text} {i depth start k pad : Nat} (h : Starts l i depth start marked)
     (le : start ≤ k) : Inner l (marked ++ spaces pad ++ l.drop k) := by
-  refine ⟨?_, fun q => quiet_clean ?_ (quiet_sub q (drop_suffix _ _).isInfix)⟩
+  refine ⟨?_, fun _ q => inert_clean (fun u member => ?_) (inert_sub q (drop_suffix _ _).isInfix)⟩
   · have one := h.light
     have two : weight (l.drop k) ≤ weight (l.drop start) := by
       have : l.drop k = (l.drop start).drop (k - start) := by rw [drop_drop]; congr 1; omega
@@ -373,10 +371,10 @@ theorem Starts.inner {l marked : Text} {i depth start k pad : Nat} (h : Starts l
     simp only [weight_append] at whole ⊢
     rw [weight_blank blank_spaces]
     omega
-  · simp only [spaces, mem_append, mem_replicate]
-    rintro (no | ⟨_, no⟩)
-    · exact h.clean no
-    · contradiction
+  · have : u = 32 ∨ u = 62 := by
+      simp only [spaces, mem_append, mem_replicate] at member
+      exact member.elim (h.clean u) fun pad => .inl pad.2
+    rcases this with rfl | rfl <;> decide
 
 theorem expandQuoteTabs_rowwise (fence : Text) (fenceDepth : Nat) (rows : List Text) :
     Rowwise rows (expandQuoteTabs fence fenceDepth rows) := by
@@ -574,8 +572,8 @@ def Pale (t : Token) : Prop := t.info = .space → ∀ u ∈ t.raw, blankUnit u 
 structure Good (L : Lexer) : Prop where
   light : ∀ context tokens text, weight (raws Token.raw (L.run context tokens text).1) ≤
     weight (raws Token.raw tokens) + weight text
-  quiet : ∀ context tokens text, (∀ t ∈ tokens, Quiet t.raw) → Quiet text →
-    ∀ t ∈ (L.run context tokens text).1, Quiet t.raw
+  inert : ∀ k context tokens text, (∀ t ∈ tokens, Inert k t.raw) → Inert k text →
+    ∀ t ∈ (L.run context tokens text).1, Inert k t.raw
   pale : ∀ context tokens text, (∀ t ∈ tokens, Pale t) → ∀ t ∈ (L.run context tokens text).1, Pale t
   list : ∀ context last text t defs, L.list context last text = some (t, defs) →
     t.raw <+: text ∧ Pale t
@@ -586,7 +584,7 @@ structure Fits (q : QuoteInput) (s : Quote) : Prop where
   first : s.start = 0 → s.tokens = [] ∧ s.replay = none
   light : 0 < s.start →
     weight (raws Token.raw s.tokens) + weight (rawOf s.replay) < weights (q.lines.take s.start)
-  quiet : (∀ l ∈ q.lines, Quiet l) → (∀ t ∈ s.tokens, Quiet t.raw) ∧ Quiet (rawOf s.replay)
+  inert : ∀ k, (∀ l ∈ q.lines, Inert k l) → (∀ t ∈ s.tokens, Inert k t.raw) ∧ Inert k (rawOf s.replay)
   pale : ∀ t ∈ s.tokens, Pale t
   gap : ∀ u ∈ s.trailing, blankUnit u = true
 
@@ -688,10 +686,10 @@ variable {q : QuoteInput} {s : Quote}
 theorem after_fits {size offset : Nat} {rows : List Text} {out : List Token × Links}
     (noReplay : s.replay = none) (pos : 0 < s.start + size)
     (light : weight (raws Token.raw out.1) < weights (q.lines.take (s.start + size)))
-    (quiet : (∀ l ∈ q.lines, Quiet l) → ∀ t ∈ out.1, Quiet t.raw) (pale : ∀ t ∈ out.1, Pale t) :
+    (inert : ∀ k, (∀ l ∈ q.lines, Inert k l) → ∀ t ∈ out.1, Inert k t.raw) (pale : ∀ t ∈ out.1, Pale t) :
     Fits q (q.after s size offset rows out).1 := by
   obtain ⟨tokens, defs⟩ := out
-  dsimp only at light quiet pale
+  dsimp only at light inert pale
   have gap : ∀ u ∈ (((tokens.reverse.takeWhile fun t => t.info == .space).reverse).map Token.raw).flatten,
       blankUnit u = true := by
     intro u member
@@ -703,15 +701,15 @@ theorem after_fits {size offset : Nat} {rows : List Text} {out : List Token × L
   have whole : Fits q { s with
       tokens, defs := s.defs ++ defs, text := s.text ++ [unlines rows], start := s.start + size, offset
       trailing := (((tokens.reverse.takeWhile fun t => t.info == .space).reverse).map Token.raw).flatten } := by
-    refine ⟨fun start => by dsimp only at start; omega, fun _ => ?_, fun h => ⟨quiet h, ?_⟩, pale, gap⟩
+    refine ⟨fun start => by dsimp only at start; omega, fun _ => ?_, fun k h => ⟨inert k h, ?_⟩, pale, gap⟩
     · simp only [noReplay, rawOf, Option.elim, weight_nil, Nat.add_zero]; exact light
-    · simp only [noReplay, rawOf, Option.elim]; exact quiet_nil
+    · simp only [noReplay, rawOf, Option.elim]; exact inert_nil
   have part (k : Nat) (t : Token) (last : (tokens.take k).getLast? = some t) : Fits q { s with
       tokens := (tokens.take k).dropLast
       replay := some t
       defs := s.defs ++ defs, text := s.text ++ [unlines rows], start := s.start + size, offset
       trailing := (((tokens.reverse.takeWhile fun t => t.info == .space).reverse).map Token.raw).flatten } := by
-    refine ⟨fun start => by dsimp only at start; omega, fun _ => ?_, fun h => ⟨fun u member => ?_, ?_⟩,
+    refine ⟨fun start => by dsimp only at start; omega, fun _ => ?_, fun k' h => ⟨fun u member => ?_, ?_⟩,
       fun u member => pale u (take_subset _ _ (dropLast_subset _ member)), gap⟩
     · have := raws_split last
       have : weight (raws Token.raw (tokens.take k)) ≤ weight (raws Token.raw tokens) := by
@@ -719,8 +717,8 @@ theorem after_fits {size offset : Nat} {rows : List Text} {out : List Token × L
         omega
       simp only [rawOf, Option.elim]
       omega
-    · exact quiet h u (take_subset _ _ (dropLast_subset _ member))
-    · exact quiet h t (take_subset _ _ (mem_of_getLast? last))
+    · exact inert k' h u (take_subset _ _ (dropLast_subset _ member))
+    · exact inert k' h t (take_subset _ _ (mem_of_getLast? last))
   unfold QuoteInput.after
   dsimp only
   split
@@ -735,7 +733,7 @@ theorem after_fits {size offset : Nat} {rows : List Text} {out : List Token × L
 
 theorem again_fits {old : Token} {source rows : List Text} {result : Option (Token × Links)} (fits : Fits q s)
     (here : s.replay = some old) (inside : source <+: q.lines.drop s.start) (rowwise : Rowwise source rows)
-    (clean : (∀ l ∈ q.lines, Quiet l) → Quiet (unlines rows))
+    (clean : ∀ k, (∀ l ∈ q.lines, Inert k l) → Inert k (unlines rows))
     (good : ∀ t defs, result = some (t, defs) →
       t.raw <+: old.raw ++ s.trailing ++ 10 :: unlines rows ∧ Pale t) :
     Fits q (q.again s old source rows result).1 := by
@@ -744,9 +742,9 @@ theorem again_fits {old : Token} {source rows : List Text} {result : Option (Tok
     · rw [(fits.first none).2] at here; contradiction
     · exact pos
   have light := fits.light start
-  have quiet := fits.quiet
-  rw [here] at light quiet
-  simp only [rawOf, Option.elim] at light quiet
+  have inert := fits.inert
+  rw [here] at light inert
+  simp only [rawOf, Option.elim] at light inert
   have gap := weight_blank fits.gap
   cases result with
   | none => exact fits
@@ -775,7 +773,7 @@ theorem again_fits {old : Token} {source rows : List Text} {result : Option (Tok
           tokens := s.tokens ++ [t], defs := s.defs ++ defs, text, replay := none
           start := s.start + (source.take k).length, offset } := by
       have used := (take_prefix k source).trans inside
-      refine ⟨fun none => by dsimp only at none; omega, fun _ => ?_, fun h => ⟨fun u member => ?_, quiet_nil⟩,
+      refine ⟨fun none => by dsimp only at none; omega, fun _ => ?_, fun k' h => ⟨fun u member => ?_, inert_nil⟩,
         fun u member => ?_, fits.gap⟩
       · dsimp only
         have := rowsLight k most
@@ -784,12 +782,9 @@ theorem again_fits {old : Token} {source rows : List Text} {result : Option (Tok
         simp only [one, rawOf, Option.elim, weight_nil]
         omega
       · rcases mem_append.mp member with member | member
-        · exact (quiet h).1 u member
+        · exact (inert k' h).1 u member
         · obtain rfl := mem_singleton.mp member
-          refine quiet_sub (quiet_lf (quiet_join (quiet h).2 (fun found => ?_) (.inr fun first => ?_))
-            (clean h)) pre.isInfix
-          · exact absurd (fits.gap 93 (found.subset (by simp))) (by decide)
-          · exact absurd (fits.gap 58 (mem_of_head? first)) (by decide)
+          exact inert_sub (inert_lf (inert_gap fits.gap (inert k' h).2) (clean k' h)) pre.isInfix
       · rcases mem_append.mp member with member | member
         · exact fits.pale u member
         · obtain rfl := mem_singleton.mp member; exact pale
@@ -848,7 +843,7 @@ theorem quoteStep_same {L L' : Lexer} (good : Good L) (agree : Agree L L' (unlin
     · have := fits.light (by omega)
       have := out.weights
       exact ⟨by omega, by omega⟩
-  have clean (h : ∀ l ∈ q.lines, Quiet l) := quiet_unlines (out.quiet fun l member =>
+  have clean (k : Bool) (h : ∀ l ∈ q.lines, Inert k l) := inert_unlines (out.inert fun l member =>
     h l (drop_subset _ _ (take_subset _ _ (hsource ▸ member))))
   have inside : source <+: q.lines.drop s.start := hsource ▸ take_prefix _ _
   obtain ⟨count, units, columns, eq⟩ := stripAll_rest q true source
@@ -859,7 +854,7 @@ theorem quoteStep_same {L L' : Lexer} (good : Good L) (agree : Agree L L' (unlin
   obtain ⟨rows, offset, s'⟩ := stripped
   dsimp only at out light clean count eq ⊢
   subst count eq
-  have fits' : Fits q { s with inside := units, columns } := ⟨fits.first, fits.light, fits.quiet, fits.pale, fits.gap⟩
+  have fits' : Fits q { s with inside := units, columns } := ⟨fits.first, fits.light, fits.inert, fits.pale, fits.gap⟩
   generalize hs' : ({ s with inside := units, columns } : Quote) = s' at fits' ⊢
   have sameReplay : s.replay = s'.replay := by subst hs'; rfl
   have sameTokens : s.tokens = s'.tokens := by subst hs'; rfl
@@ -869,16 +864,14 @@ theorem quoteStep_same {L L' : Lexer} (good : Good L) (agree : Agree L L' (unlin
   have gap := weight_blank fits'.gap
   cases hr : s'.replay with
   | some old =>
-    have quiet := fits'.quiet
-    rw [hr] at light quiet
-    simp only [rawOf, Option.elim] at light quiet
+    have inert := fits'.inert
+    rw [hr] at light inert
+    simp only [rawOf, Option.elim] at light inert
     have whole : Less (unlines q.lines) (old.raw ++ s'.trailing ++ 10 :: unlines rows) := by
-      refine ⟨?_, fun h => ?_⟩
+      refine ⟨?_, fun k h => ?_⟩
       · simp only [weight_append, weight_lf, weight_unlines]; omega
-      · have h := quiet_lines h
-        refine quiet_lf (quiet_join (quiet h).2 (fun found => ?_) (.inr fun first => ?_)) (clean h)
-        · exact absurd (fits'.gap 93 (found.subset (by simp))) (by decide)
-        · exact absurd (fits'.gap 58 (mem_of_head? first)) (by decide)
+      · have h := inert_lines h
+        exact inert_lf (inert_gap fits'.gap (inert k h).2) (clean k h)
     have alike := agree _ whole
     refine ⟨congrArg (q.again s' old source rows) ?_, again_fits fits' hr inside out clean fun t defs h => ?_⟩
     · split
@@ -891,12 +884,12 @@ theorem quoteStep_same {L L' : Lexer} (good : Good L) (agree : Agree L L' (unlin
     rw [hr] at light
     simp only [rawOf, Option.elim, weight_nil, Nat.add_zero] at light
     have less : Less (unlines q.lines) (unlines rows) :=
-      ⟨by rw [weight_unlines, weight_unlines]; omega, fun h => clean (quiet_lines h)⟩
-    refine ⟨congrArg (q.after s' size _ rows) ((agree _ less).run _ _), after_fits hr light.2 ?_ (fun h => ?_) ?_⟩
+      ⟨by rw [weight_unlines, weight_unlines]; omega, fun k h => clean k (inert_lines h)⟩
+    refine ⟨congrArg (q.after s' size _ rows) ((agree _ less).run _ _), after_fits hr light.2 ?_ (fun k h => ?_) ?_⟩
     · have := good.light { q.context with inQuote := true, top := true, column := q.column s' } s'.tokens (unlines rows)
       rw [weight_unlines] at this
       exact Nat.lt_of_le_of_lt this light.1
-    · exact good.quiet _ _ _ (fits'.quiet h).1 (clean h)
+    · exact good.inert _ _ _ _ (fits'.inert k h).1 (clean k h)
     · exact good.pale _ _ _ fits'.pale
 
 theorem quoteLoop_same {L L' : Lexer} (good : Good L) (agree : Agree L L' (unlines q.lines)) (n : Nat)
@@ -935,7 +928,7 @@ theorem quoteToken_same {L L' : Lexer} {context : Context} {src : Text} (good : 
                                         tabs := (quoteSource true src).contains 9 }) (s := {}) good
       (by rw [unlines_lines]; exact agree.part sub)
       (2 * (lines (trimEnd (· == 10) (quoteSource true src))).length)
-      ⟨fun _ => ⟨rfl, rfl⟩, fun pos => by simp at pos, fun _ => ⟨by simp, quiet_nil⟩, by simp, by simp⟩ opens
+      ⟨fun _ => ⟨rfl, rfl⟩, fun pos => by simp at pos, fun _ _ => ⟨by simp, inert_nil⟩, by simp, by simp⟩ opens
     rw [same]
 
 end Incremental.Marked

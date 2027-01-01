@@ -5,7 +5,7 @@ import Incremental.Marked.SameList
 
 Lists and quotes read their lines without the markers, and some tabs become spaces.
 For two laws it is enough to know little about such a text: it has fewer visible units
-than the source, and it has no `]:` if the source has none.
+than the source, and it has no `]:` or no `[` if the source has none.
 -/
 namespace Incremental.Marked
 open List
@@ -40,70 +40,99 @@ theorem weight_pos {s : Text} {u : UInt16} (member : u ∈ s) (seen : blankUnit 
 
 theorem weight_le (s : Text) : weight s ≤ s.length := countP_le_length
 
-/-! ## No label ends -/
+/-! ## No definition -/
 
-theorem quiet_nil : Quiet [] := by decide
+/-- Why no definition can be in a text: no label ends in it, or none starts. -/
+def Inert (ends : Bool) (s : Text) : Prop := match ends with
+  | true => Quiet s
+  | false => 91 ∉ s
 
-theorem quiet_sub {a b : Text} (quiet : Quiet b) (h : a <:+: b) : Quiet a := fun found => quiet (found.trans h)
+theorem inert_nil {k : Bool} : Inert k [] := by
+  cases k with
+  | true => exact (by decide : Quiet [])
+  | false => exact not_mem_nil
 
-theorem quiet_join {a b : Text} (x : Quiet a) (y : Quiet b)
-    (apart : a.getLast? ≠ some 93 ∨ b.head? ≠ some 58) : Quiet (a ++ b) := by
-  intro found
-  rcases infix_append_iff_ne_nil.mp found with h | h | ⟨t, r, some, more, eq, suf, pre⟩
-  · exact x h
-  · exact y h
-  · have size := congrArg length eq
-    match t, r with
-    | [u], [v] =>
-      simp only [cons_append, nil_append, cons.injEq, and_true] at eq
-      obtain ⟨rfl, rfl⟩ := eq
-      obtain ⟨a', rfl⟩ := suf
-      obtain ⟨b', rfl⟩ := pre
-      simp at apart
-    | u :: u' :: t, v :: r => simp at size
-    | u :: t, v :: v' :: r => simp at size; omega
+theorem inert_sub {k : Bool} {a b : Text} (inert : Inert k b) (h : a <:+: b) : Inert k a := by
+  cases k with
+  | true => exact fun found => inert (found.trans h)
+  | false => exact fun member => inert (h.subset member)
 
-theorem quiet_blank {pad s : Text} (all : ∀ u ∈ pad, blankUnit u = true) (quiet : Quiet s) :
-    Quiet (pad ++ s) := by
-  have clean : 93 ∉ pad := fun member => absurd (all 93 member) (by decide)
-  refine quiet_join (fun found => clean (found.subset (by simp))) quiet (.inl fun last => clean ?_)
-  exact mem_of_getLast? last
+theorem inert_join {k : Bool} {a b : Text} (x : Inert k a) (y : Inert k b)
+    (apart : a.getLast? ≠ some 93 ∨ b.head? ≠ some 58) : Inert k (a ++ b) := by
+  cases k with
+  | false => exact fun found => (mem_append.mp found).elim x y
+  | true =>
+    intro found
+    rcases infix_append_iff_ne_nil.mp found with h | h | ⟨t, r, some, more, eq, suf, pre⟩
+    · exact x h
+    · exact y h
+    · have size := congrArg length eq
+      match t, r with
+      | [u], [v] =>
+        simp only [cons_append, nil_append, cons.injEq, and_true] at eq
+        obtain ⟨rfl, rfl⟩ := eq
+        obtain ⟨a', rfl⟩ := suf
+        obtain ⟨b', rfl⟩ := pre
+        simp at apart
+      | u :: u' :: t, v :: r => simp at size
+      | u :: t, v :: v' :: r => simp at size; omega
 
-theorem quiet_lf {a b : Text} (x : Quiet a) (y : Quiet b) : Quiet (a ++ 10 :: b) := by
+/-- Text without brackets before it changes nothing. -/
+theorem inert_clean {k : Bool} {a b : Text} (clean : ∀ u ∈ a, u ≠ 93 ∧ u ≠ 91) (inert : Inert k b) :
+    Inert k (a ++ b) := by
+  refine inert_join ?_ inert (.inl fun last => (clean 93 (mem_of_getLast? last)).1 rfl)
+  cases k with
+  | true => exact fun found => (clean 93 (found.subset (by simp))).1 rfl
+  | false => exact fun member => (clean 91 member).2 rfl
+
+theorem inert_blank {k : Bool} {pad s : Text} (all : ∀ u ∈ pad, blankUnit u = true) (inert : Inert k s) :
+    Inert k (pad ++ s) := by
+  refine inert_clean (fun u member => ?_) inert
+  have := all u member
+  constructor <;> (rintro rfl; revert this; decide)
+
+theorem inert_lf {k : Bool} {a b : Text} (x : Inert k a) (y : Inert k b) : Inert k (a ++ 10 :: b) := by
   have pad : ∀ u ∈ ([10] : Text), blankUnit u = true := by simp [blankUnit]
-  exact quiet_join x (quiet_blank pad y) (.inr (by simp))
+  exact inert_join x (inert_blank pad y) (.inr (by simp))
+
+/-- White space behind it changes nothing either. -/
+theorem inert_gap {k : Bool} {a pad : Text} (all : ∀ u ∈ pad, blankUnit u = true) (inert : Inert k a) :
+    Inert k (a ++ pad) := by
+  refine inert_join inert ?_ (.inr fun first => absurd (all 58 (mem_of_head? first)) (by decide))
+  have := inert_blank all (inert_nil (k := k))
+  rwa [append_nil] at this
 
 /-! ## Both -/
 
 /-- `t` comes from `s` and has no more than it. -/
-def Inner (s t : Text) : Prop := weight t ≤ weight s ∧ (Quiet s → Quiet t)
+def Inner (s t : Text) : Prop := weight t ≤ weight s ∧ ∀ k, Inert k s → Inert k t
 
 /-- `t` comes from `s` without a marker. -/
-def Less (s t : Text) : Prop := weight t < weight s ∧ (Quiet s → Quiet t)
+def Less (s t : Text) : Prop := weight t < weight s ∧ ∀ k, Inert k s → Inert k t
 
-theorem Inner.refl (s : Text) : Inner s s := ⟨Nat.le_refl _, id⟩
+theorem Inner.refl (s : Text) : Inner s s := ⟨Nat.le_refl _, fun _ => id⟩
 
 theorem Inner.trans {s t r : Text} (x : Inner s t) (y : Inner t r) : Inner s r :=
-  ⟨Nat.le_trans y.1 x.1, y.2 ∘ x.2⟩
+  ⟨Nat.le_trans y.1 x.1, fun k => y.2 k ∘ x.2 k⟩
 
 theorem Less.inner {s t : Text} (x : Less s t) : Inner s t := ⟨Nat.le_of_lt x.1, x.2⟩
 
 theorem Less.trans {s t r : Text} (x : Less s t) (y : Inner t r) : Less s r :=
-  ⟨Nat.lt_of_le_of_lt y.1 x.1, y.2 ∘ x.2⟩
+  ⟨Nat.lt_of_le_of_lt y.1 x.1, fun k => y.2 k ∘ x.2 k⟩
 
 theorem Inner.less {s t r : Text} (x : Inner s t) (y : Less t r) : Less s r :=
-  ⟨Nat.lt_of_lt_of_le y.1 x.1, y.2 ∘ x.2⟩
+  ⟨Nat.lt_of_lt_of_le y.1 x.1, fun k => y.2 k ∘ x.2 k⟩
 
-theorem Inner.part {s t : Text} (h : t <:+: s) : Inner s t := ⟨weight_sub h.sublist, fun q => quiet_sub q h⟩
+theorem Inner.part {s t : Text} (h : t <:+: s) : Inner s t := ⟨weight_sub h.sublist, fun _ q => inert_sub q h⟩
 
 theorem Inner.pad {pad : Text} (all : ∀ u ∈ pad, blankUnit u = true) (s : Text) : Inner s (pad ++ s) :=
-  ⟨by rw [weight_append, weight_blank all]; omega, quiet_blank all⟩
+  ⟨by rw [weight_append, weight_blank all]; omega, fun _ => inert_blank all⟩
 
 theorem Inner.lines {a a' b b' : Text} (x : Inner a a') (y : Inner b b') :
     Inner (a ++ 10 :: b) (a' ++ 10 :: b') :=
   ⟨by have := x.1; have := y.1; simp only [weight_append, weight_lf]; omega,
-    fun q => quiet_lf (x.2 (quiet_sub q infix_append_left))
-      (y.2 (quiet_sub q ((suffix_cons 10 b).isInfix.trans infix_append_right)))⟩
+    fun k q => inert_lf (x.2 k (inert_sub q infix_append_left))
+      (y.2 k (inert_sub q ((suffix_cons 10 b).isInfix.trans infix_append_right)))⟩
 
 theorem Less.lines {a a' b b' : Text} (x : Less a a') (y : Inner b b') :
     Less (a ++ 10 :: b) (a' ++ 10 :: b') :=
@@ -113,7 +142,7 @@ theorem Less.lines {a a' b b' : Text} (x : Less a a') (y : Inner b b') :
 theorem Inner.marker {m s t : Text} (x : Inner s t) {u : UInt16} (member : u ∈ m) (seen : blankUnit u = false) :
     Less (m ++ s) t :=
   ⟨by have := x.1; have := weight_pos member seen; simp only [weight_append]; omega,
-    fun q => x.2 (quiet_sub q infix_append_right)⟩
+    fun k q => x.2 k (inert_sub q infix_append_right)⟩
 
 theorem blank_spaces {n : Nat} : ∀ u ∈ spaces n, blankUnit u = true := fun u member => by
   rw [eq_of_mem_replicate member]; decide
@@ -155,9 +184,13 @@ theorem Fade.inner {s t : Text} (x : Fade s t) : Inner s t := by
   induction x with
   | nil => exact .refl _
   | @keep u s t more ih =>
-    refine ⟨by have := ih.1; simp only [weight_cons]; omega, fun q => ?_⟩
-    refine quiet_join (a := [u]) (by intro found; simpa using found.length_le)
-      (ih.2 (quiet_sub q (suffix_cons u s).isInfix)) ?_
+    refine ⟨by have := ih.1; simp only [weight_cons]; omega, fun k q => ?_⟩
+    have here : Inert k [u] := inert_sub q ⟨[], s, rfl⟩
+    have after := ih.2 k (inert_sub q (suffix_cons u s).isInfix)
+    cases k with
+    | false => exact fun member => (mem_append (s := [u]).mp member).elim here after
+    | true =>
+    refine inert_join (a := [u]) here after ?_
     by_cases close : u = 93
     · right
       intro colon
@@ -170,8 +203,8 @@ theorem Fade.inner {s t : Text} (x : Fade s t) : Inner s t := by
         exact q ⟨[], s, rfl⟩
     · left; simpa using close
   | @fade u b s t isBlank some all more ih =>
-    refine ⟨by have := ih.1; simp only [weight_append, weight_cons, weight_blank all]; omega, fun q => ?_⟩
-    exact quiet_blank all (ih.2 (quiet_sub q (suffix_cons u s).isInfix))
+    refine ⟨by have := ih.1; simp only [weight_append, weight_cons, weight_blank all]; omega, fun k q => ?_⟩
+    exact inert_blank all (ih.2 k (inert_sub q (suffix_cons u s).isInfix))
 
 theorem expandTabs_fade (column : Nat) (s : Text) : Fade s (expandTabs column s) := by
   induction s generalizing column with
