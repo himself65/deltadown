@@ -197,7 +197,7 @@ theorem text_cut (sound : unicode.Sound) {u raw m s : Text} {e : Option Bool} {m
   -- The piece from `q` on goes over the cut.
   have parts : u.take (o + n) = u.take q ++ (u.drop q).take (o + n - q) := by rw [← take_add]; congr 1; omega
   have last : ((u.drop q).take (o + n - q)).getLast? = some w := by
-    rw [parts, getLast?_right (by rw [← length_pos_iff, length_take, length_drop]; omega)] at before
+    rw [parts, last_append _ (by rw [← length_pos_iff, length_take, length_drop]; omega)] at before
     exact before
   have part (z : Text) : ((u ++ z).drop q).take (o + n - q) = (u.drop q).take (o + n - q) := by
     rw [drop_append_of_le_length (by omega), take_append_of_le_length (by rw [length_drop]; omega)]
@@ -266,7 +266,7 @@ theorem text_cut (sound : unicode.Sound) {u raw m s : Text} {e : Option Bool} {m
     rw [show n = q - o + (o + n - q) by omega, take_add, drop_drop, show o + (q - o) = q by omega]
     congr 2; omega
   have ends : ((u.drop o).take n).getLast? = some w := by
-    rw [whole, getLast?_right (fun none => by rw [none] at last; contradiction)]; exact last
+    rw [whole, last_append _ (fun none => by rw [none] at last; contradiction)]; exact last
   have moved := h.step sound (Nat.le_refl n) (β' := fun _ => some w.toNat) (by rw [Nat.sub_self]; exact .nil)
     fun a eq _ _ => by rw [ends] at eq; cases eq; rfl
   have single : lastPoint ((u.drop q).take (o + n - q)) = some w.toNat := lastPoint_single last units.low

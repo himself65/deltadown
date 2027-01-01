@@ -70,10 +70,6 @@ theorem Shares.start (h : Shares X Y) (pre : w <+: X) (line : 10 ∉ w.dropLast)
   · exact all.trans (common_right X Y)
   · exact pre.trans all
 
-theorem Shares.back (h : Shares X Y) (pre : w <+: Y) (line : 10 ∉ w.dropLast) (tag : 60 ∉ w.dropLast) :
-    w <+: X ∨ X <+: Y :=
-  (h.most line tag (.inr pre)).imp_left (·.trans (common_left X Y))
-
 /-- One or two whole lines. -/
 theorem Shares.lines (h : Shares X Y) (pre : w <+: X) (last : w.getLast? = some 10)
     (two : w.count 10 ≤ 2) : w <+: Y := by
@@ -466,12 +462,6 @@ theorem Entry.below {i : Nat} {label : Text} {gap : Prop} (x : Entry i label X)
   · exact .entry i label x (.inr (.inl y))
   · exact .entry i label x (.inr (.inr ⟨above, y⟩))
   · exact .entry 0 label x (.inr (.inl y))
-
-theorem Below.none {gap : Prop} (h : Below gap X Y) : Below gap X [] := by
-  cases h with
-  | calm above x _ => exact .calm above x (.inl rfl)
-  | block i x _ => exact .block i x (.inl rfl)
-  | entry i label x _ => exact .entry i label x (.inl rfl)
 
 theorem Calm.begins (calm : Calm Y) : Start Y := by
   obtain ⟨u, lead⟩ := calm.lead

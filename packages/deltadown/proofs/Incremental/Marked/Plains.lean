@@ -75,7 +75,7 @@ theorem stretch_cut {w : Text} {a : UInt16} (last : ∀ l, w.getLast? = some l �
     rw [stretch, stretch, same]
     split
     · simp
-    · have := ih (fun l h => last l (by rw [← h]; exact getLast?_right (a := [u]) (by rintro rfl; contradiction))) u
+    · have := ih (fun l h => last l (by rw [← h]; exact last_append [u] (by rintro rfl; contradiction))) u
       rw [length_cons]; omega
 
 theorem local_first {s : Text} (h : 0 < localSize s) : ∃ a t, s = a :: t ∧

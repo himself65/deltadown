@@ -421,7 +421,7 @@ theorem heading_alone {context : Context} {unicode : Unicode} (sound : unicode.S
     rw [this]
     simp [isRun.1.1, isRun.1.2]
   have more : T ≠ [] := by rw [start]; simp
-  have tail : (g :: gap ++ T).getLast? = T.getLast? := getLast?_right more
+  have tail : (g :: gap ++ T).getLast? = T.getLast? := last_append _ more
   have ends : trimEnd blankUnit (g :: gap ++ body) = g :: gap ++ T := by
     rw [split, ← append_assoc, trimEnd_all padBlank]
     exact trimEnd_self fun v h => final v (by rw [← tail]; exact h)

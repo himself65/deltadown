@@ -13,23 +13,13 @@ open List
 theorem self_line {α : Type} {f : Text → α} (same : ∀ l x, 10 ∉ l → f (l ++ 10 :: x) = f l) (s : Text) :
     f (line s) = f s := by
   by_cases has : 10 ∈ s
-  · obtain ⟨l, b, rfl, single⟩ := first_line' has
+  · obtain ⟨l, b, rfl, single⟩ := first_line has
     rw [line_line single, same l b single]
   · rw [line, takeWhile_all]
     intro u h
     simp only [bne_iff_ne, ne_eq]
     rintro rfl
     exact has h
-where
-  first_line' {t : Text} (lf : 10 ∈ t) : ∃ l r, t = l ++ 10 :: r ∧ 10 ∉ l := by
-    have single : 10 ∉ line t := fun inside => by
-      simpa using all_eq_true.mp (all_takeWhile (p := (· != 10)) (l := t)) 10 inside
-    have more : rest t ≠ [] := by
-      intro none
-      have whole := line_rest t
-      rw [none, append_nil] at whole
-      exact single (by rw [whole]; exact lf)
-    exact ⟨line t, next t, by rw [← next_eq more, line_rest], single⟩
 
 theorem within_self {most : Nat} {test : Text → Bool}
     (same : ∀ l x, test (l ++ 10 :: x) = test l) (s : Text) : within most test (line s) = within most test s :=

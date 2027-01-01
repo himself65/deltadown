@@ -361,7 +361,7 @@ theorem goes_last {c : Nat} {w : UInt16} (some : 0 < goes t c w) (less : c < t.l
     (x ++ (t.drop c).take (goes t c w)).getLast? ≠ Option.some 95 := by
   have more : (t.drop c).take (goes t c w) ≠ [] := by
     rw [← length_pos_iff, length_take, length_drop]; omega
-  rw [getLast?_right more]
+  rw [last_append _ more]
   intro eq
   exact absurd (goes_units (mem_of_getLast? eq)) (by decide)
 

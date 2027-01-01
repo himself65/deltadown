@@ -45,8 +45,8 @@ theorem link_last {raw href x : Text} {title : Option Text} {image : Bool} {chil
             intro none
             rw [none, length_append, length_take] at long
             simp at long; omega
-          rw [getLast?_right more] at last
-          rw [← take_append_drop ((viewSpan c).raw.length + 1) raw, getLast?_right more]
+          rw [last_append _ more] at last
+          rw [← take_append_drop ((viewSpan c).raw.length + 1) raw, last_append _ more]
           exact last
         · exact plain rfl whole
 
@@ -172,7 +172,7 @@ theorem span_sealed {u m : Text} {o : Nat} {b : Option Nat} {q : Piece}
     · show (u.drop o).take (breakSize (u.drop o)) ≠ []
       rw [raw]; simp
     · have last : ((u.drop o).take (breakSize (u.drop o))).getLast? = Option.some 92 := last
-      rw [raw, getLast?_right (cons_ne_nil _ _)] at last
+      rw [raw, last_append _ (cons_ne_nil _ _)] at last
       have isIn := mem_of_getLast? last
       rcases mem_cons.mp isIn with h | h
       · exact absurd h (by decide)

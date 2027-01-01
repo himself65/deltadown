@@ -210,7 +210,7 @@ theorem closers_run {u : UInt16} {p y : Text} {j : Nat} (ends : ∀ v, p.getLast
           (p := (w :: p).drop (runOf w (w :: p))) (fun v h => ends v (by
             rw [← h]
             conv => lhs; rw [← take_append_drop (runOf w (w :: p)) (w :: p)]
-            exact getLast?_right more))
+            exact last_append _ more))
           (n := n) (place := place + runOf w (w :: p)) (spaced := false) (fun _ => rfl)
           (by rw [length_append, length_drop, length_cons]; rw [length_append] at enough; omega) rfl
         rw [size] at eq later
@@ -219,7 +219,7 @@ theorem closers_run {u : UInt16} {p y : Text} {j : Nat} (ends : ∀ v, p.getLast
       · rename_i same
         have size : place + 1 + p.length = place + (w :: p).length := by rw [length_cons]; omega
         obtain ⟨front, rest, eq, later⟩ := ih p.length (by rw [length_cons]; omega) (p := p) (fun v h => ends v (by
-            rw [← h]; exact getLast?_right (a := [w]) (by rintro rfl; contradiction)))
+            rw [← h]; exact last_append [w] (by rintro rfl; contradiction)))
           (n := n) (place := place + 1) (spaced := asciiSpace w) (fun none => by subst none; exact (ends w rfl).2)
           (by omega) rfl
         rw [size] at eq later

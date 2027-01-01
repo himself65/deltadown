@@ -67,14 +67,6 @@ theorem barrier_more {u : UInt16} {y : Text} (h : barrier u y = true) (z : Text)
     rw [cons_append, head?_cons, Option.any_some, no]; simp
   · simp [slash]
 
-theorem Fenced.more {s : Text} (h : Fenced s) (z : Text) : Fenced (s ++ z) := by
-  obtain ⟨x, u, y, rfl, h⟩ := h
-  exact ⟨x, u, y ++ z, by simp, barrier_more h z⟩
-
-theorem Fenced.before {s : Text} (h : Fenced s) (x : Text) : Fenced (x ++ s) := by
-  obtain ⟨w, u, y, rfl, h⟩ := h
-  exact ⟨x ++ w, u, y, by simp, h⟩
-
 theorem Walled.before {s : Text} (h : Walled s) (x : Text) : Walled (x ++ s) := by
   obtain ⟨w, u, y, rfl, h, v, isIn, no⟩ := h
   exact ⟨x ++ w, u, y, by simp, h, v, by rw [append_assoc]; exact mem_append_right _ isIn, no⟩

@@ -126,7 +126,7 @@ theorem Stand.step (sound : unicode.Sound) {u : Text} {p n k : Nat} {w : Option 
     · conv => lhs; rw [show n = k + (n - k) by omega, take_add, whole]
       rw [take_append_of_le_length (by rw [length_drop]; omega)]
     · rw [← whole, drop_drop]; congr 2; omega
-  · rw [getLast?_right (fun none => by rw [none] at eq; contradiction)]; exact eq
+  · rw [last_append _ (fun none => by rw [none] at eq; contradiction)]; exact eq
 
 /-- A place where a piece of text can end that is no plain text. -/
 def Hard (u : Text) (q : Nat) : Prop := ∃ a, (u.take q).getLast? = some a ∧ (a = 91 ∨ a = 33 ∨ runMark a)
@@ -236,7 +236,7 @@ theorem Stand.walk (sound : unicode.Sound) {u : Text} {more : List Token} {e c :
       (h.step sound le quiet word) steady rest
     refine ⟨q, _, w', m', β', comes.before pos (by omega)
       (hard.imp id fun ⟨a, last, kind⟩ => ⟨a, ?_, kind⟩) faithful calm step⟩
-    rw [take_add, getLast?_right (by rw [← length_pos_iff, size]; exact pos)]; exact last
+    rw [take_add, last_append _ (by rw [← length_pos_iff, size]; exact pos)]; exact last
   have dullCase (dull : ∀ z, Dull ((u ++ z).drop p))
       (slash : (u.drop p).head? = some 92 → ∀ z, breakSize ((u ++ z).drop p) = 0) :
       ∃ q text w' m' β', Comes unicode u more e c p N β q text w' m' β' := by

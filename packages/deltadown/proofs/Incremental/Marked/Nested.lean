@@ -302,11 +302,6 @@ theorem Rowwise.inert {k : Bool} (h : Rowwise source rows) (clean : ∀ l ∈ so
     · exact one.2 k (clean l (by simp))
     · exact ih (fun l m => clean l (mem_cons_of_mem _ m)) t member
 
-theorem Rowwise.length (h : Rowwise source rows) : rows.length = source.length := by
-  induction h with
-  | nil => rfl
-  | cons _ _ ih => simp [ih]
-
 theorem Rowwise.take (h : Rowwise source rows) (k : Nat) : Rowwise (source.take k) (rows.take k) := by
   induction h generalizing k with
   | nil => simpa using Rowwise.nil

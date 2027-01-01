@@ -401,7 +401,7 @@ theorem sees_shift (sound : unicode.Sound) {m p s : Text} {mails mails' : List (
         · rw [h]; rfl
         · rw [h]; rfl
         · exact absurd (first 126 (by decide) head zero) h
-      · rw [getLast?_right empty]
+      · rw [last_append _ empty]
     rw [left, right, line]
     congr 1
     funext ⟨c, _⟩

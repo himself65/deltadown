@@ -332,10 +332,6 @@ theorem emphasis_word {unicode : Unicode} (sound : unicode.Sound) {a t : Text} {
 
 /-! ## Nothing else matches -/
 
-theorem prefix_none {mark s : Text} {u : UInt16} (isIn : u ∈ mark) (no : u ∉ s) : mark.isPrefixOf s = false := by
-  rw [Bool.eq_false_iff]
-  exact fun h => no ((isPrefixOf_iff_prefix.mp h).subset isIn)
-
 theorem breakSize_soft {s : Text} (soft : Soft s) : breakSize s = 0 := by
   unfold breakSize
   dsimp only
@@ -472,10 +468,6 @@ theorem wordsPiece_plain {s : Text} {before : Option Nat} (number : ¬ units "&#
 def Seen (before : Option Nat) (a s : Text) : Prop :=
   s.head? = some 95 → before = a.getLast?.map UInt16.toNat
 
-theorem getLast?_right {a b : Text} (more : b ≠ []) : (a ++ b).getLast? = b.getLast? := by
-  obtain ⟨b, u, rfl⟩ := (eq_nil_or_concat b).resolve_left more
-  rw [concat_eq_append, ← append_assoc, getLast?_concat, getLast?_concat]
-
 theorem seen_run {u : UInt16} (mark : alphanumeric u = false) {a s : Text} {before : Option Nat}
     (long : 0 < runOf u s) (scan : flatScan 0 (a ++ s) = true) :
     Seen before (a ++ s.take (runOf u s)) (s.drop (runOf u s)) := by
@@ -486,7 +478,7 @@ theorem seen_run {u : UInt16} (mark : alphanumeric u = false) {a s : Text} {befo
   have run : s.take (runOf u s) = s.takeWhile (· == u) := (prefix_iff_eq_take.mp (takeWhile_prefix _)).symm
   have more : s.takeWhile (· == u) ≠ [] := by
     intro empty; simp [runOf, empty] at long
-  rw [run, getLast?_right more] at last
+  rw [run, last_append _ more] at last
   have := all_eq_true.mp all_takeWhile c (mem_of_getLast? last)
   obtain rfl : c = u := by simpa using this
   rw [mark] at word
@@ -501,7 +493,7 @@ theorem seen_words {a s : Text} {size : Nat} {before : Option Nat} (nonempty : s
   rw [← take_append_drop size s, eq, ← append_assoc] at scan
   obtain ⟨c, last, word, _⟩ := before_score scan
   rw [last]
-  rw [getLast?_right nonempty] at last
+  rw [last_append _ nonempty] at last
   have other : (Option.some c == Option.some 95) = false := by
     simpa using fun h : c = 95 => absurd (h ▸ word) (by decide)
   rw [last, other, lastPoint_word last word]

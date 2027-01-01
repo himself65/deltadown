@@ -15,16 +15,6 @@ open LabelEnd (Body)
 section
 variable {a b g label after X Z : Text}
 
-theorem first_line {t : Text} (lf : 10 ∈ t) : ∃ l r, t = l ++ 10 :: r ∧ 10 ∉ l := by
-  have single : 10 ∉ line t := fun inside => by
-    simpa using all_eq_true.mp (all_takeWhile (p := (· != 10)) (l := t)) 10 inside
-  have more : rest t ≠ [] := by
-    intro none
-    have whole := line_rest t
-    rw [none, append_nil] at whole
-    exact single (by rw [whole]; exact lf)
-  exact ⟨line t, next t, by rw [← next_eq more, line_rest], single⟩
-
 /-- The next line is blank, and it is not the last one. -/
 def gapAhead (s : Text) : Bool := blank (line s) && !(rest s).isEmpty
 
@@ -136,27 +126,6 @@ theorem body_split {p q : Text} (body : Body (p ++ q)) (last : p.getLast? = some
       · obtain ⟨one, two⟩ := ih (by
           rwa [getLast?_cons_of_ne_nil (by simp), getLast?_cons_of_ne_nil more] at last) rfl
         exact ⟨.escaped one, two⟩
-
-/-- Every closing bracket in a label has a backslash before it. -/
-theorem body_bracket {p q : Text} (body : Body (p ++ 93 :: q)) : p.getLast? = some 92 := by
-  generalize eq : p ++ 93 :: q = s at body
-  induction body generalizing p with
-  | empty => simp at eq
-  | @plain u rest no₁ no₂ no₃ _ ih =>
-    cases p with
-    | nil => simp at eq; exact (no₂ eq.1.symm).elim
-    | cons v p =>
-      obtain ⟨rfl, more⟩ : v = u ∧ p ++ 93 :: q = rest := by simpa using eq
-      have := ih more
-      rw [getLast?_cons, this]; rfl
-  | @escaped u rest _ ih =>
-    match p with
-    | [] => simp at eq
-    | [v] => simp at eq ⊢; exact eq.1
-    | v :: w :: p =>
-      obtain ⟨rfl, rfl, more⟩ : v = 92 ∧ w = u ∧ p ++ 93 :: q = rest := by simpa using eq
-      have := ih more
-      rw [getLast?_cons, getLast?_cons, this]; rfl
 
 /-! ## Destinations -/
 

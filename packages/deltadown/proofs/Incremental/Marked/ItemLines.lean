@@ -456,7 +456,7 @@ theorem lines_blanks {text z : Text} (blanks : ∀ u ∈ z, u = 32 ∨ u = 10) {
   induction n using Nat.strongRecOn generalizing text with
   | ind n ih =>
     by_cases has : 10 ∈ text
-    · obtain ⟨a, b, rfl, single⟩ := rows_iff.append_of_mem_left has
+    · obtain ⟨a, b, rfl, single⟩ := first_line has
       rw [append_assoc, cons_append, lines_cons single] at member
       rw [lines_cons single]
       rcases mem_cons.mp member with rfl | member
@@ -466,7 +466,7 @@ theorem lines_blanks {text z : Text} (blanks : ∀ u ∈ z, u = 32 ∨ u = 10) {
         exact ⟨m, mem_cons_of_mem _ known, k, eq⟩
     · rw [lines_whole has]
       by_cases more : 10 ∈ z
-      · obtain ⟨a, b, rfl, single⟩ := rows_iff.append_of_mem_left more
+      · obtain ⟨a, b, rfl, single⟩ := first_line more
         have both : 10 ∉ text ++ a := by simp [has, single]
         rw [← append_assoc, lines_cons both] at member
         rcases mem_cons.mp member with rfl | member

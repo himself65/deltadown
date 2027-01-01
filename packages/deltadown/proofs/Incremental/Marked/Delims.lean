@@ -228,7 +228,7 @@ theorem delimiters_from {u : UInt16} (mark : runMark u) {x : Text} (free : u ∉
           · refine ends v ?_ low
             rw [← h]
             conv => rhs; rw [← take_append_drop size x]
-            exact (getLast?_right rest).symm
+            exact (last_append _ rest).symm
         · have shape : ∃ w, replicate j u ++ y = u :: w := by
             obtain ⟨j, rfl⟩ : ∃ i, j = i + 1 := ⟨j - 1, by omega⟩
             exact ⟨_, rfl⟩

@@ -12,10 +12,6 @@ open List
 
 /-! ## Trimming -/
 
-theorem spaceTab_space {u : UInt16} (h : spaceTab u = true) : BlockCuts.space u = true := by
-  simp only [spaceTab, HtmlGap.horizontal, Bool.or_eq_true, beq_iff_eq] at h
-  rcases h with rfl | rfl <;> decide
-
 theorem trim_comm (p : UInt16 → Bool) (s : Text) : trimStart p (trimEnd p s) = trimEnd p (trimStart p s) := by
   have parts := takeWhile_append_dropWhile (p := p) (l := s)
   have head := head?_dropWhile_not p s

@@ -34,8 +34,6 @@ structure QuoteRows (before s text : Text) (after : Text → Text) (l : Text) (m
 theorem allowed_lf {u : UInt16} (h : allowed u = true) : u ≠ 10 ∧ u ≠ 9 := by
   constructor <;> (rintro rfl; revert h; decide)
 
-theorem strip_space (l : Text) : QuoteLines.strip (32 :: l) = l := rfl
-
 theorem strip_other {u : UInt16} (h : u ≠ 32) (l : Text) : QuoteLines.strip (u :: l) = u :: l := by
   simp [QuoteLines.strip, h]
 

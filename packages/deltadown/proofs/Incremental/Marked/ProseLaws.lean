@@ -19,7 +19,7 @@ theorem lines_single {s : Text} : ∀ l ∈ lines s, 10 ∉ l := by
   induction n using Nat.strongRecOn generalizing s with
   | ind n ih =>
     by_cases has : 10 ∈ s
-    · obtain ⟨l, b, rfl, single⟩ := rows_iff.append_of_mem_left has
+    · obtain ⟨l, b, rfl, single⟩ := first_line has
       rw [lines, splitOn_append_cons_self_of_not_mem single]
       intro m member
       rcases mem_cons.mp member with rfl | member

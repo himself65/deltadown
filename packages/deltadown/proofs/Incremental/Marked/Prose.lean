@@ -139,12 +139,6 @@ theorem startsText_more {unicode : Plain.Unicode} {s : Text} (x : Text) (h : sta
 
 /-! ## No block starts with it -/
 
-theorem space_blank {u : UInt16} (h : BlockCuts.space u = false) : blankUnit u = false := by
-  rw [Bool.eq_false_iff]
-  intro blank
-  simp only [blankUnit, Bool.or_eq_true, beq_iff_eq] at blank
-  rcases blank with (rfl | rfl) | rfl <;> revert h <;> decide
-
 theorem Far.not {u v : UInt16} (far : Far u) (h : (v.toNat < 128 && !alphanumeric v) = true) : u ≠ v := by
   rintro rfl
   simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at h
@@ -190,7 +184,7 @@ theorem Textual.seen (h : Textual u t) : BlockCuts.space u = false := by
     omega
   | other _ _ seen => exact seen
 
-theorem Textual.solid (h : Textual u t) : blankUnit u = false := space_blank h.seen
+theorem Textual.solid (h : Textual u t) : blankUnit u = false := space_shown h.seen
 
 theorem Textual.not32 (h : Textual u t) : u ≠ 32 := by
   rintro rfl
@@ -231,7 +225,7 @@ theorem digits_breaks {s : Text} (h : Quick.digits s = true)
       cases t with
       | nil => simp at h
       | cons v t =>
-        have := space_blank (u := v) (by simpa using h)
+        have := space_shown (u := v) (by simpa using h)
         simpa [breaks] using this
 
 /-- A marker of a list needs white space behind it. -/
@@ -246,7 +240,7 @@ theorem Textual.bullet (h : Textual u t) :
     · right
       rw [one (by decide)]
       obtain ⟨v, r, rfl, ⟨_, h⟩ | ⟨rfl, _⟩⟩ := short
-      · simpa [breaks] using space_blank (h.resolve_left (by simp))
+      · simpa [breaks] using space_shown (h.resolve_left (by simp))
       · rfl
     · exact .inl (noDigits (by decide) (by decide))
   | tick kind => left; rcases kind with rfl | rfl <;> exact noDigits (by decide) (by decide)
@@ -346,10 +340,10 @@ theorem Textual.mixed (kind : u = 45 ∨ u = 95 ∨ u = 42) :
   cases h with
   | mark _ short =>
     obtain ⟨v, r, rfl, ⟨other, h⟩ | ⟨rfl, w, r', rfl, other, h⟩⟩ := short
-    · have solid := space_blank (h.resolve_left (by simp))
+    · have solid := space_shown (h.resolve_left (by simp))
       rw [cons lf, cons (near solid), all_cons, all_cons, hit other solid]
       simp
-    · have solid := space_blank (h.resolve_left (by simp))
+    · have solid := space_shown (h.resolve_left (by simp))
       rw [cons lf, cons lf, cons (near solid), all_cons, all_cons, all_cons, hit other solid]
       simp
   | sign _ word =>

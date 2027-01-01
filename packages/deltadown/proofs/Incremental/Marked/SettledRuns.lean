@@ -64,7 +64,7 @@ theorem framed_last {a : UInt16} {k : Nat} {x : Text} (full : x ≠ []) (tight :
       Tight a (m ++ (replicate k a ++ x)) := by
   refine ⟨by simp, by simp [full], fun v eq => tight v ?_⟩
   rw [← eq, ← append_assoc]
-  exact (getLast?_right full).symm
+  exact (last_append _ full).symm
 
 theorem framed_closes {a : UInt16} {k : Nat} (pos : 0 < k) {x : Text} (full : x ≠ []) (tight : Tight a x) (m : Text) {y : Text}
     (next : y.head? ≠ some a) : (m.length + k + x.length : Int) ≤ lastCloser a (m ++ framed a k x y) := by

@@ -326,11 +326,6 @@ theorem tableRows_prefix (s : Text) : tableRows s <+: s := by
 
 /-! ## Lines of a longer text -/
 
-theorem last_append (s : Text) {t : Text} (more : t ≠ []) : (s ++ t).getLast? = t.getLast? := by
-  cases t with
-  | nil => contradiction
-  | cons u t => simp [getLast?_append, getLast?_cons]
-
 /-- What is left after at least one line. -/
 def Past (src after : Text) : Prop :=
   ∃ c, src = c ++ after ∧ (after = [] ∨ c.getLast? = some 10)

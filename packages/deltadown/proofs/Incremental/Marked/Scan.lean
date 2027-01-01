@@ -9,6 +9,15 @@ block read one line, and they do not look behind its LF.
 namespace Incremental.Marked
 open List
 
+theorem first_line {a : Text} (h : 10 ∈ a) : ∃ l b, a = l ++ 10 :: b ∧ 10 ∉ l := by
+  induction a with
+  | nil => simp at h
+  | cons u a ih =>
+    by_cases lf : u = 10
+    · exact ⟨[], a, by simp [lf], by simp⟩
+    · obtain ⟨l, b, rfl, single⟩ := ih (by simpa [Ne.symm lf] using h)
+      exact ⟨u :: l, b, rfl, by simp [Ne.symm lf, single]⟩
+
 /-- Complete lines: each one ends with LF. -/
 inductive Rows : Text → Prop
   | nil : Rows []
@@ -31,21 +40,12 @@ theorem rows_iff {a : Text} : Rows a ↔ a = [] ∨ a.getLast? = some 10 := by
       rcases h with rfl | h
       · exact .nil
       · by_cases has : 10 ∈ a
-        · obtain ⟨l, b, rfl, single⟩ := append_of_mem_left has
+        · obtain ⟨l, b, rfl, single⟩ := first_line has
           refine .cons single (ih b.length (by simp at size; omega) ?_ rfl)
           cases b with
           | nil => exact .inl rfl
           | cons u b => exact .inr (by simpa [getLast?_append, getLast?_cons] using h)
         · exact (has (mem_of_getLast? h)).elim
-where
-  append_of_mem_left {a : Text} (h : 10 ∈ a) : ∃ l b, a = l ++ 10 :: b ∧ 10 ∉ l := by
-    induction a with
-    | nil => simp at h
-    | cons u a ih =>
-      by_cases lf : u = 10
-      · exact ⟨[], a, by simp [lf], by simp⟩
-      · obtain ⟨l, b, rfl, single⟩ := ih (by simpa [Ne.symm lf] using h)
-        exact ⟨u :: l, b, rfl, by simp [Ne.symm lf, single]⟩
 
 theorem Rows.append {a b : Text} (ha : Rows a) (hb : Rows b) : Rows (a ++ b) := by
   induction ha with

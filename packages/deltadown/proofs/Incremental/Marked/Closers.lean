@@ -116,7 +116,7 @@ theorem closers_split {u : UInt16} (mark : u ≠ 32 ∧ u ≠ 10) {n p : Nat} {s
         have last (more : (v :: x).drop (runOf v (v :: x)) ≠ []) :
             ((v :: x).drop (runOf v (v :: x))).getLast? = (v :: x).getLast? := by
           conv => rhs; rw [← take_append_drop (runOf v (v :: x)) (v :: x)]
-          exact (getLast?_right more).symm
+          exact (last_append _ more).symm
         have other (none : (v :: x).drop (runOf v (v :: x)) = []) : y.head? ≠ some v := by
           refine side.resolve_left fun h => h ?_
           have whole : v :: x = replicate (runOf v (v :: x)) v := by
@@ -151,10 +151,10 @@ theorem closers_split {u : UInt16} (mark : u ≠ 32 ∧ u ≠ 10) {n p : Nat} {s
             · contradiction
             · by_cases more : x = []
               · exact .inl more
-              · exact .inr (.inl (by rw [← h]; exact (getLast?_right (a := [v]) more).symm))
+              · exact .inr (.inl (by rw [← h]; exact (last_append [v] more).symm))
             · by_cases more : x = []
               · exact .inl more
-              · exact .inr (.inr (.inl (by rw [← h]; exact (getLast?_right (a := [v]) more).symm)))
+              · exact .inr (.inr (.inl (by rw [← h]; exact (last_append [v] more).symm)))
             · exact .inr (.inr (.inr h)))
           (fun nil => by
             subst nil

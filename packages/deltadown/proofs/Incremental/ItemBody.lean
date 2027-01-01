@@ -34,18 +34,6 @@ theorem trim_last {src : Text} {v : UInt16} (h : (trim src).body.getLast? = some
   rw [h] at first
   simpa [gap] using first
 
-theorem trim_twice (src : Text) : trim (trim src).body = ⟨(trim src).body, []⟩ := by
-  have first := List.head?_dropWhile_not gap src.reverse
-  unfold trim
-  dsimp only
-  generalize src.reverse.dropWhile gap = xs at first
-  rw [List.reverse_reverse]
-  cases xs with
-  | nil => rfl
-  | cons v xs =>
-    rw [List.head?_cons] at first
-    simp [first]
-
 private theorem retrim (src chunk : Text) :
     let more := trim ((trim src).spaces ++ chunk)
     trim (src ++ chunk) = ⟨(trim src).body ++ more.body, more.spaces⟩ := by

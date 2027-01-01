@@ -260,7 +260,7 @@ theorem trimLink_last {n : Nat} {t : Text} {v : UInt16} (last : t.getLast? = som
               | nil => exact absurd amp (by decide)
               | cons a before =>
                 obtain rfl : a = 38 := by simpa using amp
-                rw [← parts, ← cons_append, getLast?_right (cons_ne_nil _ _)] at last
+                rw [← parts, ← cons_append, last_append _ (cons_ne_nil _ _)] at last
                 cases before with
                 | nil => rw [← Option.some.inj last] at word; exact absurd word (by decide)
                 | cons w before => rw [getLast?_cons_cons] at last; exact last

@@ -204,7 +204,7 @@ theorem unlines_lines (s : Text) : unlines (lines s) = s := intercalate_splitOn 
 
 theorem lines_first (s : Text) : ∃ rows, lines s = line s :: rows := by
   by_cases has : 10 ∈ s
-  · obtain ⟨l, b, rfl, single⟩ := rows_iff.append_of_mem_left has
+  · obtain ⟨l, b, rfl, single⟩ := first_line has
     exact ⟨_, by rw [lines, splitOn_append_cons_self_of_not_mem single, line_line single]⟩
   · refine ⟨[], ?_⟩
     rw [lines, splitOn_eq_singleton has, line, takeWhile_all]
@@ -268,7 +268,7 @@ theorem width_pos {rows : List Text} {k : Nat} (pos : 1 ≤ k) {l : Text}
 
 theorem quoteStart_line_self (s : Text) : quoteStart 3 (line s) = quoteStart 3 s := by
   by_cases has : 10 ∈ s
-  · obtain ⟨l, b, rfl, single⟩ := rows_iff.append_of_mem_left has
+  · obtain ⟨l, b, rfl, single⟩ := first_line has
     rw [line_line single]
     simp only [quoteStart, within, indent_line, drop_line (indent_le l),
       head_line (u := 62) (by decide)]
@@ -307,7 +307,7 @@ theorem quoteSource_body {src : Text} (some : quoteSource true src ≠ []) :
   have text : src = body ++ (ends ++ after) := by rw [← whole, split, append_assoc]
   refine ⟨start, ?_, _, text, behind⟩
   by_cases has : 10 ∈ body
-  · obtain ⟨l, b, rfl, single⟩ := rows_iff.append_of_mem_left has
+  · obtain ⟨l, b, rfl, single⟩ := first_line has
     rw [text, append_assoc, cons_append, line_line single, line_line single]
   · have alone : line body = body := by
       rw [line, takeWhile_all]

@@ -135,24 +135,6 @@ theorem indentedLines_cons (u : UInt16) (s : Text) : indentedLines (u :: s) =
     if codeStart s && !blank (line s) then u :: line s ++ indentedLines (rest s) else [] := by
   rw [indentedLines]
 
-theorem indentedLines_rows {a : Text} (rows : Rows a) :
-    (∃ r, (∀ Z, indentedLines (10 :: (a ++ Z)) = r) ∧ r.length < a.length) ∨
-    ∀ Z, indentedLines (10 :: (a ++ Z)) = (10 :: a).dropLast ++ indentedLines (10 :: Z) := by
-  induction rows with
-  | nil => exact .inr fun _ => rfl
-  | @cons l a single rows ih =>
-    have step (Z : Text) : indentedLines (10 :: (l ++ 10 :: (a ++ Z))) =
-        if codeStart (l ++ [10]) && !blank l then 10 :: l ++ indentedLines (10 :: (a ++ Z))
-        else [] := by
-      rw [indentedLines_cons, line_line single, rest_line single, codeStart_line]
-    simp only [append_assoc, cons_append, step, dropLast_line]
-    split
-    · rcases ih with ⟨r, all, short⟩ | through
-      · refine .inl ⟨_, fun Z => by rw [all Z], ?_⟩
-        simp only [length_append, length_cons]; omega
-      · exact .inr fun Z => by rw [through Z]
-    · exact .inl ⟨_, fun _ => rfl, by simp; omega⟩
-
 /-! ## Blank lines -/
 
 theorem trimEnd_all {p : UInt16 → Bool} {s t : Text} (h : ∀ u ∈ t, p u = true) :
@@ -281,8 +263,6 @@ theorem space_rows {a Z : Text} (rows : Rows a) (fresh : Fresh Z) :
 theorem code_step (s : Text) : code s = if codeLine s then
     line s ++ gapAfter (rest s) ++ code (s.drop (line s ++ gapAfter (rest s)).length) else [] := by
   rw [code]
-
-theorem codeLine_nil : codeLine [] = false := by decide
 
 theorem code_rows {a : Text} (rows : Rows a) : ∃ r, r.length ≤ a.length ∧
     ∀ Z, Fresh Z → codeLine Z = false → code (a ++ Z) = r := by

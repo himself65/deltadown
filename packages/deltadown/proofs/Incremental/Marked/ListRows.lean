@@ -86,13 +86,6 @@ theorem doubleBlank_trimmed (raw : Text) : doubleBlank (trimEnd blankUnit raw) =
   rw [trimEnd_self fun u h => trimEnd_last h]
   simp
 
-theorem witness_trimmed (raw : Text) (isBlank : Bool) :
-    Siblings.witness ⟨trimEnd blankUnit raw, isBlank⟩ = false := by
-  simp only [Siblings.witness, decide_eq_false_iff_not]
-  rintro ⟨p, h⟩
-  have := trimEnd_last (p := blankUnit) (s := raw) (u := 10) (by rw [← h]; simp)
-  exact absurd this (by decide)
-
 section
 variable {context : Context} {unicode : Unicode} {lexer : Lexer} {mark : Option UInt16} {src : Text} {n : Nat}
 

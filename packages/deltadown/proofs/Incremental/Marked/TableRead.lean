@@ -35,7 +35,7 @@ theorem parted (s : Text) : ∃ rows p, s = packed rows ++ p ∧ (∀ l ∈ rows
   induction n using Nat.strongRecOn generalizing s with
   | ind n ih =>
     by_cases has : 10 ∈ s
-    · obtain ⟨l, b, rfl, single⟩ := rows_iff.append_of_mem_left has
+    · obtain ⟨l, b, rfl, single⟩ := first_line has
       obtain ⟨rows, p, rfl, each, last⟩ := ih b.length (by simp at size; omega) b rfl
       exact ⟨l :: rows, p, (packed_cons ..).symm, by simpa using ⟨single, each⟩, last⟩
     · exact ⟨[], s, rfl, by simp, has⟩

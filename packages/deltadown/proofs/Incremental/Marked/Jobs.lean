@@ -68,8 +68,6 @@ def putAll : List Token → Forest (List Token) → List Token
   | tokens, .nil => tokens
 end
 
-theorem inline_nil (unicode : Unicode) (links : Links) : inline unicode links [] = [] := rfl
-
 section
 variable {unicode : Unicode} (links fresh : Links)
 

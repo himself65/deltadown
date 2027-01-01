@@ -57,6 +57,11 @@ theorem next_length {s : Text} (more : rest s ≠ []) : (next s).length < s.leng
   simp only [next, length_drop]
   omega
 
+theorem last_append (s : Text) {t : Text} (more : t ≠ []) : (s ++ t).getLast? = t.getLast? := by
+  cases t with
+  | nil => contradiction
+  | cons u t => simp [getLast?_append, getLast?_cons]
+
 /-- `split('\n')` -/
 def lines (s : Text) : List Text := s.splitOn 10
 
