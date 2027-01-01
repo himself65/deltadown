@@ -107,10 +107,11 @@ structure Laws {Token Links Row Item : Type} (g : Grammar Token Links)
       [taskList bullet (Loose.mode before) (Loose.render bullet (Loose.mode before) before last)
         (Loose.source bullet before last ++ ending)] ∧
     g.defs (Loose.source bullet before last ++ ending) = g.empty
-  /-- A blank line separates such a block from any other text. -/
+  /-- A blank line separates such a block from any other text, if it is not part of a label. -/
   gap : ∀ links raw token rest,
     title raw = true ∨ quoted g.unicode raw = true ∨ paragraph g.unicode raw = true →
-    g.parse links raw = [token] → visible rest → g.defs rest = g.empty →
+    g.parse links raw = [token] → Quick.unlabelled (raw ++ ([10, 10] ++ rest)) = true →
+    visible rest → g.defs rest = g.empty →
     g.parse links (raw ++ ([10, 10] ++ rest)) =
       token :: parts.space [10, 10] :: g.parse links rest ∧
     g.defs (raw ++ ([10, 10] ++ rest)) = g.empty
@@ -253,7 +254,7 @@ def starts : Text → Bool
 /-- What can follow the blank line after this block. -/
 def Piece.follows (rest : Text) : Piece → Bool
   | .tasks .. => Plain.startsWithLetter g.unicode rest
-  | _ => starts rest
+  | piece => starts rest && Quick.unlabelled (piece.raw ++ ([10, 10] ++ rest))
 
 omit [DecidableEq Links] in
 theorem piece_gap (links : Links) (piece : Piece) (rest : Text) (ok : piece.valid g = true)
@@ -267,10 +268,12 @@ theorem piece_gap (links : Links) (piece : Piece) (rest : Text) (ok : piece.vali
     cases rest with
     | nil => contradiction
     | cons u more => exact ⟨u, more, rfl, by simpa [starts] using h⟩
+  have both {raw : Text} (h : (starts rest && Quick.unlabelled (raw ++ ([10, 10] ++ rest))) = true) :=
+    Bool.and_eq_true_iff.mp h
   cases piece with
-  | title line => exact p.gap links line _ rest (.inl ok) alone (seen next) none
-  | quote text => exact p.gap links _ _ rest (.inr (.inl ok)) alone (seen next) none
-  | paragraph raw => exact p.gap links raw _ rest (.inr (.inr ok)) alone (seen next) none
+  | title line => exact p.gap links line _ rest (.inl ok) alone (both next).2 (seen (both next).1) none
+  | quote text => exact p.gap links _ _ rest (.inr (.inl ok)) alone (both next).2 (seen (both next).1) none
+  | paragraph raw => exact p.gap links raw _ rest (.inr (.inr ok)) alone (both next).2 (seen (both next).1) none
   | tasks bullet before row =>
     simp only [Piece.valid, Bool.and_eq_true, all_eq_true] at ok
     exact p.taskGap links bullet before row _ rest ok.1 ok.2 alone next none

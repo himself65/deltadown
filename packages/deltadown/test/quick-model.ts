@@ -203,13 +203,13 @@ for (const header of ['|a|b|\n|-|-|\n', 'a\n:-:|\n', 'a | *b*\n--|:--\n', '  |a|
 }
 assert.deepStrictEqual(inputs, {
   fence: 936,
-  prose: 129651,
+  prose: 143452,
   table: 15057,
-  gaps: 162492,
-  other: 53913,
+  gaps: 177141,
+  other: 72270,
   pipes: 307,
   splits: 175560,
 });
 console.log(
-  'Marked follows the laws of fences, paragraphs and tables on 145644 inputs, 162492 gaps and 175560 splits of rows.',
+  'Marked follows the laws of fences, paragraphs and tables on 159445 inputs, 177141 gaps and 175560 splits of rows.',
 );
