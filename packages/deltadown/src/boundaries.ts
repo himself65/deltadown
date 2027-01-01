@@ -114,7 +114,7 @@ export function splitAt(tokens: TokensList, src: string): Boundary {
   let above = '';
   // Paragraphs since the last boundary, or texts in an item. One of them can end at a line that
   // its Setext rule passes over: with "===" below, "a\n2. b|c\n-|-|-\n3) d\n" is one heading.
-  // A quote counts too: Marked looks for its end in the lines of the blocks below it.
+  // A quote does not count. It ends above the last block, whatever comes below that block.
   let prose = 0;
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
@@ -133,7 +133,7 @@ export function splitAt(tokens: TokensList, src: string): Boundary {
       if (!list || !blank) list = t.type === 'list';
       above = blank ? '' : t.type;
     }
-    if (/^(?:paragraph|text|blockquote)$/.test(t.type)) prose++;
+    if (t.type === 'paragraph' || t.type === 'text') prose++;
     if (src[cursor - 1] !== '\n') continue;
     // A single LF belongs to the block only after the first non-space unit
     // of the next line arrives. Blank gaps use a space token.

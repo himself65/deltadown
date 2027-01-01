@@ -6,8 +6,8 @@ import { Lexer, Marked, marked, type TokensList } from 'marked';
 interface Example {
   /** All of it stands in a list item. */
   item: boolean;
-  /** Text with a quote or with prose that is still open, and how many tokens it has. */
-  prose: string;
+  /** Text above the block, with a quote or with prose that is still open, and its tokens. */
+  prior: string;
   tokens: number;
   above: 'paragraph' | 'text' | 'list' | 'table' | 'heading' | 'hr' | 'code';
   raw: string;
@@ -31,7 +31,6 @@ let prefixes = 0;
 let projected = 0;
 let kept = 0;
 let changed = 0;
-let quotes = 0;
 const cuts = { block: 0, number: 0, table: 0, rejected: 0 };
 
 /** The blocks of an item, before a loose list makes paragraphs of its texts. */
@@ -44,11 +43,11 @@ function lexItem(text: string): TokensList {
 const wrapItem = (text: string) => `- ${text.replaceAll(/\n(?!\r?\n|$)/g, '\n  ')}`;
 
 function replay(row: Example, newline: string) {
-  const { item, prose, tokens, above, raw, gap, next, table, more, accepted, changes } = row;
+  const { item, prior, tokens, above, raw, gap, next, table, more, accepted, changes } = row;
   const input = (s: string) => s.replaceAll('\n', newline);
   const lex = (s: string) => (item ? lexItem(s) : marked.lexer(s));
   const place = (s: string) => (item ? wrapItem(s) : s);
-  const fixed = input(prose + raw + gap);
+  const fixed = input(prior + raw + gap);
   let tail = input(next);
   const count = tokens + (gap ? 2 : 1);
   const initial = lex(fixed + tail);
@@ -66,9 +65,10 @@ function replay(row: Example, newline: string) {
   const block =
     heading.test(next) ||
     /^ {0,3}(?:\x60{3,}[^\x60\n]*\n|~{3}[^\n]*\n|(?:[*+-]|1[.)]) +[*_]{0,3}[^\s|:*_=-])/.test(next);
-  const number = !prose && above === 'list' && /^ {0,3}\d{1,9}[.)] +\S/.test(next);
+  const alone = !prior || prior.startsWith('>');
+  const number = alone && above === 'list' && /^ {0,3}\d{1,9}[.)] +\S/.test(next);
   const grid =
-    !prose &&
+    alone &&
     above === 'paragraph' &&
     table &&
     !/^(?: {4}| {0,3}(?:[\t[<]|(?:[*+-]|\d{1,9}[.)])[ \t]))/.test(next) &&
@@ -116,10 +116,6 @@ function replay(row: Example, newline: string) {
       assert.notDeepStrictEqual(blocks[0], initial[0], source);
       assert.equal(stream.stats.full - before.full, 1, source);
       changed++;
-    } else if (prose.startsWith('>') && i === 1) {
-      // There is no cut below a quote, so this write reads all of it again.
-      assert.equal(stream.stats.full - before.full, 1, source);
-      quotes++;
     }
     previous = actual;
   }
@@ -136,11 +132,10 @@ for (const line of rows) {
 }
 assert.equal(rows.length, 137);
 assert.equal(prefixes, 1572);
-assert.deepStrictEqual(cuts, { block: 188, number: 16, table: 10, rejected: 60 });
-assert.equal(projected, 1284);
-assert.equal(kept, 202);
+assert.deepStrictEqual(cuts, { block: 188, number: 22, table: 16, rejected: 48 });
+assert.equal(projected, 1356);
+assert.equal(kept, 214);
 assert.equal(changed, 14);
-assert.equal(quotes, 12);
 console.log(
   `Lean / bundled JS / Marked agree on ${String(prefixes)} interruption prefixes. Checked ${String(projected)} ` +
     `suffix projections, ${String(kept)} retained cuts and ${String(changed)} counterexamples to broader cuts.`,

@@ -458,6 +458,7 @@ run_cmd do
     ``Incremental.Marked.reads_same,
     ``Incremental.Marked.Point.defined,
     ``Incremental.Marked.Point.labels,
+    ``Incremental.Marked.Point.quote_ends,
     ``Incremental.Marked.mode_splits,
     ``Incremental.Marked.Mode.reads,
     ``Incremental.Marked.fresh_step,

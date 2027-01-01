@@ -1,5 +1,6 @@
 import Incremental.Marked.Follow
 import Incremental.Marked.Point
+import Incremental.Marked.QuoteEnds
 
 /-!
 # The rules for a cut
@@ -132,7 +133,7 @@ def Scans (k : Cut.Kind) : Prop := k = .quote ∨ k = .table ∨ k = .paragraph 
 /-- What `Kept` asks of the rules that scan the lines below their first one. -/
 structure Scanned (lexer : Lexer) (context : Context) (last : Option Token) (b X Z : Text) (s : Step) :
     Prop where
-  quotes : quoteStep lexer context (b ++ X) = some s → Halts X Z b
+  quotes : quoteStep lexer context (b ++ X) = some s → quoteStep lexer context (b ++ Z) = some s
   lists : listStep lexer context last (b ++ X) = some s → (b.drop s.size).all blankUnit = true →
     Apart (blank (lastRow b)) X Z
   tables : tableStep context (b ++ X) = some s → ∀ l m b', b = l ++ 10 :: (m ++ 10 :: b') → 10 ∉ l →
@@ -145,10 +146,11 @@ structure Scanned (lexer : Lexer) (context : Context) (last : Option Token) (b X
         paragraphStep context last (b ++ Z) = none ∧ textStep context last (b ++ Z) = some s)
 
 /-- If no scan gets behind the cut, these rules give the same step. -/
-theorem scanned_of_held (plain : context.column = none) (held : Scans s.token.kind → Held X Z b)
+theorem scanned_of_held (plain : context.column = none) (full : X ≠ []) (short : s.size ≤ b.length)
+    (held : Scans s.token.kind → Held X Z b)
     (lists : listStep lexer context last (b ++ X) = some s → (b.drop s.size).all blankUnit = true →
       Apart (blank (lastRow b)) X Z) : Scanned lexer context last b X Z s where
-  quotes h := (held (.inl (quoteStep_kind h).1)).halts
+  quotes h := (held (.inl (quoteStep_kind h).1)).halts.quoteStep plain full h short
   lists := lists
   tables h := (held (.inr (.inl (tableStep_kind h).1))).tables plain h
   prose table setext h := by
@@ -555,8 +557,8 @@ theorem mode_ends {leaks : Token → Bool} (plain : context.column = none)
     have rowsB : Rows b := Rows.later (q := q) (by rw [point.whole]; exact rows)
     rcases last with solid | gap
     · obtain ⟨held, full⟩ := point.held_solid (Z := Z) shown solid
-      exact scanned_of_held plain held fun h all => (full (listStep_kind h).1 all).elim
-    · refine scanned_of_held plain
+      exact scanned_of_held plain (by simp) point.short held fun h all => (full (listStep_kind h).1 all).elim
+    · refine scanned_of_held plain (by simp) point.short
         (fun _ => held_foot rowsB point.more blankless (point.last_blank rowsB blankless gap)) fun h all => ?_
       rw [point.last_blank rowsB blankless gap]
       rw [point.in_list blankless h all] at text
@@ -673,7 +675,7 @@ theorem mode_block {a : Interrupt.Above} {w : Text} (plain : context.column = no
   refine ⟨x, full, z, ?_, fun defines _ => (some (above_definition shown defines)).elim⟩
   intro last' q b s later above t below' point text
   have rowsB : Rows b := Rows.later (q := q) (by rw [point.whole]; exact rows)
-  refine scanned_of_held plain (fun _ => ?_) fun _ _ =>
+  refine scanned_of_held plain full point.short (fun _ => ?_) fun _ _ =>
     below.apart fun gap => point.last_blank rowsB text gap
   rcases next with rfl | follows
   · exact held_cut self.halt.1 halt_nil rowsB point.more
@@ -715,16 +717,16 @@ theorem above_split {a : Interrupt.Above} (h : Cut.above Token.kind Token.raw to
       · rintro rfl
         split at h <;> first | contradiction | assumption
 
-/-- The blocks above the last one have no prose, if it stands alone. -/
+/-- No block above the last one is prose, if it stands alone. -/
 theorem alone_kinds {ts : List Token} {P : Token}
     (up : Cut.upwards Token.kind Token.raw tokens = P :: ts.reverse)
     (alone : Cut.alone Token.kind Token.raw tokens = true) :
-    ∀ t ∈ ts, t.kind ≠ .paragraph ∧ t.kind ≠ .text ∧ t.kind ≠ .quote := by
+    ∀ t ∈ ts, t.kind ≠ .paragraph ∧ t.kind ≠ .text := by
   intro t member
   unfold Cut.alone at alone
   rw [up] at alone
   have := all_eq_true.mp alone t (by simpa using member)
-  simpa [and_assoc] using this
+  simpa using this
 
 /-- A token of white space comes from the rule for blank lines. -/
 theorem step_shown {src : Text} (h : step unicode lexer context last src = some s)
@@ -866,11 +868,95 @@ theorem Point.table_ends (point : Point unicode lexer context tokens X last q b 
   · exact kind.2 (only P member).2
   · rw [gap t member] at is; contradiction
 
+/-- A quote above a list or a paragraph is the same quote, whatever stands below the cut: it ends above the
+first line of this block, and so it does not see what stands below this line. -/
+theorem Point.quote_ends (steady : lexer.Steady) (plain : context.column = none)
+    (point : Point unicode lexer context tokens X last q b s later above t below)
+    (shown : (run unicode lexer context none (raws Token.raw tokens ++ X)).1 = tokens ++ rest)
+    (rows : Rows b) {ts gaps : List Token} {P : Token} (split : tokens = ts ++ P :: gaps)
+    (gap : ∀ g ∈ gaps, g.kind = .other) (kind : P.kind = .paragraph ∨ ∃ ordered, P.kind = .list ordered)
+    (h : quoteStep lexer context (b ++ X) = some s) : quoteStep lexer context (b ++ Z) = some s := by
+  have is := point.kind.trans (quoteStep_kind h).1
+  have other {k : Cut.Kind} (eq : P.kind = k) (no : k ≠ .paragraph ∧ ∀ ordered, k ≠ .list ordered) : False := by
+    rcases kind with h | ⟨ordered, h⟩
+    · exact no.1 (eq.symm.trans h)
+    · exact no.2 ordered (eq.symm.trans h)
+  rw [point.split] at split
+  obtain ⟨ts₁, gaps', eq⟩ : ∃ ts₁ gaps', below = ts₁ ++ P :: gaps' := by
+    rcases split_cases split with ⟨_, rfl, _⟩ | ⟨_, member⟩ | ⟨member, _⟩
+    · exact (other is ⟨by simp, by simp⟩).elim
+    · exact append_of_mem member
+    · rw [gap t member] at is; contradiction
+  subst eq
+  have whole : (run unicode lexer context none (raws Token.raw tokens ++ X)).1 =
+      (above ++ t :: ts₁) ++ P :: (gaps' ++ rest) := by rw [shown, point.split]; simp
+  have after : raws Token.raw (gaps' ++ rest) = raws Token.raw gaps' ++ X := by rw [raws_append, rest_raws shown]
+  have place := laid whole
+  obtain ⟨last', s', hP, alone, _, kindP, _⟩ :=
+    (run_opens (fun _ h => by simp at h) whole).resolve_left (by rintro ⟨_, _, no, _⟩; contradiction)
+  rw [show ((gaps' ++ rest).map Token.raw).flatten = raws Token.raw gaps' ++ X from after] at hP
+  -- The block below the quote starts with a line of text, and no quote starts there.
+  have someP : P.raw ≠ [] := by
+    intro none
+    have full := run_full (unicode := unicode) (lexer := lexer) (context := context) (last := Option.none)
+      (src := raws Token.raw tokens ++ X) (fun _ h => by simp at h) (fun _ h => by simp at h)
+    exact full P (by rw [whole]; simp) none
+  have text : blank (line (P.raw ++ (raws Token.raw gaps' ++ X))) = false := by
+    rcases (step_made (by simp [someP]) hP).2 alone with ⟨info, _⟩ | ⟨text, _⟩
+    · refine (other (k := .other) ?_ ⟨by simp, by simp⟩).elim
+      rw [kindP]; simp [Token.kind, info, Info.kind]
+    · exact text
+  have marker : quoteStart 3 (P.raw ++ (raws Token.raw gaps' ++ X)) = false := by
+    rw [← quoteStep_none (lexer := lexer) (context := context)]
+    rw [step_iff] at hP
+    rcases hP with h | ⟨_, h | ⟨_, h | ⟨_, h | ⟨_, h | ⟨_, h | ⟨none, _⟩⟩⟩⟩⟩⟩
+    · exfalso
+      have some : space (P.raw ++ (raws Token.raw gaps' ++ X)) = [] := space_empty text
+      simp [spaceStep, some] at h
+    · exact (other (kindP.trans (codeStep_kind h).1) ⟨by simp, by simp⟩).elim
+    · exact (other (kindP.trans (fenceStep_kind h).1) ⟨by simp, by simp⟩).elim
+    · exact (other (kindP.trans (headingStep_kind h).1) ⟨by simp, by simp⟩).elim
+    · exact (other (kindP.trans (hrStep_kind h).1) ⟨by simp, by simp⟩).elim
+    · exact (other (kindP.trans (quoteStep_kind h).1) ⟨by simp, by simp⟩).elim
+    · exact none
+  -- All lines above it, with the source of the step
+  obtain ⟨m, raw, left⟩ := point.part
+  rw [raws_append, raws_first] at left
+  have parts : b = (b.take s.size ++ (m ++ raws Token.raw ts₁)) ++ (P.raw ++ raws Token.raw gaps') := by
+    conv => lhs; rw [← take_append_drop s.size b, left]
+    simp
+  have size : (b.take s.size).length = s.size := length_take_of_le point.short
+  have some : b.take s.size ++ (m ++ raws Token.raw ts₁) ≠ [] := by
+    have := (step_took point.ready (by simp [point.more]) point.step).pos
+    intro none
+    have := congrArg length none
+    rw [length_append, size, length_nil] at this; omega
+  have sum : q ++ (b.take s.size ++ (m ++ raws Token.raw ts₁)) = raws Token.raw (above ++ t :: ts₁) := by
+    refine append_cancel_right (bs := P.raw ++ raws Token.raw gaps') ?_
+    rw [append_assoc, ← parts, point.whole, point.split,
+      show above ++ t :: (ts₁ ++ P :: gaps') = (above ++ t :: ts₁) ++ (P :: gaps') by simp,
+      raws_append _ (P :: gaps'), raws_first]
+  have rowsA : Rows (b.take s.size ++ (m ++ raws Token.raw ts₁)) := by
+    refine rows_iff.mpr (.inr ?_)
+    rcases place.start with ⟨info, _⟩ | none | lf
+    · exact (other (k := .other) (by simp [Token.kind, info, Info.kind]) ⟨by simp, by simp⟩).elim
+    · rw [← sum] at none; exact (some (append_eq_nil_iff.mp none).2).elim
+    · rwa [← sum, last_append q some] at lf
+  obtain ⟨l, c, first, single, _⟩ := rows_line (Rows.later (by rw [← parts]; exact rows)) (by simp [someP] :
+    P.raw ++ raws Token.raw gaps' ≠ [])
+  rw [← append_assoc, first, append_assoc, cons_append] at text marker
+  rw [line_line single] at text
+  rw [← quoteStart_line_self, line_line single] at marker
+  have long : s.size ≤ (b.take s.size ++ (m ++ raws Token.raw ts₁)).length := by rw [length_append, size]; omega
+  generalize b.take s.size ++ (m ++ raws Token.raw ts₁) = a at parts rowsA long
+  rw [parts, first, append_assoc, append_assoc, cons_append] at h ⊢
+  exact quoteStep_below steady plain rowsA single marker text h long
+
 /-- What `splits` says about the last block. -/
 structure Foot (tokens ts : List Token) (P : Token) (gaps : List Token) : Prop where
   split : tokens = ts ++ P :: gaps
   gap : ∀ g ∈ gaps, Cut.blank g.raw = true ∧ g.kind = .other
-  plain : ∀ t ∈ ts, t.kind ≠ .paragraph ∧ t.kind ≠ .text ∧ t.kind ≠ .quote
+  plain : ∀ t ∈ ts, t.kind ≠ .paragraph ∧ t.kind ≠ .text
 
 theorem foot {a : Interrupt.Above} (is : Cut.above Token.kind Token.raw tokens = a) (some : a ≠ .other)
     (alone : Cut.alone Token.kind Token.raw tokens = true) : ∃ ts P gaps, Foot tokens ts P gaps ∧
@@ -911,8 +997,8 @@ theorem Mark.under {A : Text} {i : Nat} {label w : Text} (mark : Mark i label w)
 
 /-- A list is the last block, and no prose stands above it. The text below it is another
 item, or nothing that a list can take in. -/
-theorem mode_items {ts gaps : List Token} {P : Token} {ordered : Bool}
-    (rows : Rows (raws Token.raw tokens))
+theorem mode_items {ts gaps : List Token} {P : Token} {ordered : Bool} (steady : lexer.Steady)
+    (plain : context.column = none) (rows : Rows (raws Token.raw tokens))
     (shown : (run unicode lexer context none (raws Token.raw tokens ++ X)).1 = tokens ++ rest)
     (here : Foot tokens ts P gaps) (kind : P.kind = .list ordered)
     (below : Below ([10, 10] <:+ raws Token.raw tokens) X Z) : Mode unicode lexer context tokens X Z := by
@@ -920,7 +1006,7 @@ theorem mode_items {ts gaps : List Token} {P : Token} {ordered : Bool}
   refine ⟨x, full, z, ?_, fun defines _ => ?_⟩
   · intro last' q b s later above t below' point text
     have rowsB : Rows b := Rows.later (q := q) (by rw [point.whole]; exact rows)
-    have no : s.token.kind ≠ .paragraph ∧ s.token.kind ≠ .text ∧ s.token.kind ≠ .quote := by
+    have no : s.token.kind ≠ .paragraph ∧ s.token.kind ≠ .text := by
       rw [← point.kind]
       have split := here.split
       rw [point.split] at split
@@ -929,19 +1015,20 @@ theorem mode_items {ts gaps : List Token} {P : Token} {ordered : Bool}
       · exact here.plain t member
       · rw [(here.gap t member).2]; simp
     exact {
-      quotes := fun h => (no.2.2 (quoteStep_kind h).1).elim
+      quotes := point.quote_ends steady plain shown rowsB here.split (fun g m => (here.gap g m).2) (.inr ⟨_, kind⟩)
       lists := fun _ _ => below.apart fun gap => point.last_blank rowsB text gap
       tables := point.table_ends shown rowsB here.split (fun g m => (here.gap g m).2)
         (by rw [kind]; simp)
       prose := fun _ _ h => by
         rcases h with h | ⟨_, h⟩
         · exact (no.1 (paragraphStep_kind h).1).elim
-        · exact (no.2.1 (textStep_kind h).1).elim }
+        · exact (no.2 (textStep_kind h).1).elim }
   · rw [here.no_definition shown (by rw [kind]; simp)] at defines
     contradiction
 
 /-- A number below a list. -/
-theorem mode_number {w : Text} (rows : Rows (raws Token.raw tokens))
+theorem mode_number {w : Text} (steady : lexer.Steady) (plain : context.column = none)
+    (rows : Rows (raws Token.raw tokens))
     (shown : (run unicode lexer context none (raws Token.raw tokens ++ X)).1 = tokens ++ rest)
     (is : Cut.above Token.kind Token.raw tokens = .list)
     (alone : Cut.alone Token.kind Token.raw tokens = true)
@@ -950,7 +1037,7 @@ theorem mode_number {w : Text} (rows : Rows (raws Token.raw tokens))
   obtain ⟨ts, P, gaps, here, _, list, _⟩ := foot is (by simp) alone
   obtain ⟨ordered, kind⟩ := list rfl
   obtain ⟨i, label, mark, _⟩ := Mark.of_number h
-  exact mode_items rows shown here kind (mark.under pre next)
+  exact mode_items steady plain rows shown here kind (mark.under pre next)
 
 /-- What the rule for two kinds of lists says. -/
 theorem other_foot {k : Option Cut.Kind}
@@ -978,12 +1065,13 @@ theorem other_foot {k : Option Cut.Kind}
   · contradiction
 
 /-- A list of the other kind, at most after a gap. -/
-theorem mode_other {k : Option Cut.Kind} (rows : Rows (raws Token.raw tokens))
+theorem mode_other {k : Option Cut.Kind} (steady : lexer.Steady) (plain : context.column = none)
+    (rows : Rows (raws Token.raw tokens))
     (shown : (run unicode lexer context none (raws Token.raw tokens ++ X)).1 = tokens ++ rest)
     (h : Cut.otherList Token.kind Token.raw tokens k X = true)
     (next : Next (raws Token.raw tokens) X Z) : Mode unicode lexer context tokens X Z := by
   obtain ⟨P, gaps, ordered, here, kind, i, label, w, pre, mark⟩ := other_foot h
-  exact mode_items rows shown here kind (mark.under pre next)
+  exact mode_items steady plain rows shown here kind (mark.under pre next)
 
 /-! ## Only definitions above the cut -/
 

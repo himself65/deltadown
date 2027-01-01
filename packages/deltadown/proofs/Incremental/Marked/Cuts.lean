@@ -40,7 +40,7 @@ theorem run_fresh {t : Token} (ready : Ready (some t) Z)
     rfl
 
 /-- The cut theorem for the blocks. `Z` is the new text below the cut, or nothing. -/
-theorem run_cut (plain : context.column = none)
+theorem run_cut (steady : lexer.Steady) (plain : context.column = none)
     (shown : (run unicode lexer context none (raws Token.raw tokens ++ X)).1 = tokens ++ rest)
     (h : Cut.splits Token.kind Token.raw leaks Token.isDefinition fenced tokens
       (rest.head?.map Token.kind) X = true)
@@ -56,8 +56,8 @@ theorem run_cut (plain : context.column = none)
   simp only [Cut.splits, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at rule
   obtain ⟨⟨⟨lf, _⟩, labels⟩, _⟩ := rule
   have rows : Rows (raws Token.raw tokens) := rows_iff.mpr (.inr lf)
-  have mode := mode_splits plain shown h next
-  have old := (mode_splits plain shown h (Z := []) (.inl rfl)).reads plain rows shown labels (.inr (by decide))
+  have mode := mode_splits steady plain shown h next
+  have old := (mode_splits steady plain shown h (Z := []) (.inl rfl)).reads plain rows shown labels (.inr (by decide))
     reads made
   have new := mode.reads plain rows shown labels free reads made
   obtain ⟨t, last⟩ : ∃ t, final none steps = some t := by

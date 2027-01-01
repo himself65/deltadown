@@ -875,7 +875,8 @@ theorem tableAt_of {w : Text} (plain : context.column = none)
       simp [some]
 
 /-- A table right below a paragraph. -/
-theorem mode_table {w : Text} (plain : context.column = none) (rows : Rows (raws Token.raw tokens))
+theorem mode_table {w : Text} (steady : lexer.Steady) (plain : context.column = none)
+    (rows : Rows (raws Token.raw tokens))
     (shown : (run unicode lexer context none (raws Token.raw tokens ++ X)).1 = tokens ++ rest)
     (labels : Cut.settled Token.kind Token.raw Token.isDefinition fenced [] tokens X = true)
     (is : Cut.above Token.kind Token.raw tokens = .paragraph)
@@ -909,13 +910,8 @@ theorem mode_table {w : Text} (plain : context.column = none) (rows : Rows (raws
     have rowsB : Rows b := Rows.later (q := q) (by rw [point.whole]; exact rows)
     have split := last.split
     rw [point.split] at split
-    refine ⟨fun h => ?_, fun h all => ?_, ?_, fun noTable noHeading h => ?_⟩
-    · exfalso
-      have is := point.kind.trans (quoteStep_kind h).1
-      rcases split_cases split with ⟨_, rfl, _⟩ | ⟨member, _⟩ | ⟨member, _⟩
-      · rw [kind] at is; contradiction
-      · exact (last.plain t member).2.2 is
-      · rw [(last.gap t member).2] at is; contradiction
+    refine ⟨point.quote_ends steady plain shown rowsB last.split (fun g m => (last.gap g m).2) (.inl kind),
+      fun h all => ?_, ?_, fun noTable noHeading h => ?_⟩
     · exfalso
       obtain ⟨⟨ordered, is⟩, _⟩ := listStep_kind h
       rw [← point.kind] at is
@@ -941,7 +937,7 @@ theorem mode_table {w : Text} (plain : context.column = none) (rows : Rows (raws
         rcases split_cases split with ⟨_, rfl, rfl⟩ | ⟨member, _⟩ | ⟨member, _⟩
         · exact ⟨rfl, rfl⟩
         · have := last.plain t member
-          exact (prose.elim this.1 this.2.1).elim
+          exact (prose.elim this.1 this.2).elim
         · have := (last.gap t member).2
           rcases prose with h | h <;> · rw [h] at this; contradiction
       have read : paragraphStep context last' (b ++ X) = some s := by
@@ -966,7 +962,7 @@ theorem mode_table {w : Text} (plain : context.column = none) (rows : Rows (raws
   · rw [above_definition shown defines] at is; contradiction
 
 /-- The whole rule for a cut. -/
-theorem mode_splits {leaks : Token → Bool} (plain : context.column = none)
+theorem mode_splits {leaks : Token → Bool} (steady : lexer.Steady) (plain : context.column = none)
     (shown : (run unicode lexer context none (raws Token.raw tokens ++ X)).1 = tokens ++ rest)
     (h : Cut.splits Token.kind Token.raw leaks Token.isDefinition fenced tokens
       (rest.head?.map Token.kind) X = true)
@@ -983,9 +979,9 @@ theorem mode_splits {leaks : Token → Bool} (plain : context.column = none)
       simp only [Interrupt.witness, Bool.or_eq_true, Bool.and_eq_true, bne_iff_ne, beq_iff_eq] at h
       rcases h with (⟨some, h⟩ | ⟨⟨alone, is⟩, h⟩) | ⟨⟨⟨alone, is⟩, table⟩, h⟩
       · exact mode_block plain rows shown some pre h next
-      · exact mode_number rows shown is alone pre h next
-      · exact mode_table plain rows shown labels is alone table pre h next
-    · exact mode_other rows shown h next
+      · exact mode_number steady plain rows shown is alone pre h next
+      · exact mode_table steady plain rows shown labels is alone table pre h next
+    · exact mode_other steady plain rows shown h next
   · exact mode_run h next
 
 end

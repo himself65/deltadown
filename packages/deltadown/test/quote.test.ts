@@ -59,3 +59,20 @@ test('ambiguous lines return the full quote to Marked with its previous context'
     }
   }
 });
+
+// Marked looks for the end of a quote in all lines below it, but these do not change the quote.
+test('a table or a list below a quote grows without reading the quote and its rows again', () => {
+  const table = 'a\n| b | c |\n|---|---|\n' + '| d | e |\n'.repeat(40);
+  const list = '- a\n' + '2) b\n'.repeat(60);
+  for (const quote of ['> ```\n', '> # Title\n', '> - ---\n'])
+    for (const text of [table, list, '2. b\n3) c\n===\n', 'a\n|b|\n|-|\n|c|\n===\n']) {
+      const stream = createIncrementalLexer();
+      const source = quote + text;
+      for (let i = 1; i <= source.length; i++)
+        assert.deepStrictEqual(
+          stream.write(source.slice(i - 1, i)),
+          marked.lexer(source.slice(0, i)),
+        );
+      assert.ok(stream.stats.lexUnits < source.length * 10, source);
+    }
+});

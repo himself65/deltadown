@@ -82,7 +82,7 @@ theorem definitionStep_none {s : Text} (none : definition s = none) :
 /-- What the rules ask of the text behind the cut, for a step that ends before it. -/
 structure Kept (unicode : Unicode) (lexer : Lexer) (context : Context) (last : Option Token)
     (a X Z : Text) (s : Step) : Prop where
-  quotes : quoteStep lexer context (a ++ X) = some s → Halts X Z a
+  quotes : quoteStep lexer context (a ++ X) = some s → quoteStep lexer context (a ++ Z) = some s
   lists : listStep lexer context last (a ++ X) = some s → (a.drop s.size).all blankUnit = true →
     Apart (blank (lastRow a)) X Z
   defines : definitionStep unicode last (a ++ X) = some s →
@@ -154,7 +154,7 @@ theorem step_same (plain : context.column = none) (rows : Rows a) (more : a ≠ 
   rw [headingStep_same (Z := Z) rows more, hrStep_same (Z := Z) rows more] at h
   refine h.imp_right (And.imp_right (Or.imp_right (And.imp_right fun h => ?_)))
   rcases h with h | ⟨none, h⟩
-  · exact .inl ((kept.quotes h).quoteStep plain full h short)
+  · exact .inl (kept.quotes h)
   refine .inr ⟨quoteStep_stays rows more none, ?_⟩
   rcases h with h | ⟨none, h⟩
   · exact .inl (listStep_same plain rows more (x.visible full) full z.visible h short (kept.lists h))

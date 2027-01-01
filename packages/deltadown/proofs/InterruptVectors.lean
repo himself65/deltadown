@@ -16,22 +16,23 @@ private def name : Above → String
   | .other => "other"
 
 -- The consumer independently verifies the observed top-level boundary.
-/-- `prior` is text with prose or a quote above the block, and how many tokens it has. With
-`item` all of it stands in a list item. -/
+/-- `prior` is text above the block, and how many tokens it has. The block is `alone` if
+none of them is prose. With `item` all of it stands in a list item. -/
 private def emit (above : Above) (raw next : String) (table := false)
     (gap := "") (more := ["x", " more", "\nNext", "\n---", "\n\nDone"])
-    (changes := false) (prior : Option (String × Nat) := none) (item := false) : IO Unit := do
-  let (prose, tokens) := prior.getD ("", 0)
-  let before := bmp (prose ++ raw ++ gap)
-  let accepted := accept above prior.isNone table before (bmp next)
+    (changes := false) (prior : Option (String × Nat) := none) (alone := prior.isNone)
+    (item := false) : IO Unit := do
+  let (prior, tokens) := prior.getD ("", 0)
+  let before := bmp (prior ++ raw ++ gap)
+  let accepted := accept above alone table before (bmp next)
   if accepted && changes then throw (IO.userError "Unsafe counterexample")
   let mut tail := next
   for chunk in more do
     tail := tail ++ chunk
-    if accepted && !accept above prior.isNone table before (bmp tail) then
+    if accepted && !accept above alone table before (bmp tail) then
       throw (IO.userError "The witness disappeared")
   IO.println (Json.mkObj [
-    ("item", toJson item), ("prose", toJson prose), ("tokens", toJson tokens),
+    ("item", toJson item), ("prior", toJson prior), ("tokens", toJson tokens),
     ("above", toJson (name above)), ("raw", toJson raw), ("gap", toJson gap),
     ("next", toJson next), ("table", toJson table), ("more", toJson more),
     ("accepted", toJson accepted), ("changes", toJson changes)]).compress
@@ -66,10 +67,10 @@ def main : IO Unit := do
     (prior := some ("a\n|b|c|\n|-|\n|d|\n|-|\n", 2))
   emit .text "a\n|b|c|\n|-|\n" "|d|\n|-|\n" true (more := ["===\n"]) (changes := true)
     (item := true)
-  -- The source of a quote can have lines that the quote then gives back.
+  -- A quote is no prose. Its source has the lines below it, but it gives them back.
   for quote in ["> # h\n", "> ```\n", "> ---\n"] do
-    emit .list "- a\n" "2) x" (prior := some (quote, 1))
-    emit .paragraph "a\n" "|A|\n|-|\n" true (prior := some (quote, 1))
+    emit .list "- a\n" "2) x" (prior := some (quote, 1)) (alone := true)
+    emit .paragraph "a\n" "|A|\n|-|\n" true (prior := some (quote, 1)) (alone := true)
   for next in ["- -", "- ***", "- \tB", "- ****x"] do
     emit .paragraph "a\n" next
   -- In every negative control the very next write changes the first

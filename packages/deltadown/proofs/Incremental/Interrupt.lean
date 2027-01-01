@@ -109,8 +109,7 @@ def tableWitness (s : Text) : Bool :=
 /-- `alone`: no other prose stands above the last block since the cut before. A
 paragraph can end at a line that its Setext rule passes over, like `2. b|c` above
 `-|-|-`. An underline further down then takes all lines between them, also a number
-and a second table. No quote stands there either, because Marked looks for the end of a
-quote in the lines below it, and these two witnesses do not stop that search. -/
+and a second table. -/
 def witness (above : Above) (alone table : Bool) (s : Text) : Bool :=
   (above != .other && blockWitness above s) ||
   (alone && above == .list && numberWitness s) ||

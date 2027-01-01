@@ -567,10 +567,9 @@ def above (tokens : List Token) : Interrupt.Above :=
     | .text => .text
     | .quote | .other => .other
 
-/-- No prose and no quote stands above the last block. -/
+/-- No prose stands above the last block. -/
 def alone (tokens : List Token) : Bool :=
-  ((upwards kind raw tokens).drop 1).all fun t =>
-    kind t != .paragraph && kind t != .text && kind t != .quote
+  ((upwards kind raw tokens).drop 1).all fun t => kind t != .paragraph && kind t != .text
 
 /-- A list item with visible text. The rule for bullets excludes rules and emphasis. -/
 def itemText (ordered : Bool) (tail : Text) : Bool :=

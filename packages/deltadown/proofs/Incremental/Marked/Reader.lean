@@ -118,7 +118,7 @@ theorem blocks_cut (plain : context.column = none)
   have head : rest.head?.map Token.kind = below.head?.map Token.kind := by
     rw [← sameRest, head?_map, Option.map_map, kind]
   rw [head] at h
-  obtain ⟨one, two⟩ := run_cut plain split h (.inr next) free
+  obtain ⟨one, two⟩ := run_cut (level_steady unicode n) plain split h (.inr next) free
   exact ⟨by rw [one, same], by rw [two, one]⟩
 
 end

@@ -323,12 +323,6 @@ describe('guards that the proofs assume', () => {
     everyPrefix([text.slice(0, -7), '\n  ===\n']);
     everyPrefix(text.split(''));
   });
-  // Marked looks for the end of the quote in all lines of this text.
-  test('a quote can end right above a list or a paragraph', () => {
-    for (const quote of ['> ```\n', '> # h\n', '> - ---\n'])
-      for (const text of ['2. b\n3) c\n===\n', '- a\n2) b\nc\n', 'a\n|b|\n|-|\n|c|\n===\n'])
-        everyPrefix((quote + text).split(''));
-  });
   // src/inline.ts
   test('a link around an empty image waits for more text', () => {
     everyPrefix(['\n\n[![]()]()e']);
