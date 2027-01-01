@@ -88,14 +88,14 @@ theorem scanLines_cut {σ : Type} (step : σ → Text → σ × Bool) (s : σ) (
 /-- The line after the cut does not go on with an item, and no new item of the list starts
 there. `isBlank` says that a blank line stands before the cut. -/
 structure Apart (isBlank : Bool) (X Z : Text) : Prop where
-  item : ∀ (shape : Shape) opens ahead (s : Loop), 0 < shape.width → (isBlank = true → s.blank = true) →
-    (Loop.next shape opens ahead s (line X)).2 = false →
-      Loop.next shape opens ahead s (line X) = (s, false) ∧
-        (Z = [] ∨ Loop.next shape opens ahead s (line Z) = (s, false))
+  item : ∀ (shape : Shape) (opens : CanContinue) (s : Loop), 0 < shape.width → (isBlank = true → s.blank = true) →
+    (Loop.next shape opens s (line X)).2 = false →
+      Loop.next shape opens s (line X) = (s, false) ∧
+        (Z = [] ∨ Loop.next shape opens s (line Z) = (s, false))
   start : ∀ mark, itemStart mark X = false → itemStart mark Z = false
 
-theorem next_blank {shape : Shape} {opens : Option (Nat → Int) → Text → Bool} {ahead : Nat} {s t : Loop}
-    {l : Text} (h : Loop.next shape opens ahead s l = (t, true)) : t.blank = blank l := by
+theorem next_blank {shape : Shape} {opens : CanContinue} {s t : Loop}
+    {l : Text} (h : Loop.next shape opens s l = (t, true)) : t.blank = blank l := by
   unfold Loop.next at h
   dsimp only at h
   repeat' split at h
@@ -124,24 +124,24 @@ theorem bullet_visible {s : Text} (h : bullet s ≠ 0) : ∃ u, s.head? = some u
           simp [this] at count
       · contradiction
 
-theorem openItem_width {parent : Int} {l : Text} (marker : bullet (l.drop (indent l)) ≠ 0) :
-    0 < (openItem context parent l).1.width := by
+theorem openItem_width {β : Type} {parent : Int} {l : Text} {count : β}
+    (marker : bullet (l.drop (indent l)) ≠ 0) : 0 < (openItem context parent l count).1.width := by
   unfold openItem
   dsimp only
   omega
 
 /-- The scan stops right at the cut, or it takes the first line behind it. -/
-theorem Apart.scan {isBlank : Bool} {shape : Shape} {opens : Option (Nat → Int) → Text → Bool}
-    {ahead : Nat} {t : Loop} (full : X ≠ []) (width : 0 < shape.width)
+theorem Apart.scan {isBlank : Bool} {shape : Shape} {opens : CanContinue}
+    {t : Loop} (full : X ≠ []) (width : 0 < shape.width)
     (known : isBlank = true → t.blank = true)
-    (apart : (scanLines (Loop.next shape opens ahead) t X).2.length ≤ X.length → Apart isBlank X Z) :
-    (scanLines (Loop.next shape opens ahead) t X).2.length < X.length ∨
-      scanLines (Loop.next shape opens ahead) t X = (t, X) ∧
-        scanLines (Loop.next shape opens ahead) t Z = (t, Z) := by
-  rcases scanLines_cut (Loop.next shape opens ahead) t full with past | ⟨stop, eq⟩
+    (apart : (scanLines (Loop.next shape opens) t X).2.length ≤ X.length → Apart isBlank X Z) :
+    (scanLines (Loop.next shape opens) t X).2.length < X.length ∨
+      scanLines (Loop.next shape opens) t X = (t, X) ∧
+        scanLines (Loop.next shape opens) t Z = (t, Z) := by
+  rcases scanLines_cut (Loop.next shape opens) t full with past | ⟨stop, eq⟩
   · exact .inl past
   · right
-    have ⟨x, z⟩ := (apart (by rw [eq]; exact Nat.le_refl _)).item shape opens ahead t width known stop
+    have ⟨x, z⟩ := (apart (by rw [eq]; exact Nat.le_refl _)).item shape opens t width known stop
     refine ⟨by rw [eq, x], ?_⟩
     rw [scanLines]
     split
@@ -156,11 +156,11 @@ theorem skipBlank_start {Y : Text} (y : Start Y) : skipBlank Y = Y := by
   · rename_i some; rw [y.visible some]; rfl
 
 /-- The lines of an item after the first one. -/
-theorem itemBody_rows {shape : Shape} {start : Loop} {opens : Option (Nat → Int) → Text → Bool}
-    {ahead : Nat} {l b : Text} (rows : Rows b) (text : blank l = false)
+theorem itemBody_rows {shape : Shape} {start : Loop} {opens : CanContinue}
+    {l b : Text} (rows : Rows b) (text : blank l = false)
     (x : Start X) (full : X ≠ []) (z : Start Z) (width : 0 < shape.width)
     (body : Text → Loop × Text) (eq : ∀ y, body y = if start.blank && blank (line y)
-      then (start, skipBlank y) else scanLines (Loop.next shape opens ahead) start y)
+      then (start, skipBlank y) else scanLines (Loop.next shape opens) start y)
     (apart : (body (b ++ X)).2.length ≤ X.length → Apart (blank (lastRow (l ++ 10 :: b))) X Z)
     (single : 10 ∉ l) :
     (body (b ++ X)).2.length < X.length ∨
@@ -169,7 +169,7 @@ theorem itemBody_rows {shape : Shape} {start : Loop} {opens : Option (Nat → In
   · subst more
     rw [lastRow_line single, text] at apart
     simp only [nil_append] at apart ⊢
-    have first : body X = scanLines (Loop.next shape opens ahead) start X := by
+    have first : body X = scanLines (Loop.next shape opens) start X := by
       rw [eq, x.visible full, Bool.and_false]; rfl
     rw [first] at apart ⊢
     rcases Apart.scan full width (by simp) apart with past | ⟨x', z'⟩
@@ -197,7 +197,7 @@ theorem itemBody_rows {shape : Shape} {start : Loop} {opens : Option (Nat → In
         exact .inr ⟨start, b, [], by simp, rows, .nil, by rw [cut x]; rfl, by rw [cut z]; rfl⟩
     | false =>
       simp only [gap, Bool.false_eq_true, ↓reduceIte] at apart ⊢
-      rcases scanLines_rows (Loop.next shape opens ahead) rows start with
+      rcases scanLines_rows (Loop.next shape opens) rows start with
         ⟨t, p, c, split, before, later, _, all⟩ | ⟨t, all, own⟩
       · exact .inr ⟨t, p, c, split, before, later, all X, all Z⟩
       · rw [all] at apart
@@ -218,7 +218,7 @@ theorem readItem_rows (plain : context.column = none) (rows : Rows a) (more : a 
       readItem lexer context (a ++ Z) = (item, b ++ Z) := by
   obtain ⟨l, b, rfl, single, later⟩ := rows_line rows more
   have marker := marker l b rfl single
-  have width := openItem_width (context := context) (parent := 0) marker
+  have width := openItem_width (context := context) (parent := 0) (count := ({} : Allowance)) marker
   have text : blank l = false := by
     obtain ⟨u, first, hit⟩ := bullet_visible marker
     refine all_eq_false.mpr ⟨u, mem_of_mem_drop (mem_of_mem_head? first), ?_⟩
@@ -228,13 +228,12 @@ theorem readItem_rows (plain : context.column = none) (rows : Rows a) (more : a 
   have column (n : Nat) : context.columnAt n = 0 := by simp [Context.columnAt, plain]
   unfold readItem at apart ⊢
   simp only [append_assoc, cons_append, line_line single, next_line single, column] at apart ⊢
-  generalize openItem context 0 l = opened at width apart ⊢
+  generalize openItem context 0 l ({} : Allowance) = opened at width apart ⊢
   obtain ⟨shape, start⟩ := opened
   dsimp only at width apart ⊢
-  generalize (fun column text => endsInParagraph false (lexer.run { context with
-    top := false, column, ahead := context.ahead + 1 } [] text).1) = opens at apart ⊢
+  generalize Allowance.opens (lexer.ahead context.inQuote) = opens at apart ⊢
   rcases itemBody_rows later text x full z width (fun y => if start.blank && blank (line y)
-      then (start, skipBlank y) else scanLines (Loop.next shape opens context.ahead) start y)
+      then (start, skipBlank y) else scanLines (Loop.next shape opens) start y)
       (fun _ => rfl) apart single with past | ⟨t, p, c, rfl, before, after, x', z'⟩
   · exact .inl past
   · right
@@ -341,22 +340,24 @@ theorem listStep_same (plain : context.column = none) (rows : Rows a) (more : a 
     (apart : (a.drop s.size).all blankUnit = true → Apart (blank (lastRow a)) X Z) :
     listStep lexer context last (a ++ Z) = some s := by
   obtain ⟨l, r, eq, single, _⟩ := rows_line rows more
-  have first (Y : Text) : listStart 3 (a ++ Y) = listStart 3 (l ++ [10]) ∧
-      listInterrupts (a ++ Y) = listInterrupts (l ++ [10]) ∧ markOf (a ++ Y) = markOf (l ++ [10]) ∧
-      bullet ((a ++ Y).drop (indent (a ++ Y))) = bullet (l.drop (indent l)) ∧
-      ((a ++ Y).drop (indent (a ++ Y))).takeWhile digit = (l.drop (indent l)).takeWhile digit := by
+  have first (Y : Text) : noList last (a ++ Y) = noList last (l ++ [10]) ∧
+      markOf (a ++ Y) = markOf (l ++ [10]) ∧
+      ∀ raw all results, listOf (a ++ Y) raw all results = listOf (l ++ [10]) raw all results := by
     rw [eq, append_assoc, cons_append]
-    refine ⟨listStart_line 3, listInterrupts_line, markOf_line .., ?_, ?_⟩
-    · rw [indent_line, drop_line (indent_le l), bullet_line]
-    · rw [indent_line, drop_line (indent_le l), takeWhile_line (by decide)]
+    refine ⟨?_, markOf_line .., fun raw all results => ?_⟩
+    · unfold noList
+      rw [listStart_line 3, listInterrupts_line]
+    · have number : numberOf (l ++ 10 :: (r ++ Y)) = numberOf (l ++ [10]) := by
+        simp only [numberOf, indent_line, drop_line (indent_le l), bullet_line,
+          takeWhile_line (p := digit) (by decide)]
+      simp only [listOf, number]
   unfold listStep listToken at h ⊢
-  dsimp only at h ⊢
-  generalize (last.any fun t => match t.info with | .textBlock .. | .definition .. => true | _ => false)
-    = inText at h ⊢
-  have ⟨x₁, x₂, x₃, x₄, x₅⟩ := first X
-  have ⟨z₁, z₂, z₃, z₄, z₅⟩ := first Z
-  rw [x₁, x₂, x₃, x₄, x₅] at h
-  rw [z₁, z₂, z₃, z₄, z₅]
+  have ⟨x₁, x₂, x₃⟩ := first X
+  have ⟨z₁, z₂, z₃⟩ := first Z
+  rw [x₁, x₂] at h
+  rw [z₁, z₂]
+  simp only [x₃] at h
+  simp only [z₃]
   generalize markOf (l ++ [10]) = mark at h ⊢
   split at h
   · contradiction

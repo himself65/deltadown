@@ -7,7 +7,8 @@ import Incremental.Marked.Rules
 `list` in Tokenizer.ts reads a list line by line. This file has what one more line
 does to an item. Most of it finds out whether a line without indentation continues
 a paragraph. For this Marked looks at the lines before it (`Scan`), and sometimes
-it lexes the whole item so far, which is the parameter `opens`.
+it lexes the whole item so far, which is the parameter `opens`. What it lexes ahead has
+a limit, so the loop also counts that text. Here the count can have any type `β`.
 -/
 namespace Incremental.Marked
 open List
@@ -221,8 +222,32 @@ def Scan.check (shape : Shape) (row : Bool) (contents : Text) (s : Scan) (added 
               else if k < 4 && inside.head?.any ((units "`~<").contains) then { s with column := -2 }
               else s
 
+/-- What can be lexed ahead: about twice the text of an item, and a part that all items of a
+document share. An item uses its own part first. -/
+structure Allowance where
+  /-- `lexedAhead`: what this item has used of its own part. -/
+  lexed : Nat := 0
+  /-- `spareLookahead`: what is left of the shared part. -/
+  spare : Nat := 20000
+  deriving DecidableEq
+
+/-- `canContinue`: whether the last paragraph of a text is open. It gets the count, the length
+of the item so far and `lineColumn`. -/
+abbrev CanContinue (β : Type := Allowance) := β → Nat → Option (Nat → Int) → Text → Bool × β
+
+/-- An item asks only if enough is left, and else the paragraph counts as open. `ahead` also gets
+what is left, and it gives what is left then. -/
+def Allowance.opens (ahead : Option (Nat → Int) → Text → Nat → Bool × Nat) : CanContinue :=
+  fun count size column text =>
+    let share := 2 * size + 100
+    let left := share + count.spare - count.lexed
+    if text.length ≤ left then
+      let (isOpen, left) := ahead column text left
+      (isOpen, { lexed := share - (left - count.spare), spare := min left count.spare })
+    else (true, count)
+
 /-- An item while its lines are read. -/
-structure Loop where
+structure Loop (β : Type := Allowance) where
   /-- `itemContents` -/
   contents : Text
   /-- The last line, relative to the text of the item. -/
@@ -236,6 +261,8 @@ structure Loop where
   rows : List Nat := []
   /-- `endedByRow` -/
   ended : Bool := false
+  /-- What is lexed ahead. -/
+  count : β
 
 /-- The line ends the item. -/
 def Shape.stops (shape : Shape) (l : Text) : Bool :=
@@ -250,7 +277,7 @@ def Shape.solid (shape : Shape) (last l : Text) : Bool :=
     fenceStart 3 inside || headingStart 3 inside || hr 3 inside
 
 /-- `continuation`: how a lazy line stands in the item, so that it stays text. -/
-def Shape.keep (shape : Shape) (s : Loop) (scan : Scan) (indented row : Bool) (l : Text) :
+def Shape.keep {β : Type} (shape : Shape) (s : Loop β) (scan : Scan) (indented row : Bool) (l : Text) :
     Text × Int :=
   let flat := expandIndent 0 l
   let n := search flat
@@ -287,15 +314,13 @@ a line to the end of `text`, and -1 means that the line is lazy. -/
 def Shape.columns (shape : Shape) (rows : List Nat) (size left : Nat) : Int :=
   if left ≤ size && rows.contains (size - left) then -1 else shape.parent + shape.width
 
-/-- One more line: the item with it, or the item without it if the line ends the item.
-`opens` is `canContinue`, and it lexes the lines so far. -/
-def Loop.next (shape : Shape) (opens : Option (Nat → Int) → Text → Bool) (ahead : Nat)
-    (s : Loop) (l : Text) : Loop × Bool :=
+/-- One more line: the item with it, or the item without it if the line ends the item. -/
+def Loop.next {β : Type} (shape : Shape) (opens : CanContinue β) (s : Loop β) (l : Text) : Loop β × Bool :=
   if shape.stops l then (s, false)
   else
     let flat := expandIndent 0 l
     let n := search flat
-    let done (s : Loop) := { s with blank := Marked.blank l, line := flat.drop shape.width }
+    let done (s : Loop β) := { s with blank := Marked.blank l, line := flat.drop shape.width }
     if shape.width ≤ n || Marked.blank l then
       (done { s with contents := s.contents ++ 10 :: flat.drop shape.width, isLazy := false }, true)
     else if s.blank then (s, false)
@@ -308,9 +333,10 @@ def Loop.next (shape : Shape) (opens : Option (Nat → Int) → Text → Bool) (
         (s, false)
       else
         let text := trimEnd blankUnit s.contents
-        let isOpen := s.isLazy || !onlyMarkers s.line || 2 ≤ ahead ||
-          opens (if row || !s.rows.isEmpty || hasTabbedTable text
+        let (isOpen, count) := if s.isLazy || !onlyMarkers s.line then (true, s.count)
+          else opens s.count s.contents.length (if row || !s.rows.isEmpty || hasTabbedTable text
             then some (shape.columns s.rows text.length) else none) text
+        let s := { s with count }
         if !isOpen then ({ s with ended := row && text.contains 9 }, false)
         else
           let scan := if !s.isLazy && scan.between then { scan with column := -1 } else scan

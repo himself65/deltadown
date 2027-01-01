@@ -46,33 +46,22 @@ theorem listStep_none {s : Text} (more : s ≠ []) : listStep lexer context last
     listStart 3 s = false ∨ (last.any fun t => match t.info with
       | .textBlock .. | .definition .. => true
       | _ => false) = true ∧ listInterrupts s = false ∨ itemStart (markOf s) s = false := by
-  have tokens : listStep lexer context last s = none ↔ listToken lexer context last s = none := by
-    unfold listStep; simp
-  rw [tokens]
-  unfold listToken
-  dsimp only
-  generalize (last.any fun t => match t.info with
-      | .textBlock .. | .definition .. => true
-      | _ => false) = inText
   have items : (readItems lexer context (markOf s) s).1 = [] ↔ itemStart (markOf s) s = false := by
     rw [readItems]
     split
     · rename_i h; simp [h.2]
     · rename_i h; simpa [more] using h
-  rcases one : listStart 3 s with _ | _
-  · simp
-  rcases two : inText && !listInterrupts s with _ | _
-  · have no : ¬(inText = true ∧ listInterrupts s = false) := by simpa using two
-    simp only [Bool.not_true, Bool.or_self, Bool.false_eq_true, ↓reduceIte, no, false_or, Bool.true_eq_false]
-    rw [← items]
-    cases (readItems lexer context (markOf s) s).1 with
-    | nil => simp
-    | cons item items =>
-      have : ∃ final, (item :: items).getLast? = some final := ⟨_, getLast?_eq_some_getLast (by simp)⟩
-      obtain ⟨final, last⟩ := this
-      simp [last]
-  · have yes : inText = true ∧ listInterrupts s = false := by simpa using two
-    simp [yes]
+  rw [← or_assoc, ← items]
+  have start : noList last s = true ↔ listStart 3 s = false ∨ (last.any fun t => match t.info with
+      | .textBlock .. | .definition .. => true
+      | _ => false) = true ∧ listInterrupts s = false := by
+    simp only [noList, Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true']
+    rfl
+  rw [← start]
+  unfold listStep listToken
+  cases noList last s with
+  | true => simp
+  | false => simp [getLast?_eq_none_iff]
 
 theorem listStep_stays (rows : Rows a) (more : a ≠ [])
     (h : listStep lexer context last (a ++ X) = none) : listStep lexer context last (a ++ Z) = none := by

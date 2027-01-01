@@ -1,13 +1,17 @@
 import Lean
-import Incremental.Marked.Parse
+import Incremental.Marked.Shared
 import Incremental.Marked.Tables
 
 /-!
 Reads documents from standard input and lexes them with the Lean model of Marked.
 
-The first line has the tables of Unicode for the characters in the documents. JSON for
-Lean cannot have half of a surrogate pair, so both sides write the unit `u` of a pair as
-the character `0x100000 + u`.
+The first line has the tables of Unicode for the characters in the documents. Every other line has
+a number and a document. Marked has 20000 as this number, which is what all items of a document
+share for the lookahead in lists. JSON for Lean cannot have half of a surrogate pair, so both sides
+write the unit `u` of a pair as the character `0x100000 + u`.
+
+The answer has the tokens and the definitions, and then whether an item draws on that part, and
+whether the tokens are others than without a limit for all items.
 -/
 open Lean Incremental Marked
 
@@ -34,9 +38,9 @@ private def info : Info → Json
   | .code text lang => row "code" [encode text, option encode lang]
   | .heading depth text => row "heading" [toJson depth, encode text]
   | .hr => row "hr" []
-  | .quote text => row "blockquote" [encode text]
+  | .quote text _ => row "blockquote" [encode text]
   | .list start loose => row "list" [option toJson start, toJson loose]
-  | .item text task checked loose =>
+  | .item text task checked loose _ =>
     row "list_item" [encode text, toJson task, option toJson checked, toJson loose]
   | .checkbox checked => row "checkbox" [toJson checked]
   | .html text pre => row "html" [encode text, toJson pre]
@@ -72,11 +76,14 @@ def main : IO Unit := do
   repeat
     let line ← stdin.getLine
     if line.isEmpty then break
-    match Json.parse line >>= fromJson? (α := String) with
+    match Json.parse line >>= fromJson? (α := Nat × String) with
     | .error e => throw (IO.userError e)
-    | .ok source =>
+    | .ok (limit, source) =>
       let source := decode source
-      let tokens := lex unicode source
-      let links := (definitions {} unicode source).map fun (label, target) =>
+      let (tokens, links) := lexShared unicode source limit
+      let tokens := Json.arr (tokens.map token).toArray
+      let links := links.map fun (label, target) =>
         Json.arr #[encode label, encode target.href, option encode target.title]
-      IO.println (Json.arr #[.arr (tokens.map token).toArray, .arr links.toArray]).compress
+      let alone := lex unicode source
+      IO.println (Json.arr #[tokens, .arr links.toArray, toJson (drawnAny alone),
+        toJson (Json.arr (alone.map token).toArray != tokens)]).compress

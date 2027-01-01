@@ -21,7 +21,7 @@ def Info.kind : Info → Cut.Kind
   | .table _ => .table
   | .paragraph .. => .paragraph
   | .textBlock .. => .text
-  | .quote _ => .quote
+  | .quote .. => .quote
   | _ => .other
 
 def Token.kind (t : Token) : Cut.Kind := t.info.kind

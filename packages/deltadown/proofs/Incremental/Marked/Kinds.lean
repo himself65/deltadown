@@ -214,7 +214,7 @@ theorem quoteStep_kind {src : Text} (h : quoteStep lexer context src = some s) :
     s.token.kind = .quote ∧ s.amends = false := by
   simp only [quoteStep, Option.map_eq_some_iff] at h
   obtain ⟨⟨t, defs⟩, found, rfl⟩ := h
-  obtain ⟨_, info⟩ := quote_info found
+  obtain ⟨_, _, info⟩ := quote_info found
   exact ⟨by simp [Token.kind, info, Info.kind], rfl⟩
 
 theorem listStep_kind {src : Text} (h : listStep lexer context last src = some s) :
@@ -315,7 +315,7 @@ theorem step_rule {src : Text} (h : step unicode lexer context last src = some s
   · refine .inr (.inr (.inr (.inr (.inr (.inl ⟨h, (quoteStep_kind h).1, ?_⟩)))))
     simp only [quoteStep, Option.map_eq_some_iff] at h
     obtain ⟨⟨t, defs⟩, found, rfl⟩ := h
-    obtain ⟨_, info⟩ := quote_info found
+    obtain ⟨_, _, info⟩ := quote_info found
     simp only [Token.isDefinition, info]
   · refine .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨h, (listStep_kind h).1, ?_⟩))))))
     simp only [listStep, Option.map_eq_some_iff] at h

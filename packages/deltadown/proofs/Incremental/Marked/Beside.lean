@@ -50,7 +50,7 @@ structure Calm (Y : Text) : Prop where
   other : listStart 3 Y = false
 
 section
-variable {i : Nat} {Y X Z : Text} {shape : Shape} {opens : Option (Nat → Int) → Text → Bool} {ahead : Nat}
+variable {i : Nat} {Y X Z : Text} {shape : Shape} {opens : CanContinue}
   {s : Loop}
 
 theorem Opens.lead (here : Opens i Y) : ∃ u, Lead i u Y := by
@@ -101,8 +101,8 @@ theorem stops_far {l : Text} (far : shape.most < indent l) : shape.stops l = fal
   simp [Shape.stops, listStart, quoteStart, fenceStart, headingStart, htmlStart, hr, no]
 
 theorem Opens.next (here : Opens i Y) (width : 0 < shape.width) :
-    i ≤ shape.most ∧ Loop.next shape opens ahead s (line Y) = (s, false) ∨
-      shape.most < i ∧ (Loop.next shape opens ahead s (line Y)).2 = true := by
+    i ≤ shape.most ∧ Loop.next shape opens s (line Y) = (s, false) ∨
+      shape.most < i ∧ (Loop.next shape opens s (line Y)).2 = true := by
   by_cases near : i ≤ shape.most
   · left
     refine ⟨near, ?_⟩
@@ -124,7 +124,7 @@ theorem Opens.next (here : Opens i Y) (width : 0 < shape.width) :
 
 /-- After a blank line an item needs indentation. -/
 theorem Calm.next (calm : Calm Y) (width : 0 < shape.width) (known : s.blank = true) :
-    Loop.next shape opens ahead s (line Y) = (s, false) := by
+    Loop.next shape opens s (line Y) = (s, false) := by
   obtain ⟨u, lead⟩ := calm.lead
   obtain ⟨t, first, _⟩ := lead.line
   have shown := lead.shownLine
@@ -146,7 +146,7 @@ theorem itemStart_nil (mark : Option UInt16) : itemStart mark [] = false := by
 
 /-- No item can go on here, if there was a blank line. -/
 theorem Apart.calm (x : Calm X) (z : Z = [] ∨ Calm Z) : Apart true X Z where
-  item shape opens ahead s width known _ :=
+  item shape opens s width known _ :=
     ⟨x.next width (known rfl), z.imp_right fun z => z.next width (known rfl)⟩
   start mark _ := by
     rcases z with rfl | z
@@ -157,11 +157,11 @@ theorem Apart.calm (x : Calm X) (z : Z = [] ∨ Calm Z) : Apart true X Z where
 theorem Apart.start_block {isBlank : Bool} (x : Opens i X)
     (z : Z = [] ∨ Opens i Z ∨ isBlank = true ∧ Calm Z)
     (start : ∀ mark, itemStart mark X = false → itemStart mark Z = false) : Apart isBlank X Z where
-  item shape opens ahead s width known stop := by
-    rcases x.next (opens := opens) (ahead := ahead) (s := s) width with ⟨near, eq⟩ | ⟨_, on⟩
+  item shape opens s width known stop := by
+    rcases x.next (opens := opens) (s := s) width with ⟨near, eq⟩ | ⟨_, on⟩
     · refine ⟨eq, z.imp_right fun z => ?_⟩
       rcases z with z | ⟨isBlank, z⟩
-      · rcases z.next (opens := opens) (ahead := ahead) (s := s) width with ⟨_, eq⟩ | ⟨far, _⟩
+      · rcases z.next (opens := opens) (s := s) width with ⟨_, eq⟩ | ⟨far, _⟩
         · exact eq
         · omega
       · exact z.next width (known isBlank)

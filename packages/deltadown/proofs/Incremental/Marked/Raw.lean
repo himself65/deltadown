@@ -462,24 +462,19 @@ theorem listToken_raw {lexer : Lexer} {context : Context} {last : Option Token} 
     listStart 3 src = true ∧ ∃ after, Past src after ∧
       t.raw = trimEnd blankUnit (src.take (src.length - after.length)) := by
   unfold listToken at h
-  dsimp only at h
-  generalize (last.any fun t => match t.info with | .textBlock .. | .definition .. => true | _ => false)
-    = inText at h
   split at h
   · contradiction
   · rename_i start
     have start : listStart 3 src = true := by
       cases hs : listStart 3 src with
       | true => rfl
-      | false => simp [hs] at start
-    refine ⟨start, (readItems lexer context (markOf src) src).2, ?_⟩
-    split at h
-    · contradiction
-    · rename_i final found
-      simp only [Option.some.injEq, Prod.mk.injEq] at h
-      refine ⟨(readItems_past ..).resolve_left fun none => ?_, by rw [← h.1]; rfl⟩
-      rw [none.1] at found
-      simp at found
+      | false => simp [noList, hs] at start
+    obtain ⟨final, found, eq⟩ := Option.map_eq_some_iff.mp h
+    have eq : (listOf _ _ _ _).1 = t := congrArg Prod.fst eq
+    refine ⟨start, (readItems lexer context (markOf src) src).2, ?_, by rw [← eq]; rfl⟩
+    refine (readItems_past ..).resolve_left fun none => ?_
+    rw [none.1] at found
+    simp at found
 
 theorem line_consumed {src after c : Text} (eq : src = c ++ after)
     (ends : after = [] ∨ c.getLast? = some 10) : line src <+: c := by

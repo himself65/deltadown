@@ -147,7 +147,7 @@ theorem quoteStep_counts (q : QuoteInput) (lexer : Lexer) {s : Quote} (h : q.Cou
     q.Counts (q.step lexer s).1 ∧ s.start ≤ (q.step lexer s).1.start ∧
       (s.replay = none →
         (q.step lexer s).1.start = s.start + chunkSize (q.lines.drop s.start)) := by
-  unfold QuoteInput.step
+  unfold QuoteInput.step QuoteInput.chunk
   dsimp only
   generalize hsize : (if s.replay.isSome = true then (q.lines.drop s.start).length
     else chunkSize (q.lines.drop s.start)) = size
@@ -170,6 +170,8 @@ theorem quoteStep_counts (q : QuoteInput) (lexer : Lexer) {s : Quote} (h : q.Cou
   cases hr : s.replay with
   | some old =>
     dsimp only
+    unfold QuoteInput.again
+    dsimp only
     split
     · exact ⟨h, Nat.le_refl _, by simp⟩
     · rename_i t defs _
@@ -179,6 +181,8 @@ theorem quoteStep_counts (q : QuoteInput) (lexer : Lexer) {s : Quote} (h : q.Cou
   | none =>
     rw [hr] at hsize
     simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte] at hsize
+    dsimp only
+    unfold QuoteInput.after
     dsimp only
     repeat' split
     all_goals exact ⟨whole, Nat.le_add_right _ _, fun _ => by rw [hsize]⟩

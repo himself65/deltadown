@@ -94,6 +94,7 @@ import Incremental.Marked.TableLaws
 import Incremental.Marked.ListRows
 import Incremental.Marked.ItemLines
 import Incremental.Marked.Growing
+import Incremental.Marked.Shared
 import Incremental.Marked.LineItem
 import Incremental.Marked.QuoteLaws
 import Incremental.Marked.ListLaws

@@ -16,20 +16,10 @@ deriving instance DecidableEq for Shape, Item
 
 /-- The blocks in an item, and its definitions. -/
 def Item.blocks (context : Context) (unicode : Unicode) (item : Item) : List Token × Links :=
-  let column := item.columns.map fun rows => item.shape.columns rows item.text.length
-  let (tokens, defs) := Marked.blocks { context with top := false, column } unicode item.text
-  (if item.raw.contains 9 then restoreTabs (lines item.raw) item.shape.width item.text 0 tokens
-    else tokens, defs)
-
-/-- A blank line separates two blocks. -/
-def Token.isGap (t : Token) : Bool := t.info == .space && 2 ≤ t.raw.count 10
+  item.restored (Marked.blocks (item.inside context) unicode item.text)
 
 def Item.row (context : Context) (unicode : Unicode) (item : Item) : Siblings.Row :=
   ⟨item.raw, (item.blocks context unicode).1.any Token.isGap || doubleBlank item.raw⟩
-
-/-- The last item of a list does not have the blank lines below it. -/
-def Item.trimmed (item : Item) : Item :=
-  { item with raw := trimEnd blankUnit item.raw, text := trimEnd blankUnit item.text }
 
 /-- The item that this text is. -/
 def itemAt (context : Context) (unicode : Unicode) (raw : Text) : Item :=
@@ -41,12 +31,6 @@ def emitItem (context : Context) (unicode : Unicode) (links : Links) (loose : Bo
   let item := itemAt context unicode row.raw
   fill (inline unicode links) (itemToken loose item (item.blocks context unicode).1)
 
-/-- The number of the first item. -/
-def numberOf (src : Text) : Option Nat :=
-  let marker := src.drop (indent src)
-  if bullet marker == 1 then none
-  else some ((marker.takeWhile digit).foldl (fun n u => 10 * n + (u.toNat - 48)) 0)
-
 /-- The list with these rows, and what the lexer reads behind them. -/
 def foundList (context : Context) (unicode : Unicode) (src : Text) (rows : List Siblings.Row) :
     Lists.Found Token Links :=
@@ -56,12 +40,12 @@ def foundList (context : Context) (unicode : Unicode) (src : Text) (rows : List 
 
 /-- The rows of the list at the start of a text, and what follows them. In rare texts with tabs
 the last item changes with the blank lines below it. They are not in a row, so there is no
-result then. -/
+result then, and also none if an item has drawn on what all items share. -/
 def findList (context : Context) (unicode : Unicode) (src : Text) :
     Option (Lists.Found Token Links) :=
   let items := (readItems (level unicode src.length) context (markOf src) src).1
   if itemStart (markOf src) src then items.getLast?.bind fun final =>
-    if itemAt context unicode final.trimmed.raw = final.trimmed then
+    if itemAt context unicode final.trimmed.raw = final.trimmed ∧ items.any Item.drawn = false then
       some (foundList context unicode src
         ((items.dropLast ++ [final.trimmed]).map (Item.row context unicode)))
     else none
@@ -193,13 +177,9 @@ theorem list_raw {items : List Item} {final : Item} {after : Text}
 
 /-- The levels of the source are enough for the text of an item. -/
 theorem item_blocks {item : Item} (less : weight item.text < n) :
-    (let column := item.columns.map fun rows => item.shape.columns rows item.text.length
-      let (tokens, defs) := (level unicode n).run { context with top := false, column } [] item.text
-      (if item.raw.contains 9 then restoreTabs (lines item.raw) item.shape.width item.text 0 tokens
-        else tokens, defs)) = item.blocks context unicode := by
+    item.restored ((level unicode n).run (item.inside context) [] item.text) = item.blocks context unicode := by
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
   unfold Item.blocks Marked.blocks
-  dsimp only
   simp only [level]
   rw [levels_enough unicode (n := m) (m := item.text.length) (by omega) (weight_le _)]
   simp
@@ -243,13 +223,6 @@ theorem loose_rows (items : List Item) (final : Item) :
   rw [dropLast_concat, any_append (f := fun item : Item => doubleBlank item.raw)]
   simp [last, Function.comp_def]
 
-/-- The token of a list, from what the lexer of the next level gives for each item. -/
-def listOf (src : Text) (items : List Item) (all : List Item) (results : List (List Token × Links)) :
-    Token × Links :=
-  let loose := (items.any fun item => doubleBlank item.raw) || results.any fun result => result.1.any Token.isGap
-  (.node (all.flatMap Item.raw) (.list (numberOf src) loose)
-    ((all.zip results).map fun (item, tokens, _) => itemToken loose item tokens), (results.map (·.2)).flatten)
-
 /-- The list at the start of a text, if the levels are enough. -/
 theorem listToken_items {items : List Item} {final : Item} {after : Text} (start : listStart 3 src = true)
     (long : src.length ≤ n)
@@ -263,7 +236,8 @@ theorem listToken_items {items : List Item} {final : Item} {after : Text} (start
         (items ++ [final.trimmed]).flatMap fun item => (item.blocks context unicode).2) := by
   have weights : ∀ item ∈ items ++ [final.trimmed], weight item.text < n := by
     have less := (readItems_same (context := context) (markOf src)
-      (L := level unicode n) (L' := level unicode n) (src := src) fun _ _ => ⟨fun _ _ => rfl, fun _ _ => rfl, fun _ => rfl⟩).2
+      (L := level unicode n) (L' := level unicode n) (src := src)
+      ⟨rfl, fun _ _ => ⟨fun _ _ => rfl, fun _ _ => rfl, fun _ => rfl⟩⟩).2
     rw [read] at less
     have fits := weight_le src
     intro item member
@@ -273,27 +247,16 @@ theorem listToken_items {items : List Item} {final : Item} {after : Text} (start
       have := ((less final (by simp)).trans (trimEnd_inner blankUnit _)).1
       change weight (trimEnd blankUnit final.text) < n
       omega
-  have raw := list_raw read
-  have whole : listToken (level unicode n) context none src = some (listOf src items (items ++ [final.trimmed])
-      ((items ++ [final.trimmed]).map fun item =>
-        let column := item.columns.map fun rows => item.shape.columns rows item.text.length
-        let (tokens, defs) := (level unicode n).run { context with top := false, column } [] item.text
-        (if item.raw.contains 9 then restoreTabs (lines item.raw) item.shape.width item.text 0 tokens
-          else tokens, defs))) := by
-    unfold listToken
-    rw [read]
-    dsimp only
-    rw [raw, ite_eq_right (by simp [start]), getLast?_concat]
-    dsimp only
-    rw [dropLast_concat]
-    rfl
-  rw [whole, map_congr_left fun item member => item_blocks (context := context) (unicode := unicode)
-    (weights item member)]
-  unfold listOf
+  unfold listToken
+  rw [read, ite_eq_right (by simp [noList, start])]
   dsimp only
+  rw [list_raw read, getLast?_concat, Option.map_some, dropLast_concat, map_congr_left fun item member => item_blocks (context := context) (unicode := unicode)
+      (weights item member)]
   have loose := loose_rows (context := context) (unicode := unicode) items final
   rw [dropLast_concat] at loose
-  rw [loose, zip_results _ _ fun item (result : List Token × Links) => itemToken _ item result.1]
+  unfold listOf
+  dsimp only
+  rw [dropLast_concat, loose, zip_results _ _ fun item (result : List Token × Links) => itemToken _ item result.1]
   simp [flatMap_def, Function.comp_def]
 
 /-! ## Where an item ends -/
@@ -312,10 +275,10 @@ theorem itemStart_stops (start : itemStart mark src = true) {shape : Shape} (nea
   rfl
 
 /-- The next item ends this one, or it stands inside of it. -/
-theorem itemStart_next {shape : Shape} {opens : Option (Nat → Int) → Text → Bool} {ahead : Nat} {s : Loop}
+theorem itemStart_next {shape : Shape} {opens : CanContinue} {s : Loop}
     (start : itemStart mark src = true) (width : 0 < shape.width) :
-    indent src ≤ shape.most ∧ Loop.next shape opens ahead s (line src) = (s, false) ∨
-      shape.most < indent src ∧ (Loop.next shape opens ahead s (line src)).2 = true := by
+    indent src ≤ shape.most ∧ Loop.next shape opens s (line src) = (s, false) ∨
+      shape.most < indent src ∧ (Loop.next shape opens s (line src)).2 = true := by
   by_cases near : indent src ≤ shape.most
   · left
     refine ⟨near, ?_⟩
@@ -338,10 +301,10 @@ theorem itemStart_next {shape : Shape} {opens : Option (Nat → Int) → Text �
 /-- Two texts that start with an item of the same list end the item above in the same way. -/
 theorem apart_items {X Z : Text} {isBlank : Bool} (x : itemStart mark X = true)
     (z : Z = [] ∨ itemStart mark Z = true ∧ indent X = indent Z) : Apart isBlank X Z where
-  item shape opens ahead s width _ stop := by
-    rcases itemStart_next (opens := opens) (ahead := ahead) (s := s) x width with ⟨near, eq⟩ | ⟨_, on⟩
+  item shape opens s width _ stop := by
+    rcases itemStart_next (opens := opens) (s := s) x width with ⟨near, eq⟩ | ⟨_, on⟩
     · refine ⟨eq, z.imp_right fun ⟨z, same⟩ => ?_⟩
-      rcases itemStart_next (opens := opens) (ahead := ahead) (s := s) z width with ⟨_, eq⟩ | ⟨far, _⟩
+      rcases itemStart_next (opens := opens) (s := s) z width with ⟨_, eq⟩ | ⟨far, _⟩
       · exact eq
       · omega
     · rw [on] at stop; contradiction
@@ -401,6 +364,10 @@ theorem item_rows (full : (readItem lexer context src).2 ≠ []) :
   have last := ends.resolve_left full
   exact ⟨rows_iff.mpr (.inr last), fun none => by rw [none] at last; simp at last⟩
 
+/-- Every level reads the same item. -/
+theorem readItem_level (n m : Nat) : readItem (level unicode n) context src = readItem (level unicode m) context src := by
+  unfold readItem; rw [level_ahead, level_ahead]
+
 /-- Every item but the last one is the same item alone. -/
 theorem items_alone (plain : context.column = none) (long : src.length ≤ n) {items : List Item} {final : Item}
     {after : Text} (read : readItems (level unicode n) context mark src = (items ++ [final], after)) :
@@ -431,7 +398,7 @@ theorem items_alone (plain : context.column = none) (long : src.length ≤ n) {i
         rw [length_append] at size
         have fits := weight_le (readItem (level unicode n) context src).1.raw
         unfold itemAt
-        rw [(readItem_same (level_agree unicode (m := n) fits (by omega)) (itemStart_bullet start)).1, alone]
+        rw [readItem_level _ n, alone]
       · exact ih (by omega) (Prod.ext later rfl) item member
     · simp at read
 
@@ -462,6 +429,7 @@ theorem findList_some {l : Lists.Found Token Links} : findList context unicode s
     itemStart (markOf src) src = true ∧ ∃ items final after,
       readItems (level unicode src.length) context (markOf src) src = (items ++ [final], after) ∧
       itemAt context unicode final.trimmed.raw = final.trimmed ∧
+      (items ++ [final]).any Item.drawn = false ∧
       l = foundList context unicode src ((items ++ [final.trimmed]).map (Item.row context unicode)) := by
   unfold findList
   dsimp only
@@ -476,10 +444,10 @@ theorem findList_some {l : Lists.Found Token Links} : findList context unicode s
     obtain ⟨same, found⟩ := Option.ite_none_right_eq_some.mp found
     obtain ⟨items, rfl⟩ := getLast?_eq_some_iff.mp last
     rw [dropLast_concat] at found
-    exact ⟨items, final, after, rfl, same, (Option.some.inj found).symm⟩
-  · rintro ⟨items, final, after', eq, same, rfl⟩
+    exact ⟨items, final, after, rfl, same.1, same.2, (Option.some.inj found).symm⟩
+  · rintro ⟨items, final, after', eq, same, own, rfl⟩
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj eq
-    rw [getLast?_concat, Option.bind_some, ite_eq_left same, dropLast_concat]
+    rw [getLast?_concat, Option.bind_some, ite_eq_left ⟨same, own⟩, dropLast_concat]
 
 /-- The blocks of a text that starts with a list. -/
 theorem list_blocks (plain : context.column = none) {l : Lists.Found Token Links}
@@ -494,7 +462,7 @@ theorem list_blocks (plain : context.column = none) {l : Lists.Found Token Links
             (behind context unicode (src.drop (Siblings.raw l.rows).length)).2.2) ∧
       Siblings.raw l.rows <+: src ∧
       blank (line (src.drop (Siblings.raw l.rows).length)) = true := by
-  obtain ⟨start, items, final, after, read, same, rfl⟩ := findList_some.mp found
+  obtain ⟨start, items, final, after, read, same, _, rfl⟩ := findList_some.mp found
   refine ⟨items ++ [final.trimmed], by simp, rfl, ?_, ?_⟩
   · intro item member
     rcases mem_append.mp member with member | member
@@ -683,8 +651,8 @@ theorem findList_split (plain : context.column = none) {kept old : List Siblings
     (two : findList context unicode more = some after) :
     findList context unicode (Siblings.raw kept ++ more) =
       some { after with start := before.start, rows := kept ++ after.rows } := by
-  obtain ⟨start, items, final, last, read, same, rfl⟩ := findList_some.mp one
-  obtain ⟨start', items', final', last', read', same', rfl⟩ := findList_some.mp two
+  obtain ⟨start, items, final, last, read, same, own, rfl⟩ := findList_some.mp one
+  obtain ⟨start', items', final', last', read', same', own', rfl⟩ := findList_some.mp two
   change (items ++ [final.trimmed]).map _ = _ at rows
   obtain ⟨first, later, split, rfl, rfl⟩ := map_eq_append_iff.mp rows
   obtain ⟨x, z, rfl⟩ : ∃ x z, later = x ++ [z] := by
@@ -710,8 +678,10 @@ theorem findList_split (plain : context.column = none) {kept old : List Siblings
   have ⟨_, startM, _, readM⟩ := readItems_swap plain start' pad.symm x' read
   rw [read', whole, ← append_assoc] at readM
   rw [whole] at startM
-  refine findList_some.mpr ⟨by rw [markM]; exact startM, first ++ items', final', last', ?_, same', ?_⟩
+  refine findList_some.mpr ⟨by rw [markM]; exact startM, first ++ items', final', last', ?_, same', ?_, ?_⟩
   · rw [markM]; exact readM
+  · simp only [append_assoc, any_append, Bool.or_eq_false_iff] at own own' ⊢
+    exact ⟨own.1, own'⟩
   · have parts : (first ++ items' ++ [final'.trimmed]).map (Item.row context unicode) =
         first.map (Item.row context unicode) ++ (items' ++ [final'.trimmed]).map (Item.row context unicode) := by
       rw [append_assoc, map_append]
@@ -771,7 +741,7 @@ theorem list_defs (plain : context.column = none) {l : Lists.Found Token Links}
   have rows : (foundList context unicode src (items.map (Item.row context unicode))).rows =
       items.map (Item.row context unicode) := rfl
   rw [rows, flatMap_map]
-  congr 1
+  refine congrArg (· ++ _) ?_
   rw [flatMap_def, flatMap_def, map_congr_left fun item member => ?_]
   rw [show (item.row context unicode).raw = item.raw from rfl, alone item member]
 
@@ -810,8 +780,8 @@ def looseChildren : Option Bool → List Token → List Token
 
 /-- An item of a tight list as an item of a loose one. -/
 def looseItem : Token → Token
-  | .node raw (.item text task checked _) children =>
-    .node raw (.item text task checked true) (looseChildren checked children)
+  | .node raw (.item text task checked _ drawn) children =>
+    .node raw (.item text task checked true drawn) (looseChildren checked children)
   | t => t
 
 theorem promote_false (tokens : List Token) : tokens.map (promote false) = tokens := by
@@ -830,9 +800,9 @@ theorem promote_filled (read : Text → List Token) (tokens : List Token) :
   rw [map_map, map_map]
   exact map_congr_left fun t _ => promote_fill read t
 
-theorem looseItem_plain (read : Text → List Token) (raw text : Text) (task : Bool) (tokens : List Token) :
-    looseItem (fill read (.node raw (.item text task none false) (tokens.map (promote false)))) =
-      fill read (.node raw (.item text task none true) (tokens.map (promote true))) := by
+theorem looseItem_plain (read : Text → List Token) (raw text : Text) (task drawn : Bool) (tokens : List Token) :
+    looseItem (fill read (.node raw (.item text task none false drawn) (tokens.map (promote false)))) =
+      fill read (.node raw (.item text task none true drawn) (tokens.map (promote true))) := by
   rw [promote_false]
   simp only [fill, Info.job, fillAll_eq]
   rw [← promote_filled]

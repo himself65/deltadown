@@ -23,9 +23,12 @@ inductive Info where
   | code (text : Text) (lang : Option Text)
   | heading (depth : Nat) (text : Text)
   | hr
-  | quote (text : Text)
+  /-- `drawn` is no field in Marked. The items in this quote have drawn on what all items share
+  (`Allowance`), also the items that are not in its tokens, because the quote reads them again. -/
+  | quote (text : Text) (drawn : Bool := false)
   | list (start : Option Nat) (loose : Bool)
-  | item (text : Text) (task : Bool) (checked : Option Bool) (loose : Bool)
+  /-- `drawn` is no field in Marked. This item has drawn on what all items share. -/
+  | item (text : Text) (task : Bool) (checked : Option Bool) (loose : Bool) (drawn : Bool := false)
   | checkbox (checked : Bool)
   | html (text : Text) (pre : Bool)
   | definition (label href : Text) (title : Option Text)
@@ -73,6 +76,26 @@ def Info.job : Info → Option Text
   | .textBlock _ job => some job
   | _ => none
 
+def Info.drawn : Info → Bool
+  | .quote _ drawn => drawn
+  | .item _ _ _ _ drawn => drawn
+  | _ => false
+
+mutual
+/-- An item in this block has drawn on what all items share. -/
+def Token.drawn : Token → Bool
+  | .node _ info children => info.drawn || info.job.isNone && drawnAny children
+
+def drawnAny : List Token → Bool
+  | [] => false
+  | t :: tokens => t.drawn || drawnAny tokens
+end
+
+theorem drawnAny_eq (tokens : List Token) : drawnAny tokens = tokens.any Token.drawn := by
+  induction tokens with
+  | nil => rw [drawnAny]; rfl
+  | cons t tokens ih => rw [drawnAny, ih]; rfl
+
 mutual
 /-- Put the results into all jobs. Only a checkbox can stand before them. -/
 def fill (read : Text → List Token) : Token → Token
@@ -90,6 +113,21 @@ theorem fillAll_eq (read : Text → List Token) (tokens : List Token) :
   induction tokens with
   | nil => rw [fillAll]; rfl
   | cons t tokens ih => rw [fillAll, ih]; rfl
+
+mutual
+/-- The inline phase does not change what the items have drawn on. -/
+theorem fill_drawn (read : Text → List Token) : ∀ t : Token, (fill read t).drawn = t.drawn
+  | .node raw info children => by
+    unfold fill
+    cases job : info.job with
+    | some text => simp [Token.drawn, job]
+    | none => simp [Token.drawn, job, fillAll_drawn read children]
+
+theorem fillAll_drawn (read : Text → List Token) : ∀ tokens : List Token,
+    drawnAny (fillAll read tokens) = drawnAny tokens
+  | [] => rfl
+  | t :: tokens => by rw [fillAll, drawnAny, drawnAny, fill_drawn read t, fillAll_drawn read tokens]
+end
 
 /-- Definitions in the order of the source. The first one of a label counts. -/
 abbrev Links := Affected.Dict

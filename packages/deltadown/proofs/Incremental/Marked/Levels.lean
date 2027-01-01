@@ -190,7 +190,7 @@ theorem level_good (unicode : Unicode) (n : Nat) : Good (level unicode n) := by
       exact ⟨by rw [raw]; exact (trimEnd_prefix _ _).trans (take_prefix _ _),
         fun isSpace => by rw [isSpace] at info; contradiction⟩
     · simp only [level] at h
-      obtain ⟨_, info⟩ := quote_info h
+      obtain ⟨_, _, info⟩ := quote_info h
       exact ⟨(quoteToken_raw h).2.1, fun isSpace => by rw [isSpace] at info; contradiction⟩
 
 section
@@ -217,15 +217,20 @@ theorem run_same {src : Text} (good : Good L) (agree : Agree L L' src) (last : O
 
 end
 
+theorem level_ahead (unicode : Unicode) (n : Nat) : (level unicode n).ahead = lexAhead unicode := by
+  cases n <;> rfl
+
 theorem level_agree (unicode : Unicode) {n m : Nat} {src : Text} (one : weight src ≤ n) (two : weight src ≤ m) :
     Agree (level unicode n) (level unicode m) src := by
+  refine ⟨by rw [level_ahead, level_ahead], ?_⟩
   induction n generalizing m src with
   | zero => exact fun text less => absurd less.1 (by omega)
   | succ n ih =>
     intro text less
     have less := less.1
     obtain ⟨m, rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
-    have agree : Agree (level unicode n) (level unicode m) text := ih (by omega) (by omega)
+    have agree : Agree (level unicode n) (level unicode m) text :=
+      ⟨by rw [level_ahead, level_ahead], ih (by omega) (by omega)⟩
     have good := level_good unicode n
     exact ⟨fun context tokens => by simp only [level, run_same good agree],
       fun context last => by simp only [level, listToken_same agree],
@@ -244,6 +249,7 @@ def Lexer.forget (L : Lexer) : Lexer where
   run context tokens text := ((L.run context tokens text).1, [])
   list context last text := (L.list context last text).map fun (t, _) => (t, [])
   quote context text := (L.quote context text).map fun (t, _) => (t, [])
+  ahead := L.ahead
 
 /-- A text without `]:` or without `[` gives no definitions. -/
 structure Mute (L : Lexer) : Prop where
@@ -253,7 +259,7 @@ structure Mute (L : Lexer) : Prop where
 
 theorem Mute.agree {L : Lexer} (mute : Mute L) {k : Bool} {src : Text} (inert : Inert k src) :
     Agree L L.forget src := by
-  intro text less
+  refine ⟨rfl, fun text less => ?_⟩
   have inert := less.2 k inert
   refine ⟨fun context tokens => ?_, fun context last => ?_, fun context => ?_⟩
   · simp only [Lexer.forget, ← mute.run k context tokens text inert]
@@ -272,17 +278,15 @@ variable {L : Lexer} {context : Context} {src : Text} {t : Token} {defs : Links}
 theorem list_forgets {last : Option Token} (h : listToken L.forget context last src = some (t, defs)) :
     defs = [] := by
   unfold listToken at h
-  dsimp only at h
   split at h
   · contradiction
-  · split at h
-    · contradiction
-    · simp only [Option.some.injEq, Prod.mk.injEq] at h
-      rw [← h.2, flatten_eq_nil_iff]
-      intro l member
-      obtain ⟨out, inside, rfl⟩ := mem_map.mp member
-      obtain ⟨item, _, rfl⟩ := mem_map.mp inside
-      rfl
+  · obtain ⟨final, _, h⟩ := Option.map_eq_some_iff.mp h
+    have h : (listOf _ _ _ _).2 = defs := congrArg Prod.snd h
+    rw [← h, listOf, flatten_eq_nil_iff]
+    intro l member
+    obtain ⟨out, inside, rfl⟩ := mem_map.mp member
+    obtain ⟨item, _, rfl⟩ := mem_map.mp inside
+    rfl
 
 theorem again_forgets {q : QuoteInput} {s : Quote} {old : Token} {source rows : List Text}
     {result : Option (Token × Links)} (none : s.defs = []) (h : ∀ t defs, result = some (t, defs) → defs = []) :
@@ -303,7 +307,7 @@ theorem after_forgets {q : QuoteInput} {s : Quote} {size offset : Nat} {rows : L
 
 theorem quoteStep_forgets {q : QuoteInput} {s : Quote} (none : s.defs = []) :
     (q.step L.forget s).1.defs = [] := by
-  rw [quoteStep_eq]
+  unfold QuoteInput.step QuoteInput.chunk
   dsimp only
   generalize (if s.replay.isSome = true then (q.lines.drop s.start).length
     else chunkSize (q.lines.drop s.start)) = size

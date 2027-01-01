@@ -19,10 +19,12 @@ structure Alike (L L' : Lexer) (text : Text) : Prop where
   quote : ∀ context, L.quote context text = L'.quote context text
 
 /-- They agree about all texts from inside of this one. -/
-def Agree (L L' : Lexer) (src : Text) : Prop := ∀ text, Less src text → Alike L L' text
+structure Agree (L L' : Lexer) (src : Text) : Prop where
+  ahead : L.ahead = L'.ahead
+  inside : ∀ text, Less src text → Alike L L' text
 
 theorem Agree.part {L L' : Lexer} {src s : Text} (h : Agree L L' src) (sub : Inner src s) : Agree L L' s :=
-  fun text less => h text (sub.less less)
+  ⟨h.ahead, fun text less => h.inside text (sub.less less)⟩
 
 /-! ## Lists -/
 
@@ -34,15 +36,6 @@ theorem trimStart_inner (p : UInt16 → Bool) (s : Text) : Inner s (trimStart p 
   .part (dropWhile_suffix _).isInfix
 
 theorem drop_inner (k : Nat) (s : Text) : Inner s (s.drop k) := .part (drop_suffix _ _).isInfix
-
-/-- The loop only asks whether the last paragraph of the text so far is open. -/
-theorem next_same {shape : Shape} {opens opens' : Option (Nat → Int) → Text → Bool} (ahead : Nat)
-    {s : Loop} (l : Text) (h : ∀ column, opens column (trimEnd blankUnit s.contents) =
-      opens' column (trimEnd blankUnit s.contents)) :
-    Loop.next shape opens ahead s l = Loop.next shape opens' ahead s l := by
-  unfold Loop.next
-  dsimp only
-  simp only [h]
 
 theorem keep_inner (shape : Shape) (s : Loop) (scan : Scan) (indented row : Bool) (l : Text) :
     Inner l (shape.keep s scan indented row l).1 := by
@@ -61,9 +54,9 @@ theorem keep_inner (shape : Shape) (s : Loop) (scan : Scan) (indented row : Bool
         · exact pad (trimStart_inner _ _)
         · exact .refl _
 
-theorem next_less {shape : Shape} {opens : Option (Nat → Int) → Text → Bool} {ahead : Nat} {s : Loop}
+theorem next_less {shape : Shape} {opens : CanContinue} {s : Loop}
     {done : Text} (l : Text) (less : Less done s.contents) :
-    Less (done ++ 10 :: l) (Loop.next shape opens ahead s l).1.contents := by
+    Less (done ++ 10 :: l) (Loop.next shape opens s l).1.contents := by
   have same : Less (done ++ 10 :: l) s.contents := (Inner.part infix_append_left).less less
   have flat := (expandIndent_fade 0 l).inner
   unfold Loop.next
@@ -74,28 +67,22 @@ theorem next_less {shape : Shape} {opens : Option (Nat → Int) → Text → Boo
     | exact less.lines (flat.trans (drop_inner _ _))
     | exact less.lines (keep_inner _ _ _ _ _ _)
 
-theorem scan_same {shape : Shape} {opens opens' : Option (Nat → Int) → Text → Bool} {ahead : Nat}
-    {src : Text} (same : ∀ text, Less src text → ∀ column, opens column text = opens' column text)
+theorem scan_less {shape : Shape} {opens : CanContinue} {src : Text}
     (s : Loop) (done more : Text) (inside : done <+: src) (whole : more ≠ [] → src = done ++ 10 :: more)
-    (less : Less done s.contents) :
-    scanLines (Loop.next shape opens ahead) s more = scanLines (Loop.next shape opens' ahead) s more ∧
-      Less src (scanLines (Loop.next shape opens ahead) s more).1.contents := by
+    (less : Less done s.contents) : Less src (scanLines (Loop.next shape opens) s more).1.contents := by
   generalize size : more.length = n
   induction n using Nat.strongRecOn generalizing s done more with
   | ind n ih =>
-    have here : Less src s.contents := (Inner.part inside.isInfix).less less
-    have step := next_same (shape := shape) ahead (s := s) (line more)
-      fun column => same _ (here.trans (trimEnd_inner _ _)) column
-    rw [scanLines, scanLines, ← step]
+    rw [scanLines]
     by_cases none : more = []
     · simp only [none, ↓reduceIte]
-      exact ⟨trivial, here⟩
+      exact (Inner.part inside.isInfix).less less
     · simp only [none, ↓reduceIte]
       have whole := whole none
       have split := line_rest more
-      have next := next_less (shape := shape) (opens := opens) (ahead := ahead) (line more) less
+      have next := next_less (shape := shape) (opens := opens) (line more) less
       have inside' : done ++ 10 :: line more <+: src := ⟨rest more, by rw [whole]; simp [split]⟩
-      generalize Loop.next shape opens ahead s (line more) = out at next ⊢
+      generalize Loop.next shape opens s (line more) = out at next ⊢
       obtain ⟨t, go⟩ := out
       dsimp only at next ⊢
       split
@@ -105,10 +92,10 @@ theorem scan_same {shape : Shape} {opens opens' : Option (Nat → Int) → Text 
         refine ih _ (by have := next_length going.2; omega) t (done ++ 10 :: line more) (Marked.next more)
           inside' (fun _ => ?_) next rfl
         rw [whole, append_assoc, cons_append, ← lf, split]
-      · exact ⟨rfl, (Inner.part inside'.isInfix).less next⟩
+      · exact (Inner.part inside'.isInfix).less next
 
-theorem openItem_less {context : Context} {parent : Int} {l : Text}
-    (mark : bullet (l.drop (indent l)) ≠ 0) : Less l (openItem context parent l).2.contents := by
+theorem openItem_less {context : Context} {parent : Int} {l : Text} {count : Allowance}
+    (mark : bullet (l.drop (indent l)) ≠ 0) : Less l (openItem context parent l count).2.contents := by
   obtain ⟨u, first, seen⟩ := bullet_visible mark
   unfold openItem
   dsimp only
@@ -132,27 +119,19 @@ theorem openItem_less {context : Context} {parent : Int} {l : Text}
 section
 variable {L L' : Lexer} {context : Context} {src : Text}
 
-theorem readItem_same (agree : Agree L L' src) (mark : bullet ((line src).drop (indent (line src))) ≠ 0) :
-    readItem L context src = readItem L' context src ∧ Less src (readItem L context src).1.text := by
-  have less := openItem_less (context := context) (parent := context.columnAt src.length) mark
+theorem readItem_less (L : Lexer) (mark : bullet ((line src).drop (indent (line src))) ≠ 0) :
+    Less src (readItem L context src).1.text := by
+  have less := openItem_less (context := context) (parent := context.columnAt src.length) (count := {}) mark
   have inside : line src <+: src := line_prefix src
   unfold readItem
-  generalize openItem context (context.columnAt src.length) (line src) = open' at less ⊢
+  generalize openItem context (context.columnAt src.length) (line src) ({} : Allowance) = open' at less ⊢
   obtain ⟨shape, start⟩ := open'
   dsimp only at less ⊢
-  have scan := scan_same (shape := shape) (ahead := context.ahead) (src := src)
-    (opens := fun column text => endsInParagraph false
-      (L.run { context with top := false, column, ahead := context.ahead + 1 } [] text).1)
-    (opens' := fun column text => endsInParagraph false
-      (L'.run { context with top := false, column, ahead := context.ahead + 1 } [] text).1)
-    (fun text less column => by rw [(agree text less).run]) start (line src) (next src) inside
-    (fun more => by
-      have : rest src ≠ [] := fun none => more (by rw [next, none]; rfl)
-      rw [← next_eq this, line_rest]) less
   split
-  · exact ⟨rfl, (Inner.part inside.isInfix).less less⟩
-  · rw [← scan.1]
-    exact ⟨rfl, scan.2⟩
+  · exact (Inner.part inside.isInfix).less less
+  · refine scan_less start (line src) (next src) inside (fun more => ?_) less
+    have : rest src ≠ [] := fun none => more (by rw [next, none]; rfl)
+    rw [← next_eq this, line_rest]
 
 theorem itemStart_bullet {mark : Option UInt16} (h : itemStart mark src = true) :
     bullet ((line src).drop (indent (line src))) ≠ 0 := by
@@ -165,20 +144,23 @@ theorem itemStart_bullet {mark : Option UInt16} (h : itemStart mark src = true) 
 theorem readItems_same (mark : Option UInt16) (agree : Agree L L' src) :
     readItems L context mark src = readItems L' context mark src ∧
       ∀ item ∈ (readItems L context mark src).1, Less src item.text := by
+  have one (src : Text) : readItem L context src = readItem L' context src := by
+    unfold readItem; rw [agree.ahead]
+  clear agree
   generalize size : src.length = n
   induction n using Nat.strongRecOn generalizing src with
   | ind n ih =>
     rw [readItems, readItems]
     by_cases some : src ≠ [] ∧ itemStart mark src = true
     · simp only [some, ne_eq, not_false_eq_true, and_self, ↓reduceDIte]
-      obtain ⟨same, less⟩ := readItem_same (context := context) agree (itemStart_bullet some.2)
-      rw [← same]
+      have less := readItem_less (context := context) L (itemStart_bullet some.2)
+      rw [← one]
       have short := readItem_length L context some.1
       obtain ⟨c, split, _⟩ := readItem_past L context src
       have sub : Inner src (readItem L context src).2 := by
         conv => lhs; rw [split]
         exact .part infix_append_right
-      obtain ⟨more, all⟩ := ih _ (by omega) (agree.part sub) rfl
+      obtain ⟨more, all⟩ := ih (readItem L context src).2.length (by omega) rfl
       rw [← more]
       refine ⟨rfl, fun item member => ?_⟩
       rcases mem_cons.mp member with rfl | member
@@ -196,31 +178,14 @@ theorem listToken_same (agree : Agree L L' src) (last : Option Token) :
   dsimp only at less ⊢
   split
   · rfl
-  · split
-    · rfl
-    · rename_i final found
-      have parts : ∀ item ∈ items.dropLast ++ [{ final with
-          raw := trimEnd blankUnit final.raw, text := trimEnd blankUnit final.text }],
-          Alike L L' item.text := by
-        intro item member
-        rcases mem_append.mp member with member | member
-        · exact agree _ (less item (dropLast_subset _ member))
-        · obtain rfl := mem_singleton.mp member
-          exact agree _ ((less final (mem_of_getLast? found)).trans (trimEnd_inner _ _))
-      have results := map_congr_left (f := fun item : Item =>
-        let column := item.columns.map fun rows => item.shape.columns rows item.text.length
-        let (tokens, defs) := L.run { context with top := false, column } [] item.text
-        (if item.raw.contains 9
-          then restoreTabs (lines item.raw) item.shape.width item.text 0 tokens else tokens, defs))
-        (g := fun item : Item =>
-        let column := item.columns.map fun rows => item.shape.columns rows item.text.length
-        let (tokens, defs) := L'.run { context with top := false, column } [] item.text
-        (if item.raw.contains 9
-          then restoreTabs (lines item.raw) item.shape.width item.text 0 tokens else tokens, defs))
-        fun item member => congrArg (fun out : List Token × Links => (if item.raw.contains 9
-          then restoreTabs (lines item.raw) item.shape.width item.text 0 out.1 else out.1, out.2))
-          ((parts item member).run _ [])
-      rw [results]
+  · refine Option.map_congr fun final found => ?_
+    rw [map_congr_left fun item member => ?_]
+    have inside : Less src item.text := by
+      rcases mem_append.mp member with member | member
+      · exact less item (dropLast_subset _ member)
+      · obtain rfl := mem_singleton.mp member
+        exact (less final (mem_of_getLast? found)).trans (trimEnd_inner _ _)
+    rw [(agree.inside _ inside).run]
 
 end
 
@@ -616,65 +581,6 @@ theorem raws_split {front : List Token} {t : Token} (last : front.getLast? = som
   rw [dropLast_concat, raws_append, weight_append]
   simp [raws]
 
-def Token.isList (t : Token) : Bool := match t.info with | .list .. => true | _ => false
-
-/-- The step after the lexer has read a list or a quote again, with more lines. -/
-def QuoteInput.again (q : QuoteInput) (s : Quote) (old : Token) (source rows : List Text)
-    (result : Option (Token × Links)) : Quote × Bool :=
-  let before := old.raw ++ s.trailing
-  let whole := before ++ 10 :: unlines rows
-  match result with
-  | none => (s, false)
-  | some (t, defs) =>
-    let count := (t.raw.drop before.length).count 10
-    let count := if !old.isList && whole.drop t.raw.length == [10] then rows.length else count
-    let used := source.take count
-    let parts := match old.isList, old.info, t.info with
-      | false, .quote inner, .quote fresh =>
-        let last := s.text.getLast?.getD []
-        s.text.dropLast ++ [last.take (last.length - s.trailing.length - inner.length) ++ fresh]
-      | _, _, _ => s.text ++ (used.zip rows).map fun (l, row) => if quoteStart 3 l then row else l
-    let s := { s with
-      tokens := s.tokens ++ [t], defs := s.defs ++ defs, text := parts, replay := none
-      start := s.start + used.length
-      offset := s.offset + (used.map (·.length + 1)).sum }
-    (s, s.start < q.lines.length && (q.lines[s.start]?).any (quoteStart 3))
-
-/-- The step after the lexer has read a chunk. -/
-def QuoteInput.after (q : QuoteInput) (s : Quote) (size offset : Nat) (rows : List Text)
-    (out : List Token × Links) : Quote × Bool :=
-  let s := { s with
-    tokens := out.1, defs := s.defs ++ out.2, text := s.text ++ [unlines rows]
-    start := s.start + size, offset }
-  let gap := (out.1.reverse.takeWhile fun t => t.info == .space).reverse
-  let s := { s with trailing := (gap.map Token.raw).flatten }
-  if q.lines.length ≤ s.start then (s, false)
-  else
-    let front := out.1.take (out.1.length - gap.length)
-    match front.getLast? with
-    | none => (s, true)
-    | some t => match t.info with
-      | .code .. | .heading .. | .hr | .html .. | .table _ => (s, false)
-      | .list .. => if endsInParagraph false t.children then ({ s with tokens := front.dropLast, replay := some t }, true)
-          else (s, false)
-      | .quote _ => ({ s with tokens := front.dropLast, replay := some t }, true)
-      | _ => (s, true)
-
-theorem quoteStep_eq (q : QuoteInput) (L : Lexer) (s : Quote) : q.step L s =
-    let own := q.lines.drop s.start
-    let size := if s.replay.isSome then own.length else chunkSize own
-    let source := own.take size
-    let given := if q.tabs && s.replay.isNone && q.context.top && !q.context.inQuote
-      then expandQuoteTabs [] 0 source else source
-    let (rows, offset, s) := q.stripAll true source given s.offset s
-    let context := { q.context with inQuote := true, column := q.column s }
-    match s.replay with
-    | some old =>
-      let whole := old.raw ++ s.trailing ++ 10 :: unlines rows
-      q.again s old source rows
-        (if old.isList then L.list context s.tokens.getLast? whole else L.quote context whole)
-    | none => q.after s size offset rows (L.run { context with top := true } s.tokens (unlines rows)) := rfl
-
 section
 variable {q : QuoteInput} {s : Quote}
 
@@ -695,6 +601,7 @@ theorem after_fits {size offset : Nat} {rows : List Text} {out : List Token × L
       (by simpa using all_eq_true.mp all_takeWhile t isGap) u here
   have whole : Fits q { s with
       tokens, defs := s.defs ++ defs, text := s.text ++ [unlines rows], start := s.start + size, offset
+      drawn := s.drawn || drawnAny tokens
       trailing := (((tokens.reverse.takeWhile fun t => t.info == .space).reverse).map Token.raw).flatten } := by
     refine ⟨fun start => by dsimp only at start; omega, fun _ => ?_, fun k h => ⟨inert k h, ?_⟩, pale, gap⟩
     · simp only [noReplay, rawOf, Option.elim, weight_nil, Nat.add_zero]; exact light
@@ -703,6 +610,7 @@ theorem after_fits {size offset : Nat} {rows : List Text} {out : List Token × L
       tokens := (tokens.take k).dropLast
       replay := some t
       defs := s.defs ++ defs, text := s.text ++ [unlines rows], start := s.start + size, offset
+      drawn := s.drawn || drawnAny tokens
       trailing := (((tokens.reverse.takeWhile fun t => t.info == .space).reverse).map Token.raw).flatten } := by
     refine ⟨fun start => by dsimp only at start; omega, fun _ => ?_, fun k' h => ⟨fun u member => ?_, ?_⟩,
       fun u member => pale u (take_subset _ _ (dropLast_subset _ member)), gap⟩
@@ -764,9 +672,9 @@ theorem again_fits {old : Token} {source rows : List Text} {result : Option (Tok
         simp only [weight_append] at this ⊢
         omega
     have next (k : Nat) (most : (t.raw.drop (old.raw ++ s.trailing).length).count 10 ≤ k ∨ k = rows.length)
-        (text : List Text) (offset : Nat) : Fits q { s with
+        (text : List Text) (offset : Nat) (drawn : Bool) : Fits q { s with
           tokens := s.tokens ++ [t], defs := s.defs ++ defs, text, replay := none
-          start := s.start + (source.take k).length, offset } := by
+          start := s.start + (source.take k).length, offset, drawn } := by
       have used := (take_prefix k source).trans inside
       refine ⟨fun none => by dsimp only at none; omega, fun _ => ?_, fun k' h => ⟨fun u member => ?_, inert_nil⟩,
         fun u member => ?_, fits.gap⟩
@@ -785,7 +693,7 @@ theorem again_fits {old : Token} {source rows : List Text} {result : Option (Tok
         · obtain rfl := mem_singleton.mp member; exact pale
     unfold QuoteInput.again
     dsimp only
-    refine next _ ?_ _ _
+    refine next _ ?_ _ _ _
     split
     · exact .inr rfl
     · exact .inl (Nat.le_refl _)
@@ -794,7 +702,7 @@ theorem again_fits {old : Token} {source rows : List Text} {result : Option (Tok
 theorem quoteStep_same {L L' : Lexer} (good : Good L) (agree : Agree L L' (unlines q.lines))
     (fits : Fits q s) (opens : ∃ l rows, q.lines = l :: rows ∧ quoteStart 3 l = true) :
     q.step L s = q.step L' s ∧ Fits q (q.step L s).1 := by
-  rw [quoteStep_eq, quoteStep_eq]
+  unfold QuoteInput.step QuoteInput.chunk
   dsimp only
   generalize hsize : (if s.replay.isSome = true then (q.lines.drop s.start).length
     else chunkSize (q.lines.drop s.start)) = size
@@ -867,7 +775,7 @@ theorem quoteStep_same {L L' : Lexer} (good : Good L) (agree : Agree L L' (unlin
       · simp only [weight_append, weight_lf, weight_unlines]; omega
       · have h := inert_lines h
         exact inert_lf (inert_gap fits'.gap (inert k h).2) (clean k h)
-    have alike := agree _ whole
+    have alike := agree.inside _ whole
     refine ⟨congrArg (q.again s' old source rows) ?_, again_fits fits' hr inside out clean fun t defs h => ?_⟩
     · split
       · exact alike.list _ _
@@ -880,8 +788,8 @@ theorem quoteStep_same {L L' : Lexer} (good : Good L) (agree : Agree L L' (unlin
     simp only [rawOf, Option.elim, weight_nil, Nat.add_zero] at light
     have less : Less (unlines q.lines) (unlines rows) :=
       ⟨by rw [weight_unlines, weight_unlines]; omega, fun k h => clean k (inert_lines h)⟩
-    refine ⟨congrArg (q.after s' size _ rows) ((agree _ less).run _ _), after_fits hr light.2 ?_ (fun k h => ?_) ?_⟩
-    · have := good.light { q.context with inQuote := true, top := true, column := q.column s' } s'.tokens (unlines rows)
+    refine ⟨congrArg (q.after s' size _ rows) ((agree.inside _ less).run _ _), after_fits hr light.2 ?_ (fun k h => ?_) ?_⟩
+    · have := good.light { q.inside s' with top := true } s'.tokens (unlines rows)
       rw [weight_unlines] at this
       exact Nat.lt_of_le_of_lt this light.1
     · exact good.inert _ _ _ _ (fits'.inert k h).1 (clean k h)

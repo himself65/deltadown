@@ -34,22 +34,21 @@ def Alone (src : Text) (s : Step) : Prop :=
     ∃ d, definition src = some d ∧ s.token.raw = d.raw)
 
 theorem quote_info {lexer : Lexer} {context : Context} {src : Text} {t : Token} {defs : Links}
-    (h : quoteToken lexer context src = some (t, defs)) : ∃ text, t.info = .quote text := by
+    (h : quoteToken lexer context src = some (t, defs)) : ∃ text drawn, t.info = .quote text drawn := by
   unfold quoteToken at h
   dsimp only at h
   split at h
   · contradiction
-  · cases h; exact ⟨_, rfl⟩
+  · cases h; exact ⟨_, _, rfl⟩
 
 theorem list_info {t : Token} {defs : Links}
     (h : listToken lexer context last src = some (t, defs)) : ∃ start loose, t.info = .list start loose := by
   unfold listToken at h
-  dsimp only at h
   split at h
   · contradiction
-  · split at h
-    · contradiction
-    · cases h; exact ⟨_, _, rfl⟩
+  · obtain ⟨final, _, eq⟩ := Option.map_eq_some_iff.mp h
+    have eq : (listOf _ _ _ _).1 = t := congrArg Prod.fst eq
+    exact ⟨_, _, by rw [← eq]; rfl⟩
 
 theorem step_made (more : src ≠ []) (h : step unicode lexer context last src = some s) :
     (s.amends = true → Amended last src s) ∧ (s.amends = false → Alone src s) := by
@@ -93,7 +92,7 @@ theorem step_made (more : src ≠ []) (h : step unicode lexer context last src =
   rcases h with h | ⟨-, h⟩
   · simp only [quoteStep, Option.map_eq_some_iff] at h
     obtain ⟨⟨t, defs⟩, found, rfl⟩ := h
-    obtain ⟨_, info⟩ := quote_info found
+    obtain ⟨_, _, info⟩ := quote_info found
     refine ⟨fun h => by simp at h, fun _ => .inr ⟨text, .inl ?_⟩⟩
     simp only [Token.isDefinition, info]
   rcases h with h | ⟨-, h⟩

@@ -162,8 +162,11 @@ theorem stripAll_size (plain : q.context.column = none) (n : Nat) (isFirst : Boo
 
 theorem quoteStep_size (plain : q.context.column = none) (n : Nat) (s : Quote) :
     { q with size := n }.step lexer s = q.step lexer s := by
+  have same : { q with size := n }.chunk s = q.chunk s := by
+    unfold QuoteInput.chunk
+    simp only [stripAll_size plain]
   unfold QuoteInput.step
-  simp only [stripAll_size plain]
+  rw [same]
   rfl
 
 theorem quoteLoop_size (plain : q.context.column = none) (n most : Nat) (s : Quote) :

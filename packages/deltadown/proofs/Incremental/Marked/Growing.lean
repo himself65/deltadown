@@ -189,8 +189,8 @@ theorem indent_expand (c : Nat) {l : Text} (seen : blank l = false) :
     exact indent_spaces' (by rintro rfl; exact absurd other (by decide))
 
 /-- The text of an item starts where `LastItem.width` says. -/
-theorem openItem_shape (context : Context) {l : Text} (single : 10 ∉ l) :
-    (openItem context 0 l).1 = ⟨LastItem.width l, 0⟩ := by
+theorem openItem_shape {β : Type} (context : Context) {l : Text} (single : 10 ∉ l) (count : β) :
+    (openItem context 0 l count).1 = ⟨LastItem.width l, 0⟩ := by
   have first : l.takeWhile (· != 10) = l := (line_whole single).1
   unfold openItem LastItem.width
   dsimp only
@@ -232,12 +232,13 @@ theorem marker_at (i : Nat) {label : Text} (valid : Label label) (r : Text) :
   exact ⟨pad, drop, by rw [marker_eq, pad, drop, valid.bullet]⟩
 
 /-- More text behind the first line of an item. -/
-theorem openItem_more (context : Context) {raw x : Text} (single : 10 ∉ raw) (shown : Shown raw)
-    (grows : LastItem.grows raw = true) (tab : 9 ∉ x) :
-    (openItem context 0 raw).2.blank = false ∧ (openItem context 0 raw).2.contents ≠ [] ∧
-      openItem context 0 (raw ++ x) = ((openItem context 0 raw).1,
-        { (openItem context 0 raw).2 with
-          contents := (openItem context 0 raw).2.contents ++ x, line := (openItem context 0 raw).2.line ++ x }) := by
+theorem openItem_more {β : Type} (context : Context) {raw x : Text} (single : 10 ∉ raw) (shown : Shown raw)
+    (grows : LastItem.grows raw = true) (tab : 9 ∉ x) (count : β) :
+    (openItem context 0 raw count).2.blank = false ∧ (openItem context 0 raw count).2.contents ≠ [] ∧
+      openItem context 0 (raw ++ x) count = ((openItem context 0 raw count).1,
+        { (openItem context 0 raw count).2 with
+          contents := (openItem context 0 raw count).2.contents ++ x
+          line := (openItem context 0 raw count).2.line ++ x }) := by
   obtain ⟨i, label, behind, eq, _, valid, _, size⟩ := grows_parts grows
   have size' : LastItem.marker (raw ++ x) = LastItem.marker raw := by
     rw [size, eq, append_assoc, append_assoc]; exact (marker_at i valid _).2.2
@@ -382,13 +383,13 @@ theorem project_row {width : Nat} {l x t : Text} (single : 10 ∉ l)
       contradiction
 
 section
-variable {shape : Shape} {opens : Option (Nat → Int) → Text → Bool} {ahead : Nat}
+variable {shape : Shape} {opens : CanContinue}
 
 /-- All lines go into the item, and its text is the projection. A final LF is not in the text. -/
 theorem scan_deep (width : 0 < shape.width) {more t : Text} (full : more ≠ []) (tab : 9 ∉ more)
     (h : ItemBody.project shape.width shape.width more = some t) (s : Loop) :
-    ∃ s' e, scanLines (Loop.next shape opens ahead) s more = (s', []) ∧ (e = [] ∨ e = [10]) ∧
-      s'.contents ++ e = s.contents ++ 10 :: t ∧ s'.rows = s.rows ∧ s'.ended = s.ended := by
+    ∃ s' e, scanLines (Loop.next shape opens) s more = (s', []) ∧ (e = [] ∨ e = [10]) ∧
+      s'.contents ++ e = s.contents ++ 10 :: t ∧ s'.rows = s.rows ∧ s'.ended = s.ended ∧ s'.count = s.count := by
   generalize size : more.length = n
   induction n using Nat.strongRecOn generalizing more t s with
   | ind n ih =>
@@ -400,17 +401,17 @@ theorem scan_deep (width : 0 < shape.width) {more t : Text} (full : more ≠ [])
       rw [whole] at single tabs
       obtain ⟨deep, need, t', read, rfl⟩ := project_row (x := []) single (by rwa [append_nil])
       obtain rfl : t' = [] := by simpa [ItemBody.project] using read.symm
-      have taken := next_inner (opens := opens) (ahead := ahead) (s := s) width deep
+      have taken := next_inner (opens := opens) (s := s) width deep
       rw [expandIndent_same tabs] at taken
       rw [scanLines, ite_eq_right full, whole, taken, last]
-      exact ⟨_, [], rfl, .inl rfl, by simp, rfl, rfl⟩
+      exact ⟨_, [], rfl, .inl rfl, by simp, rfl, rfl, rfl⟩
     · rw [eq] at whole
       generalize line more = l at single whole tabs
       subst whole
       obtain ⟨deep, need, _, found, rfl⟩ := project_row single h
       rw [ItemBody.project_lf] at found
       obtain ⟨t', read, rfl⟩ := Option.map_eq_some_iff.mp found
-      have taken := next_inner (opens := opens) (ahead := ahead) (s := s) width deep
+      have taken := next_inner (opens := opens) (s := s) width deep
       rw [expandIndent_same tabs] at taken
       rw [scanLines_cons _ _ single, taken]
       dsimp only
@@ -419,16 +420,16 @@ theorem scan_deep (width : 0 < shape.width) {more t : Text} (full : more ≠ [])
       · subst more
         obtain rfl : t' = [] := by simpa [ItemBody.project] using read.symm
         rw [scanLines, ite_eq_left rfl]
-        exact ⟨_, [10], rfl, .inr rfl, by simp, rfl, rfl⟩
-      · obtain ⟨s', e, scan, final, contents, rows, ended⟩ := ih x.length (by simp at size; omega) more
+        exact ⟨_, [10], rfl, .inr rfl, by simp, rfl, rfl, rfl⟩
+      · obtain ⟨s', e, scan, final, contents, same⟩ := ih x.length (by simp at size; omega) more
           (fun member => tab (by simp [member])) read _ rfl
-        exact ⟨s', e, scan, final, by rw [contents]; simp, rows, ended⟩
+        exact ⟨s', e, scan, final, by rw [contents]; simp, same⟩
 
 /-- The lines below the first one of the new text. -/
 theorem scan_below (width : 0 < shape.width) {delta out : Text} (tab : 9 ∉ delta)
     (h : ItemBody.project shape.width 0 delta = some out) : ∃ t, out = line delta ++ t ∧ ∀ s : Loop,
-      ∃ s' e, scanLines (Loop.next shape opens ahead) s (next delta) = (s', []) ∧ (e = [] ∨ e = [10]) ∧
-        s'.contents ++ e = s.contents ++ t ∧ s'.rows = s.rows ∧ s'.ended = s.ended := by
+      ∃ s' e, scanLines (Loop.next shape opens) s (next delta) = (s', []) ∧ (e = [] ∨ e = [10]) ∧
+        s'.contents ++ e = s.contents ++ t ∧ s'.rows = s.rows ∧ s'.ended = s.ended ∧ s'.count = s.count := by
   have whole := line_rest delta
   rw [← whole, project_all _ (line_single delta)] at h
   obtain ⟨t, read, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -437,7 +438,7 @@ theorem scan_below (width : 0 < shape.width) {delta out : Text} (tab : 9 ∉ del
   · rw [last] at read
     obtain rfl : t = [] := by simpa [ItemBody.project] using read.symm
     rw [next, last, drop_nil, scanLines, ite_eq_left rfl]
-    exact ⟨_, [], rfl, .inl rfl, rfl, rfl, rfl⟩
+    exact ⟨_, [], rfl, .inl rfl, rfl, rfl, rfl, rfl⟩
   · rw [eq, ItemBody.project_lf] at read
     obtain ⟨t', found, rfl⟩ := Option.map_eq_some_iff.mp read
     rw [show next delta = x by rw [next, eq]; rfl]
@@ -445,7 +446,7 @@ theorem scan_below (width : 0 < shape.width) {delta out : Text} (tab : 9 ∉ del
     · subst more
       obtain rfl : t' = [] := by simpa [ItemBody.project] using found.symm
       rw [scanLines, ite_eq_left rfl]
-      exact ⟨_, [10], rfl, .inr rfl, rfl, rfl, rfl⟩
+      exact ⟨_, [10], rfl, .inr rfl, rfl, rfl, rfl, rfl⟩
     · exact scan_deep width more (fun member => tab (by rw [← whole, eq]; simp [member])) found s
 
 /-- The scan goes on behind a line of the item. -/
@@ -532,18 +533,19 @@ theorem width_more {raw x : Text} (shown : Shown raw) (grows : LastItem.grows ra
     rw [← width_self, this, width_self]
   · have tab' : 9 ∉ line x := fun member => tab ((line_prefix x).subset member)
     have single : 10 ∉ raw ++ line x := by simp [has, line_single x]
-    have one := openItem_shape {} single
-    rw [(openItem_more {} has shown grows tab').2.2, openItem_shape {} has] at one
+    have one := openItem_shape {} single ()
+    rw [(openItem_more {} has shown grows tab' ()).2.2, openItem_shape {} has ()] at one
     rw [← width_self, (line_behind has x).1]
     exact (Shape.mk.inj one).1.symm
 
 /-- `readItem` without a name for what it asks the lexer. -/
-private def readWith (context : Context) (opens : Option (Nat → Int) → Text → Bool) (src : Text) : Item × Text :=
-  let (shape, start) := openItem context (context.columnAt src.length) (line src)
+private def readWith (context : Context) (opens : CanContinue) (src : Text) : Item × Text :=
+  let (shape, start) := openItem context (context.columnAt src.length) (line src) ({} : Allowance)
   let (s, after) := if start.blank && blank (line (next src)) then (start, skipBlank (next src))
-    else scanLines (Loop.next shape opens context.ahead) start (next src)
+    else scanLines (Loop.next shape opens) start (next src)
   let columns := if !s.rows.isEmpty || s.ended || hasTabbedTable s.contents then some s.rows else none
-  ({ raw := src.take (src.length - after.length), text := s.contents, shape, columns }, after)
+  ({ raw := src.take (src.length - after.length), text := s.contents, shape, columns
+     drawn := s.count.spare != ({} : Allowance).spare }, after)
 
 section
 variable {context : Context} {lexer : Lexer}
@@ -560,7 +562,7 @@ theorem readItem_grow (plain : context.column = none) {raw delta text z : Text} 
     (blanks : ∀ u ∈ z, u = 32 ∨ u = 10) (last : text = [] ∨ Shown text)
     (quiet : LastItem.quiet raw (item.text ++ text) = true) :
     ∃ z', readItem lexer context (raw ++ delta) =
-        (⟨raw ++ delta, item.text ++ text ++ z', ⟨LastItem.width raw, 0⟩, none⟩, []) ∧
+        (⟨raw ++ delta, item.text ++ text ++ z', ⟨LastItem.width raw, 0⟩, none, item.drawn⟩, []) ∧
       (∀ u ∈ z', u = 32 ∨ u = 10) ∧ (z = [] → z' = []) := by
   have column (n : Nat) : context.columnAt n = 0 := by simp [Context.columnAt, plain]
   have width := width_some grows
@@ -569,12 +571,13 @@ theorem readItem_grow (plain : context.column = none) {raw delta text z : Text} 
   obtain ⟨opens, same⟩ := readItem_with lexer context
   rw [same] at read ⊢
   suffices key : item.text ≠ [] ∧ ∃ s : Loop, s.contents = item.text ++ line delta ∧ s.rows = [] ∧ s.ended = false ∧
-      ∀ s', scanLines (Loop.next ⟨LastItem.width raw, 0⟩ opens context.ahead) s (next delta) = (s', []) →
+      (s.count.spare != ({} : Allowance).spare) = item.drawn ∧ ∀ s', scanLines (Loop.next ⟨LastItem.width raw, 0⟩ opens) s (next delta) = (s', []) →
         readWith context opens (raw ++ delta) =
           ({ raw := raw ++ delta, text := s'.contents, shape := ⟨LastItem.width raw, 0⟩
              columns := if !s'.rows.isEmpty || s'.ended || hasTabbedTable s'.contents then some s'.rows
-               else none }, []) by
-    obtain ⟨some, s, contents, rows, ended, found⟩ := key
+               else none
+             drawn := s'.count.spare != ({} : Allowance).spare }, []) by
+    obtain ⟨some, s, contents, rows, ended, count, found⟩ := key
     have both : Shown (item.text ++ text) := by
       rcases last with rfl | last
       · obtain ⟨u, at'⟩ := Option.ne_none_iff_exists'.mp (mt getLast?_eq_none_iff.mp some)
@@ -582,14 +585,14 @@ theorem readItem_grow (plain : context.column = none) {raw delta text z : Text} 
       · obtain ⟨u, at', seen⟩ := last
         exact ⟨u, by rw [getLast?_append, at']; rfl, seen⟩
     obtain ⟨t, split, below⟩ := scan_below (shape := ⟨LastItem.width raw, 0⟩) (opens := opens)
-      (ahead := context.ahead) width tab projected
-    obtain ⟨s', e, scan, final, contents', rows', ended'⟩ := below s
+      width tab projected
+    obtain ⟨s', e, scan, final, contents', rows', ended', count'⟩ := below s
     rw [contents, append_assoc, ← split, ← append_assoc] at contents'
     obtain ⟨z', eq, blanks', same⟩ := cut_last contents' final both blanks
     refine ⟨z', ?_, blanks', same⟩
-    rw [found s' scan, rows', ended', rows, ended, eq, quiet_table blanks' quiet.2]
+    rw [found s' scan, rows', ended', count', rows, ended, count, eq, quiet_table blanks' quiet.2]
     rfl
-  have shape := openItem_shape context (line_single raw)
+  have shape := openItem_shape context (line_single raw) ({} : Allowance)
   rw [width_self] at shape
   by_cases has : 10 ∈ raw
   · obtain ⟨first, behind, rfl, single⟩ := first_line has
@@ -616,8 +619,9 @@ theorem readItem_grow (plain : context.column = none) {raw delta text z : Text} 
     rw [column, line_line single, next_line single] at read
     rw [line_line single] at shape
     generalize LastItem.width (first ++ 10 :: (mid ++ l)) = w at shape width far calm ⊢
-    have clean : (openItem context 0 first).2.rows = [] ∧ (openItem context 0 first).2.ended = false := ⟨rfl, rfl⟩
-    generalize opened : openItem context 0 first = start at read shape clean
+    have clean : (openItem context 0 first ({} : Allowance)).2.rows = [] ∧
+      (openItem context 0 first ({} : Allowance)).2.ended = false := ⟨rfl, rfl⟩
+    generalize opened : openItem context 0 first ({} : Allowance) = start at read shape clean
     obtain ⟨shape', start⟩ := start
     obtain rfl : shape' = ⟨w, 0⟩ := shape
     dsimp only at read clean
@@ -638,24 +642,25 @@ theorem readItem_grow (plain : context.column = none) {raw delta text z : Text} 
         rw [append_assoc, cons_append, line_line single'] at on ⊢
         exact on
     rw [on, ite_eq_right (by simp)] at read
-    generalize scan : scanLines (Loop.next ⟨w, 0⟩ opens context.ahead) start (mid ++ l) = out at read
+    generalize scan : scanLines (Loop.next ⟨w, 0⟩ opens) start (mid ++ l) = out at read
     obtain ⟨old, after⟩ := out
     obtain rfl : after = [] := (Prod.mk.inj read).2
     have text : item.text = old.contents := by rw [← (Prod.mk.inj read).1]
+    have own : item.drawn = (old.count.spare != ({} : Allowance).spare) := by rw [← (Prod.mk.inj read).1]
     have same := scan_calm (shape := ⟨w, 0⟩) width scan (all_eq_true.mp calm)
     obtain ⟨r, here, all⟩ := scanLines_last rows last some scan
     obtain ⟨grown, column'⟩ := expand_more 0 seen (line delta)
-    have taken := next_inner (shape := ⟨w, 0⟩) (opens := opens) (ahead := context.ahead) (s := r)
+    have taken := next_inner (shape := ⟨w, 0⟩) (opens := opens) (s := r)
       (l := l ++ line delta) width (deep_far (by rw [column']; exact far))
     have long : w ≤ (expandIndent 0 l).length := by
       rw [(expand_column 0 l).2]; simp [spaces]; omega
     rw [grown, drop_append_of_le_length long] at taken
-    have here' := next_inner (shape := ⟨w, 0⟩) (opens := opens) (ahead := context.ahead) (s := r) width (deep_far far)
+    have here' := next_inner (shape := ⟨w, 0⟩) (opens := opens) (s := r) width (deep_far far)
     obtain rfl := (Prod.mk.inj (here'.symm.trans here)).1
     refine ⟨by rw [text]; simp, { r with
       contents := r.contents ++ 10 :: ((expandIndent 0 l).drop w ++ line delta), isLazy := false
       blank := blank (l ++ line delta), line := (expandIndent 0 l).drop w ++ line delta },
-      by rw [text]; simp, same.1.trans clean.1, same.2.trans clean.2, fun s' found => ?_⟩
+      by rw [text]; simp, same.1.trans clean.1, same.2.trans clean.2, by rw [own], fun s' found => ?_⟩
     · rw [column, show first ++ 10 :: (mid ++ l) ++ delta = first ++ 10 :: (mid ++ (l ++ delta)) by simp,
         line_line single, next_line single, opened]
       dsimp only
@@ -664,21 +669,23 @@ theorem readItem_grow (plain : context.column = none) {raw delta text z : Text} 
         (line_behind last delta).2, found]
       dsimp only
       rw [length_nil, Nat.sub_zero, take_length]
-  · obtain ⟨full, some, more⟩ := openItem_more context has shown grows tab'
+  · obtain ⟨full, some, more⟩ := openItem_more context has shown grows tab' ({} : Allowance)
     obtain ⟨one, two⟩ := line_whole has
     have none : next raw = [] := by rw [next, two]; rfl
     unfold readWith at read ⊢
     rw [column, one, none] at read
     rw [one] at shape
-    have clean : (openItem context 0 raw).2.rows = [] ∧ (openItem context 0 raw).2.ended = false := ⟨rfl, rfl⟩
-    generalize opened : openItem context 0 raw = start at read shape clean full some more
+    have clean : (openItem context 0 raw ({} : Allowance)).2.rows = [] ∧
+      (openItem context 0 raw ({} : Allowance)).2.ended = false := ⟨rfl, rfl⟩
+    generalize opened : openItem context 0 raw ({} : Allowance) = start at read shape clean full some more
     obtain ⟨shape', start⟩ := start
     obtain rfl : shape' = ⟨LastItem.width raw, 0⟩ := shape
     dsimp only at read clean full some more
     rw [full, Bool.false_and, ite_eq_right (by simp), scanLines, ite_eq_left rfl] at read
     have text : item.text = start.contents := by rw [← (Prod.mk.inj read).1]
+    have own : item.drawn = (start.count.spare != ({} : Allowance).spare) := by rw [← (Prod.mk.inj read).1]
     refine ⟨by rw [text]; exact some, { start with contents := start.contents ++ line delta, line := start.line ++ line delta },
-      by rw [text], clean.1, clean.2, fun s' found => ?_⟩
+      by rw [text], clean.1, clean.2, by rw [own], fun s' found => ?_⟩
     rw [column, (line_behind has delta).1, (line_behind has delta).2, more]
     dsimp only
     rw [full, Bool.false_and, ite_eq_right (by simp)]
@@ -865,6 +872,23 @@ theorem restore_fill (read : Text → List Token) (rows : List Text) (width : Na
     · rfl
     · rw [map_cons, ih, (restored_same rows width start t).2]
 
+theorem restore_drawn (rows : List Text) (width : Nat) (text : Text) (start : Nat) (tokens : List Token) :
+    drawnAny (restoreTabs rows width text start tokens) = drawnAny tokens := by
+  induction tokens generalizing text start with
+  | nil => rfl
+  | cons t tokens ih =>
+    rw [restoreTabs_cons]
+    split
+    · rfl
+    · rw [drawnAny, drawnAny, ih]
+      congr 1
+      obtain ⟨raw, info, children⟩ := t
+      by_cases kind : ∃ text lang, info = .code text (some lang)
+      · obtain ⟨text, lang, rfl⟩ := kind
+        obtain ⟨code, eq⟩ := restored_code rows width start raw text lang
+        rw [eq]; rfl
+      · rw [restored_other rows width start fun text lang eq => kind ⟨text, lang, eq⟩]
+
 theorem itemTokens_gap (raw text : Text) (tokens : List Token) :
     (itemTokens raw text tokens).any Token.isGap = tokens.any Token.isGap := by
   unfold itemTokens
@@ -905,12 +929,9 @@ section
 variable {context : Context} {unicode : Unicode}
 
 /-- The item that this text is, with more levels. -/
-theorem readItem_level {raw : Text} {item : Item} (alone : itemAt context unicode raw = item) (own : item.raw = raw)
-    (mark : bullet ((line raw).drop (indent (line raw))) ≠ 0) {n : Nat} (long : raw.length ≤ n) :
-    readItem (level unicode n) context raw = (item, []) := by
-  have agree := level_agree unicode (src := raw) (n := n) (m := raw.length)
-    (by have := weight_le raw; omega) (weight_le raw)
-  rw [(readItem_same agree mark).1]
+theorem readItem_self {raw : Text} {item : Item} (alone : itemAt context unicode raw = item) (own : item.raw = raw)
+    (n : Nat) : readItem (level unicode n) context raw = (item, []) := by
+  rw [readItem_level n raw.length]
   have whole := readItem_raw (lexer := level unicode raw.length) (context := context) raw
   unfold itemAt at alone
   rw [alone, own] at whole
@@ -930,21 +951,22 @@ theorem plain_blocks (plain : context.column = none) {item : Item} (columns : it
     (width : item.shape.width = LastItem.width item.raw) : item.blocks context unicode =
       (itemTokens item.raw item.text (blocks { context with top := false } unicode item.text).1,
         definitions { context with top := false } unicode item.text) := by
-  obtain ⟨top, inQuote, column, ahead⟩ := context
+  obtain ⟨top, inQuote, column⟩ := context
   obtain rfl : column = Option.none := plain
-  unfold Item.blocks itemTokens definitions
+  unfold Item.blocks Item.restored Item.inside itemTokens definitions
   rw [columns, width]
   rfl
 
 /-- The token of an item without a task. -/
 theorem emit_plain {item : Item} (alone : itemAt context unicode item.raw = item) (task : isTask item.text = false)
+    (own : item.drawn = false)
     (same : (item.blocks context unicode).1 =
       itemTokens item.raw item.text (blocks { context with top := false } unicode item.text).1)
     (links : Links) (loose : Bool) : emitItem context unicode links loose (item.row context unicode) =
       plainItem loose item.raw item.text (parse { context with top := false } unicode links item.text) := by
   rw [emit_row alone, same]
   unfold itemToken
-  rw [task]
+  rw [task, own]
   dsimp only
   rw [ite_eq_left (by rfl)]
   unfold plainItem parse
@@ -973,7 +995,7 @@ theorem list_grow (plain : context.column = none) {src delta out : Text} {before
     (∀ links loose, emitItem context unicode links loose after =
       plainItem loose after.raw text (parse { context with top := false } unicode links text)) ∧
     definitions context unicode (row.raw ++ delta) = [] := by
-  obtain ⟨_, items, final, rest, _, alone, rfl⟩ := findList_some.mp found
+  obtain ⟨_, items, final, rest, _, alone, own', rfl⟩ := findList_some.mp found
   have same : row = final.trimmed.row context unicode := by
     have rows : (foundList context unicode src ((items ++ [final.trimmed]).map (Item.row context unicode))).rows =
         items.map (Item.row context unicode) ++ [final.trimmed.row context unicode] := map_append
@@ -981,7 +1003,10 @@ theorem list_grow (plain : context.column = none) {src delta out : Text} {before
     exact (append_inj' last rfl).2 |> fun h => (singleton_inj.mp h).symm
   have rawLast : ∀ u, final.trimmed.raw.getLast? = some u → blankUnit u = false := fun u h => trimEnd_last h
   have textLast : ∀ u, final.trimmed.text.getLast? = some u → blankUnit u = false := fun u h => trimEnd_last h
-  generalize final.trimmed = item at alone same rawLast textLast
+  have drawn : final.trimmed.drawn = false := by
+    simp only [any_append, any_cons, any_nil, Bool.or_false, Bool.or_eq_false_iff] at own'
+    exact own'.2
+  generalize final.trimmed = item at alone same rawLast textLast drawn
   have own : row.raw = item.raw := by rw [same]; rfl
   rw [own] at grows projected rule free quiet nothing ⊢
   clear same last found
@@ -999,7 +1024,7 @@ theorem list_grow (plain : context.column = none) {src delta out : Text} {before
     have some : item.raw ≠ [] := by rintro none; rw [none] at mark; exact mark rfl
     obtain ⟨u, at'⟩ := Option.ne_none_iff_exists'.mp (mt getLast?_eq_none_iff.mp some)
     exact ⟨u, at', rawLast u at'⟩
-  have old (n : Nat) (long : item.raw.length ≤ n) := readItem_level alone rfl mark long
+  have old (n : Nat) := readItem_self (unicode := unicode) alone rfl n
   have restore := ItemBody.restore delta
   have blanks : ∀ u ∈ (ItemBody.trim delta).spaces, blankUnit u = true := fun u member => by
     rcases ItemBody.trim_blank u member with rfl | rfl <;> decide
@@ -1016,21 +1041,22 @@ theorem list_grow (plain : context.column = none) {src delta out : Text} {before
       exact .inl (by simpa [ItemBody.project] using projected.symm)
     | some v => exact .inr ⟨v, (final v eq).2, (final v eq).1⟩
   obtain ⟨z, whole, blank⟩ := ItemBody.project_cut projected
-  obtain ⟨z', read, blanks', _⟩ := readItem_grow plain (old (item.raw ++ delta).length (by simp)) shown textLast grows tab
+  obtain ⟨z', read, blanks', _⟩ := readItem_grow plain (old (item.raw ++ delta).length) shown textLast grows tab
     whole (fun u member => ItemBody.trim_blank u (blank u member)) outLast quiet
   obtain ⟨_, read', _, none⟩ := readItem_grow (delta := (ItemBody.trim delta).body) (z := []) plain
-    (old (item.raw ++ (ItemBody.trim delta).body).length (by simp)) shown textLast grows
+    (old (item.raw ++ (ItemBody.trim delta).body).length) shown textLast grows
     (fun member => tab (by rw [← restore]; simp [member])) (by rw [append_nil]; exact projected) (by simp) outLast quiet
-  rw [none rfl, append_nil] at read'
+  rw [none rfl, append_nil, drawn] at read'
+  rw [drawn] at read
   generalize hgrown : (⟨item.raw ++ (ItemBody.trim delta).body, item.text ++ out, ⟨LastItem.width item.raw, 0⟩,
-    Option.none⟩ : Item) = grown at read'
+    Option.none, false⟩ : Item) = grown at read'
   have alone' : itemAt context unicode grown.raw = grown := by
     rw [← hgrown] at read' ⊢
     unfold itemAt
     dsimp only
     rw [read']
-  have trimmed : (⟨item.raw ++ delta, item.text ++ out ++ z', ⟨LastItem.width item.raw, 0⟩, Option.none⟩ : Item).trimmed =
-      grown := by
+  have trimmed : (⟨item.raw ++ delta, item.text ++ out ++ z', ⟨LastItem.width item.raw, 0⟩, Option.none, false⟩ :
+      Item).trimmed = grown := by
     have raw : trimEnd blankUnit (item.raw ++ delta) = item.raw ++ (ItemBody.trim delta).body := by
       conv => lhs; rw [← restore, ← append_assoc]
       rw [trimEnd_all blanks]
@@ -1063,12 +1089,12 @@ theorem list_grow (plain : context.column = none) {src delta out : Text} {before
   have some : item.raw ++ delta ≠ [] := by intro none; rw [none, itemStart_nil] at start; contradiction
   have items : readItems (level unicode (item.raw ++ delta).length) context (markOf (item.raw ++ delta))
       (item.raw ++ delta) = ([] ++ [⟨item.raw ++ delta, item.text ++ out ++ z', ⟨LastItem.width item.raw, 0⟩,
-        Option.none⟩], []) := by
+        Option.none, false⟩], []) := by
     rw [readItems_cons, ite_eq_left ⟨some, start⟩, read, readItems_cons, ite_eq_right (by simp)]
     rfl
   have found : findList context unicode (item.raw ++ delta) =
       Option.some (foundList context unicode (item.raw ++ delta) [⟨grown.raw, gapIn context unicode grown.text⟩]) :=
-    findList_some.mpr ⟨start, [], _, [], items, by rw [trimmed]; exact alone', by
+    findList_some.mpr ⟨start, [], _, [], items, by rw [trimmed]; exact alone', rfl, by
       rw [trimmed, nil_append, map_singleton, row]⟩
   have left : (item.raw ++ delta).drop (Siblings.raw [⟨grown.raw, gapIn context unicode grown.text⟩]).length =
       (ItemBody.trim delta).spaces := by
@@ -1098,7 +1124,7 @@ theorem list_grow (plain : context.column = none) {src delta out : Text} {before
     funext links
     split <;> rfl
   · rw [← row]
-    exact emit_plain alone' (task_boxed free) (by rw [made]) links loose
+    exact emit_plain alone' (task_boxed free) (by rw [← hgrown]) (by rw [made]) links loose
   · rw [list_defs plain found, show (foundList context unicode (item.raw ++ delta)
       [⟨grown.raw, gapIn context unicode grown.text⟩]).rows = [⟨grown.raw, gapIn context unicode grown.text⟩] from rfl,
       left, ending, append_nil, flatMap_singleton]

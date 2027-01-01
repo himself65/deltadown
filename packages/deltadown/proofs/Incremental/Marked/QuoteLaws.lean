@@ -295,14 +295,16 @@ theorem quoteLoop_marked {q : QuoteInput} {lexer : Lexer} (tabs : q.tabs = false
       (unlines ((l :: more).map QuoteLines.strip))
     (q.loop lexer (n + 1) {}).tokens = out.1 ∧ (q.loop lexer (n + 1) {}).defs = out.2 ∧
       unlines (q.loop lexer (n + 1) {}).text = unlines ((l :: more).map QuoteLines.strip) ∧
-      (q.loop lexer (n + 1) {}).offset = width q.lines := by
+      (q.loop lexer (n + 1) {}).offset = width q.lines ∧ (q.loop lexer (n + 1) {}).drawn = drawnAny out.1 := by
   have step : ∃ s, q.step lexer {} = (s, false) ∧
       s.tokens = (lexer.run { q.context with top := true, inQuote := true, column := none } []
         (unlines ((l :: more).map QuoteLines.strip))).1 ∧
       s.defs = (lexer.run { q.context with top := true, inQuote := true, column := none } []
         (unlines ((l :: more).map QuoteLines.strip))).2 ∧
-      s.text = [unlines ((l :: more).map QuoteLines.strip)] ∧ s.offset = width q.lines := by
-    rw [quoteStep_eq]
+      s.text = [unlines ((l :: more).map QuoteLines.strip)] ∧ s.offset = width q.lines ∧
+      s.drawn = drawnAny (lexer.run { q.context with top := true, inQuote := true, column := none } []
+        (unlines ((l :: more).map QuoteLines.strip))).1 := by
+    unfold QuoteInput.step QuoteInput.chunk
     dsimp only
     have all : chunkSize (q.lines.drop 0) = q.lines.length := by rw [drop_zero, rows]; exact chunkSize_marked ..
     rw [Option.isSome_none, ite_eq_right (by simp), all, drop_zero, take_length, tabs]
@@ -316,18 +318,18 @@ theorem quoteLoop_marked {q : QuoteInput} {lexer : Lexer} (tabs : q.tabs = false
     subst inside count same
     have column (s : Quote) : q.column s = none := by unfold QuoteInput.column; rw [tabs]; rfl
     dsimp only
+    unfold QuoteInput.inside QuoteInput.after
     rw [column]
-    unfold QuoteInput.after
     dsimp only
     rw [ite_eq_left (by omega)]
-    exact ⟨_, rfl, rfl, by simp, by simp, by simp⟩
-  obtain ⟨s, eq, tokens, defs, text, offset⟩ := step
+    exact ⟨_, rfl, rfl, by simp, by simp, by simp, by simp⟩
+  obtain ⟨s, eq, tokens, defs, text, offset, drawn⟩ := step
   have loop : q.loop lexer (n + 1) {} = s := by
     unfold QuoteInput.loop
     rw [eq]; rfl
   dsimp only
   rw [loop]
-  exact ⟨tokens, defs, by rw [text]; simp [unlines], offset⟩
+  exact ⟨tokens, defs, by rw [text]; simp [unlines], offset, drawn⟩
 
 end
 
@@ -340,7 +342,8 @@ theorem quoteToken_marked (clear : ∀ r ∈ l :: more, QuoteLines.Clear r) (fin
     let out := lexer.run { context with top := true, inQuote := true, column := none } []
       (QuoteLines.strip l ++ textsOf more)
     quoteToken lexer context (62 :: l ++ (marksOf more ++ e)) =
-      some (.node (62 :: l ++ marksOf more) (.quote (QuoteLines.strip l ++ textsOf more)) out.1, out.2) := by
+      some (.node (62 :: l ++ marksOf more) (.quote (QuoteLines.strip l ++ textsOf more) (drawnAny out.1)) out.1,
+        out.2) := by
   have single : ∀ r ∈ l :: more, 10 ∉ r := fun r member lf => (allowed_lf (clear r member 10 lf)).1 rfl
   have tab : ∀ r ∈ l :: more, 9 ∉ r := fun r member tab => (allowed_lf (clear r member 9 tab)).2 rfl
   have source := quoteSource_marked (first := true) single final
@@ -374,10 +377,10 @@ theorem quoteToken_marked (clear : ∀ r ∈ l :: more, QuoteLines.Clear r) (fin
   rw [trimmed, lines_marks single, tabs, ite_eq_right (by simp)]
   obtain ⟨n, count⟩ : ∃ n, 2 * ((l :: more).map (62 :: ·)).length = n + 1 := ⟨2 * ((l :: more).map (62 :: ·)).length - 1, by
     simp only [length_map, length_cons]; omega⟩
-  obtain ⟨tokens, defs, text, offset⟩ := quoteLoop_marked (q := { context, size := (62 :: l ++ (marksOf more ++ e)).length
-                                                                  lines := (l :: more).map (62 :: ·), tabs := false })
+  obtain ⟨tokens, defs, text, offset, drawn⟩ := quoteLoop_marked (q := { context, size := (62 :: l ++ (marksOf more ++ e)).length
+                                                                         lines := (l :: more).map (62 :: ·), tabs := false })
     (lexer := lexer) rfl rfl tab n
-  rw [count, tokens, defs, text, offset, size, unlines_texts, ← append_assoc, take_left]
+  rw [count, tokens, defs, text, offset, drawn, size, unlines_texts, ← append_assoc, take_left]
 
 theorem strip_length (l : Text) : (QuoteLines.strip l).length ≤ l.length := by
   unfold QuoteLines.strip
@@ -389,10 +392,11 @@ theorem strip_length (l : Text) : (QuoteLines.strip l).length ≤ l.length := by
 theorem quote_blocks (clear : ∀ r ∈ l :: more, QuoteLines.Clear r) (final : e = [] ∨ e = [10])
     (plain : context.column = none) :
     blocks context unicode (62 :: l ++ (marksOf more ++ e)) =
-      ([.node (62 :: l ++ (marksOf more ++ e)) (.quote (QuoteLines.strip l ++ textsOf more))
+      ([.node (62 :: l ++ (marksOf more ++ e)) (.quote (QuoteLines.strip l ++ textsOf more)
+          (drawnAny (blocks { context with top := true, inQuote := true } unicode (QuoteLines.strip l ++ textsOf more)).1))
         (blocks { context with top := true, inQuote := true } unicode (QuoteLines.strip l ++ textsOf more)).1],
         (blocks { context with top := true, inQuote := true } unicode (QuoteLines.strip l ++ textsOf more)).2) := by
-  obtain ⟨top, inQuote, column, ahead⟩ := context
+  obtain ⟨top, inQuote, column⟩ := context
   obtain rfl : column = Option.none := plain
   generalize hsrc : 62 :: l ++ (marksOf more ++ e) = src
   generalize htext : QuoteLines.strip l ++ textsOf more = text
@@ -411,22 +415,23 @@ theorem quote_blocks (clear : ∀ r ∈ l :: more, QuoteLines.Clear r) (final : 
     simp only [length_append, length_cons]
     omega
   obtain ⟨n, size⟩ : ∃ n, src.length = n + 1 := ⟨src.length - 1, by omega⟩
-  have inside : (level unicode (n + 1)).run ⟨true, true, Option.none, ahead⟩ [] text =
-      blocks ⟨true, true, Option.none, ahead⟩ unicode text := by
+  have inside : (level unicode (n + 1)).run ⟨true, true, Option.none⟩ [] text =
+      blocks ⟨true, true, Option.none⟩ unicode text := by
     rw [blocks_level unicode (n := n) (by omega)]
     simp [level]
-  have token := quoteToken_marked (context := ⟨top, inQuote, Option.none, ahead⟩) (lexer := level unicode (n + 1)) clear final
+  have token := quoteToken_marked (context := ⟨top, inQuote, Option.none⟩) (lexer := level unicode (n + 1)) clear final
   dsimp only at token
   rw [hsrc, htext, inside] at token
-  have made : step unicode (level unicode (n + 1)) ⟨top, inQuote, Option.none, ahead⟩ Option.none src =
-      some { token := .node (62 :: l ++ marksOf more) (.quote text) (blocks ⟨true, true, Option.none, ahead⟩ unicode text).1
+  generalize hdrawn : drawnAny (blocks ⟨true, true, Option.none⟩ unicode text).1 = drawn at token
+  have made : step unicode (level unicode (n + 1)) ⟨top, inQuote, Option.none⟩ Option.none src =
+      some { token := .node (62 :: l ++ marksOf more) (.quote text drawn) (blocks ⟨true, true, Option.none⟩ unicode text).1
              size := (62 :: l ++ marksOf more).length
-             defs := (blocks ⟨true, true, Option.none, ahead⟩ unicode text).2 } := by
+             defs := (blocks ⟨true, true, Option.none⟩ unicode text).2 } := by
     have first : src = spaces 0 ++ 62 :: (l ++ (marksOf more ++ e)) := by rw [← hsrc]; rfl
-    have quote : quoteStep (level unicode (n + 1)) ⟨top, inQuote, Option.none, ahead⟩ src = some
-        { token := .node (62 :: l ++ marksOf more) (.quote text) (blocks ⟨true, true, Option.none, ahead⟩ unicode text).1
+    have quote : quoteStep (level unicode (n + 1)) ⟨top, inQuote, Option.none⟩ src = some
+        { token := .node (62 :: l ++ marksOf more) (.quote text drawn) (blocks ⟨true, true, Option.none⟩ unicode text).1
           size := (62 :: l ++ marksOf more).length
-          defs := (blocks ⟨true, true, Option.none, ahead⟩ unicode text).2 } := by
+          defs := (blocks ⟨true, true, Option.none⟩ unicode text).2 } := by
       unfold quoteStep
       rw [token]; rfl
     rw [step_iff]
@@ -452,7 +457,8 @@ end
 /-- What the scanner has read is one quote, and its text is the one of the scanner. -/
 theorem scan_blocks {context : Context} (plain : context.column = none) {unicode : Unicode} {raw text : Text}
     {mode : QuoteLines.Mode} (more : raw ≠ []) (h : QuoteLines.scan .first raw = some (mode, text)) :
-    blocks context unicode raw = ([.node raw (.quote text)
+    blocks context unicode raw = ([.node raw
+      (.quote text (drawnAny (blocks { context with top := true, inQuote := true } unicode text).1))
       (blocks { context with top := true, inQuote := true } unicode text).1],
       (blocks { context with top := true, inQuote := true } unicode text).2) := by
   rcases scan_rows h with ⟨none, _⟩ | ⟨l, rows, e, read⟩

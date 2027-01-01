@@ -17,7 +17,7 @@ variable (context : Context) (plain : context.column = none) {unicode : Unicode}
 def listLaws : Lists.Laws (grammarIn context plain sound fenced) Token where
   quoted := grammarIn { context with top := true, inQuote := true } plain sound fenced
   inner := grammarIn { context with top := false } plain sound fenced
-  quote raw text tokens := .node raw (.quote text) tokens
+  quote raw text tokens := .node raw (.quote text (drawnAny tokens)) tokens
   list := listBlock
   space := spaceToken
   emit := emitItem context unicode
@@ -32,9 +32,10 @@ def listLaws : Lists.Laws (grammarIn context plain sound fenced) Token where
     constructor
     · show parse context unicode links raw = _
       unfold parse
-      rw [read]
-      simp only [map_cons, map_nil, fill, Info.job, fillAll_eq]
-      rfl
+      rw [read, show (grammarIn { context with top := true, inQuote := true } plain sound fenced).parse links text =
+        fillAll (inline unicode links) (blocks { context with top := true, inQuote := true } unicode text).1 from
+          (fillAll_eq ..).symm, fillAll_drawn]
+      simp only [map_cons, map_nil, fill, Info.job]
     · show definitions context unicode raw = []
       unfold definitions at none ⊢
       rw [read]; exact none

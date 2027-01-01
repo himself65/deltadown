@@ -4,6 +4,8 @@
 // Usage: node test/marked-model.ts [seed] [documents per alphabet] [pieces per document]
 // With SPECS=1 it also reads the examples of CommonMark and GFM, which it downloads.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createIncrementalLexer } from 'deltadown';
 import { Lexer, type Token, type Tokens } from 'marked';
 import { alphabets } from './alphabets.ts';
 import { loadExamples } from './examples.ts';
@@ -25,6 +27,65 @@ for (const pieces of Object.values(alphabets))
     );
 const specs = process.env.SPECS === '1' ? await loadExamples() : [];
 for (const { examples } of specs) documents.push(...examples.map(({ markdown }) => markdown));
+
+// If a lazy line follows a line of markers, Marked lexes the text of the item ahead. All items of a
+// document share 20000 units for this, besides what each of them has for itself.
+const allowance = 20000;
+const nested = (least: number, more: number) => '- '.repeat(least + random(more));
+for (let i = 0; i < count / 20; i++) {
+  const items = Array.from({ length: 4 }, () => `- x\n  ${nested(20, 40)}1.\nlazy\n`);
+  documents.push([`${nested(90, 60)}1.\nlazy\n`, ...items].join('\nText\n\n'));
+}
+
+/** Marked, but the items share as many units as this says. */
+const units = { shared: allowance };
+Object.assign(globalThis, { units });
+const parts = readFileSync(new URL(import.meta.resolve('marked')), 'utf8').split('??2e4');
+assert.equal(parts.length, 2);
+const code = Buffer.from(parts.join('??globalThis.units.shared')).toString('base64');
+const marked = (await import(`data:text/javascript;base64,${code}`)) as { Lexer: typeof Lexer };
+
+/** How many units the items of this document have to share, or Marked reads something else. */
+function needed(source: string): number {
+  const tokens = (shared: number) => {
+    units.shared = shared;
+    return JSON.stringify(new marked.Lexer().lex(source));
+  };
+  let [less, enough] = [-1, 5 * allowance];
+  const expected = tokens(enough);
+  while (enough - less > 1) {
+    const middle = Math.floor((less + enough) / 2);
+    if (tokens(middle) === expected) enough = middle;
+    else less = middle;
+  }
+  return enough;
+}
+const longItems = [
+  () => `${nested(6, 24)}1.\nlazy\n`,
+  () => `- x\n  ${nested(6, 24)}1.\nlazy\n`,
+  () => `> ${nested(6, 24)}1.\n> lazy\n`,
+  () => `${'> '.repeat(5 + random(20))}1.\nlazy\n`,
+  () => `${'1. '.repeat(5 + random(12))}-\nlazy\n`,
+  () => `- a${'\n  1.\nb'.repeat(3 + random(20))}\n`,
+  () => `- a\n  ${nested(6, 24)}\n  b${'\n1.\nb'.repeat(3 + random(25))}\n  - \nlazy\n`,
+];
+const shortItems = [
+  ...['- ', '- ', '1. ', '> ', '-', '1.', '2. ', '* ', '  ', '    ', '\t', '\n', '\n\n', '- x\n'],
+  ...['1.\n', '> 1.\n', '- x\n  - 1.\n', '- 1.\nb\n', 'lazy', 'lazy\n', '|a|\n|-|\n', '```\n'],
+];
+/** Documents with exactly the number of units that they need, and with one less. */
+const scarce: [shared: number, source: string][] = [];
+while (scarce.length < count) {
+  const source = Array.from({ length: 1 + random(most) }, () =>
+    random(3) ? shortItems[random(shortItems.length)] : longItems[random(longItems.length)]?.(),
+  ).join('');
+  const shared = needed(source);
+  if (shared) scarce.push([shared, source], [shared - 1, source]);
+}
+const samples = [
+  ...documents.map((source): [shared: number, source: string] => [allowance, source]),
+  ...scarce,
+];
 
 // Lean has no half of a surrogate pair in its strings, so both sides write another character.
 const encode = (text: string) =>
@@ -150,8 +211,8 @@ function sorted(links: [string, string, string | null][]) {
 }
 
 /** What Marked reads. `lex` does the same, but it does not show the jobs. */
-function read(source: string) {
-  const lexer = new Lexer();
+function read(source: string, MarkedLexer: typeof Lexer) {
+  const lexer = new MarkedLexer();
   lexer.blockTokens(source.replace(/\r\n|\r/g, '\n'), lexer.tokens);
   const jobs = new Map(lexer.inlineQueue.map(({ src, tokens }) => [tokens, src]));
   for (const { src, tokens } of lexer.inlineQueue) {
@@ -159,7 +220,7 @@ function read(source: string) {
     lexer.state.inLink = false;
     lexer.inlineTokens(src, tokens);
   }
-  assert.deepStrictEqual(lexer.tokens, new Lexer().lex(source));
+  assert.deepStrictEqual(lexer.tokens, new MarkedLexer().lex(source));
   const links = Object.entries(lexer.tokens.links).map(
     ([label, { href, title }]): [string, string, string | null] => [
       encode(label),
@@ -172,25 +233,43 @@ function read(source: string) {
 
 /** What the model reads. */
 const lines = await ask('MarkedVectors', [
-  tables(documents),
-  ...documents.map((text) => encode(text.replace(/\r\n|\r/g, '\n'))),
+  tables(samples.map(([, source]) => source)),
+  ...samples.map(([shared, source]) => [shared, encode(source.replace(/\r\n|\r/g, '\n'))]),
 ]);
-assert.equal(lines.length, documents.length);
+assert.equal(lines.length, samples.length);
 const kinds = new Map<string, number>();
 function visit([, [kind], children]: Row) {
   kinds.set(String(kind), (kinds.get(String(kind)) ?? 0) + 1);
   children.forEach(visit);
 }
-for (const [i, source] of documents.entries()) {
-  const [tokens, links] = JSON.parse(lines[i] ?? '') as [Row[], [string, string, string | null][]];
-  assert.deepStrictEqual([tokens, sorted(links)], read(source), JSON.stringify(source));
+/** In how many documents an item gets less than what it needs, with the real number and with others */
+const short = { real: 0, other: 0 };
+for (const [i, [shared, source]] of samples.entries()) {
+  const [tokens, links, drawn, changed] = JSON.parse(lines[i] ?? '') as [
+    tokens: Row[],
+    links: [string, string, string | null][],
+    drawn: boolean,
+    changed: boolean,
+  ];
+  units.shared = shared;
+  const real = i < documents.length;
+  const name = `${String(shared)} ${JSON.stringify(source)}`;
+  assert.deepStrictEqual([tokens, sorted(links)], read(source, real ? Lexer : marked.Lexer), name);
   tokens.forEach(visit);
+  if (changed) short[real ? 'real' : 'other']++;
+  if (!real) continue;
+  // The stream has to notice each item that draws on it. Then it reads the document once more.
+  const stream = createIncrementalLexer();
+  stream.write(source);
+  assert.equal(stream.stats.full === 2, drawn, name);
 }
 // Every kind of token has to be there, or the comparison says nothing about it.
 assert.equal(kinds.size, 25);
 for (const [kind, n] of kinds) assert.ok(n >= 20, kind);
+assert.ok(short.real >= 20 && short.other === scarce.length / 2, JSON.stringify(short));
 const total = [...kinds.values()].reduce((a, b) => a + b, 0);
 console.log(
-  `The Lean model of Marked reads ${String(documents.length)} documents like Marked, ` +
-    `with ${String(total)} tokens of ${String(kinds.size)} kinds.`,
+  `The Lean model of Marked reads ${String(samples.length)} documents like Marked, ` +
+    `with ${String(total)} tokens of ${String(kinds.size)} kinds. In ${String(short.other)} of them ` +
+    'an item has exactly one unit less than it needs for the lookahead.',
 );

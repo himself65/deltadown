@@ -58,7 +58,7 @@ theorem promote_neat {tokens : List Token} (all : ∀ t ∈ tokens, Neat t) (loo
 theorem item_neat {loose : Bool} {item : Item} {tokens : List Token} (all : ∀ t ∈ tokens, Neat t) :
     Neat (itemToken loose item tokens) := by
   have plain {text : Text} {task : Bool} {checked : Option Bool} {tokens : List Token} (all : ∀ t ∈ tokens, Neat t) :
-      Neat (.node item.raw (.item text task checked loose) (tokens.map (Marked.promote loose))) :=
+      Neat (.node item.raw (.item text task checked loose item.drawn) (tokens.map (Marked.promote loose))) :=
     .holds rfl (promote_neat all loose)
   unfold itemToken
   dsimp only
@@ -122,23 +122,21 @@ variable {L : Lexer} {context : Context} {src : Text} {t : Token} {defs : Links}
 theorem list_neat {last : Option Token} (tame : Tame L) (h : listToken L context last src = some (t, defs)) :
     Neat t := by
   unfold listToken at h
-  dsimp only at h
   split at h
   · contradiction
-  · split at h
-    · contradiction
-    · simp only [Option.some.injEq, Prod.mk.injEq] at h
-      rw [← h.1]
-      refine .holds rfl fun c member => ?_
-      obtain ⟨⟨item, tokens, defs⟩, inside, rfl⟩ := mem_map.mp member
-      obtain ⟨item', _, same⟩ := mem_map.mp (of_mem_zip inside).2
-      refine item_neat ?_
-      have same := congrArg Prod.fst same
-      dsimp only at same ⊢
-      rw [← same]
-      split
-      · exact tabs_neat (tame.run _ _ _ (by simp))
-      · exact tame.run _ _ _ (by simp)
+  · obtain ⟨final, _, h⟩ := Option.map_eq_some_iff.mp h
+    have h : (listOf _ _ _ _).1 = t := congrArg Prod.fst h
+    rw [← h]
+    refine .holds rfl fun c member => ?_
+    obtain ⟨⟨item, tokens, defs⟩, inside, rfl⟩ := mem_map.mp member
+    obtain ⟨item', _, same⟩ := mem_map.mp (of_mem_zip inside).2
+    refine item_neat ?_
+    have same := congrArg Prod.fst same
+    dsimp only [Item.restored] at same ⊢
+    rw [← same]
+    split
+    · exact tabs_neat (tame.run _ _ _ (by simp))
+    · exact tame.run _ _ _ (by simp)
 
 theorem again_neat {q : QuoteInput} {s : Quote} {old : Token} {source rows : List Text}
     {result : Option (Token × Links)} (all : ∀ t ∈ s.tokens, Neat t)
@@ -167,7 +165,7 @@ theorem after_neat {q : QuoteInput} {s : Quote} {size offset : Nat} {rows : List
 
 theorem quoteStep_neat {q : QuoteInput} {s : Quote} (tame : Tame L) (all : ∀ t ∈ s.tokens, Neat t) :
     ∀ t ∈ (q.step L s).1.tokens, Neat t := by
-  rw [quoteStep_eq]
+  unfold QuoteInput.step QuoteInput.chunk
   dsimp only
   generalize (if s.replay.isSome = true then (q.lines.drop s.start).length
     else chunkSize (q.lines.drop s.start)) = size

@@ -244,7 +244,7 @@ theorem quoteToken_line (leads : Leads u) (single : 10 ∉ u :: t) (plain : cont
     (stops : Stops z) :
     let out := lexer.run { context with top := true, inQuote := true, column := none } [] (u :: t)
     quoteToken lexer context (62 :: 32 :: u :: t ++ z) =
-      some (.node (62 :: 32 :: u :: t) (.quote (u :: t)) out.1, out.2) := by
+      some (.node (62 :: 32 :: u :: t) (.quote (u :: t) (drawnAny out.1)) out.1, out.2) := by
   have single' : 10 ∉ 62 :: 32 :: u :: t := by
     simp only [mem_cons, not_or] at single ⊢
     exact ⟨by decide, by decide, single⟩
@@ -262,7 +262,6 @@ theorem quoteToken_line (leads : Leads u) (single : 10 ∉ u :: t) (plain : cont
   generalize hq : (⟨context, (62 :: 32 :: u :: t ++ z).length, [62 :: 32 :: u :: t], tabs⟩ : QuoteInput) = q
   have rows : q.lines = [62 :: 32 :: u :: t] := by rw [← hq]
   have flat : q.context.column.isSome = false := by rw [← hq, plain]; rfl
-  have known : q.context = context := by rw [← hq]
   have strip (s : Quote) (none : s.replay = Option.none) (offset : Nat) :
       (q.strip s true offset (62 :: 32 :: u :: t)).1 = u :: t := by
     have place : (62 :: 32 :: u :: t).idxOf 62 = 0 := by simp
@@ -278,8 +277,9 @@ theorem quoteToken_line (leads : Leads u) (single : 10 ∉ u :: t) (plain : cont
   have step : ∃ s, q.step lexer {} = (s, false) ∧
       s.tokens = (lexer.run { context with top := true, inQuote := true, column := none } [] (u :: t)).1 ∧
       s.defs = (lexer.run { context with top := true, inQuote := true, column := none } [] (u :: t)).2 ∧
-      s.text = [u :: t] ∧ s.offset = (62 :: 32 :: u :: t).length + 1 := by
-    rw [quoteStep_eq]
+      s.text = [u :: t] ∧ s.offset = (62 :: 32 :: u :: t).length + 1 ∧
+      s.drawn = drawnAny (lexer.run { context with top := true, inQuote := true, column := none } [] (u :: t)).1 := by
+    unfold QuoteInput.step QuoteInput.chunk QuoteInput.inside
     dsimp only
     have all : chunkSize (q.lines.drop 0) = 1 := by
       rw [rows]
@@ -298,14 +298,14 @@ theorem quoteToken_line (leads : Leads u) (single : 10 ∉ u :: t) (plain : cont
     rw [column]
     unfold QuoteInput.after
     dsimp only
-    rw [ite_eq_left (by rw [rows]; simp), known, one]
-    exact ⟨_, rfl, rfl, rfl, rfl, by simp⟩
-  obtain ⟨s, eq, tokens, defs, text, offset⟩ := step
+    rw [ite_eq_left (by rw [rows]; simp), one]
+    exact ⟨_, rfl, rfl, rfl, rfl, by simp, rfl⟩
+  obtain ⟨s, eq, tokens, defs, text, offset, drawn⟩ := step
   have loop : q.loop lexer (2 * [62 :: 32 :: u :: t].length) {} = s := by
     change q.loop lexer (1 + 1) {} = s
     unfold QuoteInput.loop
     rw [eq]; rfl
-  rw [loop, tokens, defs, text, offset, show (62 :: 32 :: u :: t).length + 1 - 1 = (62 :: 32 :: u :: t).length from rfl, take_left,
+  rw [loop, tokens, defs, text, offset, drawn, show (62 :: 32 :: u :: t).length + 1 - 1 = (62 :: 32 :: u :: t).length from rfl, take_left,
     one]
 
 end

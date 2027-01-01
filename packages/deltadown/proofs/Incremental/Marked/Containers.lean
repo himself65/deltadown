@@ -4,8 +4,10 @@ import Incremental.Marked.Items
 # Lists and block quotes
 
 Both read their lines first and then lex what is inside with the lexer of the next
-level. `Lexer` has the three functions of that level. Here we assume nothing about
-them.
+level. `Lexer` has the functions of that level. Here we assume nothing about them.
+
+Each item is read as if no other item had drawn on the allowance that they share. The tokens
+say which items do that (`Info.drawn`), and `Shared` has the lexer that really shares it.
 -/
 namespace Incremental.Marked
 open List
@@ -18,14 +20,14 @@ structure Context where
   inQuote : Bool := false
   /-- `lineColumn`: the column in the document for what is left of the text. -/
   column : Option (Nat → Int) := none
-  /-- How many times `canContinue` is running. -/
-  ahead : Nat := 0
 
 structure Lexer where
   /-- `blockTokens`, which goes on after these tokens. -/
   run : Context → List Token → Text → List Token × Links
   list : Context → Option Token → Text → Option (Token × Links)
   quote : Context → Text → Option (Token × Links)
+  /-- `canContinue`, and what can still be lexed ahead after it. -/
+  ahead : (inQuote : Bool) → Option (Nat → Int) → Text → Nat → Bool × Nat
 
 def Context.columnAt (context : Context) (left : Nat) : Int :=
   match context.column with
@@ -38,7 +40,7 @@ def Token.isOpen : Token → Bool
   | .node raw info children => match info with
     | .item .. => endsInParagraph false children
     | .paragraph .. | .textBlock .. | .definition .. => raw.getLast? != some 10
-    | .list .. | .quote _ => raw.getLast? != some 10 && endsInParagraph false children
+    | .list .. | .quote .. => raw.getLast? != some 10 && endsInParagraph false children
     | _ => false
 
 /-- `endsInParagraph`. Space without an LF does not count. -/
@@ -80,10 +82,12 @@ structure Item where
   shape : Shape
   /-- The places of its lines in the document, if its children need them. -/
   columns : Option (List Nat)
+  /-- It has drawn on what all items share. -/
+  drawn : Bool := false
 
 /-- The line with the marker: where the text of the item starts, and the loop before the
 next line. `parent` is the column of the line in the document. -/
-def openItem (context : Context) (parent : Int) (l : Text) : Shape × Loop :=
+def openItem {β : Type} (context : Context) (parent : Int) (l : Text) (count : β) : Shape × Loop β :=
   let marker := indent l + bullet (l.drop (indent l))
   let first := expandIndent (parent + marker).toNat (l.drop marker)
   let isBlank := blank first
@@ -93,17 +97,16 @@ def openItem (context : Context) (parent : Int) (l : Text) : Shape × Loop :=
   let text := if isBlank then first
     else if context.top && !context.inQuote && text.contains 9
       then expandMarkerTabs text.length shape.width text else text
-  (shape, { contents := if isBlank then [] else text, line := text, blank := isBlank })
+  (shape, { contents := if isBlank then [] else text, line := text, blank := isBlank, count })
 
 /-- One item and the text after it. -/
 def readItem (lexer : Lexer) (context : Context) (src : Text) : Item × Text :=
-  let (shape, start) := openItem context (context.columnAt src.length) (line src)
-  let opens := fun column text => endsInParagraph false
-    (lexer.run { context with top := false, column, ahead := context.ahead + 1 } [] text).1
+  let (shape, start) := openItem context (context.columnAt src.length) (line src) ({} : Allowance)
   let (s, after) := if start.blank && blank (line (next src)) then (start, skipBlank (next src))
-    else scanLines (Loop.next shape opens context.ahead) start (next src)
+    else scanLines (Loop.next shape (Allowance.opens (lexer.ahead context.inQuote))) start (next src)
   let columns := if !s.rows.isEmpty || s.ended || hasTabbedTable s.contents then some s.rows else none
-  ({ raw := src.take (src.length - after.length), text := s.contents, shape, columns }, after)
+  ({ raw := src.take (src.length - after.length), text := s.contents, shape, columns
+     drawn := s.count.spare != ({} : Allowance).spare }, after)
 
 theorem scanLines_length {σ : Type} (step : σ → Text → σ × Bool) (s : σ) (src : Text) :
     (scanLines step s src).2.length ≤ src.length := by
@@ -207,7 +210,7 @@ def promote (loose : Bool) (t : Token) : Token :=
 
 /-- The second pass over an item: its checkbox and its type. -/
 def itemToken (loose : Bool) (item : Item) (tokens : List Token) : Token :=
-  let plain := .node item.raw (.item item.text false none loose) (tokens.map (promote loose))
+  let plain := .node item.raw (.item item.text false none loose item.drawn) (tokens.map (promote loose))
   if !isTask item.text then plain
   else
     let text := dropTask item.text
@@ -231,45 +234,63 @@ def itemToken (loose : Bool) (item : Item) (tokens : List Token) : Token :=
               | .paragraph .. => Info.paragraph body body
               | _ => .textBlock body body
             checkbox :: .node raw first [] :: tokens
-        .node item.raw (.item text true (some isChecked) loose) (children.map (promote loose))
+        .node item.raw (.item text true (some isChecked) loose item.drawn) (children.map (promote loose))
       | some body, none =>
         let first := match info with
           | .paragraph .. => Info.paragraph (dropTask body) (dropTask body)
           | _ => .textBlock (dropTask body) (dropTask body)
-        .node item.raw (.item text true none loose)
+        .node item.raw (.item text true none loose item.drawn)
           ((.node (dropTask raw) first [] :: tokens).map (promote loose))
       | none, _ => plain
     | _ => plain
 
-/-- `list` -/
-def listToken (lexer : Lexer) (context : Context) (last : Option Token) (src : Text) :
-    Option (Token × Links) :=
+/-- The last item of a list does not have the blank lines below it. -/
+def Item.trimmed (item : Item) : Item :=
+  { item with raw := trimEnd blankUnit item.raw, text := trimEnd blankUnit item.text }
+
+/-- Where the lexer of the next level reads the text of an item. -/
+def Item.inside (item : Item) (context : Context) : Context :=
+  { context with
+    top := false
+    column := item.columns.map fun rows => item.shape.columns rows item.text.length }
+
+/-- What is in an item, after it is lexed. -/
+def Item.restored (item : Item) (out : List Token × Links) : List Token × Links :=
+  (if item.raw.contains 9
+    then restoreTabs (lines item.raw) item.shape.width item.text 0 out.1 else out.1, out.2)
+
+/-- A blank line separates two blocks. -/
+def Token.isGap (t : Token) : Bool := t.info == .space && 2 ≤ t.raw.count 10
+
+/-- The number of the first item. -/
+def numberOf (src : Text) : Option Nat :=
+  let marker := src.drop (indent src)
+  if bullet marker == 1 then none
+  else some ((marker.takeWhile digit).foldl (fun n u => 10 * n + (u.toNat - 48)) 0)
+
+/-- The list with these items, and what is in each of them. -/
+def listOf (src raw : Text) (all : List Item) (results : List (List Token × Links)) : Token × Links :=
+  let loose := all.dropLast.any (doubleBlank ·.raw) || results.any (·.1.any Token.isGap)
+  (.node raw (.list (numberOf src) loose)
+    ((all.zip results).map fun (item, tokens, _) => itemToken loose item tokens), (results.map (·.2)).flatten)
+
+/-- A list cannot start here. -/
+def noList (last : Option Token) (src : Text) : Bool :=
   let inText := last.any fun t => match t.info with
     | .textBlock .. | .definition .. => true
     | _ => false
-  if !listStart 3 src || (inText && !listInterrupts src) then none
+  !listStart 3 src || (inText && !listInterrupts src)
+
+/-- `list` -/
+def listToken (lexer : Lexer) (context : Context) (last : Option Token) (src : Text) :
+    Option (Token × Links) :=
+  if noList last src then none
   else
     let (items, after) := readItems lexer context (markOf src) src
-    match items.getLast? with
-    | none => none
-    | some final =>
-      let final := { final with
-        raw := trimEnd blankUnit final.raw, text := trimEnd blankUnit final.text }
-      let all := items.dropLast ++ [final]
-      let results := all.map fun item =>
-        let column := item.columns.map fun rows => item.shape.columns rows item.text.length
-        let (tokens, defs) := lexer.run { context with top := false, column } [] item.text
-        (if item.raw.contains 9
-          then restoreTabs (lines item.raw) item.shape.width item.text 0 tokens else tokens, defs)
-      let spaced := results.any fun (tokens, _) => tokens.any fun t =>
-        t.info == .space && 2 ≤ t.raw.count 10
-      let loose := items.dropLast.any (doubleBlank ·.raw) || spaced
-      let marker := src.drop (indent src)
-      let start := if bullet marker == 1 then none
-        else some ((marker.takeWhile digit).foldl (fun n u => 10 * n + (u.toNat - 48)) 0)
-      let tokens := (all.zip results).map fun (item, tokens, _) => itemToken loose item tokens
-      some (.node (trimEnd blankUnit (src.take (src.length - after.length)))
-        (.list start loose) tokens, (results.map (·.2)).flatten)
+    items.getLast?.map fun final =>
+      let all := items.dropLast ++ [final.trimmed]
+      listOf src (trimEnd blankUnit (src.take (src.length - after.length))) all
+        (all.map fun item => item.restored (lexer.run (item.inside context) [] item.text))
 
 /-! ## Block quotes -/
 
@@ -348,6 +369,8 @@ structure Quote where
   /-- A list or a quote that goes on with the next lines, and the space after it. -/
   replay : Option Token := none
   trailing : Text := []
+  /-- An item that the loop has read has drawn on what all items share. -/
+  drawn : Bool := false
 
 structure QuoteInput where
   context : Context
@@ -360,7 +383,7 @@ structure QuoteInput where
 def QuoteInput.strip (q : QuoteInput) (s : Quote) (isFirst : Bool) (offset : Nat) (l : Text) :
     Text × Option Int :=
   let isList := s.replay.any fun t => match t.info with | .list .. => true | _ => false
-  let isQuote := s.replay.any fun t => match t.info with | .quote _ => true | _ => false
+  let isQuote := s.replay.any fun t => match t.info with | .quote .. => true | _ => false
   if quoteStart 3 l then
     let width := l.idxOf 62 + 1
     let l := l.drop width
@@ -400,57 +423,73 @@ def chunkSize (rows : List Text) : Nat :=
         else l :: more.takeWhile fun l => !quoteStart 3 l && !delimiterRow l
   text.length + ((rows.drop text.length).takeWhile (quoteStart 3)).length
 
-/-- One chunk. The result tells whether the loop goes on. -/
-def QuoteInput.step (q : QuoteInput) (lexer : Lexer) (s : Quote) : Quote × Bool :=
-  let total := q.lines.length
+def Token.isList (t : Token) : Bool := match t.info with | .list .. => true | _ => false
+
+/-- The step after the lexer has read a list or a quote again, with more lines. The result tells
+whether the loop goes on. -/
+def QuoteInput.again (q : QuoteInput) (s : Quote) (old : Token) (source rows : List Text)
+    (result : Option (Token × Links)) : Quote × Bool :=
+  let before := old.raw ++ s.trailing
+  let whole := before ++ 10 :: unlines rows
+  match result with
+  | none => (s, false)
+  | some (t, defs) =>
+    let count := (t.raw.drop before.length).count 10
+    let count := if !old.isList && whole.drop t.raw.length == [10] then rows.length else count
+    let used := source.take count
+    let parts := match old.isList, old.info, t.info with
+      | false, .quote inner _, .quote fresh _ =>
+        let last := s.text.getLast?.getD []
+        s.text.dropLast ++ [last.take (last.length - s.trailing.length - inner.length) ++ fresh]
+      | _, _, _ => s.text ++ (used.zip rows).map fun (l, row) => if quoteStart 3 l then row else l
+    let s := { s with
+      tokens := s.tokens ++ [t], defs := s.defs ++ defs, text := parts, replay := none
+      start := s.start + used.length, drawn := s.drawn || t.drawn
+      offset := s.offset + (used.map (·.length + 1)).sum }
+    (s, s.start < q.lines.length && (q.lines[s.start]?).any (quoteStart 3))
+
+/-- The step after the lexer has read a chunk. -/
+def QuoteInput.after (q : QuoteInput) (s : Quote) (size offset : Nat) (rows : List Text)
+    (out : List Token × Links) : Quote × Bool :=
+  let s := { s with
+    tokens := out.1, defs := s.defs ++ out.2, text := s.text ++ [unlines rows]
+    start := s.start + size, offset, drawn := s.drawn || drawnAny out.1 }
+  let gap := (out.1.reverse.takeWhile fun t => t.info == .space).reverse
+  let s := { s with trailing := (gap.map Token.raw).flatten }
+  if q.lines.length ≤ s.start then (s, false)
+  else
+    let front := out.1.take (out.1.length - gap.length)
+    match front.getLast? with
+    | none => (s, true)
+    | some t => match t.info with
+      | .code .. | .heading .. | .hr | .html .. | .table _ => (s, false)
+      | .list .. => if endsInParagraph false t.children then ({ s with tokens := front.dropLast, replay := some t }, true)
+          else (s, false)
+      | .quote .. => ({ s with tokens := front.dropLast, replay := some t }, true)
+      | _ => (s, true)
+
+/-- The next lines of a quote: how many there are, their source, their text and its place. -/
+def QuoteInput.chunk (q : QuoteInput) (s : Quote) : Nat × List Text × List Text × Nat × Quote :=
   let own := q.lines.drop s.start
   let size := if s.replay.isSome then own.length else chunkSize own
   let source := own.take size
-  let rows := if q.tabs && s.replay.isNone && q.context.top && !q.context.inQuote
+  let given := if q.tabs && s.replay.isNone && q.context.top && !q.context.inQuote
     then expandQuoteTabs [] 0 source else source
-  let (rows, offset, s) := q.stripAll true source rows s.offset s
-  let text := unlines rows
-  let context := { q.context with inQuote := true, column := q.column s }
+  (size, source, q.stripAll true source given s.offset s)
+
+/-- Where the lexer of the next level reads the text of a quote. -/
+def QuoteInput.inside (q : QuoteInput) (s : Quote) : Context :=
+  { q.context with inQuote := true, column := q.column s }
+
+/-- One chunk -/
+def QuoteInput.step (q : QuoteInput) (lexer : Lexer) (s : Quote) : Quote × Bool :=
+  let (size, source, rows, offset, s) := q.chunk s
   match s.replay with
   | some old =>
-    let before := old.raw ++ s.trailing
-    let whole := before ++ 10 :: text
-    let isList := match old.info with | .list .. => true | _ => false
-    let result := if isList then lexer.list context s.tokens.getLast? whole else lexer.quote context whole
-    match result with
-    | none => (s, false)
-    | some (t, defs) =>
-      let count := (t.raw.drop before.length).count 10
-      let count := if !isList && whole.drop t.raw.length == [10] then rows.length else count
-      let used := source.take count
-      let parts := match isList, old.info, t.info with
-        | false, .quote inner, .quote fresh =>
-          let last := s.text.getLast?.getD []
-          s.text.dropLast ++ [last.take (last.length - s.trailing.length - inner.length) ++ fresh]
-        | _, _, _ => s.text ++ (used.zip rows).map fun (l, row) => if quoteStart 3 l then row else l
-      let s := { s with
-        tokens := s.tokens ++ [t], defs := s.defs ++ defs, text := parts, replay := none
-        start := s.start + used.length
-        offset := s.offset + (used.map (·.length + 1)).sum }
-      (s, s.start < total && (q.lines[s.start]?).any (quoteStart 3))
-  | none =>
-    let (tokens, defs) := lexer.run { context with top := true } s.tokens text
-    let s := { s with
-      tokens, defs := s.defs ++ defs, text := s.text ++ [text]
-      start := s.start + size, offset }
-    let gap := (tokens.reverse.takeWhile fun t => t.info == .space).reverse
-    let s := { s with trailing := (gap.map Token.raw).flatten }
-    if total ≤ s.start then (s, false)
-    else
-      let front := tokens.take (tokens.length - gap.length)
-      match front.getLast? with
-      | none => (s, true)
-      | some t => match t.info with
-        | .code .. | .heading .. | .hr | .html .. | .table _ => (s, false)
-        | .list .. => if endsInParagraph false t.children then ({ s with tokens := front.dropLast, replay := some t }, true)
-            else (s, false)
-        | .quote _ => ({ s with tokens := front.dropLast, replay := some t }, true)
-        | _ => (s, true)
+    let whole := old.raw ++ s.trailing ++ 10 :: unlines rows
+    q.again s old source rows
+      (if old.isList then lexer.list (q.inside s) s.tokens.getLast? whole else lexer.quote (q.inside s) whole)
+  | none => q.after s size offset rows (lexer.run { q.inside s with top := true } s.tokens (unlines rows))
 
 def QuoteInput.loop (q : QuoteInput) (lexer : Lexer) : Nat → Quote → Quote
   | 0, s => s
@@ -466,6 +505,6 @@ def quoteToken (lexer : Lexer) (context : Context) (src : Text) : Option (Token 
     let rows := lines (trimEnd (· == 10) source)
     let q : QuoteInput := { context, size := src.length, lines := rows, tabs := source.contains 9 }
     let s := q.loop lexer (2 * rows.length) {}
-    some (.node (src.take (s.offset - 1)) (.quote (unlines s.text)) s.tokens, s.defs)
+    some (.node (src.take (s.offset - 1)) (.quote (unlines s.text) s.drawn) s.tokens, s.defs)
 
 end Incremental.Marked

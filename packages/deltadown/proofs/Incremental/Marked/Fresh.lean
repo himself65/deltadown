@@ -424,7 +424,7 @@ theorem step_entry {i : Nat} {u : UInt16} (lead : Lead i u Z) (one : listInterru
     step unicode lexer context last Z = step unicode lexer context last' Z := by
   obtain ⟨white, noCode⟩ := lead.head
   have same : listStep lexer context last Z = listStep lexer context last' Z := by
-    unfold listStep listToken
+    unfold listStep listToken noList
     simp only [one, Bool.not_true, Bool.and_false, Bool.or_false]
   rw [step_head white noCode, step_head white noCode, same]
   cases found : listStep lexer context last' Z with

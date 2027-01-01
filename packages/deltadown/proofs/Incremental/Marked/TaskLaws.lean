@@ -12,23 +12,24 @@ open List
 /-! ## An item with one line -/
 
 /-- The item of one line with the line end and the blank line below it. -/
-def oneItem (b : UInt16) (text gap : Text) : Item := ⟨[b, 32] ++ text ++ gap, text ++ gap.drop 1, ⟨2, 0⟩, none⟩
+def oneItem (b : UInt16) (text gap : Text) : Item :=
+  ⟨[b, 32] ++ text ++ gap, text ++ gap.drop 1, ⟨2, 0⟩, none, false⟩
 
 /-- No line below continues the item. -/
-def Leaves (context : Context) (isBlank : Bool) (X : Text) : Prop :=
-  ∀ opens (s : Loop), s.blank = isBlank → scanLines (Loop.next ⟨2, 0⟩ opens context.ahead) s X = (s, X)
+def Leaves (isBlank : Bool) (X : Text) : Prop :=
+  ∀ opens (s : Loop), s.blank = isBlank → scanLines (Loop.next ⟨2, 0⟩ opens) s X = (s, X)
 
 section
 variable {context : Context} {unicode : Unicode} {lexer : Lexer} {b u : UInt16} {t X : Text}
 
-theorem leaves_end (isBlank : Bool) : Leaves context isBlank [] := fun _ _ _ => by rw [scanLines]; rfl
+theorem leaves_end (isBlank : Bool) : Leaves isBlank [] := fun _ _ _ => by rw [scanLines]; rfl
 
 theorem leaves_item {mark : Option UInt16} (isBlank : Bool) (start : itemStart mark X = true) (near : indent X ≤ 1) :
-    Leaves context isBlank X := by
+    Leaves isBlank X := by
   intro opens s _
   have full : X ≠ [] := by rintro rfl; rw [itemStart_nil] at start; contradiction
-  have ends : Loop.next ⟨2, 0⟩ opens context.ahead s (line X) = (s, false) := by
-    rcases itemStart_next (shape := ⟨2, 0⟩) (opens := opens) (ahead := context.ahead) (s := s) start (by decide)
+  have ends : Loop.next ⟨2, 0⟩ opens s (line X) = (s, false) := by
+    rcases itemStart_next (shape := ⟨2, 0⟩) (opens := opens) (s := s) start (by decide)
       with ⟨_, eq⟩ | ⟨far, _⟩
     · exact eq
     · simp only [Shape.most] at far; omega
@@ -36,7 +37,7 @@ theorem leaves_item {mark : Option UInt16} (isBlank : Bool) (start : itemStart m
   simp
 
 /-- A letter without indentation ends the item if the line above is blank. -/
-theorem leaves_letter (leads : Leads u) : Leaves context true (u :: t) := by
+theorem leaves_letter (leads : Leads u) : Leaves true (u :: t) := by
   intro opens s isBlank
   have lf : u ≠ 10 := leads.not (by decide)
   have first : line (u :: t) = u :: line t := by
@@ -53,7 +54,7 @@ theorem leaves_letter (leads : Leads u) : Leaves context true (u :: t) := by
     rw [this]
     simp
   have full : blank (u :: line t) = false := by simp [blank, tab]
-  have ends : Loop.next ⟨2, 0⟩ opens context.ahead s (line (u :: t)) = (s, false) := by
+  have ends : Loop.next ⟨2, 0⟩ opens s (line (u :: t)) = (s, false) := by
     rw [first]
     unfold Loop.next
     split
@@ -67,7 +68,7 @@ theorem leaves_letter (leads : Leads u) : Leaves context true (u :: t) := by
 
 theorem readItem_one (plain : context.column = none) (isBullet : BlockCuts.bullet b = true) (single : 10 ∉ u :: t)
     (h : Textual u t) (tab : 9 ∉ u :: t) {gap : Text} (below : gap = [] ∧ X = [] ∨ gap = [10] ∨ gap = [10, 10])
-    (leaves : Leaves context (decide (gap = [10, 10])) X) :
+    (leaves : Leaves (decide (gap = [10, 10])) X) :
     readItem lexer context ([b, 32] ++ (u :: t) ++ gap ++ X) = (oneItem b (u :: t) gap, X) := by
   have other : b ≠ 10 := by rintro rfl; revert isBullet; decide
   have single' : 10 ∉ b :: 32 :: u :: t := by
@@ -91,29 +92,28 @@ theorem readItem_one (plain : context.column = none) (isBullet : BlockCuts.bulle
   rw [column, first, openItem_line context isBullet h]
   dsimp only
   rw [Bool.false_and, ite_eq_right (by simp)]
-  generalize hfirst : (⟨u :: t, u :: t, false, false, {}, [], false⟩ : Loop) = s
-  suffices scan : ∀ opens, ∃ s', scanLines (Loop.next ⟨2, 0⟩ opens context.ahead) s
+  generalize hfirst : (⟨u :: t, u :: t, false, false, {}, [], false, {}⟩ : Loop) = s
+  suffices scan : ∀ opens, ∃ s', scanLines (Loop.next ⟨2, 0⟩ opens) s
       (next ([b, 32] ++ (u :: t) ++ gap ++ X)) = (s', X) ∧ s'.contents = (u :: t) ++ gap.drop 1 ∧
-        s'.rows = [] ∧ s'.ended = false by
-    obtain ⟨s', eq, contents, rows, ended⟩ := scan fun column text => endsInParagraph false
-      (lexer.run { context with top := false, column, ahead := context.ahead + 1 } [] text).1
+        s'.rows = [] ∧ s'.ended = false ∧ s'.count = {} by
+    obtain ⟨s', eq, contents, rows, ended, count⟩ := scan (Allowance.opens (lexer.ahead context.inQuote))
     rw [eq]
     dsimp only
-    rw [contents, rows, ended, tabs _ (by rcases below with ⟨rfl, _⟩ | rfl | rfl <;> simp), size]
+    rw [contents, rows, ended, count, tabs _ (by rcases below with ⟨rfl, _⟩ | rfl | rfl <;> simp), size]
     rfl
   intro opens
   rcases below with ⟨rfl, rfl⟩ | rfl | rfl
-  · refine ⟨s, ?_, by rw [← hfirst]; simp, by rw [← hfirst], by rw [← hfirst]⟩
+  · refine ⟨s, ?_, by rw [← hfirst]; simp, by rw [← hfirst], by rw [← hfirst], by rw [← hfirst]⟩
     rw [append_nil, append_nil, next, show rest ([b, 32] ++ (u :: t)) = [] from (line_whole single').2, drop_nil,
       scanLines, ite_eq_left rfl]
-  · refine ⟨s, ?_, by rw [← hfirst]; simp, by rw [← hfirst], by rw [← hfirst]⟩
+  · refine ⟨s, ?_, by rw [← hfirst]; simp, by rw [← hfirst], by rw [← hfirst], by rw [← hfirst]⟩
     rw [append_assoc, show next ([b, 32] ++ (u :: t) ++ ([10] ++ X)) = X from next_line single']
     exact leaves opens s (by rw [← hfirst]; rfl)
   · rw [append_assoc, show next ([b, 32] ++ (u :: t) ++ ([10, 10] ++ X)) = [] ++ 10 :: X from next_line single',
       scanLines_cons _ _ (by simp), next_inner (by decide) rfl]
     dsimp only
     rw [ite_eq_left rfl]
-    refine ⟨_, leaves opens _ rfl, ?_, ?_, ?_⟩ <;> rw [← hfirst]
+    refine ⟨_, leaves opens _ rfl, ?_, ?_, ?_, ?_⟩ <;> rw [← hfirst]
     rfl
 
 /-- The blocks of the item: one token of text, which also has the blank line. -/
@@ -138,9 +138,9 @@ theorem oneItem_blocks (plain : context.column = none) (single : 10 ∉ u :: t) 
         (ends.imp_right .inl) (by simp) (by simpa [under] using free)
       simpa [under] using made)
   have read := first.blocks ends
-  obtain ⟨top, inQuote, column, ahead⟩ := context
+  obtain ⟨top, inQuote, column⟩ := context
   obtain rfl : column = Option.none := plain
-  unfold Item.blocks oneItem
+  unfold Item.blocks Item.restored Item.inside oneItem
   dsimp only [Option.map_none] at read ⊢
   rw [read]
   dsimp only
@@ -244,7 +244,7 @@ theorem Worded.ends (h : Worded r) : ∀ v, (boxed r).getLast? = some v → blan
 
 theorem Worded.read (word : Worded r) (plain : context.column = none) (isBullet : BlockCuts.bullet b = true)
     {gap X : Text} (below : gap = [] ∧ X = [] ∨ gap = [10] ∨ gap = [10, 10])
-    (leaves : Leaves context (decide (gap = [10, 10])) X) :
+    (leaves : Leaves (decide (gap = [10, 10])) X) :
     readItem lexer context ([b, 32] ++ boxed r ++ gap ++ X) = (oneItem b (boxed r) gap, X) :=
   readItem_one (u := 91) (t := r.mark.unit :: 93 :: 32 :: r.text) plain isBullet word.single (boxed_textual _)
     word.tab below leaves
@@ -291,7 +291,7 @@ theorem source_start (isBullet : BlockCuts.bullet b = true) {before : List Loose
 theorem readItems_tasks (plain : context.column = none) (isBullet : BlockCuts.bullet b = true)
     {before : List Loose.Followed} {last : Tasks.Row}
     (good : ∀ r ∈ before.map Loose.Followed.row ++ [last], Worded r) {gap X : Text}
-    (below : gap = [] ∧ X = [] ∨ gap = [10] ∨ gap = [10, 10]) (leaves : Leaves context (decide (gap = [10, 10])) X)
+    (below : gap = [] ∧ X = [] ∨ gap = [10] ∨ gap = [10, 10]) (leaves : Leaves (decide (gap = [10, 10])) X)
     (stop : X = [] ∨ itemStart (some b) X = false) :
     readItems lexer context (some b) (Loose.source b before last ++ (gap ++ X)) =
       (before.map (fun p => oneItem b (boxed p.row) (between p)) ++ [oneItem b (boxed last) gap], X) := by
@@ -355,7 +355,7 @@ theorem Worded.trimmed (word : Worded r) {gap : Text} (below : gap = [] ∨ gap 
 theorem findList_tasks (plain : context.column = none) (isBullet : BlockCuts.bullet b = true)
     {before : List Loose.Followed} {last : Tasks.Row}
     (good : ∀ r ∈ before.map Loose.Followed.row ++ [last], Worded r) {gap X : Text}
-    (below : gap = [] ∧ X = [] ∨ gap = [10] ∨ gap = [10, 10]) (leaves : Leaves context (decide (gap = [10, 10])) X)
+    (below : gap = [] ∧ X = [] ∨ gap = [10] ∨ gap = [10, 10]) (leaves : Leaves (decide (gap = [10, 10])) X)
     (stop : X = [] ∨ itemStart (some b) X = false) :
     findList context unicode (Loose.source b before last ++ (gap ++ X)) =
       some (foundList context unicode (Loose.source b before last ++ (gap ++ X)) (Blocks.taskRows b before last)) := by
@@ -369,10 +369,11 @@ theorem findList_tasks (plain : context.column = none) (isBullet : BlockCuts.bul
   have mark : markOf (Loose.source b before last ++ (gap ++ X)) = some b := by
     simp only [itemStart, Bool.and_eq_true, beq_iff_eq] at start; exact start.1.2
   have word := good last (by simp)
-  refine findList_some.mpr ⟨by rw [mark]; exact start, _, _, X, by rw [mark]; exact readItems_tasks plain isBullet good below leaves stop, ?_, ?_⟩
+  refine findList_some.mpr ⟨by rw [mark]; exact start, _, _, X, by rw [mark]; exact readItems_tasks plain isBullet good below leaves stop, ?_, ?_, ?_⟩
   · have := word.alone (unicode := unicode) plain isBullet (gap := []) (.inl rfl)
     rw [append_nil] at this
     rw [word.trimmed gaps, show (oneItem b (boxed last) []).raw = [b, 32] ++ boxed last by simp [oneItem], this]
+  · simp [oneItem]
   · rw [word.trimmed gaps, map_append, map_singleton, word.row plain (.inl rfl), append_nil, map_map, Blocks.taskRows]
     congr 2
     exact map_congr_left fun p member => by
@@ -430,7 +431,8 @@ theorem emit_task (word : Worded r) (plain : context.column = none) (isBullet : 
   unfold itemToken
   have task := (word.drops (gap.drop 1)).2
   rw [show (oneItem b (boxed r) gap).text = boxed r ++ gap.drop 1 from rfl, task,
-    show (oneItem b (boxed r) gap).raw = [b, 32] ++ boxed r ++ gap from rfl, marker]
+    show (oneItem b (boxed r) gap).raw = [b, 32] ++ boxed r ++ gap from rfl,
+    show (oneItem b (boxed r) gap).drawn = false from rfl, marker]
   dsimp only
   have whole := (word.drops []).1
   rw [append_nil, append_nil] at whole
@@ -445,7 +447,7 @@ theorem emit_task (word : Worded r) (plain : context.column = none) (isBullet : 
 theorem tasks_found (plain : context.column = none) (isBullet : BlockCuts.bullet b = true)
     {before : List Loose.Followed} {last : Tasks.Row}
     (good : ∀ r ∈ before.map Loose.Followed.row ++ [last], Worded r) {gap X : Text}
-    (below : gap = [] ∧ X = [] ∨ gap = [10] ∨ gap = [10, 10]) (leaves : Leaves context (decide (gap = [10, 10])) X)
+    (below : gap = [] ∧ X = [] ∨ gap = [10] ∨ gap = [10, 10]) (leaves : Leaves (decide (gap = [10, 10])) X)
     (stop : X = [] ∨ itemStart (some b) X = false) :
     let behind := behind context unicode (gap ++ X)
     findList context unicode (Loose.source b before last ++ (gap ++ X)) =
@@ -541,7 +543,7 @@ theorem task_gap_law (plain : context.column = none) (sound : unicode.Sound) (li
     parse context unicode links (Loose.source b before last ++ ([10, 10] ++ rest)) =
       token :: spaceToken [10, 10] :: parse context unicode links rest ∧
     definitions context unicode (Loose.source b before last ++ ([10, 10] ++ rest)) = [] := by
-  obtain ⟨leaves, stop, anew⟩ : Leaves context true rest ∧ (rest = [] ∨ itemStart (some b) rest = false) ∧ Anew rest := by
+  obtain ⟨leaves, stop, anew⟩ : Leaves true rest ∧ (rest = [] ∨ itemStart (some b) rest = false) ∧ Anew rest := by
     rcases next with rfl | letter
     · exact ⟨leaves_end _, .inl rfl, by simp [Anew]⟩
     · obtain ⟨u, t, rfl, leads⟩ := letter_first sound letter

@@ -182,9 +182,9 @@ theorem search_column {l : Text} (seen : blank l = false) :
     rw [ite_eq_right (by simpa using this)]
 
 /-- A line with the indentation of the text goes into the item. So does a blank one. -/
-theorem next_inner {shape : Shape} {opens : Option (Nat → Int) → Text → Bool} {ahead : Nat} {s : Loop}
+theorem next_inner {shape : Shape} {opens : CanContinue} {s : Loop}
     {l : Text} (width : 0 < shape.width) (deep : LastItem.deep shape.width l = true) :
-    Loop.next shape opens ahead s l = ({ s with
+    Loop.next shape opens s l = ({ s with
       contents := s.contents ++ 10 :: (expandIndent 0 l).drop shape.width, isLazy := false
       blank := blank l, line := (expandIndent 0 l).drop shape.width }, true) := by
   have take : (decide (shape.width ≤ search (expandIndent 0 l)) || blank l) = true := by
@@ -510,18 +510,18 @@ theorem quiet_table {text z : Text} (blanks : ∀ u ∈ z, u = 32 ∨ u = 10)
 /-! ## The scan over the lines of an item -/
 
 section
-variable {shape : Shape} {opens : Option (Nat → Int) → Text → Bool} {ahead : Nat}
+variable {shape : Shape} {opens : CanContinue}
 
 /-- Only a lazy line can be a delimiter row that stays text. -/
-theorem next_rows {s : Loop} {l : Text} (width : 0 < shape.width) (more : (Loop.next shape opens ahead s l).2 = true)
+theorem next_rows {s : Loop} {l : Text} (width : 0 < shape.width) (more : (Loop.next shape opens s l).2 = true)
     (calm : (LastItem.deep shape.width l || !LastItem.rowLike l) = true) :
-    (Loop.next shape opens ahead s l).1.rows = s.rows ∧ (Loop.next shape opens ahead s l).1.ended = s.ended := by
+    (Loop.next shape opens s l).1.rows = s.rows ∧ (Loop.next shape opens s l).1.ended = s.ended := by
   by_cases deep : LastItem.deep shape.width l = true
   · rw [next_inner width deep]; exact ⟨rfl, rfl⟩
   · have row : delimiterRow l = false := row_plain (by simpa [deep] using calm)
     let same (r : Loop × Bool) : Prop := r.2 = true → r.1.rows = s.rows ∧ r.1.ended = s.ended
     have no (t : Loop) : same (t, false) := fun h => by simp at h
-    suffices same (Loop.next shape opens ahead s l) from this more
+    suffices same (Loop.next shape opens s l) from this more
     unfold Loop.next
     rw [row]
     dsimp only
@@ -530,7 +530,7 @@ theorem next_rows {s : Loop} {l : Text} (width : 0 < shape.width) (more : (Loop.
       iteInduction (fun _ => no _) fun _ => iteInduction (fun _ => no _) fun _ _ => ⟨rfl, rfl⟩
 
 theorem scan_calm (width : 0 < shape.width) {src : Text} {s t : Loop}
-    (scan : scanLines (Loop.next shape opens ahead) s src = (t, []))
+    (scan : scanLines (Loop.next shape opens) s src = (t, []))
     (calm : ∀ l ∈ lines src, (LastItem.deep shape.width l || !LastItem.rowLike l) = true) :
     t.rows = s.rows ∧ t.ended = s.ended := by
   generalize size : src.length = n
@@ -545,9 +545,9 @@ theorem scan_calm (width : 0 < shape.width) {src : Text} {s t : Loop}
     rcases rest_cases src with last | ⟨x, eq⟩
     · rw [last, append_nil] at whole
       rw [whole] at single
-      have here := next_rows (opens := opens) (ahead := ahead) (s := s) (l := src) width
+      have here := next_rows (opens := opens) (s := s) (l := src) width
       rw [scanLines, ite_eq_right none, last, whole] at scan
-      generalize Loop.next shape opens ahead s src = r at scan here
+      generalize Loop.next shape opens s src = r at scan here
       obtain ⟨r, more⟩ := r
       dsimp only at scan here
       cases more with
@@ -559,15 +559,15 @@ theorem scan_calm (width : 0 < shape.width) {src : Text} {s t : Loop}
       generalize line src = l at single whole
       subst whole
       rw [lines_cons single] at calm
-      have here := next_rows (opens := opens) (ahead := ahead) (s := s) (l := l) width
+      have here := next_rows (opens := opens) (s := s) (l := l) width
       rw [scanLines_cons _ _ single] at scan
-      generalize Loop.next shape opens ahead s l = r at scan here
+      generalize Loop.next shape opens s l = r at scan here
       obtain ⟨r, more⟩ := r
       dsimp only at scan here
       cases more with
       | false => simp at scan
       | true =>
-        have scan : scanLines (Loop.next shape opens ahead) r x = (t, []) := by simpa using scan
+        have scan : scanLines (Loop.next shape opens) r x = (t, []) := by simpa using scan
         have ⟨one, two⟩ := ih x.length (by simp at size; omega) scan
           (fun l member => calm l (mem_cons_of_mem _ member)) rfl
         have ⟨one', two'⟩ := here rfl (calm l mem_cons_self)

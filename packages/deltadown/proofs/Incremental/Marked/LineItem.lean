@@ -69,8 +69,8 @@ theorem hasTabbedTable_prose {u : UInt16} {t : Text} (single : 10 ∉ u :: t) (h
   simp
 
 theorem openItem_line (context : Context) {b u : UInt16} {t : Text} (isBullet : BlockCuts.bullet b = true)
-    (h : Textual u t) : openItem context 0 (b :: 32 :: u :: t) =
-      (⟨2, 0⟩, { contents := u :: t, line := u :: t, blank := false }) := by
+    (h : Textual u t) (count : Allowance) : openItem context 0 (b :: 32 :: u :: t) count =
+      (⟨2, 0⟩, { contents := u :: t, line := u :: t, blank := false, count }) := by
   have other : b ≠ 32 := by rintro rfl; revert isBullet; decide
   have pad : indent (b :: 32 :: u :: t) = 0 := by simp [indent, other]
   have marker : bullet (b :: 32 :: u :: t) = 1 := Label.bullet (.inl ⟨b, rfl, isBullet⟩) (32 :: u :: t)
@@ -94,7 +94,7 @@ section
 variable {context : Context} {unicode : Unicode} {lexer : Lexer}
 
 /-- The item of one line. -/
-def lineItem (b : UInt16) (text : Text) : Item := ⟨[b, 32] ++ text ++ [10], text, ⟨2, 0⟩, none⟩
+def lineItem (b : UInt16) (text : Text) : Item := ⟨[b, 32] ++ text ++ [10], text, ⟨2, 0⟩, none, false⟩
 
 /-- An item with one line ends before the next item. -/
 theorem readItem_line (plain : context.column = none) {b u : UInt16} {t X : Text} {mark : Option UInt16}
@@ -108,10 +108,10 @@ theorem readItem_line (plain : context.column = none) {b u : UInt16} {t X : Text
   have whole : [b, 32] ++ (u :: t) ++ [10] ++ X = (b :: 32 :: u :: t) ++ 10 :: X := by simp
   have column : context.columnAt ((b :: 32 :: u :: t) ++ 10 :: X).length = 0 := by simp [Context.columnAt, plain]
   have full : X ≠ [] := by rintro rfl; rw [itemStart_nil] at start; contradiction
-  have stop (opens : Option (Nat → Int) → Text → Bool) (s : Loop) :
-      scanLines (Loop.next ⟨2, 0⟩ opens context.ahead) s X = (s, X) := by
-    have ends : Loop.next ⟨2, 0⟩ opens context.ahead s (line X) = (s, false) := by
-      rcases itemStart_next (shape := ⟨2, 0⟩) (opens := opens) (ahead := context.ahead) (s := s) start (by decide)
+  have stop (opens : CanContinue) (s : Loop) :
+      scanLines (Loop.next ⟨2, 0⟩ opens) s X = (s, X) := by
+    have ends : Loop.next ⟨2, 0⟩ opens s (line X) = (s, false) := by
+      rcases itemStart_next (shape := ⟨2, 0⟩) (opens := opens) (s := s) start (by decide)
         with ⟨_, eq⟩ | ⟨far, _⟩
       · exact eq
       · simp only [Shape.most] at far; omega
@@ -200,9 +200,9 @@ theorem lineItem_blocks (sound : unicode.Sound) (plain : context.column = none) 
       blocks { context with top := false } unicode text = ([.node text (.textBlock text text) []], []) := by
   have inside := line_item (context := { context with top := false }) sound plain rfl h single start
   refine ⟨?_, inside⟩
-  obtain ⟨top, inQuote, column, ahead⟩ := context
+  obtain ⟨top, inQuote, column⟩ := context
   obtain rfl : column = Option.none := plain
-  unfold Item.blocks lineItem
+  unfold Item.blocks Item.restored Item.inside lineItem
   dsimp only [Option.map_none] at inside ⊢
   rw [inside]
   dsimp only
@@ -242,7 +242,7 @@ theorem list_next (sound : unicode.Sound) (plain : context.column = none) {b : U
     dsimp only
     rw [marker]
     rfl
-  obtain ⟨start, items, final, out, read, same, eq⟩ := findList_some.mp found
+  obtain ⟨start, items, final, out, read, same, own, eq⟩ := findList_some.mp found
   rw [marks] at start read
   have near : indent ([b, 32] ++ line) ≤ 1 := by simp [indent, other]
   have whole : [b, 32] ++ (u :: t) ++ [10] ++ ([b, 32] ++ line) = [b, 32] ++ ((u :: t) ++ [10] ++ ([b, 32] ++ line)) := by
@@ -296,7 +296,7 @@ theorem list_next (sound : unicode.Sound) (plain : context.column = none) {b : U
         ([b, 32] ++ (u :: t) ++ [10] ++ ([b, 32] ++ line)) = true := by
       rw [show markOf ([b, 32] ++ (u :: t) ++ [10] ++ ([b, 32] ++ line)) = some b by rw [whole]; exact marks _]
       exact start'
-    refine findList_some.mpr ⟨start'', lineItem b (u :: t) :: items, final, out, items', same, ?_⟩
+    refine findList_some.mpr ⟨start'', lineItem b (u :: t) :: items, final, out, items', same, own, ?_⟩
     have rows : (lineItem b (u :: t) :: items ++ [final.trimmed]).map (Item.row context unicode) =
         ⟨[b, 32] ++ (u :: t) ++ [10], false⟩ :: (items ++ [final.trimmed]).map (Item.row context unicode) := by
       rw [cons_append, map_cons, row]
@@ -305,7 +305,7 @@ theorem list_next (sound : unicode.Sound) (plain : context.column = none) {b : U
     rw [rest, whole, numbers, numbers]
   refine ⟨found', fun links loose => ?_, ?_⟩
   · rw [← row]
-    refine emit_plain alone (task_boxed free) ?_ links loose
+    refine emit_plain alone (task_boxed free) rfl ?_ links loose
     rw [inside, show (lineItem b (u :: t)).text = u :: t from rfl, alike]
     unfold itemTokens
     split
