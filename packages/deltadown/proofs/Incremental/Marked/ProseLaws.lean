@@ -307,10 +307,10 @@ theorem spaces_more (n : Nat) (u : UInt16) (t x : Text) : spaces n ++ u :: t ++ 
 /-- One paragraph, and maybe the LF after it. -/
 theorem prose_law (sound : unicode.Sound) (links : Links) (raw : Text)
     (h : Quick.prose unicode.toUnicode raw = true) :
-    parse unicode links raw = [.node raw (.paragraph (Quick.text raw) (Quick.text raw))
-      (inline unicode links (Quick.text raw))] ∧ definitions unicode raw = [] := by
+    parse {} unicode links raw = [.node raw (.paragraph (Quick.text raw) (Quick.text raw))
+      (inline unicode links (Quick.text raw))] ∧ definitions {} unicode raw = [] := by
   obtain ⟨ended, n, u, t, more, whole, near, one, free, last, text, runs⟩ := prose_parts sound h
-  have read : blocks unicode raw = ([.node raw (.paragraph (Quick.text raw) (Quick.text raw)) []], []) := by
+  have read : blocks {} unicode raw = ([.node raw (.paragraph (Quick.text raw) (Quick.text raw)) []], []) := by
     have joined (after : Text) : spaces n ++ u :: t ++ under more [] ++ after = spaces n ++ u :: t ++ under more after := by
       rw [append_assoc, under_append]
     cases ended with
@@ -340,11 +340,11 @@ theorem prose_law (sound : unicode.Sound) (links : Links) (raw : Text)
 theorem prose_gap_law (sound : unicode.Sound) (links : Links) (raw rest : Text)
     (ended : Quick.prose unicode.toUnicode (raw ++ [10]) = true) (last : raw.getLast? ≠ some 10)
     (free : Quick.unlabelled (raw ++ ([10, 10] ++ rest)) = true) (next : Quick.visible rest)
-    (none : definitions unicode rest = []) :
-    parse unicode links (raw ++ ([10, 10] ++ rest)) =
+    (none : definitions {} unicode rest = []) :
+    parse {} unicode links (raw ++ ([10, 10] ++ rest)) =
       .node raw (.paragraph (Quick.text raw) (Quick.text raw)) (inline unicode links (Quick.text raw)) ::
-        spaceToken [10, 10] :: parse unicode links rest ∧
-    definitions unicode (raw ++ ([10, 10] ++ rest)) = [] := by
+        spaceToken [10, 10] :: parse {} unicode links rest ∧
+    definitions {} unicode (raw ++ ([10, 10] ++ rest)) = [] := by
   obtain ⟨isEnded, n, u, t, more, whole, near, one, _, other, text, runs⟩ := prose_parts sound ended
   have same : Quick.text (raw ++ [10]) = Quick.text raw := by
     have one : HeldLine.view raw = ⟨raw, raw, false⟩ := by

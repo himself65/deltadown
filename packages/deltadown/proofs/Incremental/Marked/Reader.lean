@@ -79,25 +79,26 @@ theorem fill_info (read : Text → List Token) (t : Token) : (fill read t).info 
   split <;> rfl
 
 /-- The levels of a longer text are enough as well. -/
-theorem blocks_level (unicode : Unicode) {src : Text} {n : Nat} (h : src.length ≤ n) :
-    blocks unicode src = run unicode (level unicode n) {} none src :=
+theorem blocks_level {context : Context} (unicode : Unicode) {src : Text} {n : Nat} (h : src.length ≤ n) :
+    blocks context unicode src = run unicode (level unicode n) context none src :=
   levels_enough unicode (weight_le src) (Nat.le_trans (weight_le src) h)
 
 section
-variable {unicode : Unicode} {links : Links} {tokens rest : List Token} {tail other : Text}
+variable {context : Context} {unicode : Unicode} {links : Links} {tokens rest : List Token} {tail other : Text}
   {fenced : Token → Nat}
 
 /-- The cut theorem for complete texts: the blocks above the cut stay, and so do their
 definitions. The text below it is read alone. -/
-theorem blocks_cut (shown : parse unicode links (raws Token.raw tokens ++ tail) = tokens ++ rest)
+theorem blocks_cut (plain : context.column = none)
+    (shown : parse context unicode links (raws Token.raw tokens ++ tail) = tokens ++ rest)
     (h : Cut.splits Token.kind Token.raw (fun _ => false) Token.isDefinition fenced tokens
       (rest.head?.map Token.kind) tail = true)
     (next : Cut.follows letterLike (raws Token.raw tokens) tail other = true)
     (free : Cut.closed (raws Token.raw tokens) = true ∨ Cut.fits other = true) :
-    (blocks unicode (raws Token.raw tokens)).1.map (fill (inline unicode links)) = tokens ∧
-    blocks unicode (raws Token.raw tokens ++ other) =
-      ((blocks unicode (raws Token.raw tokens)).1 ++ (blocks unicode other).1,
-        (blocks unicode (raws Token.raw tokens)).2 ++ (blocks unicode other).2) := by
+    (blocks context unicode (raws Token.raw tokens)).1.map (fill (inline unicode links)) = tokens ∧
+    blocks context unicode (raws Token.raw tokens ++ other) =
+      ((blocks context unicode (raws Token.raw tokens)).1 ++ (blocks context unicode other).1,
+        (blocks context unicode (raws Token.raw tokens)).2 ++ (blocks context unicode other).2) := by
   generalize size : (raws Token.raw tokens ++ tail).length + other.length = n
   rw [length_append] at size
   unfold parse at shown
@@ -117,16 +118,18 @@ theorem blocks_cut (shown : parse unicode links (raws Token.raw tokens ++ tail) 
   have head : rest.head?.map Token.kind = below.head?.map Token.kind := by
     rw [← sameRest, head?_map, Option.map_map, kind]
   rw [head] at h
-  obtain ⟨one, two⟩ := run_cut rfl split h (.inr next) free
+  obtain ⟨one, two⟩ := run_cut plain split h (.inr next) free
   exact ⟨by rw [one, same], by rw [two, one]⟩
 
 end
 
-/-- Marked as the theorems see it. The fields are functions of the model, and the laws are
-theorems. The stream can count the labels in a list as it likes. -/
-def reader (unicode : Unicode) (fenced : Token → Nat) : Cut.Reader Token Links where
-  parse := parse unicode
-  defs := definitions unicode
+/-- Marked as the theorems see it, for a document and for the inside of an item or a quote. The
+fields are functions of the model, and the laws are theorems. The stream can count the labels in
+a list as it likes. -/
+def reader (context : Context) (plain : context.column = none) (unicode : Unicode)
+    (fenced : Token → Nat) : Cut.Reader Token Links where
+  parse := parse context unicode
+  defs := definitions context unicode
   empty := []
   merge := (· ++ ·)
   kind := Token.kind
@@ -135,15 +138,15 @@ def reader (unicode : Unicode) (fenced : Token → Nat) : Cut.Reader Token Links
   defines := Token.isDefinition
   fenced := fenced
   letter := letterLike
-  quiet := definitions_quiet unicode
+  quiet := definitions_quiet context unicode
   merge_empty := append_nil
   empty_merge := nil_append
   merge_assoc := append_assoc
   keep links tokens rest tail other shown h next free := by
-    obtain ⟨one, two⟩ := blocks_cut shown h next free
+    obtain ⟨one, two⟩ := blocks_cut plain shown h next free
     exact ⟨by rw [parse, two, map_append, one]; rfl, by rw [definitions, two]; rfl⟩
   join links tokens rest tail other shown h next free safe l := by
-    obtain ⟨one, two⟩ := blocks_cut shown h next free
+    obtain ⟨one, two⟩ := blocks_cut plain shown h next free
     refine ⟨by rw [parse, two, map_append]; rfl, ?_⟩
     rw [← one] at safe
     simp only [parse, all_map] at safe ⊢
@@ -152,6 +155,6 @@ def reader (unicode : Unicode) (fenced : Token → Nat) : Cut.Reader Token Links
 
 /-- `lex` of the theorems is `lex` of the model. -/
 theorem reader_lex (unicode : Unicode) (fenced : Token → Nat) (src : Text) :
-    (reader unicode fenced).lex src = (lex unicode src, definitions unicode src) := rfl
+    (reader {} rfl unicode fenced).lex src = (lex unicode src, definitions {} unicode src) := rfl
 
 end Incremental.Marked

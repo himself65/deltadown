@@ -192,7 +192,8 @@ theorem looks_visible {unicode : Unicode} (sound : unicode.Sound) : Affected.Vis
   exact ⟨bracket, normalize_infix sound sub⟩
 
 /-- The laws about jobs, for the model. -/
-def linker {unicode : Unicode} (sound : unicode.Sound) (fenced : Token → Nat) : Relink.Jobs (reader unicode fenced) where
+def linker (context : Context) (plain : context.column = none) {unicode : Unicode} (sound : unicode.Sound)
+    (fenced : Token → Nat) : Relink.Jobs (reader context plain unicode fenced) where
   dict := id
   read t := if t.hasTask then none else some (jobs t .nil)
   build := put
@@ -207,10 +208,10 @@ def linker {unicode : Unicode} (sound : unicode.Sound) (fenced : Token → Nat) 
     · rename_i free
       cases read
       rw [show Forest.nil = resolve (inline unicode) links .nil from rfl,
-        jobs_fill links block (blocks_neat unicode src block inside) (by simpa using free), shape_resolve]
+        jobs_fill links block (blocks_neat context unicode src block inside) (by simpa using free), shape_resolve]
       rfl
   rebuild old new src _ all := by
-    show (blocks unicode src).1.map _ = ((blocks unicode src).1.map _).map _
+    show (blocks context unicode src).1.map _ = ((blocks context unicode src).1.map _).map _
     rw [map_map]
     refine map_congr_left fun block inside => ?_
     have known := all _ (mem_map_of_mem inside)
@@ -219,7 +220,7 @@ def linker {unicode : Unicode} (sound : unicode.Sound) (fenced : Token → Nat) 
     · contradiction
     · rename_i free
       have free : (fill (inline unicode old) block).hasTask = false := by simpa using free
-      have neat := blocks_neat unicode src block inside
+      have neat := blocks_neat context unicode src block inside
       rw [ite_eq_right (by simp [free])]
       dsimp only
       rw [show Forest.nil = resolve (inline unicode) old .nil from rfl, jobs_fill old block neat free,

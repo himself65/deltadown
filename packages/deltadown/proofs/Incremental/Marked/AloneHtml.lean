@@ -62,13 +62,13 @@ def htmlToken (body : Text) : Token :=
   .node body (.html body ((html body).any fun (_, name) =>
     [units "pre", units "script", units "style"].contains name)) []
 
-theorem html_alone {unicode : Unicode} {links : Links} {n : Nat} {t name : Text} (near : n ≤ 3)
+theorem html_alone {context : Context} {unicode : Unicode} {links : Links} {n : Nat} {t name : Text} (near : n ≤ 3)
     (found : html (spaces n ++ 60 :: t) = some (spaces n ++ 60 :: t, name))
     (few : ((spaces n ++ 60 :: t).drop (trimEnd blankUnit (spaces n ++ 60 :: t)).length).count 10 ≤ 1) :
-    parse unicode links (spaces n ++ 60 :: t) = [htmlToken (spaces n ++ 60 :: t)] ∧
-      definitions unicode (spaces n ++ 60 :: t) = [] := by
+    parse context unicode links (spaces n ++ 60 :: t) = [htmlToken (spaces n ++ 60 :: t)] ∧
+      definitions context unicode (spaces n ++ 60 :: t) = [] := by
   have seen : blankUnit 60 = false := by decide
-  have made : step unicode (level unicode (spaces n ++ 60 :: t).length) {} none (spaces n ++ 60 :: t) =
+  have made : step unicode (level unicode (spaces n ++ 60 :: t).length) context none (spaces n ++ 60 :: t) =
       some (single (spaces n ++ 60 :: t) (htmlToken (spaces n ++ 60 :: t)).info) := by
     rw [step_iff]
     refine .inr ⟨spaceStep_no seen, .inr ⟨codeStep_no seen near, .inr ⟨fenceStep_no seen near (by decide) (by decide),
@@ -157,9 +157,9 @@ theorem htmlAfter_raw {name rest : Text} {u : UInt16} (known : name.map lower �
   simp only [↓reduceIte]
   rw [split, size, take_left, drop_left, htmlBody_open clean]
 
-theorem rawHtml_alone {unicode : Unicode} {links : Links} {body : Text} (opener : RawHtml.Opener body)
+theorem rawHtml_alone {context : Context} {unicode : Unicode} {links : Links} {body : Text} (opener : RawHtml.Opener body)
     (still : RawHtml.isOpen body = true) :
-    parse unicode links body = [htmlToken body] ∧ definitions unicode body = [] := by
+    parse context unicode links body = [htmlToken body] ∧ definitions context unicode body = [] := by
   obtain ⟨n, name, u, rest, near, known, stop, rfl⟩ := opener
   simp only [RawHtml.isOpen, Bool.and_eq_true, Bool.not_eq_true', bne_iff_ne, ne_eq] at still
   obtain ⟨clean, few⟩ := still

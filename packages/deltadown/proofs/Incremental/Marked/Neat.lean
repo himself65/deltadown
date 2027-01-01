@@ -327,7 +327,7 @@ theorem level_tame (unicode : Unicode) (n : Nat) : Tame (level unicode n) := by
     · exact all t (dropLast_subset _ member)
     · exact run_neat ih (fun l h => all l (mem_of_getLast? h)) t member
 
-theorem blocks_neat (unicode : Unicode) (src : Text) : ∀ t ∈ (blocks unicode src).1, Neat t :=
+theorem blocks_neat (context : Context) (unicode : Unicode) (src : Text) : ∀ t ∈ (blocks context unicode src).1, Neat t :=
   run_neat (level_tame unicode _) (by simp)
 
 end Incremental.Marked

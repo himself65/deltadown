@@ -96,6 +96,6 @@ def main : IO Unit := do
     | .ok source =>
       let source := decode source
       let tokens := lex unicode source
-      let links := (definitions unicode source).map fun (label, target) =>
+      let links := (definitions {} unicode source).map fun (label, target) =>
         Json.arr #[encode label, encode target.href, option encode target.title]
       IO.println (Json.arr #[.arr (tokens.map token).toArray, .arr links.toArray]).compress

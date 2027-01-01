@@ -43,9 +43,9 @@ theorem closed_more (opener : Whole.FenceOpener marker width header) :
 theorem closed_law (links : Links) {after : Text} (opener : Whole.FenceOpener marker width header)
     (ended : (header ++ inner).getLast? = some 10) (still : FenceEnd.closes marker width inner = false)
     (ends : after = [] ∨ after = [10]) :
-    parse unicode links (header ++ inner ++ replicate width marker ++ after) =
+    parse {} unicode links (header ++ inner ++ replicate width marker ++ after) =
       [codeToken header (header ++ inner ++ replicate width marker ++ after) (Fence.parseOpen header inner).text] ∧
-    definitions unicode (header ++ inner ++ replicate width marker ++ after) = [] := by
+    definitions {} unicode (header ++ inner ++ replicate width marker ++ after) = [] := by
   rcases ends with rfl | rfl
   · have first := closed_step (unicode := unicode) (lexer := level unicode (header ++ inner ++ replicate width marker ++ []).length)
       (context := {}) (last := none) opener ended still (.inl rfl)
@@ -60,11 +60,11 @@ theorem closed_law (links : Links) {after : Text} (opener : Whole.FenceOpener ma
 /-- After a blank line the lexer goes on as in a new text. -/
 theorem closed_gap_law (links : Links) {rest : Text} (opener : Whole.FenceOpener marker width header)
     (ended : (header ++ inner).getLast? = some 10) (still : FenceEnd.closes marker width inner = false)
-    (next : rest = [] ∨ Quick.visible rest) (none : definitions unicode rest = []) :
-    parse unicode links (header ++ inner ++ replicate width marker ++ ([10, 10] ++ rest)) =
+    (next : rest = [] ∨ Quick.visible rest) (none : definitions {} unicode rest = []) :
+    parse {} unicode links (header ++ inner ++ replicate width marker ++ ([10, 10] ++ rest)) =
       codeToken header (header ++ inner ++ replicate width marker) (Fence.parseOpen header inner).text ::
-        spaceToken [10, 10] :: parse unicode links rest ∧
-    definitions unicode (header ++ inner ++ replicate width marker ++ ([10, 10] ++ rest)) = [] := by
+        spaceToken [10, 10] :: parse {} unicode links rest ∧
+    definitions {} unicode (header ++ inner ++ replicate width marker ++ ([10, 10] ++ rest)) = [] := by
   have first := closed_step (unicode := unicode)
     (lexer := level unicode (header ++ inner ++ replicate width marker ++ ([10, 10] ++ rest)).length)
     (context := {}) (last := Option.none) opener ended still (.inr ⟨10 :: rest, rfl⟩)

@@ -12,33 +12,41 @@ grammar. Only the tables of Unicode have to be sound.
 namespace Incremental.Marked
 open List
 
-/-- A paragraph with one token of text. -/
-def plainToken (body : Text) : Token := .node body (.paragraph body body) [wordsToken body]
+/-- Prose with one token of text. -/
+def plainToken (context : Context) (body : Text) : Token :=
+  .node body (context.prose body body) [wordsToken body]
 
-theorem plain_alone {unicode : Unicode} (sound : unicode.Sound) {links : Links} {body : Text} (flat : Flat body)
+theorem plain_alone {context : Context} (plain : context.column = none) {unicode : Unicode}
+    (sound : unicode.Sound) {links : Links} {body : Text} (flat : Flat body)
     (first : ∃ u t, body = u :: t ∧ Leads u) :
-    parse unicode links body = [plainToken body] ∧ definitions unicode body = [] := by
+    parse context unicode links body = [plainToken context body] ∧
+      definitions context unicode body = [] := by
   obtain ⟨u, t, rfl, leads⟩ := first
-  obtain ⟨tokens, none⟩ := line_alone (unicode := unicode) (links := links) leads
+  obtain ⟨tokens, none⟩ := line_alone plain (unicode := unicode) (links := links) leads
     (flat.soft.no (u := 10) (by decide))
   exact ⟨by rw [tokens, inline_flat sound flat (by simp)]; rfl, none⟩
 
-/-- Marked as the theorem about the stream sees it. -/
-def grammar {unicode : Unicode} (sound : unicode.Sound) (fenced : Token → Nat) : Whole.Grammar Token Links where
-  toReader := reader unicode fenced
-  jobs := linker sound fenced
+/-- Marked as the theorem about the stream sees it, in a document or inside an item or a quote. -/
+def grammarIn (context : Context) (plain : context.column = none) {unicode : Unicode}
+    (sound : unicode.Sound) (fenced : Token → Nat) : Whole.Grammar Token Links where
+  toReader := reader context plain unicode fenced
+  jobs := linker context plain sound fenced
   code := codeToken
   html := htmlToken
-  plain := plainToken
+  plain := plainToken context
   heading := headingToken
   unicode := unicode.toUnicode
   fence _ _ _ _ _ opener still := fence_alone opener still
   rawHtml _ _ opener still := rawHtml_alone opener still
   htmlGap _ _ opener clean := htmlGap_alone opener clean
-  plainLine _ _ h := plain_alone sound (flat_plain sound h)
+  plainLine _ _ h := plain_alone plain sound (flat_plain sound h)
     (letter_first sound (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp h).1).1)
-  asciiLine _ _ h := plain_alone sound (flat_tilde h) (tilde_first h)
+  asciiLine _ _ h := plain_alone plain sound (flat_tilde h) (tilde_first h)
   headingLine _ _ _ h := heading_alone sound h
+
+/-- The grammar of a document. -/
+abbrev grammar {unicode : Unicode} (sound : unicode.Sound) (fenced : Token → Nat) : Whole.Grammar Token Links :=
+  grammarIn {} rfl sound fenced
 
 /-- Eight paths of the stream, with no assumption about the grammar: after each call the tokens and
 the definitions are those that the model reads in the whole text. -/
@@ -51,7 +59,7 @@ theorem every_prefix {unicode : Unicode} (sound : unicode.Sound) (fenced : Token
       (Retry.reset (Whole.parse (grammar sound fenced) (Whole.settled (grammar sound fenced) count find fun _ c => c))))
     (healthy : s.failed = false) :
     let src := Normalize.whole ((calls.take n).foldl Retry.consume [])
-    Whole.view (grammar sound fenced) s.cache.2 = (lex unicode src, definitions unicode src) :=
+    Whole.view (grammar sound fenced) s.cache.2 = (lex unicode src, definitions {} unicode src) :=
   Whole.every_prefix (grammar sound fenced) count find (fun _ c => c) [] [] right (fun _ _ valid => valid)
     (by simp) (by simp) calls n s run healthy
 

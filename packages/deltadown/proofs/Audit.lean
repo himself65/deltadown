@@ -450,6 +450,7 @@ run_cmd do
     ``Incremental.Marked.inline_flat,
     ``Incremental.Marked.line_alone,
     ``Incremental.Marked.heading_alone,
+    ``Incremental.Marked.grammarIn,
     ``Incremental.Marked.grammar,
     ``Incremental.Marked.every_prefix,
     ``Incremental.Marked.run_gap,

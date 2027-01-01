@@ -31,9 +31,9 @@ theorem takeWhile_name {p : UInt16 → Bool} {name after : Text} (all : ∀ u �
 /-! ## One step -/
 
 /-- A step that takes the whole input gives its only token. -/
-theorem blocks_single {unicode : Unicode} {src : Text} {s : Step} (more : src ≠ [])
-    (h : step unicode (level unicode src.length) {} none src = some s) (all : s.size = src.length) :
-    blocks unicode src = ([s.token], s.defs) := by
+theorem blocks_single {context : Context} {unicode : Unicode} {src : Text} {s : Step} (more : src ≠ [])
+    (h : step unicode (level unicode src.length) context none src = some s) (all : s.size = src.length) :
+    blocks context unicode src = ([s.token], s.defs) := by
   unfold blocks
   rw [run_takes more h, all, drop_length, run_nil]
   cases s.amends <;> simp
@@ -370,14 +370,14 @@ theorem fence_step {unicode : Unicode} {lexer : Lexer} {context : Context} {last
       cases h : front.isEmpty || front.getLast? == some 10 <;> simp [h]
     · simp [lf]
 
-theorem fence_alone {unicode : Unicode} {links : Links} {header body : Text}
+theorem fence_alone {context : Context} {unicode : Unicode} {links : Links} {header body : Text}
     (opener : Whole.FenceOpener marker width header) (still : FenceEnd.closes marker width body = false) :
-    parse unicode links (header ++ body) =
+    parse context unicode links (header ++ body) =
       [codeToken header (header ++ body) (Fence.parseOpen header body).text] ∧
-    definitions unicode (header ++ body) = [] := by
+    definitions context unicode (header ++ body) = [] := by
   have lf : marker ≠ 10 := by rcases opener.1 with rfl | rfl <;> decide
   have pos : 0 < width := by have := opener.2.1; omega
-  have made := fence_step (unicode := unicode) (lexer := level unicode (header ++ body).length) (context := {})
+  have made := fence_step (unicode := unicode) (lexer := level unicode (header ++ body).length) (context := context)
     (last := none) opener (fenceBody_open (a := []) lf pos rfl still)
   rw [append_nil] at made
   have more : header ++ body ≠ [] := by

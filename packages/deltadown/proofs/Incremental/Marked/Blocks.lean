@@ -234,8 +234,8 @@ def level (unicode : Unicode) : Nat → Lexer
       list := listToken inner
       quote := quoteToken inner }
 
-/-- The blocks of a text, with their jobs, and its definitions. -/
-def blocks (unicode : Unicode) (src : Text) : List Token × Links :=
-  run unicode (level unicode src.length) {} none src
+/-- The blocks of a text in this context, with their jobs, and its definitions. -/
+def blocks (context : Context) (unicode : Unicode) (src : Text) : List Token × Links :=
+  run unicode (level unicode src.length) context none src
 
 end Incremental.Marked

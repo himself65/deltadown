@@ -213,10 +213,14 @@ theorem line_whole {s : Text} (single : 10 ∉ s) : line s = s ∧ rest s = [] :
     (fun u member => by simpa using fun h : u = 10 => single (h ▸ member)) (by simp)
   rwa [append_nil] at parts
 
-theorem line_alone {unicode : Unicode} {links : Links} {u : UInt16} {t : Text} (starts : Leads u)
-    (single : 10 ∉ u :: t) : parse unicode links (u :: t) =
-      [.node (u :: t) (.paragraph (u :: t) (u :: t)) (inline unicode links (u :: t))] ∧
-    definitions unicode (u :: t) = [] := by
+/-- Prose is text in an item and a paragraph everywhere else. -/
+def Context.prose (context : Context) (text job : Text) : Info :=
+  if context.top then .paragraph text job else .textBlock text job
+
+theorem line_alone {context : Context} (flat : context.column = none) {unicode : Unicode} {links : Links}
+    {u : UInt16} {t : Text} (starts : Leads u) (single : 10 ∉ u :: t) : parse context unicode links (u :: t) =
+      [.node (u :: t) (context.prose (u :: t) (u :: t)) (inline unicode links (u :: t))] ∧
+    definitions context unicode (u :: t) = [] := by
   have seen : blankUnit u = false := by
     simp only [blankUnit, Bool.or_eq_false_iff, beq_eq_false_iff_ne]
     exact ⟨⟨starts.not (by decide), starts.not (by decide)⟩, starts.not (by decide)⟩
@@ -241,8 +245,23 @@ theorem line_alone {unicode : Unicode} {links : Links} {u : UInt16} {t : Text} (
     simpa using this
   have whole : line (u :: t) = u :: t := (line_whole single).1
   have last : rest (u :: t) = [] := (line_whole single).2
-  have made : step unicode (level unicode (u :: t).length) {} none (u :: t) =
-      some (Marked.single (u :: t) (.paragraph (u :: t) (u :: t))) := by
+  have noLf : (u :: t).contains 10 = false := by
+    rw [Bool.eq_false_iff]; exact fun h => single (contains_iff_mem.mp h)
+  have bigUnit : ((u :: t).head?.any (32 < ·)) = true := by simpa using big
+  have asProse : paragraphStep context none (u :: t) =
+      if context.top then some (Marked.single (u :: t) (.paragraph (u :: t) (u :: t))) else none := by
+    have raw : u :: t ++ moreLines (paragraphEnds false (tableHeader (u :: t)).isNone) [] = u :: t := by
+      rw [moreLines, append_nil]
+    unfold paragraphStep paragraph
+    dsimp only
+    rw [whole, last, raw, noLf, bigUnit]
+    cases context.top <;> rfl
+  have asText : textStep context none (u :: t) = some (Marked.single (u :: t) (.textBlock (u :: t) (u :: t))) := by
+    unfold textStep
+    rw [whole, last]
+    simp [indentedLines, Context.isLazy, flat]
+  have made : step unicode (level unicode (u :: t).length) context none (u :: t) =
+      some (Marked.single (u :: t) (context.prose (u :: t) (u :: t))) := by
     rw [step_iff]
     refine .inr ⟨spaceStep_no (n := 0) seen, .inr ⟨codeStep_no (n := 0) seen (by omega),
       .inr ⟨fenceStep_no (n := 0) seen (by omega) (starts.not (by decide)) (starts.not (by decide)),
@@ -251,27 +270,21 @@ theorem line_alone {unicode : Unicode} {links : Links} {u : UInt16} {t : Text} (
       .inr ⟨quoteStep_no (n := 0) seen (by omega) (starts.not (by decide)),
       .inr ⟨listStep_no (n := 0) seen (by omega) isBullet isDigit,
       .inr ⟨htmlStep_no (n := 0) seen (starts.not (by decide)),
-      .inr ⟨definitionStep_no (n := 0) seen (starts.not (by decide)), .inr ⟨?_, .inr ⟨?_, .inl ?_⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
+      .inr ⟨definitionStep_no (n := 0) seen (starts.not (by decide)), .inr ⟨?_, .inr ⟨?_, ?_⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
     · unfold tableStep tableAt tableHeader
       rw [last]
       simp
     · unfold setextStep setext
       rw [last]
       simp [setextLines]
-    · unfold paragraphStep paragraph
-      dsimp only
-      rw [whole, last]
-      have raw : u :: t ++ moreLines (paragraphEnds false (tableHeader (u :: t)).isNone) [] = u :: t := by
-        rw [moreLines, append_nil]
-      have noLf : (u :: t).contains 10 = false := by
-        rw [Bool.eq_false_iff]; exact fun h => single (contains_iff_mem.mp h)
-      have bigUnit : ((u :: t).head?.any (32 < ·)) = true := by simpa using big
-      rw [raw, noLf, bigUnit]
-      rfl
+    · rw [asProse, asText, Context.prose]
+      cases context.top
+      · exact .inr ⟨rfl, rfl⟩
+      · exact .inl rfl
   have all := blocks_single (by simp) made rfl
   refine ⟨?_, by rw [definitions, all]; rfl⟩
-  rw [parse, all]
-  rfl
+  rw [parse, all, Context.prose]
+  cases context.top <;> rfl
 
 /-! ## A heading -/
 
@@ -279,9 +292,9 @@ theorem line_alone {unicode : Unicode} {links : Links} {u : UInt16} {t : Text} (
 def headingToken (marker raw text : Text) : Token :=
   .node raw (.heading (marker.takeWhile (· == 35)).length text) [wordsToken text]
 
-theorem heading_alone {unicode : Unicode} (sound : unicode.Sound) {links : Links} {marker body : Text}
-    (h : Heading.title unicode.toUnicode marker body = true) : parse unicode links (marker ++ body) =
-      [headingToken marker (marker ++ body) (ListTail.full body).body] ∧ definitions unicode (marker ++ body) = [] := by
+theorem heading_alone {context : Context} {unicode : Unicode} (sound : unicode.Sound) {links : Links} {marker body : Text}
+    (h : Heading.title unicode.toUnicode marker body = true) : parse context unicode links (marker ++ body) =
+      [headingToken marker (marker ++ body) (ListTail.full body).body] ∧ definitions context unicode (marker ++ body) = [] := by
   simp only [Heading.title, Bool.and_eq_true, Bool.not_eq_true'] at h
   obtain ⟨⟨⟨isMarker, isLetter⟩, literal⟩, www⟩ := h
   obtain ⟨run, gap, rfl, isRun, isGap⟩ := split_iff.mp isMarker
@@ -381,7 +394,7 @@ theorem heading_alone {unicode : Unicode} (sound : unicode.Sound) {links : Links
     refine ⟨flatScan_plain inside, by rw [plain_count inside]; omega, fun h => www_lower www (h.trans ?_)⟩
     rw [split]
     exact ⟨run ++ g :: gap, pad, by simp⟩
-  have made : step unicode (level unicode (run ++ (g :: gap ++ body)).length) {} none (run ++ (g :: gap ++ body)) =
+  have made : step unicode (level unicode (run ++ (g :: gap ++ body)).length) context none (run ++ (g :: gap ++ body)) =
       some (Marked.single (run ++ (g :: gap ++ body)) (.heading run.length T)) := by
     rw [step_iff]
     refine .inr ⟨by rw [first]; exact spaceStep_no seen, .inr ⟨by rw [first]; exact codeStep_no seen (by omega),

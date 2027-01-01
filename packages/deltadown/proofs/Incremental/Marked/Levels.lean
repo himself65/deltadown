@@ -426,7 +426,8 @@ theorem level_mute (unicode : Unicode) (n : Nat) : Mute (level unicode n) := by
       exact quote_forgets h
 
 /-- A definition needs a `]:`. -/
-theorem definitions_quiet (unicode : Unicode) (src : Text) (quiet : Quiet src) : definitions unicode src = [] :=
+theorem definitions_quiet (context : Context) (unicode : Unicode) (src : Text) (quiet : Quiet src) :
+    definitions context unicode src = [] :=
   run_mute (level_good ..) (level_mute ..) _ _ quiet
 
 end Incremental.Marked

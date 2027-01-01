@@ -680,9 +680,9 @@ theorem htmlAfter_gap {u : UInt16} {t : Text} (raw : rawTag true (u :: t) = fals
   · rw [tag]
     cases blockTag true true (u :: t) <;> rfl
 
-theorem htmlGap_alone {unicode : Unicode} {links : Links} {body : Text} (opener : HtmlOpener.opener body = true)
+theorem htmlGap_alone {context : Context} {unicode : Unicode} {links : Links} {body : Text} (opener : HtmlOpener.opener body = true)
     (no : ¬ HtmlGap.Gap body) :
-    parse unicode links body = [htmlToken body] ∧ definitions unicode body = [] := by
+    parse context unicode links body = [htmlToken body] ∧ definitions context unicode body = [] := by
   simp only [HtmlOpener.opener, any_eq_true, Bool.and_eq_true, Bool.or_eq_true, isPrefixOf_iff_prefix, mem_range] at opener
   obtain ⟨n, near, close, _, ⟨s, rfl⟩, tag⟩ := opener
   rw [drop_left] at tag
