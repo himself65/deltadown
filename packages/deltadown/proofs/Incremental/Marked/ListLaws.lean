@@ -40,7 +40,7 @@ def listLaws : Lists.Laws (grammarIn context plain sound fenced) Token where
   shown links _ _ found := list_shown plain found links
   partition _ _ found := list_partition plain found
   promotes := list_promotes
-  split _ _ _ _ _ _ one rows rest pre _ two _ _ none₁ none₂ :=
+  split _ _ _ _ _ _ one rows rest pre _ two _ none₁ none₂ :=
     ⟨findList_split plain one rows rest pre two, split_defs plain one rows rest pre two none₁ none₂⟩
   body links _ _ _ mark tab full first free none := by
     obtain ⟨found, token, defs⟩ := list_body plain mark tab full first free

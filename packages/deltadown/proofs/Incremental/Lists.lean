@@ -84,13 +84,13 @@ structure Laws {Token Links : Type} (g : Grammar Token Links) (Item : Type) wher
   partition : ∀ src l, find src = some l → Siblings.raw l.rows <+: src
   /-- In a loose list the texts of an item are paragraphs. -/
   promotes : ∀ links, Siblings.PromotionLaw (emit links) promote
-  /-- Complete rows stay, and the text after them is a list like without them. Tasks and
-  anchors are not local, so there is none. -/
+  /-- Complete rows stay, and the text after them is a list like without them. A task can take
+  its box from another item, and an anchor can end in one. So only one part has boxes, and
+  there are no anchors. -/
   split : ∀ kept old before tail more after, find (Siblings.raw kept ++ tail) = some before →
     before.rows = kept ++ old → old ≠ [] → tail <+: more →
-    Siblings.clear (Siblings.raw kept ++ more) = true → find more = some after →
+    Siblings.apart (Siblings.raw kept) more = true → find more = some after →
     before.start.isSome = after.start.isSome →
-    Siblings.compatible kept (Siblings.loose before.rows) (Siblings.loose after.rows) = true →
     g.defs (Siblings.raw kept ++ tail) = g.empty →
     g.defs more = g.empty →
     find (Siblings.raw kept ++ more) = some { after with
@@ -226,14 +226,16 @@ def Rows.Valid (r : Rows Token Links) (src : Text) : Prop :=
   src = Siblings.raw r.kept ++ r.tail ∧ p.find src = some r.before ∧
     r.before.rows = r.kept ++ r.old ∧ r.old ≠ []
 
-/-- Put the complete rows back in front of the list that starts with `more`. -/
+/-- Put the complete rows back in front of the list that starts with `more`, if they do not
+change its mode. -/
 def join (links : Links) (r : Rows Token Links) (more : Text) (after : Found Token Links)
     (block : Siblings.Block Item) : Option (List Token) :=
   if r.kept = [] then some (p.list block :: after.rest links)
-  else if r.tail <+: more then
-    (Siblings.resume p.promote (Siblings.raw r.kept ++ more) (Siblings.raw r.kept).length r.kept
-      (Siblings.render (p.emit links) r.before.start r.before.rows r.before.ending) block).map
-        fun block => p.list block :: after.rest links
+  else if r.tail <+: more ∧ Siblings.apart (Siblings.raw r.kept) more = true ∧
+      r.before.start.isSome = after.start.isSome ∧
+      Siblings.loose r.before.rows = Siblings.loose (r.kept ++ after.rows) then
+    let prior := Siblings.render (p.emit links) r.before.start r.before.rows r.before.ending
+    some (p.list (Siblings.splice p.promote r.kept prior block) :: after.rest links)
   else none
 
 omit [DecidableEq Links] in
@@ -253,24 +255,14 @@ theorem join_correct (links : Links) (r : Rows Token Links) (src more : Text)
     rw [empty]
     exact ⟨by rw [← Option.some.inj hit]; exact (p.shown links more after found).symm, still⟩
   · split at hit
-    · rename_i grows
-      obtain ⟨block, resumed, rfl⟩ := Option.map_eq_some_iff.mp hit
-      obtain ⟨tail, partition⟩ := p.partition more after found
-      have result := Siblings.resume_correct (p.emit links) p.promote (p.promotes links)
-        r.before.start after.start r.kept r.old after.rows r.before.ending after.ending tail
-      dsimp only at result
-      rw [Siblings.rewind_correct] at result
-      have source : Siblings.raw (r.kept ++ after.rows) ++ tail = Siblings.raw r.kept ++ more := by
-        rw [← partition]
-        simp [Siblings.raw]
-      rw [source, ← rows, resumed] at result
-      split at result
-      · rename_i ok
-        simp only [Bool.and_eq_true, beq_iff_eq] at ok
-        obtain ⟨whole, nothing⟩ := p.split r.kept r.old r.before r.tail more after before rows some
-          grows ok.1.1 found ok.1.2 (by simpa [Siblings.render] using ok.2) none still
-        exact ⟨by rw [Option.some.inj result]; exact (p.shown links _ _ whole).symm, nothing⟩
-      · contradiction
+    · rename_i ok
+      obtain ⟨grows, apart, order, mode⟩ := ok
+      obtain ⟨whole, nothing⟩ := p.split r.kept r.old r.before r.tail more after before rows some
+        grows apart found order none still
+      rw [rows] at mode
+      dsimp only at hit
+      rw [rows, Siblings.splice_correct (p.emit links) p.promote (p.promotes links) _ _ _ _ _ _ _ mode] at hit
+      exact ⟨by rw [← Option.some.inj hit]; exact (p.shown links _ _ whole).symm, nothing⟩
     · contradiction
 
 /-- resumeList in src/list.ts: Marked reads the list again from a later item. -/

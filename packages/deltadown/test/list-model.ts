@@ -31,15 +31,31 @@ function inside(text: string, item: boolean) {
 
 const isList = (token: Token | undefined): token is Tokens.List => token?.type === 'list';
 
-/** In a loose list the texts of an item are paragraphs. */
+const isBlock = (token: Token | undefined): token is Tokens.Text | Tokens.Paragraph =>
+  token?.type === 'text' || token?.type === 'paragraph';
+
+/** In a loose list the texts of an item are paragraphs. The first one has the box of a task. */
 function promote(item: Tokens.ListItem): Tokens.ListItem {
-  const tokens = item.tokens.map((token) =>
-    token.type === 'text' ? { ...token, type: 'paragraph' } : token,
-  );
-  return { ...item, loose: true, tokens };
+  const [box, first, ...more] = item.tokens;
+  let { tokens } = item;
+  if (box?.type === 'checkbox' && isBlock(first)) {
+    const text = box.raw + first.text;
+    tokens = [{ ...first, raw: box.raw + first.raw, text, tokens: [box, ...(first.tokens ?? [])] }];
+    tokens.push(...more);
+  }
+  return {
+    ...item,
+    loose: true,
+    tokens: tokens.map((token) =>
+      token.type === 'text' ? { ...token, type: 'paragraph' } : token,
+    ),
+  };
 }
 
-const inputs = { quote: 0, body: 0, next: 0, split: 0, promoted: 0 };
+const hasGap = (tokens: Token[]) =>
+  tokens.some((token) => token.type === 'space' && /\n.*\n/.test(token.raw));
+
+const inputs = { quote: 0, body: 0, next: 0, split: 0, promoted: 0, tasks: 0 };
 let firsts: string[] = [];
 
 function check(source: string, expected: Token[]) {
@@ -60,7 +76,7 @@ for (const line of vectors.trim().split('\n')) {
     const ordered = /\d/.test(law.mark);
     for (const [src, body, text, spaces, ending] of law.rows) {
       const tokens = [...inside(text, true)];
-      const loose = tokens.some((token) => token.type === 'space' && /\n.*\n/.test(token.raw));
+      const loose = hasGap(tokens);
       const raw = law.mark + body;
       const item = { type: 'list_item', raw, task: false, loose: false, text, tokens } as const;
       const list = {
@@ -97,7 +113,9 @@ for (const line of vectors.trim().split('\n')) {
   }
 }
 
-// Complete rows stay, and the text after them is a list like without them.
+// Complete rows stay, and the text after them is a list like without them, if the mode of the
+// list stays. Older versions of Marked can move a box, so only one of the two parts has boxes.
+const hasBox = (text: string) => /\[[ xX]\]/.test(text);
 let state = 20_261_228;
 function random(limit: number): number {
   state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
@@ -160,7 +178,7 @@ const text = (most: number) =>
 for (let i = 0; i < 600_000; i++) {
   const old = (random(2) ? '- a\n' : '1. a\n') + text(6);
   const more = old + (random(3) ? text(4) : '');
-  if (/\[[ xX]\]|<a/i.test(more)) continue;
+  if (/<a/i.test(more)) continue;
   const before = marked.lexer(old);
   const [list] = before;
   if (!isList(list) || Object.keys(before.links).length) continue;
@@ -171,13 +189,17 @@ for (let i = 0; i < 600_000; i++) {
       if (isList(fresh) && fresh.ordered === list.ordered) {
         const kept = list.items.slice(0, n);
         const same = list.loose === fresh.loose;
-        const seen = list.loose && kept.some(({ raw }) => raw.endsWith('\n\n'));
-        if (same || seen) {
+        const seen = kept.some(({ raw, tokens }) => /\n[ \t]*\n$/.test(raw) || hasGap(tokens));
+        if (
+          list.loose === (seen || fresh.loose) &&
+          !(hasBox(more.slice(0, offset)) && hasBox(more.slice(offset)))
+        ) {
           const items = [...kept, ...(same ? fresh.items : fresh.items.map(promote))];
           const raw = more.slice(0, offset) + fresh.raw;
           check(more, [{ ...list, raw, items }, ...rest]);
           inputs.split++;
           if (!same) inputs.promoted++;
+          if (hasBox(more)) inputs.tasks++;
         }
       }
     }
@@ -188,7 +210,8 @@ assert.deepStrictEqual(inputs, {
   quote: 75109,
   body: 484655,
   next: 308544,
-  split: 65311,
-  promoted: 29689,
+  split: 107037,
+  promoted: 51269,
+  tasks: 37982,
 });
-console.log('Marked follows the laws of quotes and lists on 933619 inputs.');
+console.log('Marked follows the laws of quotes and lists on 975345 inputs.');

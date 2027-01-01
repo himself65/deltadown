@@ -384,6 +384,8 @@ run_cmd do
     ``Incremental.Siblings.retained_loose,
     ``Incremental.Siblings.promote_correct,
     ``Incremental.Siblings.resume_correct,
+    ``Incremental.Siblings.splice_correct,
+    ``Incremental.Siblings.compatible_mode,
     ``Incremental.Siblings.bare_correct,
     ``Incremental.Siblings.pause_correct,
     ``Incremental.Retry.slicedPrefix_iff,
