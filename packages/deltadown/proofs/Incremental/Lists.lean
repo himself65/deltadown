@@ -33,6 +33,15 @@ structure Found (Token Links : Type) where
 /-- The spaces and line feeds after an item. A single one belongs to the list. -/
 def tailRaw (spaces : Text) : Text := if spaces.length = 1 then spaces else []
 
+/-- The text of a task can start somewhere in here. -/
+def boxes : Text → Bool
+  | [] => false
+  | u :: rest => LastItem.boxed (u :: rest) || boxes rest
+
+/-- An anchor in the first part could still be open in the second one. Some versions of Marked look
+for the box of a task in all texts of the list, so only one of the two parts may have such a text. -/
+def apart (kept more : Text) : Bool := Checkpoint.safe kept && !(boxes kept && boxes more)
+
 structure Laws {Token Links : Type} (g : Grammar Token Links) (Item : Type) where
   /-- How Marked reads the inside of a quote and of an item. -/
   quoted : Grammar Token Links
@@ -61,11 +70,11 @@ structure Laws {Token Links : Type} (g : Grammar Token Links) (Item : Type) wher
   /-- In a loose list the texts of an item are paragraphs. -/
   promotes : ∀ links, Siblings.PromotionLaw (emit links) promote
   /-- Complete rows stay, and the text after them is a list like without them. A task can take
-  its box from another item, and an anchor can end in one. So only one part has boxes, and
-  there are no anchors. -/
+  its box from another item, and an anchor can end in a later one. So only one part has boxes,
+  and there are no anchors in the first one. -/
   split : ∀ kept old before tail more after, find (Siblings.raw kept ++ tail) = some before →
     before.rows = kept ++ old → old ≠ [] → tail <+: more →
-    Siblings.apart (Siblings.raw kept) more = true → find more = some after →
+    apart (Siblings.raw kept) more = true → find more = some after →
     before.start.isSome = after.start.isSome →
     g.defs (Siblings.raw kept ++ tail) = g.empty →
     g.defs more = g.empty →
@@ -212,7 +221,7 @@ change its mode. -/
 def join (links : Links) (r : Rows Token Links) (more : Text) (after : Found Token Links)
     (block : Siblings.Block Item) : Option (List Token) :=
   if r.kept = [] then some (p.list block :: after.rest links)
-  else if r.tail <+: more ∧ Siblings.apart (Siblings.raw r.kept) more = true ∧
+  else if r.tail <+: more ∧ apart (Siblings.raw r.kept) more = true ∧
       r.before.start.isSome = after.start.isSome ∧
       Siblings.loose r.before.rows = Siblings.loose (r.kept ++ after.rows) then
     let prior := Siblings.render (p.emit links) r.before.start r.before.rows r.before.ending

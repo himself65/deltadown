@@ -180,11 +180,6 @@ theorem compatible_mode {kept old fresh : List Row}
   · simp only [compatible, beq_eq_false_iff_ne.mpr eq, Bool.false_or, Bool.and_eq_true] at ok
     rw [retained_loose kept fresh ok.2, ok.1]
 
-/-- Some versions of Marked look for the box of a task in all texts of the list. So it may stand
-in one of the two parts only. An anchor may stand in neither. -/
-def apart (kept more : Text) : Bool :=
-  Checkpoint.safe (kept ++ more) && (clear kept || clear more)
-
 /-- When the last item was exactly one unit, rewind that unit as well.
 The fresh source still begins with that marker. The old token's empty
 body is discarded, and the original mode and promotion checks apply. -/

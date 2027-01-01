@@ -36,7 +36,7 @@ function promote(item: Tokens.ListItem): Tokens.ListItem {
 const hasGap = (tokens: Token[]) =>
   tokens.some((token) => token.type === 'space' && /\n.*\n/.test(token.raw));
 
-const inputs = { quote: 0, grow: 0, tabs: 0, next: 0, split: 0, promoted: 0, tasks: 0 };
+const inputs = { quote: 0, grow: 0, tabs: 0, next: 0, split: 0, promoted: 0, tasks: 0, anchors: 0 };
 
 function check(source: string, expected: unknown[]) {
   const actual = marked.lexer(source);
@@ -169,8 +169,9 @@ for (const line of vectors.trim().split('\n')) {
 }
 
 // Complete rows stay, and the text after them is a list like without them, if the mode of the
-// list stays. Older versions of Marked can move a box, so only one of the two parts has boxes.
-const hasBox = (text: string) => /\[[ xX]\]/.test(text);
+// list stays. An anchor above them could stay open. Older versions of Marked can move a box, so
+// only one of the two parts has one with text behind it.
+const hasBox = (text: string) => /\[[\t\fxX\p{Z}]\][ \t]+\S/u.test(text);
 const pieces = [
   ...[
     '- a',
@@ -226,7 +227,6 @@ const pieces = [
 for (let i = 0; i < 600_000; i++) {
   const old = (random(2) ? '- a\n' : '1. a\n') + join(pieces, 6);
   const more = old + (random(3) ? join(pieces, 4) : '');
-  if (/<a/i.test(more)) continue;
   const before = marked.lexer(old);
   const [list] = before;
   if (!isList(list) || Object.keys(before.links).length) continue;
@@ -238,16 +238,18 @@ for (let i = 0; i < 600_000; i++) {
         const kept = list.items.slice(0, n);
         const same = list.loose === fresh.loose;
         const seen = kept.some(({ raw, tokens }) => /\n[ \t]*\n$/.test(raw) || hasGap(tokens));
+        const above = more.slice(0, offset);
         if (
           list.loose === (seen || fresh.loose) &&
-          !(hasBox(more.slice(0, offset)) && hasBox(more.slice(offset)))
+          !/<a/i.test(above) &&
+          !(hasBox(above) && hasBox(more.slice(offset)))
         ) {
           const items = [...kept, ...(same ? fresh.items : fresh.items.map(promote))];
-          const raw = more.slice(0, offset) + fresh.raw;
-          check(more, [{ ...list, raw, items }, ...rest]);
+          check(more, [{ ...list, raw: above + fresh.raw, items }, ...rest]);
           inputs.split++;
           if (!same) inputs.promoted++;
           if (hasBox(more)) inputs.tasks++;
+          if (/<a/i.test(more)) inputs.anchors++;
         }
       }
     }
@@ -259,8 +261,9 @@ assert.deepStrictEqual(inputs, {
   grow: 239_782,
   tabs: 74_334,
   next: 310_443,
-  split: 107_626,
-  promoted: 51_518,
-  tasks: 38_211,
+  split: 126_330,
+  promoted: 60_316,
+  tasks: 31_580,
+  anchors: 17_367,
 });
-console.log('Marked follows the laws of quotes and lists on 732960 inputs.');
+console.log('Marked follows the laws of quotes and lists on 751664 inputs.');
