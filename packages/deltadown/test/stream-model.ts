@@ -200,7 +200,12 @@ for (const [i, stream] of calls.entries()) {
   }
 }
 const unused = (JSON.parse(names) as string[]).filter((name) => !taken.has(name));
-if (process.argv.length === 2) assert.deepStrictEqual(unused, [], 'No stream needs these paths.');
+if (process.argv.length === 2) {
+  assert.deepStrictEqual(unused, [], 'No stream needs these paths.');
+  // Nobody has proved how much text each path gives to Marked. If Lean said too little, the lexer
+  // could do less than any path and pass, but then it would also do as much as a path less often.
+  assert.ok(same.fast >= 125_000 && same.small >= 83_000, JSON.stringify(same));
+}
 console.log(
   `In ${String(calls.flat().length)} calls of ${String(calls.length)} streams, ${String(replaced)} of ` +
     `which replace old text, the lexer gives no less text to Marked than the cheapest path that is ` +
