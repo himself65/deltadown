@@ -204,7 +204,8 @@ if (process.argv.length === 2) {
   assert.deepStrictEqual(unused, [], 'No stream needs these paths.');
   // Nobody has proved how much text each path gives to Marked. If Lean said too little, the lexer
   // could do less than any path and pass, but then it would also do as much as a path less often.
-  assert.ok(same.fast >= 125_000 && same.small >= 83_000, JSON.stringify(same));
+  // Some paths are seldom the cheapest, so an error in one of them changes these numbers by few.
+  assert.deepStrictEqual(same, { fast: 125_371, small: 83_774, both: 107_812 });
 }
 console.log(
   `In ${String(calls.flat().length)} calls of ${String(calls.length)} streams, ${String(replaced)} of ` +
