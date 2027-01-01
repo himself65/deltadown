@@ -174,7 +174,7 @@ A path may always decline, so additional guards at run time need no proof (`guar
 | No cut after an open anchor | `opensAnchor` | Connected: `leaks` in `Cut` |
 | Cut after text with `]:` that defines something | `canResume` | Connected: `moveCut_settles`, with `settled` in `Cut`. Related models: Label, MarkerOwnership |
 | Read simple blocks without Marked | `paragraphs`, `simpleBlocks` | Connected via `simple_reads` and `pipe_reads`. Related models include Literal, Lines and LinkRun |
-| Continue a list after its last items | `resumeList`, `afterListBreak` | Connected: `resumeList_reads`, `nextItem_reads` |
+| Continue a list after its last items | `resumeList`, `afterListBreak` | Connected: `resumeList_reads`, `nextItem_reads`. Marked reads the list again from an item that stays one: `- -` and `--` are a rule (`restart`) |
 | Continue a list of tasks | `resumeTightTasks`, `simpleTasks` | Connected: `resumeTasks_reads`, `simple_reads`. Related models: Loose, Nested, Tasks |
 | Definitions and recovery | `rebind`, `definitionRun` | Connected: `relink_correct`, `again_sound`, and `run` in `Cut`. Related models: Rebind, Affected, DefinitionRun, Adopt |
 | Replace the end of the input | `editTagBody`, `preservesCut` | Connected: `editTag_swaps`, `edit_correct` with `follows` in `Cut`. Related models: TagEdit, Rewind, ListEdit |
@@ -238,7 +238,7 @@ These theorems are about the model itself:
 | [tasks_read](Incremental/Marked/TaskLaws.lean) | The lexer reads each row of a list of tasks as the stream does, with the box in the right place and the blank lines on the right item |
 | [blockLaws](Incremental/Marked/TaskLaws.lean) | The model has all laws in `Blocks.Laws`, for a document and for the inside of an item or a quote |
 | [laws, every_prefix_deep](Incremental/Marked/Stream.lean) | `Complete.every_prefix` for the model: the stream with all its paths, and with streams inside quotes and items down to any depth, shows what the model reads in the whole text. Two premises are left, the law `resume` (`Resumes`) and that the stream remembers the old text right (`Memory.Right`). There are no declared tags |
-| [memory_right, run_correct](Incremental/Marked/Recall.lean) | `Memory.Right` for one memory that can be computed: each function looks for something in the old text, such as an open block, complete rows or a table, and checks what it found. So `run` is a program. For every list of chunks it shows the tokens and the definitions of the whole text, and only the law `resume` is still a premise |
+| [memory_right, run_correct](Incremental/Marked/Recall.lean) | `Memory.Right` for one memory that can be computed: each function looks for something in the text, such as an open block, complete rows or a table, and checks what it found. So `run` is a program. For every list of chunks it shows the tokens and the definitions of the whole text, and only the law `resume` is still a premise |
 
 [Marked vectors](MarkedVectors.lean) and the [consumer](../test/marked-model.ts) give the same documents to the model and to Marked and compare all tokens and definitions. A run has 17,000 random documents from 17 short alphabets, one for each group of rules. With `SPECS=1` it also has the 680 examples of CommonMark and GFM. Arguments for another seed, more documents and longer ones are in the file.
 

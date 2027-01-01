@@ -500,6 +500,8 @@ run_cmd do
     ``Incremental.Marked.laws,
     ``Incremental.Marked.cursors_right,
     ``Incremental.Marked.every_prefix_deep,
+    ``Incremental.Marked.Recall.rows_right,
+    ``Incremental.Marked.Recall.restart_right,
     ``Incremental.Marked.Recall.memory_right,
     ``Incremental.Marked.Recall.run_correct,
     ``Incremental.Pipes.skipProbe_line,

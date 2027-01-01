@@ -246,9 +246,10 @@ theorem join_correct (links : Links) (r : Rows Token Links) (src more : Text)
       exact ⟨by rw [← Option.some.inj hit]; exact (p.shown links _ _ whole).symm, nothing⟩
     · contradiction
 
-/-- resumeList in src/list.ts: Marked reads the list again from a later item. -/
-def resumeList (rows : Text → Option (Rows Token Links)) : Whole.Quick Token Links :=
-  fun links old _ chunk => match rows old with
+/-- resumeList in src/list.ts: Marked reads the list again from a later item. Which one it is depends
+on the new text, because the last line can become a rule. -/
+def resumeList (rows : Text → Text → Option (Rows Token Links)) : Whole.Quick Token Links :=
+  fun links old _ chunk => match rows old chunk with
     | some r =>
       let more := r.tail ++ chunk
       if g.defs more = g.empty then match p.find more with
@@ -258,13 +259,13 @@ def resumeList (rows : Text → Option (Rows Token Links)) : Whole.Quick Token L
       else none
     | none => none
 
-theorem resumeList_reads (rows : Text → Option (Rows Token Links))
-    (right : ∀ src r, rows src = some r → r.Valid g p src) : Reads g (resumeList g p rows) := by
+theorem resumeList_reads (rows : Text → Text → Option (Rows Token Links))
+    (right : ∀ src chunk r, rows src chunk = some r → r.Valid g p src) : Reads g (resumeList g p rows) := by
   intro links old chunk out none hit
   unfold resumeList at hit
   split at hit
   · rename_i r known
-    have valid := right _ _ known
+    have valid := right _ _ _ known
     dsimp only at hit
     split at hit
     · rename_i still

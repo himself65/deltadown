@@ -152,11 +152,22 @@ def grid (src : Text) : Option Quick.Grid :=
 
 /-! ## Lists -/
 
-/-- All rows of the list but the last one, and the text after them. -/
+/-- The first `n` rows of this list, and the text after them. -/
+def cutRows (src : Text) (before : Lists.Found Token Links) (n : Nat) : Lists.Rows Token Links :=
+  ⟨before.rows.take n, before.rows.drop n, src.drop (Siblings.raw (before.rows.take n)).length, before⟩
+
+/-- All rows of the list but the last one. -/
 def rows (context : Context) (unicode : Unicode) (src : Text) : Option (Lists.Rows Token Links) := do
   let before ← findList context unicode src
-  let last ← before.rows.getLast?
-  some ⟨before.rows.dropLast, [last], src.drop (Siblings.raw before.rows.dropLast).length, before⟩
+  if before.rows = [] then none else some (cutRows src before (before.rows.length - 1))
+
+/-- All rows above the last one that is still an item before the new text. -/
+def restart (context : Context) (unicode : Unicode) (src chunk : Text) : Option (Lists.Rows Token Links) := do
+  let before ← findList context unicode src
+  let n ← (range before.rows.length).reverse.find? fun n =>
+    let more := (cutRows src before n).tail ++ chunk
+    itemStart (markOf more) more
+  some (cutRows src before n)
 
 section
 variable {context : Context} {plain : context.column = none} {unicode : Unicode} {sound : unicode.Sound}
@@ -169,19 +180,29 @@ theorem grid_right {src : Text} {t : Quick.Grid} (h : grid src = some t) :
   exact ⟨ok.1, ok.2.1, ok.2.2.1, ok.2.2.2.1, ok.2.2.2.2.1, fun links =>
     (rows_law plain links ok.2.1 ok.2.2.1 ok.2.2.2.2.2.1 ok.2.2.2.2.2.2).1⟩
 
+theorem cutRows_right {src : Text} {before : Lists.Found Token Links} {n : Nat}
+    (found : findList context unicode src = some before) (more : n < before.rows.length) :
+    (cutRows src before n).Valid _ (listLaws context plain sound fenced) src := by
+  have start : Siblings.raw (before.rows.take n) <+: src := by
+    refine IsPrefix.trans ?_ (list_partition plain found)
+    exact ⟨Siblings.raw (before.rows.drop n), by
+      rw [Siblings.raw, Siblings.raw, ← flatMap_append, take_append_drop, Siblings.raw]⟩
+  refine ⟨(prefix_iff_eq_append.mp start).symm, found, (take_append_drop n before.rows).symm, ?_⟩
+  simpa [cutRows, drop_eq_nil_iff] using more
+
 theorem rows_right {src : Text} {r : Lists.Rows Token Links} (h : rows context unicode src = some r) :
     r.Valid _ (listLaws context plain sound fenced) src := by
   obtain ⟨before, found, h⟩ := Option.bind_eq_some_iff.mp h
-  obtain ⟨last, known, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨some, h⟩ := Option.ite_none_left_eq_some.mp h
   cases h
-  have split : before.rows = before.rows.dropLast ++ [last] := by
-    obtain ⟨init, eq⟩ := getLast?_eq_some_iff.mp known
-    rw [eq, dropLast_concat]
-  have start : Siblings.raw before.rows.dropLast <+: src := by
-    refine IsPrefix.trans ?_ (list_partition plain found)
-    conv => rhs; rw [split]
-    exact ⟨Siblings.raw [last], by simp [Siblings.raw]⟩
-  exact ⟨(prefix_iff_eq_append.mp start).symm, found, split, by simp⟩
+  exact cutRows_right found (Nat.sub_one_lt fun none => some (length_eq_zero_iff.mp none))
+
+theorem restart_right {src chunk : Text} {r : Lists.Rows Token Links}
+    (h : restart context unicode src chunk = some r) : r.Valid _ (listLaws context plain sound fenced) src := by
+  obtain ⟨before, found, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨n, known, h⟩ := Option.bind_eq_some_iff.mp h
+  cases h
+  exact cutRows_right found (mem_range.mp (mem_reverse.mp (mem_of_find?_eq_some known)))
 
 end
 
@@ -272,6 +293,7 @@ def memory : Memory where
   finders _ _ := { block := block unicode, start := closing, texts := fun old => [old], ended, grid }
   count context plain := lastCut (grammarIn context plain sound fenced)
   rows context _ := rows context unicode
+  restart context _ := restart context unicode
   pieces context plain src :=
     let g := grammarIn context plain sound fenced
     let p := parts context plain sound fenced resumes
@@ -281,6 +303,7 @@ def memory : Memory where
 theorem memory_right : (memory sound resumes).Right sound fenced resumes where
   finders _ _ := ⟨fun _ _ => block_right, fun _ _ => ended_right, fun _ _ => grid_right⟩
   rows _ _ _ _ := rows_right
+  restart _ _ _ _ _ := restart_right
   history _ _ old := by simp [memory]
 
 /-- One chunk more. -/

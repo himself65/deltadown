@@ -398,8 +398,8 @@ theorem simple_reads (cut : Text → List Piece × End) : Reads g (simple g part
 /-! ## Lists of tasks -/
 
 /-- resumeTightTasks and pendingTask: Marked reads the list again from a later task. -/
-def resumeTasks (rows : Text → Option (Lists.Rows Token Links)) : Whole.Quick Token Links :=
-  fun links old _ chunk => match rows old with
+def resumeTasks (rows : Text → Text → Option (Lists.Rows Token Links)) : Whole.Quick Token Links :=
+  fun links old _ chunk => match rows old chunk with
     | some r =>
       let more := r.tail ++ chunk
       match lists.find more with
@@ -416,14 +416,14 @@ def resumeTasks (rows : Text → Option (Lists.Rows Token Links)) : Whole.Quick 
     | none => none
 
 include p in
-theorem resumeTasks_reads (rows : Text → Option (Lists.Rows Token Links))
-    (right : ∀ src r, rows src = some r → r.Valid g lists src) :
+theorem resumeTasks_reads (rows : Text → Text → Option (Lists.Rows Token Links))
+    (right : ∀ src chunk r, rows src chunk = some r → r.Valid g lists src) :
     Reads g (resumeTasks g lists rows) := by
   intro links old chunk out none hit
   unfold resumeTasks at hit
   split at hit
   · rename_i r known
-    obtain ⟨source, before, found, some⟩ := right _ _ known
+    obtain ⟨source, before, found, some⟩ := right _ _ _ known
     dsimp only at hit
     split at hit
     · rename_i after more

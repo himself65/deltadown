@@ -29,7 +29,10 @@ structure Cursors {Token Links Row Item : Type} {g : Grammar Token Links}
     (p : Laws g Row Item) where
   finders : Quick.Finders
   count : Cursor Token Links → Nat
+  /-- The last item and the rows above it. -/
   rows : Text → Option (Lists.Rows Token Links)
+  /-- The item from which a list is read again before this new text, and the rows above it. -/
+  restart : Text → Text → Option (Lists.Rows Token Links)
   pieces : Text → List Blocks.Piece × Blocks.End
   tag : Text → Option Edits.Line
   quoted : List (Quick Token Links)
@@ -41,6 +44,7 @@ variable {g : Grammar Token Links} (p : Laws g Row Item) (c : Cursors p)
 structure Cursors.Right : Prop where
   finders : c.finders.Right g p.parts
   rows : ∀ src r, c.rows src = some r → r.Valid g p.lists src
+  restart : ∀ src chunk r, c.restart src chunk = some r → r.Valid g p.lists src
   quoted : ∀ q ∈ c.quoted, Reads p.lists.quoted q
   inner : ∀ q ∈ c.inner, Reads p.lists.inner q
 
@@ -50,8 +54,8 @@ def readers : List (Quick Token Links) :=
   c.quoted.map (Lists.growQuote g p.lists) ++
   c.inner.flatMap (fun q =>
     [Lists.growItem g p.lists c.rows q, Lists.nextItem g p.lists c.rows q]) ++
-  [Lists.resumeList g p.lists c.rows, Blocks.simple g p.parts p.lists p.blocks c.pieces,
-    Blocks.pipe g, Blocks.resumeTasks g p.lists c.rows]
+  [Lists.resumeList g p.lists c.restart, Blocks.simple g p.parts p.lists p.blocks c.pieces,
+    Blocks.pipe g, Blocks.resumeTasks g p.lists c.restart]
 
 theorem readers_read (right : c.Right) : ∀ q ∈ readers p c, Reads g q := by
   intro q known
@@ -61,10 +65,10 @@ theorem readers_read (right : c.Right) : ∀ q ∈ readers p c, Reads g q := by
   · exact Lists.growQuote_reads g p.lists q (right.quoted q known)
   · exact Lists.growItem_reads g p.lists c.rows q right.rows (right.inner q known)
   · exact Lists.nextItem_reads g p.lists c.rows q right.rows (right.inner q known)
-  · exact Lists.resumeList_reads g p.lists c.rows right.rows
+  · exact Lists.resumeList_reads g p.lists c.restart right.restart
   · exact Blocks.simple_reads g p.parts p.lists p.blocks c.pieces
   · exact Blocks.pipe_reads g p.parts p.lists p.blocks
-  · exact Blocks.resumeTasks_reads g p.parts p.lists p.blocks c.rows right.rows
+  · exact Blocks.resumeTasks_reads g p.parts p.lists p.blocks c.restart right.restart
 
 def settle : Text → Cursor Token Links → Cursor Token Links :=
   Whole.settled g c.count c.finders.block fun _ cursor => cursor

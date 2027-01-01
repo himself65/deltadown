@@ -75,6 +75,7 @@ structure Memory where
   finders (context : Context) (plain : context.column = none) : Quick.Finders
   count (context : Context) (plain : context.column = none) : Whole.Cursor Token Links → Nat
   rows (context : Context) (plain : context.column = none) : Text → Option (Lists.Rows Token Links)
+  restart (context : Context) (plain : context.column = none) : Text → Text → Option (Lists.Rows Token Links)
   pieces (context : Context) (plain : context.column = none) : Text → List Blocks.Piece × Blocks.End
   history (context : Context) (plain : context.column = none) : Text → List Text
 
@@ -87,6 +88,8 @@ structure Memory.Right (m : Memory) : Prop where
     (parts context plain sound fenced resumes)
   rows : ∀ context plain src r, m.rows context plain src = some r →
     r.Valid (grammarIn context plain sound fenced) (listLaws context plain sound fenced) src
+  restart : ∀ context plain src chunk r, m.restart context plain src chunk = some r →
+    r.Valid (grammarIn context plain sound fenced) (listLaws context plain sound fenced) src
   history : ∀ context plain old, (m.history context plain old).flatten = old
 
 /-- The cursors of a stream that has streams inside, down to this depth. -/
@@ -94,23 +97,26 @@ def cursors (m : Memory) : Nat → (context : Context) → (plain : context.colu
     Complete.Cursors (laws context plain sound fenced resumes)
   | 0, context, plain =>
     { finders := m.finders context plain, count := m.count context plain, rows := m.rows context plain
-      pieces := m.pieces context plain, tag := fun _ => none
+      restart := m.restart context plain, pieces := m.pieces context plain, tag := fun _ => none
       quoted := [], inner := [] }
   | depth + 1, context, plain =>
     let inside (context : Context) (plain : context.column = none) : Whole.Quick Token Links :=
       Complete.inside (laws context plain sound fenced resumes) (cursors m depth context plain)
         (m.history context plain)
     { finders := m.finders context plain, count := m.count context plain, rows := m.rows context plain
-      pieces := m.pieces context plain, tag := fun _ => none
+      restart := m.restart context plain, pieces := m.pieces context plain, tag := fun _ => none
       quoted := [inside { context with top := true, inQuote := true } plain]
       inner := [inside { context with top := false } plain] }
 
 theorem cursors_right {m : Memory} (right : m.Right sound fenced resumes) (depth : Nat) (context : Context)
     (plain : context.column = none) : (cursors sound fenced resumes m depth context plain).Right := by
   induction depth generalizing context with
-  | zero => exact ⟨right.finders context plain, right.rows context plain, by simp [cursors], by simp [cursors]⟩
+  | zero =>
+    exact ⟨right.finders context plain, right.rows context plain, right.restart context plain, by simp [cursors],
+      by simp [cursors]⟩
   | succ depth ih =>
-    refine ⟨right.finders context plain, right.rows context plain, fun q known => ?_, fun q known => ?_⟩ <;>
+    refine ⟨right.finders context plain, right.rows context plain, right.restart context plain,
+      fun q known => ?_, fun q known => ?_⟩ <;>
     · rw [mem_singleton.mp known]
       exact Complete.inside_reads _ _ (ih _ _) _ (right.history _ _)
 
