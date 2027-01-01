@@ -118,15 +118,16 @@ end
 
 /-! ## Closed fences, and tables -/
 
-/-- The text above the first line that starts with this run. -/
-def above (run : Text) : Bool → Text → Text
+/-- The text above the line that closes the fence. Another line of the code can start like it. -/
+def above (marker : UInt16) (width : Nat) : Bool → Text → Text
   | _, [] => []
-  | start, u :: more => if start && run.isPrefixOf (u :: more) then [] else u :: above run (u == 10) more
+  | start, u :: more =>
+    if start && FenceEnd.closer marker width 0 (u :: more) then [] else u :: above marker width (u == 10) more
 
 /-- The closed fence at the start of this text. -/
 def ended (src : Text) : Option Quick.Ended := do
   let (marker, width, header) ← fenceHead src
-  let e : Quick.Ended := ⟨marker, width, header, above (replicate width marker) true (src.drop header.length)⟩
+  let e : Quick.Ended := ⟨marker, width, header, above marker width true (src.drop header.length)⟩
   if (e.header ++ e.inner).getLast? = some 10 ∧ FenceEnd.closes e.marker e.width e.inner = false ∧ e.raw <+: src then
     some e
   else none
@@ -265,7 +266,7 @@ end
 /-- Where the closing line starts in the new text. -/
 def closing (old chunk : Text) : Nat :=
   match fenceHead old with
-  | some (marker, width, _) => (above (replicate width marker) (old.getLast? == some 10) chunk).length
+  | some (marker, width, _) => (above marker width (old.getLast? == some 10) chunk).length
   | none => 0
 
 /-- As many tokens as the rules for a cut allow. -/
