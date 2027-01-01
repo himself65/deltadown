@@ -1,4 +1,4 @@
-import Incremental.Marked.Token
+import Incremental.Marked.InlineRules
 
 /-!
 # What the tables of Unicode say
@@ -10,17 +10,25 @@ theorems assume about them, and nearly all of it is about ASCII.
 namespace Incremental.Marked
 open List
 
-/-- In ASCII the letters are the letters and the digits are the numbers. None of them is
-punctuation or a symbol, no character is a mark, and only capital letters change their case.
-No white space is a letter. -/
+/-- In ASCII the letters are the letters and the digits are the numbers, `punctuation` has all
+punctuation and symbols, and only capital letters change their case. None of its characters is a
+mark or a format character. No letter or number is punctuation, a symbol or white space. -/
 structure Unicode.Sound (unicode : Unicode) : Prop where
   letter : ∀ c, c < 128 → (unicode.letter c = true ↔ (65 ≤ c ∧ c ≤ 90) ∨ (97 ≤ c ∧ c ≤ 122))
   number : ∀ c, c < 128 → (unicode.number c = true ↔ 48 ≤ c ∧ c ≤ 57)
   mark : ∀ c, c < 128 → unicode.mark c = false
-  word : ∀ c, c < 128 → unicode.letter c = true ∨ unicode.number c = true →
-    unicode.punctuation c = false ∧ unicode.symbol c = false
+  format : ∀ c, c < 128 → unicode.format c = false
+  ascii : ∀ u : UInt16, u < 128 → unicode.isMark u.toNat = Marked.punctuation u
+  word : ∀ c, unicode.letter c = true ∨ unicode.number c = true →
+    unicode.isMark c = false ∧ whitePoint c = false
   fold : ∀ s, (∀ u ∈ s, u ≤ 127) → unicode.fold s = s.map lower
-  space : ∀ u, white u = true → unicode.letter u.toNat = false
+
+theorem Unicode.Sound.space {unicode : Unicode} (sound : unicode.Sound) {u : UInt16} (h : white u = true) :
+    unicode.letter u.toNat = false := by
+  rw [Bool.eq_false_iff]
+  intro letter
+  have := (sound.word _ (.inl letter)).2
+  simp [whitePoint, h, u.toNat_lt] at this
 
 /-! ## Labels -/
 

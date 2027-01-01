@@ -251,8 +251,7 @@ theorem Unicode.Sound.known {unicode : Unicode} (sound : unicode.Sound) {u : UIn
     rcases small with digit | letter
     · exact .inr ((sound.number _ (by omega)).mpr digit)
     · exact .inl ((sound.letter _ (by omega)).mpr letter)
-  obtain ⟨one, two⟩ := sound.word _ (by omega) either
-  exact ⟨Bool.or_eq_true_iff.mpr either, by rw [Unicode.isMark, one, two]; rfl⟩
+  exact ⟨Bool.or_eq_true_iff.mpr either, (sound.word _ either).1⟩
 
 theorem whitePoint_word {u : UInt16} (h : alphanumeric u = true) : whitePoint u.toNat = false := by
   rw [Bool.eq_false_iff]

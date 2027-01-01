@@ -215,7 +215,7 @@ theorem letter_seen {unicode : Unicode} (sound : unicode.Sound) {u : UInt16} {t 
     simp only [Plain.every, Bool.and_eq_true] at h
     rw [Bool.eq_false_iff]
     intro space
-    rw [sound.space u space] at h
+    rw [sound.space space] at h
     simp at h
   unfold Plain.startsWithLetter at h
   split at h

@@ -131,12 +131,14 @@ for (let c = 0; c < 128; c++) {
   const letter = /[A-Za-z]/.test(text);
   assert.equal(/\p{L}/u.test(text), letter);
   assert.equal(/\p{N}/u.test(text), /[0-9]/.test(text));
-  assert.ok(!/\p{M}/u.test(text));
-  if (/[A-Za-z0-9]/.test(text)) assert.ok(!/[\p{P}\p{S}]/u.test(text));
+  assert.ok(!/[\p{M}\p{Cf}]/u.test(text));
+  assert.equal(/[\p{P}\p{S}]/u.test(text), /[!-/:-@[-`{-~]/.test(text));
   assert.equal(fold(text), letter ? String.fromCharCode(c | 32) : text);
 }
-for (let c = 0; c < 0x10000; c++)
-  if (/\s/.test(String.fromCharCode(c))) assert.ok(!/\p{L}/u.test(String.fromCharCode(c)));
+for (let c = 0; c <= 0x10ffff; c++) {
+  const text = String.fromCodePoint(c);
+  if (/[\p{L}\p{N}]/u.test(text)) assert.ok(!/[\p{P}\p{S}\s]/u.test(text));
+}
 
 /** The classes of Unicode that Marked uses, for the characters in the documents. */
 function tables() {
