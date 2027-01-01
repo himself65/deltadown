@@ -430,8 +430,7 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
       } else {
         if (top) local = paragraphs(tail, closed !== undefined);
         if (local) stats.paragraphs++;
-        else if (top)
-          local = simpleBlocks(tail, lex, lexInline, first, parent ? undefined : grammar?.tags);
+        else if (top) local = simpleBlocks(tail, lex, lexInline, first);
         // A parent may need its own replay if a blank line changes the
         // enclosing list. Leave that pass available in a child stream.
         if (!local && list && !parent && stats.lexCalls === initialCalls)
@@ -519,7 +518,7 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
     ) {
       const next = editTagBody(open, source, input);
       if (next) {
-        const tokens = count ? snapshot.slice(0, count) : [];
+        const tokens = snapshot.slice();
         tokens[count] = next.token;
         snapshot = withLinks(tokens, snapshot.links);
         stats.writes++;

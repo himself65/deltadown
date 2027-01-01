@@ -1,8 +1,8 @@
 import type { Links, Token, Tokens, TokensList } from 'marked';
 import { classifyItemInline, extendInline, type OpenInline } from './inline.js';
-import { literalLine, literalTail, paragraphs } from './literals.js';
-import { detach, hasPrefix, isToken, noLinks, withLinks } from './snapshot.js';
-import { literal, simpleSpans } from './spans.js';
+import { literalLine, literalTail } from './literals.js';
+import { detach, hasPrefix, isToken, withLinks } from './snapshot.js';
+import { simpleSpans } from './spans.js';
 
 export interface OpenList {
   kind: 'list';
@@ -168,47 +168,17 @@ export function appendSibling(
   lex: (text: string) => TokensList,
   inline: (text: string) => Token[],
 ): TokensList | undefined {
-  if (!state.inline || state.token.loose) return;
-  // An unindented literal paragraph after a blank line ends the list.
-  if (!state.spaces && chunk.startsWith('\n\n') && !chunk.includes('\n', 2)) {
-    const blocks = paragraphs(chunk.slice(2), true);
-    if (blocks?.length !== 1) return;
-    blocks.unshift(state.token, { type: 'space', raw: '\n\n' });
-    return blocks;
-  }
+  if (!state.inline || state.token.loose || state.token.ordered) return;
   const lf = chunk.indexOf('\n');
   if (lf < 0 || chunk.includes('\n', lf + 1) || /[<\t\r\u2028\u2029[\]\\\x60]/.test(chunk)) return;
   const line = chunk.slice(lf + 1);
   const marker = state.token.raw[0];
-  if (!marker) return;
-  if (line && (state.token.ordered || !line.startsWith(marker) || !wordItem.test(line))) return;
-  if (!line && state.spaces) return;
+  if (!marker || !line.startsWith(marker) || !wordItem.test(line)) return;
   const prefix = chunk.slice(0, lf);
   if (/[*_~]/.test(prefix)) return;
   const done = lf ? extendList(state, prefix, links, inline)?.next : state;
   if (!done || done.spaces) return;
-  // One terminal LF belongs to list.raw, not to the last item or its text.
-  if (!line) return withLinks([{ ...done.token, raw: done.token.raw + '\n' }], links);
   return joinSibling(done.token, done.token.raw + '\n', marker, line, lex);
-}
-
-// The replacement already preserves the cut and the list marker. A
-// single strong label with only words cannot become a task, a nested
-// block or a rule. Rebuild its text job without lexing the list again.
-function editLabel(list: Tokens.List, raw: string): TokensList | undefined {
-  const item = list.items[0];
-  if (!item || item.task || list.loose) return;
-  const label = /^((?:[-*+]|\d{1,9}[.)]) )\*\*([\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*)\*\*$/u.exec(raw);
-  if (!label?.[1] || !label[2] || !list.raw.startsWith(label[1])) return;
-  const text = raw.slice(label[1].length);
-  const strong: Tokens.Strong = {
-    type: 'strong',
-    raw: text,
-    text: label[2],
-    tokens: [literal(label[2])],
-  };
-  const block: Tokens.Text = { type: 'text', raw: text, text, tokens: [strong] };
-  return withLinks([{ ...list, raw, items: [{ ...item, raw, text, tokens: [block] }] }], noLinks());
 }
 
 // A snapshot may change a provisional closer in the final item. A
@@ -219,8 +189,7 @@ export function editSibling(
   src: string,
   lex: (text: string) => TokensList,
 ): TokensList | undefined {
-  if (list.items.length === 1) return editLabel(list, src);
-  if (list.ordered || list.loose) return;
+  if (list.ordered || list.loose || list.items.length < 2) return;
   const last = list.items.at(-1);
   const marker = list.raw[0];
   if (

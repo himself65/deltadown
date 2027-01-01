@@ -10,9 +10,8 @@ open Incremental.Tag (Text)
 private def bmp (s : String) : Text := s.toList.map (fun c => c.val.toUInt16)
 private def str (xs : Text) : String := String.ofList (xs.map fun u => Char.ofNat u.toNat)
 
-private def step (f : Frame) (s : Snapshot Text) (checkedClose : Option Text) : Json :=
+private def step (f : Frame) (s : Snapshot Text) : Json :=
   Json.mkObj [
-    ("checkedClose", toJson (checkedClose.map str)),
     ("source", str (f.before ++ s.paragraph)), ("raw", str s.paragraph), ("masked", str s.prior),
     ("tag", Json.mkObj [
       ("type", "tag"), ("name", s.tag.name), ("raw", str s.tag.raw), ("text", str s.tag.text),
@@ -25,20 +24,14 @@ private def emit (f : Frame) (earlier : Array Json) : IO Unit := do
   unless Incremental.Edits.tagged unicode names f.lead f.opening f.close do
     throw (IO.userError (str f.lead))
   let mut s := full id f (bmp "report")
-  let mut steps := #[step f s none]
-  -- The first successful edit establishes the closer for the next one.
-  let mut checkedClose : Option Text := none
+  let mut steps := #[step f s]
   for text in ["reports", "报告", "数据", "final report", "A", "", "report"] do
     let body := bmp text
     let input := f.input body
-    let close := checkedClose.getD f.close
-    unless Checked id f s close ∧ Incremental.Edits.literal body = true do
-      throw (IO.userError (str input))
     s := replace f s input
-    unless Checked id f s close ∧ s.tag.text = body ∧ f.before ++ s.paragraph = input do
+    unless s = full id f body ∧ f.before ++ s.paragraph = input do
       throw (IO.userError (str input))
-    steps := steps.push (step f s checkedClose)
-    checkedClose := some close
+    steps := steps.push (step f s)
   IO.println (Json.mkObj [("earlier", Json.arr earlier), ("steps", Json.arr steps)]).compress
 
 private def line (before lead : String) (pairs : List (String × String × String) := []) :

@@ -1,5 +1,4 @@
 import Incremental.TagMask
-import Incremental.Quick
 
 /-!
 # Direct output for flat literal tags
@@ -80,29 +79,5 @@ theorem projection_exact (parse : String → List View) (r : Run)
     (atomic : parse (spell Slot.marker (tree r)) = leaves (masked (tree r))) :
     direct r = (parse (spell Slot.marker (tree r))).map (restore lookup expand) := by
   rw [atomic, restore_leaves, (restore_exact lookup expand (tree r) fresh).2, direct_original]
-
-/-- A final letter-led line is eligible only when the paragraph law applies
-and Marked keeps the whole source as its inline text. -/
-def finalLine (unicode : Plain.Unicode) (line : Whole.Text) : Bool :=
-  Plain.startsWithLetter unicode line && !line.any (fun u => [10, 13, 0x2028, 0x2029].contains u) &&
-    Quick.prose unicode line && Quick.text line == line
-
-/-- The masked inline input uses the same markers as the configured lexer.
-Bypassing its block queue gives one paragraph and no link definitions. -/
-theorem paragraph_exact {Token Links Row : Type} {g : Whole.Grammar Token Links}
-    (parts : Quick.Parts g Row) (encode : View → Token) (units : String → Whole.Text)
-    (parse : String → List View) (r : Run)
-    (fresh : Fresh lookup expand (tree r))
-    (atomic : parse (spell Slot.marker (tree r)) = leaves (masked (tree r)))
-    (line : Whole.Text) (source : units (spell Slot.raw (tree r)) = line)
-    (ok : finalLine g.unicode line = true)
-    (configured : parts.inline g.empty line =
-      ((parse (spell Slot.marker (tree r))).map (restore lookup expand)).map encode) :
-    g.parse g.empty line = [parts.paragraph line ((direct r).map encode)] ∧
-      g.defs line = g.empty ∧ units (String.join ((direct r).map raw)) = line := by
-  simp only [finalLine, Bool.and_eq_true, beq_iff_eq] at ok
-  obtain ⟨paragraph, defs⟩ := parts.prose g.empty line ok.1.2
-  rw [ok.2, configured, ← projection_exact lookup expand parse r fresh atomic] at paragraph
-  exact ⟨paragraph, defs, by rw [direct_raw, source]⟩
 
 end Incremental.FlatTags

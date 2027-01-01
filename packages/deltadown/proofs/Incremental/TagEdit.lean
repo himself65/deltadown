@@ -1,4 +1,3 @@
-import Incremental.Edits
 import Incremental.Tag
 
 /-!
@@ -116,32 +115,6 @@ theorem raw_correct (old body : Text) (was : 60 ∉ old) (safe : 60 ∉ body) :
     f.lead ++ s.tag.raw = s.paragraph ∧ s.tag.text = body ∧ s.tag.done = true := by
   rw [replace_correct parse f old body was safe]
   simp [full, first_close f body safe, Tag.Cut.raw, Frame.input, List.append_assoc]
-
-/-- The facts retained between successful edits of a fixed frame. The
-caller still checks the prefix, closing delimiter and new literal body.
-This invariant is discarded if the frame changes. -/
-abbrev Checked (s : Snapshot α) (close : Text) : Prop :=
-  close = f.close ∧ Edits.literal s.tag.text = true ∧
-  s.tag.raw = f.opening ++ s.tag.text ++ close ∧ s.tag.done = true ∧
-  s = full parse f s.tag.text
-
-private theorem no_lt {body : Text} (safe : Edits.literal body = true) : 60 ∉ body := by
-  intro hit
-  simp [Edits.literal] at safe
-  exact (safe.1 60 hit).1 rfl
-
-/-- The same checked closer is valid for the next edit. No check of an
-old body or earlier siblings is needed after a successful replacement. -/
-theorem checked_replace {s : Snapshot α} {close body : Text}
-    (prior : Checked parse f s close) (safe : Edits.literal body = true) :
-    Checked parse f (replace f s (f.input body)) close := by
-  obtain ⟨delimiter, literal, _, _, fresh⟩ := prior
-  have clean := no_lt safe
-  have step : replace f s (f.input body) = full parse f body :=
-    (congrArg (fun t => replace f t (f.input body)) fresh).trans
-      (replace_correct parse f _ body (no_lt literal) clean)
-  rw [step, delimiter]
-  simp [Checked, full, first_close f body clean, Tag.Cut.raw, safe]
 
 /-- At every edit count, including zero, the reference reads the latest
 whole snapshot. A shorter replacement can delete arbitrary old units. -/

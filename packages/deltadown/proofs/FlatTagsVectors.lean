@@ -17,16 +17,9 @@ private def token : View → Json
   | .slot t => slotJson t
   | _ => Json.null
 
--- These examples contain only BMP characters and two letter-led prefixes.
-private def unicode : Incremental.Plain.Unicode where
-  letter c := c == '甲'.toNat || c == 'G'.toNat
-  number _ := false
-  mark _ := false
-
 private def output (r : Run) : IO Unit := do
   let body := tree r
   let src := spell Slot.raw body
-  let line := finalLine unicode (src.toList.map (·.val.toUInt16))
   let input := leaves (masked body)
   let result := direct r
   let slots := result.filterMap fun v => match v with
@@ -37,7 +30,7 @@ private def output (r : Run) : IO Unit := do
   unless input.map (restore lookup expand) = result ∧ String.join (result.map raw) = src do
     throw (IO.userError src)
   IO.println (Json.mkObj [
-    ("source", src), ("line", toJson line), ("masked", spell Slot.marker body),
+    ("source", src), ("masked", spell Slot.marker body),
     ("maskedTokens", toJson (input.map token)), ("tokens", toJson (result.map token))]).compress
 
 private def stock (n : Nat) : Slot := ⟨n, "<stock>XYZ</stock>", .tag "stock" "XYZ" true []⟩

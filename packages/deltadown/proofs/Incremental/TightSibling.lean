@@ -214,47 +214,4 @@ theorem prefixed_correct {Token : Type} (prior : List Token) (tokenRaw : Token �
   · rw [push_correct raw read reference law marker src step cut, clear]
     rfl
 
-/-- A tight list can end with one LF (owned by list.raw) or a
-two-LF spacer and an independent literal paragraph. The caller
-checks this shape, the last item's cut, and absence of task, label
-or indentation effects. Earlier siblings retain their own markers. -/
-def finishLine {σ : Type} (frame : ItemTail.Frame σ) (resume : Text → List α)
-    (state : ItemTail.State α) (step : ItemTail.Step) (paragraph : Option Text) :
-    Option (ItemTail.Snapshot σ α × Text) :=
-  let done := if step.chunk.isEmpty then state else ItemTail.write resume state step
-  let out := ItemTail.snapshot frame done
-  if done.line.spaces.isEmpty then
-    match paragraph with
-    | none => some ({ out with raw := out.raw ++ [10] }, [])
-    | some text => some (out, [10, 10] ++ text)
-  else none
-
-theorem finish_correct {σ : Type} (law : Rich.LocalLaw raw read reference)
-    (frame : ItemTail.Frame σ) (src : Text) (step : ItemTail.Step) (paragraph : Option Text)
-    (cut : step.chunk ≠ [] → ItemTail.Valid (reference []) src step)
-    (clear : (ListTail.full (src ++ step.chunk)).spaces = []) :
-    let out := ItemTail.snapshot frame (ItemTail.full (reference []) (src ++ step.chunk))
-    let (lf, rest) := match paragraph with
-      | none => (([10] : Text), ([] : Text))
-      | some text => ([], [10, 10] ++ text)
-    finishLine frame (Rich.resolve raw read reference []) (ItemTail.full (reference []) src)
-      step paragraph = some ({ out with raw := out.raw ++ lf }, rest) ∧
-      out.raw ++ lf ++ rest = frame.siblings.flatMap Prod.fst ++ frame.marker ++
-        src ++ step.chunk ++ [10] ++ (paragraph.map (fun text => 10 :: text)).getD [] := by
-  have finish :
-      (if step.chunk.isEmpty then ItemTail.full (reference []) src else
-        ItemTail.write (Rich.resolve raw read reference []) (ItemTail.full (reference []) src)
-          step) = ItemTail.full (reference []) (src ++ step.chunk) := by
-    split
-    · rename_i empty
-      rw [List.isEmpty_iff.mp empty, List.append_nil]
-    · rename_i more
-      exact ItemTail.write_correct raw read reference law _ _ (cut (by simpa using more))
-  have body := restore (src ++ step.chunk)
-  rw [clear, List.append_nil] at body
-  unfold finishLine
-  rw [finish]
-  cases paragraph <;>
-    simp [ItemTail.snapshot, ItemTail.full, ListTail.visible, clear, body, List.append_assoc]
-
 end Incremental.TightSibling

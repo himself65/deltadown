@@ -4,8 +4,6 @@ import { simpleTasks } from './list.js';
 import { openFence } from './literals.js';
 import { isToken, noLinks, withLinks } from './snapshot.js';
 import { literal, plainSpan, simpleSpans } from './spans.js';
-import { flatTags } from './tag-inline.js';
-import type { TagGrammar } from './tags.js';
 
 /** Table cells can inherit links. Only plain text skips their inline pass. */
 export function plainSpans(src: string): Token[] | undefined {
@@ -37,7 +35,6 @@ export function simpleBlocks(
   lex: (source: string) => TokensList,
   inline: (source: string) => Token[],
   previous?: Token,
-  tags?: TagGrammar,
 ): TokensList | undefined {
   // A leading pipe alone cannot establish a GFM table. Leave this
   // paragraph provisional so the first line feed reopens the full header.
@@ -94,18 +91,7 @@ export function simpleBlocks(
     const line = terminal ? raw.slice(0, -1) : raw;
     // HTML can change the anchor state for later blocks. Leave the
     // entire remaining suffix to the same Marked instance in that case.
-    if (line.includes('<')) {
-      // A letter-led final line is a paragraph. Only bypass the block
-      // queue when every angle bracket belongs to a declared literal.
-      if (tags && lf < 0 && /^\p{L}/u.test(line) && !/[\u2028\u2029]/.test(line)) {
-        const spans = flatTags(tags, line, true);
-        if (spans) {
-          tokens.push({ type: 'paragraph', raw, text: line, tokens: spans });
-          return withLinks(tokens, noLinks());
-        }
-      }
-      break;
-    }
+    if (line.includes('<')) break;
     if (src[start] === '#') {
       const heading = /^(#{1,6}) ([^#\u2028\u2029]+)$/.exec(line);
       if (!heading?.[1] || !heading[2]) break;

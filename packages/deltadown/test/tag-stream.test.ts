@@ -308,31 +308,3 @@ test('underscores inside the first literal do not invalidate the CJK cursor', ()
     }
   }
 });
-
-test('a final line of prose and literal tags can skip the block queue', () => {
-  const tag = '<stock>A</stock>';
-  for (const source of [
-    '甲 ' + tag + '<reference url="x">*text*</reference>',
-    '𝒳 ' + tag + ' <ref',
-    '## Title\n\nSee ' + tag + ' <stock>X</st',
-  ]) {
-    const stream = createIncrementalLexer(settings);
-    assert.deepStrictEqual(stream.write(source), reader.lexer(source));
-    assert.equal(stream.stats.lexCalls, 0);
-    assert.equal(stream.stats.inlineCalls, 0);
-    replay(source + '\n---');
-  }
-  for (const source of [
-    'See <a href="/">link</a> ' + tag,
-    'See *text* ' + tag,
-    'See \\' + tag,
-    'See ' + tag + '\n\nNext',
-    'See ' + tag + '\u2028x',
-    'See ' + tag + '\u2029x',
-    '> See ' + tag,
-  ]) {
-    const stream = createIncrementalLexer(settings);
-    assert.deepStrictEqual(stream.write(source), reader.lexer(source));
-    assert.ok(stream.stats.lexCalls > 0, source);
-  }
-});

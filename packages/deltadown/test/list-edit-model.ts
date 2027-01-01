@@ -9,7 +9,6 @@ interface Edit {
   tail: string;
   edit: string;
   kept: boolean;
-  body: number[] | null;
 }
 
 const vectors = execFileSync(
@@ -36,7 +35,7 @@ for (const options of [
 ]) {
   const reader = options ? new Marked(createMarkdownExtension(options)) : new Marked();
   for (const row of vectors) {
-    const { fixed, tail, edit, kept, body } = JSON.parse(row) as Edit;
+    const { fixed, tail, edit, kept } = JSON.parse(row) as Edit;
     const stream = createIncrementalLexer(options);
     const renderer = new Marked(createIncrementalLexer(options).extension);
     const history: [TokensList, TokensList][] = [];
@@ -62,13 +61,10 @@ for (const options of [
       for (const [index, token] of prior.slice(0, -1).entries()) {
         assert.strictEqual(tokens[index], token, row);
       }
-      assert.equal(stream.stats.lexCalls - before.lexCalls, body ? 0 : 1, row);
-      assert.equal(stream.stats.lexUnits - before.lexUnits, body ? 0 : edit.length, row);
-      if (body) {
-        const item = tokenAt(tokens, -1, 'list').items[0];
-        assert.ok(item);
-        assert.equal(item.text, '**' + String.fromCharCode(...body) + '**');
-        assert.equal(stream.stats.inlineCalls, before.inlineCalls);
+      assert.equal(stream.stats.lexCalls - before.lexCalls, 1, row);
+      assert.equal(stream.stats.lexUnits - before.lexUnits, edit.length, row);
+      if (edit === '1. **交付量效应**') {
+        assert.equal(stream.stats.lexUnits - before.lexUnits, 12);
         labels++;
       }
       retained++;
@@ -84,8 +80,8 @@ for (const options of [
 }
 assert.deepStrictEqual(
   [vectors.length, retained, rejected, labels, strong, prefixes],
-  [124, 126, 122, 74, 18, 992],
+  [118, 114, 122, 4, 18, 944],
 );
 console.log(
-  `Lean / JS / Marked agree on ${String(prefixes)} list and strong edit prefixes with ${String(retained)} retained and ${String(rejected)} discarded cuts, including ${String(labels)} direct labels.`,
+  `Lean / JS / Marked agree on ${String(prefixes)} list and strong edit prefixes with ${String(retained)} retained and ${String(rejected)} discarded cuts.`,
 );
