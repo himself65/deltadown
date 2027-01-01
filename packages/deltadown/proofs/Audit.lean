@@ -354,6 +354,7 @@ run_cmd do
     ``Incremental.TagMask.nested,
     ``Incremental.FlatTags.direct_raw,
     ``Incremental.FlatTags.projection_exact,
+    ``Incremental.FlatTags.paragraph_exact,
     ``Incremental.TagCursor.source_exact,
     ``Incremental.TagCursor.push_exact,
     ``Incremental.TagCursor.every_prefix,
