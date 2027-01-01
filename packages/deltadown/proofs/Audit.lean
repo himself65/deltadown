@@ -414,6 +414,10 @@ run_cmd do
     ``Incremental.Marked.step_took,
     ``Incremental.Marked.run_raws,
     ``Incremental.Marked.reads_cut,
+    ``Incremental.Marked.definition_same,
+    ``Incremental.Marked.Undefined.none,
+    ``Incremental.Marked.undefined_of_settled,
+    ``Incremental.Marked.laid,
     ``Incremental.Marked.Halts.quoteStep,
     ``Incremental.Marked.listStep_same,
     ``Incremental.Marked.lex_raws]
