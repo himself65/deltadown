@@ -305,6 +305,24 @@ describe('guards that the proofs assume', () => {
   test('a bare bullet does not end the text above', () => {
     everyPrefix(['* x\n  *', '`']);
   });
+  // The paragraph ends at the two lines like a table, but a late underline takes all lines.
+  test('a list can become part of a heading that starts above it', () => {
+    for (const marker of ['2.', '03.']) {
+      const text = `a\n${marker} b|c\n-|-|-\n3) d\n===\n`;
+      everyPrefix([text.slice(0, -4), '===\n']);
+      everyPrefix(text.split(''));
+    }
+  });
+  test('only the first two lines like a table count in such a heading', () => {
+    const text = 'a\n+\n|-|-|\nb\n|c|\n|-|\n===\n';
+    everyPrefix([text.slice(0, -4), '===\n']);
+    everyPrefix(text.split(''));
+  });
+  test('such a heading can stand in a list item', () => {
+    const text = '- a\n  |b|c|\n  |-|\n  |d|\n  |-|\n  2. e\n  3) f\n  ===\n';
+    everyPrefix([text.slice(0, -7), '\n  ===\n']);
+    everyPrefix(text.split(''));
+  });
   // src/inline.ts
   test('a link around an empty image waits for more text', () => {
     everyPrefix(['\n\n[![]()]()e']);

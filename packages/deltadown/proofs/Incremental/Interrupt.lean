@@ -18,8 +18,9 @@ namespace Incremental.Interrupt
 
 open BlockCuts (Text space digit stop bullet)
 
+/-- `text` is the prose of a list item, in which Marked makes no paragraphs. -/
 inductive Above where
-  | paragraph | list | table | heading | hr | code | other
+  | paragraph | text | list | table | heading | hr | code | other
   deriving DecidableEq, Repr
 
 private def blank (u : UInt16) := u == 32
@@ -33,7 +34,7 @@ private def atx (s : Text) : Bool :=
     | [u] => [32, 9, 10].contains u
     | _ => false
 
--- After a paragraph the line has to be complete. A line separator or a
+-- After prose the line has to be complete. A line separator or a
 -- paragraph separator turns the heading back into prose, which joins it.
 private def headingLine (s : Text) : Bool :=
   let n := (s.takeWhile (· == 35)).length
@@ -67,7 +68,7 @@ def itemWitness (s : Text) : Bool :=
   indented item s && s.getLast?.any (fun u => !delimiterUnit u)
 
 def blockWitness (above : Above) (s : Text) : Bool :=
-  indented (fun t => (if above == .paragraph then headingLine t else atx t) || fence t) s ||
+  indented (fun t => (if above == .paragraph || above == .text then headingLine t else atx t) || fence t) s ||
     itemWitness s
 
 -- Numbers other than exactly "1" can end the preceding list but can
@@ -105,14 +106,18 @@ def tableWitness (s : Text) : Bool :=
         !opensOther header
   | _ => false
 
-def witness (above : Above) (table : Bool) (s : Text) : Bool :=
+/-- `alone`: no other prose stands above the last block since the cut before. A
+paragraph can end at a line that its Setext rule passes over, like `2. b|c` above
+`-|-|-`. An underline further down then takes all lines between them, also a number
+and a second table. -/
+def witness (above : Above) (alone table : Bool) (s : Text) : Bool :=
   (above != .other && blockWitness above s) ||
-  (above == .list && numberWitness s) ||
-  (above == .paragraph && table && tableWitness s)
+  (alone && above == .list && numberWitness s) ||
+  (alone && above == .paragraph && table && tableWitness s)
 
-def accept (above : Above) (table : Bool) (before src : Text) : Bool :=
+def accept (above : Above) (alone table : Bool) (before src : Text) : Bool :=
   before.getLast? == some 10 &&
-    (List.range (src.length + 1)).any (fun n => witness above table (src.take n))
+    (List.range (src.length + 1)).any (fun n => witness above alone table (src.take n))
 
 /-- Appending a delimiter can never turn the item witness into a
 string made entirely of rule, Setext or table delimiter units. -/
@@ -140,9 +145,9 @@ theorem table_lines (s more : Text) (seen : tableWitness s = true) :
     exact ⟨header, row, seen.1.1.1, seen.1.1.2, by simp [← join]⟩
   · contradiction
 
-theorem accept_iff (above : Above) (table : Bool) (before src : Text) :
-    accept above table before src = true ↔
-    before.getLast? = some 10 ∧ ∃ w, w <+: src ∧ witness above table w = true := by
+theorem accept_iff (above : Above) (alone table : Bool) (before src : Text) :
+    accept above alone table before src = true ↔
+    before.getLast? = some 10 ∧ ∃ w, w <+: src ∧ witness above alone table w = true := by
   simp only [accept, Bool.and_eq_true, beq_iff_eq, List.any_eq_true]
   constructor
   · rintro ⟨lf, n, _, hit⟩
@@ -153,9 +158,9 @@ theorem accept_iff (above : Above) (table : Bool) (before src : Text) :
 
 /-- Keep the original parse facts. No reclassification of the right
 block is needed to keep its witnessed interruption. -/
-theorem accept_append (above : Above) (table : Bool) (before src more : Text)
-    (ok : accept above table before src = true) :
-    accept above table before (src ++ more) = true := by
+theorem accept_append (above : Above) (alone table : Bool) (before src more : Text)
+    (ok : accept above alone table before src = true) :
+    accept above alone table before (src ++ more) = true := by
   obtain ⟨lf, w, pre, hit⟩ := (accept_iff ..).mp ok
   exact (accept_iff ..).mpr ⟨lf, w, pre.trans (List.prefix_append ..), hit⟩
 
@@ -164,9 +169,9 @@ boundary preserves the preceding blocks. At a preserved cut the suffix
 lexer has the same context as a fresh call. This model does not prove
 those grammar facts for arbitrary tokenizers or reference dictionaries. -/
 theorem resume_correct {α : Type} (lex : Text → List α) (old : List α)
-    (above : Above) (table : Bool) (before src more : Text)
-    (ok : accept above table before src = true)
-    (interrupts : ∀ w rest, w <+: src → src <+: w ++ rest → witness above table w = true →
+    (above : Above) (alone table : Bool) (before src more : Text)
+    (ok : accept above alone table before src = true)
+    (interrupts : ∀ w rest, w <+: src → src <+: w ++ rest → witness above alone table w = true →
       before.getLast? = some 10 → old <+: lex (before ++ (w ++ rest)))
     (fresh : ∀ tail, src <+: tail → old <+: lex (before ++ tail) →
       (lex (before ++ tail)).drop old.length = lex tail) :

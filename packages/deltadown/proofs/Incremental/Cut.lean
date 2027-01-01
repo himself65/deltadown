@@ -44,7 +44,7 @@ def bracketed (src : Text) : Bool := src.any fun u => u == 91 || u == 93
 
 /-- The kinds of blocks that the rules of boundaries.ts tell apart. -/
 inductive Kind where
-  | list (ordered : Bool) | heading | hr | fence | code | table | paragraph | other
+  | list (ordered : Bool) | heading | hr | fence | code | table | paragraph | text | other
   deriving DecidableEq
 
 def blank (raw : Text) : Bool := raw.all BlockCuts.space
@@ -523,9 +523,13 @@ def ends (tokens : List Token) (tail : Text) : Bool :=
   (tokens.getLast?.any (solid kind raw) || decide ([10, 10] <:+ raws raw tokens)) &&
   if inList kind raw tokens then BlockCuts.afterList tail else !BlockCuts.boundary tail
 
+/-- The tokens from the last block up. Gaps below it do not count. -/
+def upwards (tokens : List Token) : List Token :=
+  tokens.reverse.dropWhile fun t => blank (raw t) && kind t == .other
+
 /-- The last block, for the rules about an interruption. -/
 def above (tokens : List Token) : Interrupt.Above :=
-  match tokens.reverse.dropWhile fun t => blank (raw t) && kind t == .other with
+  match upwards kind raw tokens with
   | [] => .other
   | t :: _ => if blank (raw t) then .other else match kind t with
     | .list _ => .list
@@ -534,7 +538,12 @@ def above (tokens : List Token) : Interrupt.Above :=
     | .fence | .code => .code
     | .table => .table
     | .paragraph => .paragraph
+    | .text => .text
     | .other => .other
+
+/-- No prose stands above the last block. -/
+def alone (tokens : List Token) : Bool :=
+  ((upwards kind raw tokens).drop 1).all fun t => kind t != .paragraph && kind t != .text
 
 /-- A list item with visible text. The rule for bullets excludes rules and emphasis. -/
 def itemText (ordered : Bool) (tail : Text) : Bool :=
@@ -563,7 +572,8 @@ def otherList (tokens : List Token) (next : Option Kind) (tail : Text) : Bool :=
 /-- The next block ends the one above it, whatever follows. -/
 def stops (tokens : List Token) (next : Option Kind) (tail : Text) : Bool :=
   !tokens.any leaks &&
-  (Interrupt.accept (above kind raw tokens) (next == some .table) (raws raw tokens) tail ||
+  (Interrupt.accept (above kind raw tokens) (alone kind raw tokens) (next == some .table)
+      (raws raw tokens) tail ||
     otherList kind raw tokens next tail)
 
 variable (defines : Token → Bool) (fenced : Token → Nat)

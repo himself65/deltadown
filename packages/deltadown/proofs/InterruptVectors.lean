@@ -7,6 +7,7 @@ open Incremental.BlockCuts (Text)
 private def bmp (s : String) : Text := s.toList.map (fun c => c.val.toUInt16)
 private def name : Above → String
   | .paragraph => "paragraph"
+  | .text => "text"
   | .list => "list"
   | .table => "table"
   | .heading => "heading"
@@ -15,29 +16,33 @@ private def name : Above → String
   | .other => "other"
 
 -- The consumer independently verifies the observed top-level boundary.
+/-- `prior` is text with prose above the block, and how many tokens it has. With `item`
+all of it stands in a list item. -/
 private def emit (above : Above) (raw next : String) (table := false)
     (gap := "") (more := ["x", " more", "\nNext", "\n---", "\n\nDone"])
-    (changes := false) : IO Unit := do
-  let before := bmp (raw ++ gap)
-  let accepted := accept above table before (bmp next)
+    (changes := false) (prior : Option (String × Nat) := none) (item := false) : IO Unit := do
+  let (prose, tokens) := prior.getD ("", 0)
+  let before := bmp (prose ++ raw ++ gap)
+  let accepted := accept above prior.isNone table before (bmp next)
   if accepted && changes then throw (IO.userError "Unsafe counterexample")
   let mut tail := next
   for chunk in more do
     tail := tail ++ chunk
-    if accepted && !accept above table before (bmp tail) then
+    if accepted && !accept above prior.isNone table before (bmp tail) then
       throw (IO.userError "The witness disappeared")
   IO.println (Json.mkObj [
+    ("item", toJson item), ("prose", toJson prose), ("tokens", toJson tokens),
     ("above", toJson (name above)), ("raw", toJson raw), ("gap", toJson gap),
     ("next", toJson next), ("table", toJson table), ("more", toJson more),
     ("accepted", toJson accepted), ("changes", toJson changes)]).compress
 
 def main : IO Unit := do
-  for (above, raw) in [(Above.paragraph, "a\nb\n"), (.list, "10) List\n"),
+  for (above, raw) in [(Above.paragraph, "a\nb\n"), (.text, "a\nb\n"), (.list, "10) List\n"),
       (.table, "|A|\n|-|\n|v|\n"), (.heading, "Title\n===\n"), (.hr, "---\n"),
       (.code, "    code\n")] do
     for next in ["# ", "#\t", "###\n", "   ###### Title", "  ##\tTitle\n", "~~~\n", "  ~~~~x`\n",
         " ```js\n", "   ```` js\n", "- **A", "  * __A", "   + *_*B", "  1.    C", "- [id]"] do
-      emit above raw next
+      emit above raw next (item := above == .text)
   for gap in ["\n \n", "\n\t\n"] do
     emit .paragraph "a" "# Heading\n" (gap := gap)
     emit .list "- A" "2) **B**" (gap := gap)
@@ -50,6 +55,17 @@ def main : IO Unit := do
     emit .paragraph "a\n" next true
   -- A shape alone is insufficient. Here the second token is a list.
   emit .paragraph "a\n" "2. header\n|-|\n"
+  -- An underline further down takes a paragraph with all that stands below it.
+  for marker in ["2.", "03."] do
+    emit .list (marker ++ " b|c\n-|-|-\n") "3) d\n" (more := ["===\n"])
+      (changes := true) (prior := some ("a\n", 1))
+  emit .paragraph "|-|-|\nb\n" "|c|\n|-|\n" true (more := ["===\n"])
+    (changes := true) (prior := some ("a\n+\n", 2))
+  -- In an item the text above is no paragraph, and it ends at every table.
+  emit .list "2. e\n" "3) f\n" (more := ["===\n"]) (changes := true) (item := true)
+    (prior := some ("a\n|b|c|\n|-|\n|d|\n|-|\n", 2))
+  emit .text "a\n|b|c|\n|-|\n" "|d|\n|-|\n" true (more := ["===\n"]) (changes := true)
+    (item := true)
   for next in ["- -", "- ***", "- \tB", "- ****x"] do
     emit .paragraph "a\n" next
   -- In every negative control the very next write changes the first

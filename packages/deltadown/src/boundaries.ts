@@ -112,6 +112,9 @@ export function splitAt(tokens: TokensList, src: string): Boundary {
   let offset = 0;
   let list = false;
   let above = '';
+  // Paragraphs since the last boundary, or texts in an item. One of them can end at a line that
+  // its Setext rule passes over: with "===" below, "a\n2. b|c\n-|-|-\n3) d\n" is one heading.
+  let prose = 0;
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
     // A stable cut requires at least one following source unit. Once
@@ -129,6 +132,7 @@ export function splitAt(tokens: TokensList, src: string): Boundary {
       if (!list || !blank) list = t.type === 'list';
       above = blank ? '' : t.type;
     }
+    if (t.type === 'paragraph' || t.type === 'text') prose++;
     if (src[cursor - 1] !== '\n') continue;
     // A single LF belongs to the block only after the first non-space unit
     // of the next line arrives. Blank gaps use a space token.
@@ -147,11 +151,15 @@ export function splitAt(tokens: TokensList, src: string): Boundary {
       (/^(?:paragraph|text)$/.test(above) &&
         starts(opensBlock, src, cursor) &&
         (!starts(opensHeading, src, cursor) || starts(completeHeading, src, cursor))) ||
-      (list && above === 'list' && starts(opensNumber, src, cursor)) ||
-      (above === 'paragraph' && tokens[i + 1]?.type === 'table' && starts(opensTable, src, cursor))
+      (prose === 0 && above === 'list' && starts(opensNumber, src, cursor)) ||
+      (prose === 1 &&
+        above === 'paragraph' &&
+        tokens[i + 1]?.type === 'table' &&
+        starts(opensTable, src, cursor))
     ) {
       offset = cursor;
       index = i + 1;
+      prose = 0;
     }
   }
   return index ? { offset, index } : initial;
