@@ -53,6 +53,8 @@ def main : IO Unit := do
       ("A [spare] and [target]", "target"),
       ("Read [MAP]", "map"),
       ("See [ A \t B ]", "a b"),
+      ("See [A\x0cB]", "a\x0cb"),
+      ("See [A\x0b B]", "a\x0b b"),
       ("[title][ref] and ![image][ref]", "ref"),
       ("Read [ref][]", "ref"),
       ("Read [__proto__]", "__proto__"),

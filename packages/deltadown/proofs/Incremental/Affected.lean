@@ -49,7 +49,9 @@ theorem changed_iff (old fresh : Dict) (k : Text) :
 
 -- Only ASCII without backslashes reaches the substring filter. On
 -- this domain the lower/upper/lower round trip is ASCII lowercase.
-def hazard (text : Text) : Bool := text.any fun c => c == 92 || c > 127
+-- A vertical tab and a form feed stay in a label, but `fold` joins them
+-- with spaces, so they do not reach the filter either.
+def hazard (text : Text) : Bool := text.any fun c => c == 92 || c == 11 || c == 12 || c > 127
 
 def fold : Text → Text
   | [] => []

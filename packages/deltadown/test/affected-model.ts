@@ -154,9 +154,9 @@ for (const label of ['[</a>][ref]', '[ref] www.example.org']) {
   assert.equal(stream.stats.rebindings, prior.rebindings);
   check();
 }
-assert.equal(lines.length, 27);
-assert.equal(prefixes, 544);
-assert.equal(replayed, 384);
+assert.equal(lines.length, 29);
+assert.equal(prefixes, 584);
+assert.equal(replayed, 416);
 assert.equal(skipped, 336);
 assert.equal(sharedRows, 108);
 assert.equal(sharedCells, 314);
