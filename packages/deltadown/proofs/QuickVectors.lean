@@ -73,6 +73,13 @@ def main : IO Unit := do
         -- line. The consumer appends a literal x to test the next read.
         other := other.push (first ++ s, Blocks.pipeLine (units ++ [120]))
     emit "prose" [("lines", toJson lines), ("other", toJson other), ("rests", toJson rests)]
+  let mut below := #[]
+  for first in ["\n", " \n", "\n\n", "\t\n ", "\n  "] do
+    for s in texts ["\n", " ", "\t", "a", "- b", "1. ", "\u00a0", "[k]: /u", "[k]", "# h", "```", "===", "|a|\n|-|", "<b>",
+        "> q", "\x0c"] 3 do
+      let gap := Quick.blankLines (utf16 (first ++ s))
+      if gap != [] then below := below.push (string gap, string ((utf16 (first ++ s)).drop gap.length))
+  emit "lead" [("texts", toJson below)]
   for header in ["|a|b|\n|-|-|\n", "a\n:-:|\n", "a | *b*\n--|:--\n"] do
     let bodies := (texts ["|", "x", "\n", "\\", " ", "**y**", "`", "- ", "\u00a0"] 4).map fun s =>
       let units := utf16 s

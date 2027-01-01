@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createIncrementalLexer } from 'deltadown';
-import { Lexer, marked, type Token, type Tokens } from 'marked';
+import { Lexer, marked, type Token, type Tokens, type TokensList } from 'marked';
 import { tokenAt } from './tokens.ts';
 
 type Rests = [text: string, visible: boolean][];
@@ -13,6 +13,7 @@ type Law =
       other: [text: string, pipe: boolean][];
       rests: Rests;
     }
+  | { law: 'lead'; texts: [gap: string, below: string][] }
   | {
       law: 'table';
       header: string;
@@ -30,7 +31,10 @@ const vectors = execFileSync(
   },
 );
 
-const inputs = { fence: 0, prose: 0, items: 0, table: 0, gaps: 0, other: 0, pipes: 0, splits: 0 };
+const inputs = {
+  ...{ fence: 0, prose: 0, items: 0, lead: 0 },
+  ...{ table: 0, gaps: 0, other: 0, pipes: 0, splits: 0 },
+};
 const rule = Lexer.rules.block.gfm.table;
 const space: Token = { type: 'space', raw: '\n\n' };
 
@@ -41,11 +45,22 @@ function check(source: string, expected: Token[]) {
 }
 
 /** What Marked reads in an item, which can be in a quote. */
-function inItem(text: string, quoted: boolean): Token[] {
+function itemTokens(text: string, quoted: boolean): TokensList {
   const lexer = new Lexer();
   lexer.state.top = false;
   lexer.state.inBlockquote = quoted;
-  return [...lexer.lex(text)];
+  return lexer.lex(text);
+}
+const inItem = (text: string, quoted: boolean): Token[] => [...itemTokens(text, quoted)];
+
+/** Blank lines at the start are one token, and the text below them is a new input. */
+function checkLead(gap: string, below: string, lex: (text: string) => TokensList) {
+  const whole = lex(gap + below);
+  const alone = lex(below);
+  const shown = [{ type: 'space', raw: gap }, ...alone];
+  assert.deepStrictEqual([...whole], shown, JSON.stringify([gap, below]));
+  assert.deepStrictEqual(whole.links, alone.links);
+  inputs.lead++;
 }
 
 /** In an item the same lines are a text. Marked has another rule for them in a quote. */
@@ -129,6 +144,11 @@ for (const line of vectors.trim().split('\n')) {
         assert.ok(stream.stats.lexCalls > before, JSON.stringify(text));
       }
       inputs.other++;
+    }
+  } else if (row.law === 'lead') {
+    for (const [gap, below] of row.texts) {
+      checkLead(gap, below, (text) => marked.lexer(text));
+      for (const quoted of [false, true]) checkLead(gap, below, (text) => itemTokens(text, quoted));
     }
   } else {
     const empty = tokenAt(marked.lexer(row.header), 0, 'table');
@@ -240,6 +260,7 @@ assert.deepStrictEqual(inputs, {
   fence: 936,
   prose: 172191,
   items: 283418,
+  lead: 64935,
   table: 15057,
   gaps: 219203,
   other: 76444,
@@ -247,5 +268,5 @@ assert.deepStrictEqual(inputs, {
   splits: 175560,
 });
 console.log(
-  'Marked follows the laws of fences, paragraphs and tables on 188184 inputs, 283418 texts in items, 219203 gaps and 175560 splits of rows.',
+  'Marked follows the laws of fences, paragraphs and tables on 188184 inputs, 283418 texts in items, 64935 texts below blank lines, 219203 gaps and 175560 splits of rows.',
 );

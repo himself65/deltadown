@@ -142,6 +142,22 @@ theorem First.gap (first : First context unicode raw ([10, 10] ++ rest) info chi
 
 end
 
+theorem space_lead {s : Text} (some : Quick.blankLines s ≠ []) : space s = Quick.blankLines s := by
+  have units : (fun u => Quick.blank u || u == 10) = blankUnit := by
+    funext u
+    simp [Quick.blank, blankUnit]
+  have pads : Quick.blank = spaceTab := by
+    funext u
+    simp [Quick.blank, spaceTab, HtmlGap.horizontal]
+  unfold Quick.blankLines at some ⊢
+  unfold space trimEnd
+  rw [units, pads] at some ⊢
+  dsimp only at some ⊢
+  split at some
+  · contradiction
+  · rename_i short
+    rw [ite_eq_right short, ite_eq_right (by simpa using short)]
+
 /-! ## Behind a block that is no prose -/
 
 /-- Trimming stops at a unit that stays. -/
@@ -173,6 +189,37 @@ theorem space_once (s : Text) : space (s.drop (space s).length) = [] := by
       simp
     rw [this, drop_length]
     rfl
+
+/-- Blank lines at the start are one token, and the text below them is read like a text of its own. -/
+theorem lead_law (context : Context) (unicode : Unicode) (links : Links) {gap rest : Text} (some : gap ≠ [])
+    (all : Quick.blankLines (gap ++ rest) = gap) :
+    parse context unicode links (gap ++ rest) = spaceToken gap :: parse context unicode links rest ∧
+      definitions context unicode (gap ++ rest) = definitions context unicode rest := by
+  have white : space (gap ++ rest) = gap := (space_lead (by rwa [all])).trans all
+  have more : gap ++ rest ≠ [] := by simp [some]
+  have read : blocks context unicode (gap ++ rest) =
+      (spaceToken gap :: (blocks context unicode rest).1, (blocks context unicode rest).2) := by
+    rw [blocks_level unicode (n := (gap ++ rest).length) (src := rest) (by simp)]
+    unfold blocks
+    generalize level unicode (gap ++ rest).length = lexer
+    have first : step unicode lexer context none (gap ++ rest) = Option.some (single gap .space) := by
+      rw [step_iff]
+      left
+      unfold spaceStep
+      rw [white]
+      simp [some]
+    have below : space rest = [] := by
+      have := space_once (gap ++ rest)
+      rwa [white, drop_left] at this
+    rw [run_takes more first, show (single gap .space).size = gap.length from rfl, drop_left]
+    have next : run unicode lexer context (Option.some (single gap .space).token) rest =
+        (spaceToken gap :: (run unicode lexer context none rest).1, (run unicode lexer context none rest).2) := by
+      refine run_fresh ?_ fun _ => step_plain rfl below
+      have := (step_took (ready_none _) more first).ready
+      rwa [show (single gap .space).size = gap.length from rfl, drop_left] at this
+    rw [next]
+    rfl
+  exact ⟨by rw [parse, read]; rfl, by rw [definitions, read]; rfl⟩
 
 /-- The space or LF for the raw of the block, the next tokens and the definitions. -/
 def behind (context : Context) (unicode : Unicode) (z : Text) : Text × List Token × Links :=

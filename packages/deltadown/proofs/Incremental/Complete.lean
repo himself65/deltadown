@@ -50,8 +50,8 @@ structure Cursors.Right : Prop where
   quoted : ∀ q ∈ c.quoted, Reads p.lists.quoted q
   inner : ∀ q ∈ c.inner, Reads p.lists.inner q
 
-/-- Every reader of the text after the last cut. -/
-def readers : List (Quick Token Links) :=
+/-- The readers of the text after the last cut. -/
+def direct : List (Quick Token Links) :=
   Quick.readers g p.parts c.finders ++
   c.quoted.map (Lists.growQuote g p.lists) ++
   c.inner.flatMap (fun q =>
@@ -59,9 +59,9 @@ def readers : List (Quick Token Links) :=
   [Lists.resumeList g p.lists c.restart, Blocks.simple g p.parts p.lists p.blocks c.pieces,
     Blocks.pipe g, Blocks.resumeTasks g p.lists c.restart]
 
-theorem readers_read (right : c.Right) : ∀ q ∈ readers p c, Reads g q := by
+theorem direct_read (right : c.Right) : ∀ q ∈ direct p c, Reads g q := by
   intro q known
-  simp only [readers, mem_append, mem_map, mem_flatMap, mem_cons, not_mem_nil, or_false] at known
+  simp only [direct, mem_append, mem_map, mem_flatMap, mem_cons, not_mem_nil, or_false] at known
   rcases known with ((known | ⟨q, known, rfl⟩) | ⟨q, known, rfl | rfl⟩) | rfl | rfl | rfl | rfl
   · exact Quick.readers_read g p.parts c.finders right.finders q known
   · exact Lists.growQuote_reads g p.lists q (right.quoted q known)
@@ -71,6 +71,16 @@ theorem readers_read (right : c.Right) : ∀ q ∈ readers p c, Reads g q := by
   · exact Blocks.simple_reads g p.parts p.lists p.blocks c.pieces
   · exact Blocks.pipe_reads g p.parts p.lists p.blocks
   · exact Blocks.resumeTasks_reads g p.parts p.lists p.blocks c.restart right.restart
+
+/-- Each of them also reads the text below blank lines at the start. -/
+def readers : List (Quick Token Links) := direct p c ++ (direct p c).map Quick.below
+
+theorem readers_read (right : c.Right) : ∀ q ∈ readers p c, Reads g q := by
+  intro q known
+  rcases mem_append.mp known with known | known
+  · exact direct_read p c right q known
+  · obtain ⟨q, member, rfl⟩ := mem_map.mp known
+    exact Quick.below_reads g p.parts q (direct_read p c right q member)
 
 def settle : Text → Cursor Token Links → Cursor Token Links :=
   Whole.settled g c.count c.finders.block fun _ cursor => cursor

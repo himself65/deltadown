@@ -38,6 +38,7 @@ def parts : Quick.Parts (grammarIn context plain sound fenced) Token where
   isRows := isRows
   first := tableFirst unicode
   nothing links := show parse context unicode links [] = [] by rw [parse, blocks_nil]; rfl
+  lead links _ _ some all := lead_law context unicode links some all
   fenceEnd links _ _ _ _ _ opener ended still ends := closed_law context links opener ended still ends
   fenceGap links _ _ _ _ _ opener ended still next none := closed_gap_law context links opener ended still next none
   prose links raw h admits := prose_law plain sound links raw h admits

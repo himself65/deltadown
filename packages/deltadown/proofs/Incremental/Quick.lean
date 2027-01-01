@@ -152,6 +152,11 @@ inductive Reached (rules : Settle.Rules) (inline : Text → List Token) : Text �
 
 end
 
+/-- The blank lines at the start of this text, if there is something visible below them. -/
+def blankLines (src : Text) : Text :=
+  let white := src.takeWhile fun u => blank u || u == 10
+  if white.length = src.length then [] else (white.reverse.dropWhile blank).reverse
+
 structure Parts {Token Links : Type} (g : Grammar Token Links) (Row : Type) where
   /-- Blank lines between two blocks. -/
   space : Text → Token
@@ -178,6 +183,10 @@ structure Parts {Token Links : Type} (g : Grammar Token Links) (Row : Type) wher
   the other tokens. The raw is `none` if the table ends before the LF of its header. -/
   first : Links → Text → List Token → Option (List Row × Option Text × List Token)
   nothing : ∀ links, g.parse links [] = []
+  /-- Below blank lines at the start, Marked reads a new input. -/
+  lead : ∀ links gap rest, gap ≠ [] → blankLines (gap ++ rest) = gap →
+    g.parse links (gap ++ rest) = space gap :: g.parse links rest ∧
+    g.defs (gap ++ rest) = g.defs rest
   /-- A closing line ends the fence. One LF after it belongs to the raw. -/
   fenceEnd : ∀ links marker width header inner after, FenceOpener marker width header →
     (header ++ inner).getLast? = some 10 → FenceEnd.closes marker width inner = false →
@@ -503,6 +512,57 @@ theorem closeProse_reads (texts : Text → List Text) : Reads g (closeProse g p 
         resumed_correct g p links], none⟩
     · contradiction
   · contradiction
+
+/-! ## Blank lines at the start -/
+
+theorem blankLines_prefix (src : Text) : blankLines src <+: src := by
+  unfold blankLines
+  dsimp only
+  split
+  · exact nil_prefix
+  · refine IsPrefix.trans ?_ (takeWhile_prefix fun u => blank u || u == 10)
+    rw [← reverse_suffix, reverse_reverse]
+    exact dropWhile_suffix _
+
+/-- More text changes nothing in them. -/
+theorem blankLines_more {old : Text} (some : blankLines old ≠ []) (chunk : Text) :
+    blankLines (old ++ chunk) = blankLines old := by
+  unfold blankLines at some ⊢
+  dsimp only at some ⊢
+  split at some
+  · contradiction
+  · rename_i short
+    have size := (takeWhile_prefix (l := old) fun u => blank u || u == 10).length_le
+    rw [takeWhile_append, ite_eq_right short, ite_eq_right short, ite_eq_right]
+    rw [length_append]
+    omega
+
+/-- The text of an item can start with blank lines. This reader goes on below them. -/
+def below (q : Quick Token Links) : Quick Token Links := fun links old tokens chunk =>
+  let gap := blankLines old
+  if gap = [] then none
+  else (q links (old.drop gap.length) (tokens.drop 1) chunk).map (tokens.take 1 ++ ·)
+
+include p in
+omit [DecidableEq Links] in
+theorem below_reads (q : Quick Token Links) (reads : Reads g q) : Reads g (below q) := by
+  intro links old chunk out none found
+  unfold below at found
+  dsimp only at found
+  split at found
+  · contradiction
+  · rename_i some
+    obtain ⟨rest, split⟩ := blankLines_prefix old
+    have more := blankLines_more some chunk
+    generalize whole : blankLines old = gap at some split more found
+    subst split
+    obtain ⟨before, same⟩ := p.lead links gap rest some whole
+    rw [drop_left, before] at found
+    obtain ⟨shown, hit, rfl⟩ := Option.map_eq_some_iff.mp found
+    obtain ⟨rfl, still⟩ := reads links rest chunk shown (same.symm.trans none) hit
+    rw [append_assoc] at more ⊢
+    obtain ⟨after, nothing⟩ := p.lead links gap (rest ++ chunk) some more
+    exact ⟨after.symm, nothing.trans still⟩
 
 /-! ## Rows of a table -/
 
