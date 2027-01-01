@@ -193,7 +193,7 @@ The consumer fails if a kind of open block in `src/` is missing here.
 | [InlineRules](Incremental/Marked/InlineRules.lean), [Mask](Incremental/Marked/Mask.lean), [Emphasis](Incremental/Marked/Emphasis.lean) | The rules for text, and the pairs of delimiters |
 | [Inline](Incremental/Marked/Inline.lean), [Parse](Incremental/Marked/Parse.lean) | `inlineTokens` and `lex` |
 
-The rules are functions on lists of UTF-16 units and not regular expressions. Two things are not in the model. The tables of Unicode and the case mapping for labels come from the JavaScript engine, so they are parameters. Marked also limits how much text it lexes ahead to find out whether a lazy line continues a paragraph, and the model has no such limit. `Complete.every_limited_prefix` is about that limit.
+The rules are functions on lists of UTF-16 units and not regular expressions. Two things are not in the model. The tables of Unicode and the case mapping for labels come from the JavaScript engine, so they are parameters. Some theorems assume what these tables say about ASCII. This is the premise [Unicode.Sound](Incremental/Marked/Ascii.lean), and the consumer checks it. Marked also limits how much text it lexes ahead to find out whether a lazy line continues a paragraph, and the model has no such limit. `Complete.every_limited_prefix` is about that limit.
 
 These theorems are about the model itself:
 
@@ -216,6 +216,9 @@ These theorems are about the model itself:
 | [levels_enough](Incremental/Marked/Levels.lean) | More levels of containers than visible units make no difference. So the tokens of a part do not depend on the length of the document |
 | [definitions_quiet](Incremental/Marked/Levels.lean) | A text without `]:` defines nothing, also not in its lists and quotes |
 | [reader](Incremental/Marked/Reader.lean) | The model is a `Cut.Reader`. So the laws for a cut, which the other files assume about Marked, are theorems about the model, for each dictionary of links |
+| [inline_same](Incremental/Marked/Local.lean) | The tokens in a text depend only on the targets of the labels in it |
+| [blocks_neat](Incremental/Marked/Neat.lean) | Before its text is read, a token has no children but the box of a task |
+| [linker](Incremental/Marked/Jobs.lean) | The model has the laws in `Relink.Jobs`: other links change only the children that come from the text of a token, and every label that the lexer looks up is one that the stream finds in this text |
 
 [Marked vectors](MarkedVectors.lean) and the [consumer](../test/marked-model.ts) give the same documents to the model and to Marked and compare all tokens and definitions. A run has 17,000 random documents from 17 short alphabets, one for each group of rules. With `SPECS=1` it also has the 680 examples of CommonMark and GFM. Arguments for another seed, more documents and longer ones are in the file.
 

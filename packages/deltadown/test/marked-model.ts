@@ -123,13 +123,25 @@ const encode = (text: string) =>
 const option = (text: string | null | undefined) =>
   text === undefined || text === null ? null : encode(text);
 
+const fold = (c: string) => (c === 'ı' ? c : c.toLowerCase().toUpperCase().toLowerCase());
+
+// What the theorems assume about the tables: `Unicode.Sound` in proofs/Incremental/Marked/Ascii.lean.
+for (let c = 0; c < 128; c++) {
+  const text = String.fromCharCode(c);
+  const letter = /[A-Za-z]/.test(text);
+  assert.equal(/\p{L}/u.test(text), letter);
+  assert.equal(/\p{N}/u.test(text), /[0-9]/.test(text));
+  assert.ok(!/\p{M}/u.test(text));
+  if (/[A-Za-z0-9]/.test(text)) assert.ok(!/[\p{P}\p{S}]/u.test(text));
+  assert.equal(fold(text), letter ? String.fromCharCode(c | 32) : text);
+}
+
 /** The classes of Unicode that Marked uses, for the characters in the documents. */
 function tables() {
   const ascii = Array.from({ length: 128 }, (_, i) => String.fromCharCode(i));
   const points = [...new Set([...ascii, ...documents.flatMap((text) => Array.from(text))])];
   const units = [...new Set([...ascii, ...documents.flatMap((text) => text.split(''))])];
   const all = (rule: RegExp) => points.filter((c) => rule.test(c)).map((c) => c.codePointAt(0));
-  const fold = (c: string) => (c === 'ı' ? c : c.toLowerCase().toUpperCase().toLowerCase());
   return {
     letter: all(/\p{L}/u),
     mark: all(/\p{M}/u),

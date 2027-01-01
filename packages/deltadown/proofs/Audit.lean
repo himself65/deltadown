@@ -440,6 +440,10 @@ run_cmd do
     ``Incremental.Marked.blocks_cut,
     ``Incremental.Marked.reader,
     ``Incremental.Marked.reader_lex,
+    ``Incremental.Marked.inline_same,
+    ``Incremental.Marked.blocks_neat,
+    ``Incremental.Marked.normalize_infix,
+    ``Incremental.Marked.linker,
     ``Incremental.Marked.lex_raws]
   for decl in theorems do
     let axioms ← collectAxioms decl
