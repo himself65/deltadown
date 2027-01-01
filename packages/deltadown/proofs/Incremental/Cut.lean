@@ -2,7 +2,6 @@ import Incremental.DefinitionRun
 import Incremental.Interrupt
 import Incremental.LabelEnd
 import Incremental.ListEdit
-import Incremental.Lookback
 import Incremental.Rewind
 
 /-!
@@ -802,76 +801,84 @@ theorem advance {links : Links} {first rest : List Token}
       (local_closed next) safe l).2
   · exact append_cancel_left (shown.symm.trans alone)
 
-/-- What a stream remembers about labels. It does not read the old text again. -/
+/-- What the text after the cut says about a label that is open before it. -/
+inductive Label where
+  /-- It has no bracket. -/
+  | silent
+  /-- It has none, and ends with a backslash. -/
+  | escaped
+  /-- Its first bracket is the last unit, and it is a closing one. A colon can follow. -/
+  | closing
+  /-- Its first bracket is an opening one, or no colon follows it. -/
+  | free
+  /-- Its first bracket is the end of a definition. -/
+  | taken
+  deriving DecidableEq
+
+def Label.read : Label → UInt16 → Label
+  | .silent, u => if u = 92 then .escaped else if u = 91 then .free else if u = 93 then .closing else .silent
+  | .escaped, _ => .silent
+  | .closing, u => if u = 58 then .taken else .free
+  | label, _ => label
+
+/-- So a stream does not read the old text again. -/
+theorem fits_read (tail : Text) : fits tail = decide (tail.foldl Label.read .silent ≠ .taken) := by
+  have free (text : Text) : text.foldl Label.read .free = .free := by
+    induction text with
+    | nil => rfl
+    | cons u text ih => exact ih
+  have taken (text : Text) : text.foldl Label.read .taken = .taken := by
+    induction text with
+    | nil => rfl
+    | cons u text ih => exact ih
+  fun_induction fits tail with
+  | case1 => rfl
+  | case2 u =>
+    simp only [foldl_cons, foldl_nil, Label.read]
+    split
+    · rfl
+    · split
+      · rfl
+      · split <;> rfl
+  | case3 v rest ih => exact ih
+  | case4 v rest =>
+    change true = decide (rest.foldl Label.read .free ≠ .taken)
+    rw [free]; rfl
+  | case5 v rest no₁ no₂ =>
+    change _ = decide (rest.foldl Label.read (if v = 58 then .taken else .free) ≠ .taken)
+    by_cases colon : v = 58
+    · rw [colon, ite_eq_left rfl, taken]; rfl
+    · rw [ite_eq_right colon, free]; simpa using colon
+  | case6 u v rest no₁ no₂ no₃ ih =>
+    rw [foldl_cons, Label.read, ite_eq_right no₁, ite_eq_right no₂, ite_eq_right no₃]
+    exact ih
+
+/-- What a stream remembers about labels. -/
 structure Labels where
-  fits : Bool
-  last : Text
+  label : Label
   isSealed : Bool
 
-/-- The check for a `]:` in new text needs one old unit. -/
-def Labels.next (s : Labels) (chunk : Text) : Labels :=
-  ⟨s.fits && decide (Quiet (s.last ++ chunk)), Lookback.keep 1 (s.last ++ chunk), s.isSealed⟩
+def Labels.next (s : Labels) (chunk : Text) : Labels := ⟨chunk.foldl Label.read s.label, s.isSealed⟩
 
-def Labels.first (isSealed : Bool) (tail : Text) : Labels :=
-  ⟨Cut.fits tail, Lookback.keep 1 tail, isSealed⟩
+def Labels.first (isSealed : Bool) (tail : Text) : Labels := ⟨tail.foldl Label.read .silent, isSealed⟩
 
 /-- One of the two reasons why no label reaches across the cut. -/
-def Labels.clear (s : Labels) : Bool := s.fits || s.isSealed
+def Labels.clear (s : Labels) : Bool := s.label ≠ .taken || s.isSealed
 
-def Labels.Valid (s : Labels) (tail : Text) : Prop :=
-  (s.fits = true → Cut.fits tail = true) ∧ s.last = Lookback.keep 1 tail
+def Labels.Valid (s : Labels) (tail : Text) : Prop := s.label = tail.foldl Label.read .silent
 
-theorem Labels.first_valid (isSealed : Bool) (tail : Text) :
-    (Labels.first isSealed tail).Valid tail := by
-  simp [Labels.first, Labels.Valid]
-
-private theorem fits_next (old chunk : Text) (fit : fits old = true)
-    (quiet : Quiet (Lookback.keep 1 old ++ chunk)) : fits (old ++ chunk) = true := by
-  have late (u v : UInt16) (rest : Text) :
-      Lookback.keep 1 (u :: v :: rest) = Lookback.keep 1 (v :: rest) := by
-    simp [Lookback.keep]
-  match old with
-  | [] => exact quiet_fits chunk (by simpa [Lookback.keep] using quiet)
-  | [u] =>
-    have quiet : Quiet (u :: chunk) := by simpa [Lookback.keep] using quiet
-    exact quiet_fits (u :: chunk) quiet
-  | u :: v :: rest =>
-    have one := fits_next (v :: rest) chunk
-    have two := fits_next rest chunk
-    rw [late] at quiet
-    simp only [cons_append] at one ⊢
-    unfold fits at fit ⊢
-    split
-    · rename_i h
-      simp only [h, ↓reduceIte] at fit
-      refine two fit ?_
-      cases rest with
-      | nil =>
-        have : Quiet ([v] ++ chunk) := by simpa [Lookback.keep] using quiet
-        exact fun found => this (infix_append_of_infix_right (by simpa [Lookback.keep] using found))
-      | cons w rest => rwa [late] at quiet
-    · rename_i h
-      simp only [h, ↓reduceIte] at fit
-      split
-      · rfl
-      · rename_i h
-        simp only [h, ↓reduceIte] at fit
-        split
-        · rename_i h; simpa only [h, ↓reduceIte] using fit
-        · rename_i h; simp only [h, ↓reduceIte] at fit; exact one fit quiet
+theorem Labels.first_valid (isSealed : Bool) (tail : Text) : (Labels.first isSealed tail).Valid tail := rfl
 
 theorem Labels.next_valid {s : Labels} {tail : Text} (valid : s.Valid tail) (chunk : Text) :
     (s.next chunk).Valid (tail ++ chunk) := by
-  obtain ⟨fit, last⟩ := valid
-  constructor
-  · intro h
-    simp only [Labels.next, Bool.and_eq_true, decide_eq_true_eq, last] at h
-    exact fits_next tail chunk (fit h.1) h.2
-  · simp only [Labels.next, last, Lookback.update]
+  simp only [Labels.Valid, Labels.next, foldl_append]
+  rw [valid]
 
 theorem Labels.free {s : Labels} {tail : Text} (valid : s.Valid tail) (clear : s.clear = true) :
     Local s.isSealed tail := by
   simp only [Labels.clear, Bool.or_eq_true] at clear
-  exact clear.symm.imp id valid.1
+  rw [Labels.Valid] at valid
+  rw [Local, fits_read, ← valid]
+  exact clear.symm
 
 end Incremental.Cut

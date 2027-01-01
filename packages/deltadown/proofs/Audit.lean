@@ -78,6 +78,7 @@ run_cmd do
     ``Incremental.Cut.extend,
     ``Incremental.Cut.read,
     ``Incremental.Cut.advance,
+    ``Incremental.Cut.fits_read,
     ``Incremental.Cut.Labels.first_valid,
     ``Incremental.Cut.Labels.next_valid,
     ``Incremental.Cut.Labels.free,
