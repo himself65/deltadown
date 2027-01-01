@@ -487,6 +487,11 @@ run_cmd do
     ``Incremental.Marked.scan_blocks,
     ``Incremental.Marked.listLaws,
     ``Incremental.Marked.line_law,
+    ``Incremental.Marked.heading_law,
+    ``Incremental.Marked.quote_law,
+    ``Incremental.Marked.block_gap_law,
+    ``Incremental.Marked.tasks_read,
+    ``Incremental.Marked.blockLaws,
     ``Incremental.Pipes.skipProbe_line,
     ``Incremental.Marked.lex_raws]
   for decl in theorems do

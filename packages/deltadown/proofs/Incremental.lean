@@ -93,3 +93,5 @@ import Incremental.Marked.ListRows
 import Incremental.Marked.ListBody
 import Incremental.Marked.QuoteLaws
 import Incremental.Marked.ListLaws
+import Incremental.Marked.BlockLaws
+import Incremental.Marked.TaskLaws
