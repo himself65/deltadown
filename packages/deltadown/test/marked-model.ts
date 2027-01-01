@@ -12,7 +12,7 @@ import { alphabets } from './alphabets.ts';
 import { loadExamples } from './examples.ts';
 import { ask } from './lean.ts';
 import { page } from './samples.ts';
-import { fold, tables } from './unicode.ts';
+import { tables } from './unicode.ts';
 
 const [seed = 1, count = 2000, most = 14] = process.argv.slice(2).map(Number);
 let state = seed;
@@ -103,7 +103,8 @@ for (let c = 0; c < 128; c++) {
   assert.equal(/\p{N}/u.test(text), /[0-9]/.test(text));
   assert.ok(!/[\p{M}\p{Cf}]/u.test(text));
   assert.equal(/[\p{P}\p{S}]/u.test(text), /[!-/:-@[-`{-~]/.test(text));
-  assert.equal(fold(text), letter ? String.fromCharCode(c | 32) : text);
+  assert.equal(text.toLowerCase(), letter ? String.fromCharCode(c | 32) : text);
+  assert.equal(text.toUpperCase(), letter ? String.fromCharCode(c & ~32) : text);
 }
 for (let c = 0; c <= 0x10ffff; c++) {
   const text = String.fromCodePoint(c);

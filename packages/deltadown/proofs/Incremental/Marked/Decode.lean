@@ -73,6 +73,7 @@ theorem character_first (n : Nat) : ∃ u t, character n = u :: t ∧ (u = 38 �
     split
     · exact ⟨_, _, rfl, fun _ => ⟨_, rfl⟩⟩
     · rename_i other
+      unfold fromPoint
       split
       · rename_i small
         refine ⟨_, _, rfl, fun h => absurd ?_ (by simpa using other)⟩

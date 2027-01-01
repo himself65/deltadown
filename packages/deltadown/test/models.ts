@@ -10,7 +10,7 @@ const run = promisify(execFile);
 const names = [
   // These take longest, so they come first.
   ...['settle', 'cut', 'whole', 'list', 'block', 'quick', 'edit', 'stream', 'marked', 'render'],
-  'vectors',
+  ...['label-case', 'vectors'],
   ...['checkpoint', 'link-run', 'task', 'loose', 'nested', 'phrase', 'pipe', 'table-exit'],
   ...['label', 'closing', 'cell', 'code-label', 'retry', 'rewind', 'list-edit', 'anchor'],
   ...['tag-cursor', 'tag-edit', 'tag-mask', 'flat-tags', 'tag-pipes', 'dialect', 'tag'],

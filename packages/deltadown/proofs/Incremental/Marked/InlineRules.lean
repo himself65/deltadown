@@ -20,6 +20,10 @@ def point : Text → Option (Nat × Nat)
   | [u] => some (u.toNat, 1)
   | u :: v :: _ => some (if Plain.high u && Plain.low v then (Plain.pair u v, 2) else (u.toNat, 1))
 
+/-- `String.fromCodePoint` -/
+def fromPoint (c : Nat) : Text :=
+  if c < 65536 then [c.toUInt16] else [(0xd800 + (c - 65536) / 1024).toUInt16, (0xdc00 + (c - 65536) % 1024).toUInt16]
+
 /-- The code point at the end. -/
 def lastPoint (s : Text) : Option Nat :=
   match s.reverse with
@@ -275,12 +279,10 @@ def reference (s : Text) : Option (Nat × Nat) :=
       then some (value, 3 + (if isHex then 1 else 0) + digits.length) else none
   | _ => none
 
-/-- `String.fromCodePoint`, with U+FFFD for values that are no characters. -/
+/-- The character with this number, or U+FFFD if there is none. -/
 def character (n : Nat) : Text :=
   if n == 0 || 0x10ffff < n || (0xd800 ≤ n && n ≤ 0xdfff) then [0xfffd]
-  else if n == 38 then units "&amp;"
-  else if n < 65536 then [n.toUInt16]
-  else [(0xd800 + (n - 65536) / 1024).toUInt16, (0xdc00 + (n - 65536) % 1024).toUInt16]
+  else if n == 38 then units "&amp;" else fromPoint n
 
 /-- The loop of `decodeNumericCharacterReferences` -/
 def decodeAll : Nat → Text → Text
