@@ -195,6 +195,14 @@ The consumer fails if a kind of open block in `src/` is missing here.
 
 The rules are functions on lists of UTF-16 units and not regular expressions. Two things are not in the model. The tables of Unicode and the case mapping for labels come from the JavaScript engine, so they are parameters. Marked also limits how much text it lexes ahead to find out whether a lazy line continues a paragraph, and the model has no such limit. `Complete.every_limited_prefix` is about that limit.
 
+These theorems are about the model itself:
+
+| Theorem | Guarantee |
+| --- | --- |
+| [step_took](Incremental/Marked/Took.lean) | Every rule takes at least one unit of the text, its raw is that text, and the next block starts on a new line |
+| [lex_raws](Incremental/Marked/Kept.lean) | The raws of all tokens together are the text |
+| [reads_cut](Incremental/Marked/Steps.lean) | If the raws of the first tokens end at a place, the lexer itself stopped there |
+
 [Marked vectors](MarkedVectors.lean) and the [consumer](../test/marked-model.ts) give the same documents to the model and to Marked and compare all tokens and definitions. A run has 17,000 random documents from 17 short alphabets, one for each group of rules. With `SPECS=1` it also has the 680 examples of CommonMark and GFM. Arguments for another seed, more documents and longer ones are in the file.
 
 ## Reproduce

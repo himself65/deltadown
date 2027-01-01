@@ -410,7 +410,11 @@ run_cmd do
     ``Incremental.Lookback.update,
     ``Incremental.Lookback.www,
     ``Incremental.Lookback.unclosed,
-    ``Incremental.Lookback.reference]
+    ``Incremental.Lookback.reference,
+    ``Incremental.Marked.step_took,
+    ``Incremental.Marked.run_raws,
+    ``Incremental.Marked.reads_cut,
+    ``Incremental.Marked.lex_raws]
   for decl in theorems do
     let axioms ← collectAxioms decl
     for ax in axioms do
