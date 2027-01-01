@@ -108,8 +108,12 @@ function paragraphOf(source: string): Tokens.Paragraph | undefined {
     ? (first as Tokens.Paragraph)
     : undefined;
 }
+// Random texts do not reach these rules: a separator behind a control character, a bracket in the
+// target of a link, and a numeric reference after an ampersand before the cut.
+const fixed = ['\u0001*q* a\u2028 b', 'a [l](/a([b)c) x'];
+const streams = [['a *b* & c', ' &#65;', ' d']];
 while (searches.length < 200_000) {
-  const source = `${random(4) ? 'a' : ''}${text(8)}`;
+  const source = fixed.pop() ?? `${random(4) ? 'a' : ''}${text(8)}`;
   const paragraph = paragraphOf(source);
   if (!paragraph) continue;
   const open = classifyInline(paragraph);
@@ -120,12 +124,14 @@ while (searches.length < 200_000) {
 }
 const single = searches.length;
 for (let i = 0; i < 60_000; i++) {
-  let source = `a${text(3)}`;
+  const chunks = streams.pop();
+  let source = chunks?.shift() ?? `a${text(3)}`;
   const first = paragraphOf(source);
   let open = first && classifyInline(first);
   for (let write = 0; open && write < 8; write++) {
     const start = placeOf(open);
-    const chunk = text(2);
+    const chunk = chunks ? chunks.shift() : text(2);
+    if (chunk === undefined) break;
     source += chunk;
     const next =
       (open.lines ? undefined : extendInline(open, chunk, Lexer.lexInline)) ??
@@ -161,6 +167,8 @@ const cases = [
   ['https://x.y/_z。', 'x', ' end'],
   ['www.x.y。', 'x', '@y.z'],
   ['x@y.z。', 'x', '@y.z'],
+  ['a ~', '**b**', ' c'],
+  ['a ~**b** c', ' d', ' e'],
 ];
 for (const cjk of [false, true]) {
   for (const doubleTilde of [false, true]) {
@@ -234,8 +242,8 @@ for (const [i, { source, paragraph, start, found }] of searches.entries()) {
     counts.resumed++;
   }
 }
-assert.deepStrictEqual(counts, { first: 174_267, later: 119_601, past: 1_928, resumed: 344_219 });
+assert.deepStrictEqual(counts, { first: 174_267, later: 119_604, past: 1_928, resumed: 343_939 });
 assert.equal(searches.length - stock, cases.length * 8 * 3);
 console.log(
-  'Lean and the lexer find the same 293868 cuts in paragraphs, and Marked keeps the spans before them in 344219 longer ones.',
+  'Lean and the lexer find the same 293871 cuts in paragraphs, and Marked keeps the spans before them in 343939 longer ones.',
 );

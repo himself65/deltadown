@@ -27,7 +27,12 @@ const words: Record<string, string[]> = {
   ],
   prose: [
     ...['Word', ' word', '\nline', '*', '**', '_', '`', '[', ']', '(u)', '.', ' ', '\n\n', 'x'],
-    ...['~', '~~', '<b>', '\\', '!', 'http://a.b', '&amp;', 'é', '，'],
+    ...['~', '~~', '<b>', '\\', '!', 'http://a.b', '&amp;', 'é', '，', '\u2028', '\u0001'],
+  ],
+  // White space that is not like the others, below a fence and in an item.
+  spaces: [
+    ...['```\na\n', '```', '```\n', '\n', '\n\n', ' ', ' \n', '  ', '    ', '\t', '\f', '\u2028'],
+    ...['- a', '\n- b', '\n  ', 'x', '|-|', '|c|', '\n  |d|\n  |-|\n', '\n  -', '# e\n'],
   ],
   // A label can be open at the end of a block. It can only end in the next one if no other text
   // stands before it on its line, and if there is no word behind the destination.
@@ -127,6 +132,10 @@ streams.push(
   // Here the lexer has to look at the last bracket before the cut.
   ['x [\n\n', 'a', ']: /u'],
   ['[l', '\r\na', '\u2028 b', '\r\n', '-', ' ', ']', ':', ' ', '/'],
+  // A space below a fence, a form feed before a table, and a separator behind a control character.
+  ['```\na\n', '```\n\n \nx'],
+  ['- a\n  \f|-|\n  -\tb', '\n      c'],
+  ['\u0001*q* a\u2028', ' b'],
 );
 // Long documents. Lean takes minutes for these three, which have long lines with many delimiters.
 const slow = /^(?:rich-long|cue-review|departure-board)$/;
