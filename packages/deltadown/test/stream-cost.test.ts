@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { createIncrementalLexer, createMarkdownExtension } from 'deltadown';
 import { Lexer, Marked, type TokensList } from 'marked';
 import { test, vi } from 'vitest';
+import { createFastStream } from '../src/fast.js';
+import * as literals from '../src/literals.js';
 import { tokenAt } from './tokens.ts';
 
 const settings = {
@@ -151,6 +153,27 @@ test('a reopened bold label keeps the CJK underscore rule across the first cut',
     const result = replay([`- **Item${gap}`, '2** 中_“x y', '”_']);
     assert.equal(result.stats.lexCalls, 1);
   }
+});
+
+test('a formatted task tail skips literal work on completed tasks', () => {
+  const start = '- [x] Done\n- [ ] Check';
+  const format = ' **price**';
+  const parts = [' today', '.', '\n- [x] Next'];
+  const stream = createFastStream();
+  const first = tokenAt(stream.write(start), 0, 'list').items[0];
+  stream.write(format);
+  // The Marked input counters cannot see discarded literal task items.
+  const scan = vi.spyOn(literals, 'literalLine');
+  try {
+    for (const part of parts) {
+      const current = stream.write(part);
+      assert.equal(tokenAt(current, 0, 'list').items[0], first);
+    }
+    assert.ok(!scan.mock.calls.some(([text]) => text === 'Done'));
+  } finally {
+    scan.mockRestore();
+  }
+  replay([start, format, ...parts, '\n\n- [ ] Loose']);
 });
 
 test('a tight sibling consumes only the independent line and keeps settled inline nodes', () => {
