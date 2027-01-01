@@ -137,11 +137,11 @@ for (let i = 0; i < 600_000; i++) {
 }
 inputs.rows = known.size + open.size;
 assert.deepStrictEqual(inputs, {
-  title: 95772,
+  title: 95860,
   quote: 8738,
   tasks: 1764,
-  gaps: 146141,
+  gaps: 146265,
   rows: 15437,
   resumed: 24351,
 });
-console.log('Marked follows the laws of simple blocks and tasks on 276766 inputs.');
+console.log('Marked follows the laws of simple blocks and tasks on 276978 inputs.');

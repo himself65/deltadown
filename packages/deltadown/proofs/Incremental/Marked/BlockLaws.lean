@@ -84,7 +84,7 @@ theorem title_step (h : Blocks.title line = true) (stops : Stops z) :
   · rename_i t eq
     rw [eq] at parts
     simp only [Bool.and_eq_true] at h
-    obtain ⟨⟨_, units⟩, same⟩ := h
+    obtain ⟨units, same⟩ := h
     have same : text = trimEnd spaceTab (trimStart spaceTab t) := beq_iff_eq.mp same
     have units : ∀ u ∈ t, u ≠ 10 ∧ u ≠ 35 := fun u member => by
       have := all_eq_true.mp units u member
