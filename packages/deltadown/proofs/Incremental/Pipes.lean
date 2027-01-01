@@ -23,6 +23,37 @@ private def edges : Text → Bool
 /-- A leading pipe and no LF followed by anything except a pipe or EOF. -/
 def skipProbe (tail : Text) : Bool := tail.head? == some 124 && edges tail
 
+private theorem edges_line {line : Text} (single : 10 ∉ line) (rest : Text) :
+    edges (line ++ rest) = (line.all allowed && edges rest) := by
+  induction line with
+  | nil => rfl
+  | cons u line ih =>
+    simp only [List.mem_cons, not_or] at single
+    have other : (u != 10) = true := by simpa using Ne.symm single.1
+    simp [edges, other, ih single.2, Bool.and_assoc]
+
+/-- The last line starts with a pipe. -/
+theorem skipProbe_last {line : Text} (single : 10 ∉ line) :
+    skipProbe line = (line.head? == some 124 && line.all allowed) := by
+  have := edges_line single []
+  rw [List.append_nil] at this
+  rw [skipProbe, this, show edges [] = true from rfl, Bool.and_true]
+
+/-- A complete line starts with a pipe, and so does the next one. -/
+theorem skipProbe_line {line : Text} (single : 10 ∉ line) (rest : Text) :
+    skipProbe (line ++ 10 :: rest) =
+      (line.head? == some 124 && line.all allowed && (rest.isEmpty || skipProbe rest)) := by
+  have inner : edges (10 :: rest) = (rest.isEmpty || skipProbe rest) := by
+    cases rest with
+    | nil => rfl
+    | cons u rest => simp [edges, skipProbe, allowed]
+  have first : (line ++ 10 :: rest).head? = some 124 ↔ line.head? = some 124 := by
+    cases line <;> simp
+  rw [skipProbe, edges_line single, inner, Bool.and_assoc]
+  congr 1
+  rw [Bool.eq_iff_iff]
+  simpa using first
+
 def clean (line : Text) : Prop := ∀ u ∈ line, u ≠ 10 ∧ allowed u
 
 variable (interrupts : Text → Prop)

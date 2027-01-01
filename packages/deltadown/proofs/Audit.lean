@@ -459,6 +459,15 @@ run_cmd do
     ``Incremental.Marked.prose_gap_law,
     ``Incremental.Marked.closed_law,
     ``Incremental.Marked.closed_gap_law,
+    ``Incremental.Marked.run_behind,
+    ``Incremental.Marked.grid_step,
+    ``Incremental.Marked.rowLines_packed,
+    ``Incremental.Marked.rows_law,
+    ``Incremental.Marked.rows_gap_law,
+    ``Incremental.Marked.table_blocks,
+    ``Incremental.Marked.rows_split_law,
+    ``Incremental.Marked.tableFirst_law,
+    ``Incremental.Pipes.skipProbe_line,
     ``Incremental.Marked.lex_raws]
   for decl in theorems do
     let axioms ← collectAxioms decl

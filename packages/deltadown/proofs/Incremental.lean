@@ -86,3 +86,6 @@ import Incremental.Marked.Jobs
 import Incremental.Marked.Grammar
 import Incremental.Marked.ProseLaws
 import Incremental.Marked.Closed
+import Incremental.Marked.Grid
+import Incremental.Marked.TableRead
+import Incremental.Marked.TableLaws

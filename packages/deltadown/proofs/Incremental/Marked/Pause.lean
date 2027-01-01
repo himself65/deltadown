@@ -117,4 +117,72 @@ theorem blocks_lf (more : raw ≠ [])
 
 end
 
+/-! ## Behind a block that is no prose -/
+
+/-- Behind white space there is no more of it. -/
+theorem space_once (s : Text) : space (s.drop (space s).length) = [] := by
+  by_cases shown : ∃ u ∈ s, blankUnit u = false
+  · exact space_empty (space_rest shown)
+  · have all : s.takeWhile blankUnit = s := takeWhile_all fun u h => by
+      cases b : blankUnit u with
+      | true => rfl
+      | false => exact (shown ⟨u, h, b⟩).elim
+    have : space s = s := by
+      unfold space
+      dsimp only
+      rw [all]
+      simp
+    rw [this, drop_length]
+    rfl
+
+/-- The LF for the raw of the block, the next tokens and the definitions. -/
+def behind (unicode : Unicode) (z : Text) : Text × List Token × Links :=
+  let gap := space z
+  let next := blocks unicode (z.drop gap.length)
+  if gap.length ≤ 1 then (gap, next) else ([], spaceToken gap :: next.1, next.2)
+
+theorem run_behind {unicode : Unicode} {z : Text} {n : Nat} {t : Token} (plain : t.takes = false) (start : AtLF z)
+    (long : z.length ≤ n) : run unicode (level unicode n) {} (some t) z =
+      (.node (t.raw ++ (behind unicode z).1) t.info t.children :: (behind unicode z).2.1, (behind unicode z).2.2) := by
+  obtain ⟨old, info, children⟩ := t
+  by_cases none : z = []
+  · subst none
+    rw [run_nil]
+    simp [behind, space, blocks, run_nil, Token.raw, Token.info, Token.children]
+  have first : line z = [] := by
+    obtain ⟨u, rest, rfl⟩ := exists_cons_of_ne_nil none
+    obtain rfl : u = 10 := by simpa [AtLF] using start
+    rfl
+  have some : space z ≠ [] := fun empty => by
+    have := space_nil empty none
+    rw [first] at this
+    exact absurd this (by decide)
+  have size := length_pos_iff.mpr some
+  have ready : Ready (Option.some (.node old info children)) z := fun _ _ => .inl (by rw [first]; rfl)
+  have later := space_once z
+  have shorter : (z.drop (space z).length).length ≤ n := by rw [length_drop]; omega
+  -- The step takes all white space. The one after it is the first step of a text.
+  have go {s : Step} (made : step unicode (level unicode n) {} (Option.some (.node old info children)) z = Option.some s)
+      (all : s.size = (space z).length) (other : s.token.takes = false) :
+      run unicode (level unicode n) {} (Option.some (.node old info children)) z =
+        ((if s.amends then [] else [.node old info children]) ++ s.token :: (blocks unicode (z.drop (space z).length)).1,
+          s.defs ++ (blocks unicode (z.drop (space z).length)).2) := by
+    have took := step_took ready none made
+    have next := run_fresh (unicode := unicode) (lexer := level unicode n) (context := {}) took.ready fun _ =>
+      step_plain other (by rw [all]; exact later)
+    rw [run_step ready none made, next, all, ← blocks_level unicode shorter]
+    rfl
+  have gap : (space z).isEmpty = false := by rwa [Bool.eq_false_iff, ne_eq, isEmpty_iff]
+  unfold behind
+  dsimp only
+  by_cases one : (space z).length = 1
+  · rw [ite_eq_left (by omega)]
+    refine (go (s := { token := .node (old ++ space z) info children, size := 1, amends := true })
+      (step_iff.mpr (.inl ?_)) one.symm plain).trans rfl
+    simp [spaceStep, gap, one]
+  · rw [ite_eq_right (by omega)]
+    refine (go (s := single (space z) .space) (step_iff.mpr (.inl ?_)) rfl rfl).trans (by
+      simp [single, spaceToken, Token.raw, Token.info, Token.children])
+    simp [spaceStep, gap, one]
+
 end Incremental.Marked

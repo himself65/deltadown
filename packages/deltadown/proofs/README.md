@@ -225,6 +225,8 @@ These theorems are about the model itself:
 | [grammar, every_prefix](Incremental/Marked/Grammar.lean) | The model has all laws in `Whole.Grammar`. So `Whole.every_prefix` holds for it without an assumption about its grammar: eight paths of the stream show what the model reads in the whole text |
 | [textual](Incremental/Marked/Prose.lean), [prose_law, prose_gap_law](Incremental/Marked/ProseLaws.lean) | No block starts with a line that `Quick.prose` accepts. So all these lines are one paragraph, and its text is the one that the stream gives to the inline lexer. After a blank line the lexer goes on as in a new text |
 | [closed_law, closed_gap_law](Incremental/Marked/Closed.lean) | The same for a code fence with its closing line |
+| [grid_step, rowLines_packed](Incremental/Marked/TableRead.lean), [rows_law, rows_gap_law](Incremental/Marked/TableLaws.lean) | Below the two first lines of a table, the lexer reads the rows that the stream reads. Lines that start with a pipe are always rows, and a blank line ends the table |
+| [rows_split_law, tableFirst_law](Incremental/Marked/TableLaws.lean) | The lexer can read the lines after complete rows right below the header, without those rows. The tokens of the whole text are the same with the rows put back |
 
 [Marked vectors](MarkedVectors.lean) and the [consumer](../test/marked-model.ts) give the same documents to the model and to Marked and compare all tokens and definitions. A run has 17,000 random documents from 17 short alphabets, one for each group of rules. With `SPECS=1` it also has the 680 examples of CommonMark and GFM. Arguments for another seed, more documents and longer ones are in the file.
 
