@@ -1,4 +1,4 @@
-import Incremental.HtmlOpener
+import Incremental.Plain
 
 /-!
 # Text and lines for the model of Marked
@@ -88,14 +88,20 @@ def find (mark : Text) : Text → Option Nat
 
 def spaces (n : Nat) : Text := replicate n 32
 
-/-- `expandTabs`: a tab ends at the next column that is a multiple of four. -/
+/-- `expandTabs`: a tab ends at the next column that is a multiple of four. Both halves of a
+surrogate pair are one column. -/
 def expandTabs (column : Nat) : Text → Text
   | [] => []
   | u :: rest =>
     if u == 9 then
       let width := 4 - column % 4
       spaces width ++ expandTabs (column + width) rest
-    else u :: expandTabs (column + 1) rest
+    else u :: expandTabs (if Plain.high u && rest.head?.any Plain.low then column else column + 1) rest
+
+theorem expandTabs_next (column : Nat) {u : UInt16} (tab : (u == 9) = false) (single : Plain.high u = false)
+    (rest : Text) : expandTabs column (u :: rest) = u :: expandTabs (column + 1) rest := by
+  rw [expandTabs, tab, single]
+  rfl
 
 /-- `expandIndent`: only the tabs at the start of a line. -/
 def expandIndent (column : Nat) (s : Text) : Text :=

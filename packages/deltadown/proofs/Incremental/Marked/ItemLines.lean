@@ -37,8 +37,8 @@ theorem expand_column (c : Nat) (l : Text) : c ≤ LastItem.column c l ∧
     · subst space
       obtain ⟨le, eq⟩ := ih (c + 1)
       refine ⟨by simpa using Nat.le_of_succ_le le, ?_⟩
-      rw [takeWhile_cons_of_pos (by decide), dropWhile_cons_of_pos (by decide), expandTabs,
-        ite_eq_right (by decide), cons_append, eq, ite_eq_left (by decide)]
+      rw [takeWhile_cons_of_pos (by decide), dropWhile_cons_of_pos (by decide),
+        expandTabs_next _ (by decide) (by decide), cons_append, eq, ite_eq_left (by decide)]
       obtain ⟨k, known⟩ := Nat.exists_eq_add_of_le le
       rw [known, show c + 1 + k - (c + 1) = k by omega, show c + 1 + k - c = k + 1 by omega]
       rfl
