@@ -171,10 +171,10 @@ def restart (context : Context) (unicode : Unicode) (src chunk : Text) : Option 
 
 section
 variable {context : Context} {plain : context.column = none} {unicode : Unicode} {sound : unicode.Sound}
-  {fenced : Token → Nat} {resumes : Resumes unicode}
+  {fenced : Token → Nat}
 
 theorem grid_right {src : Text} {t : Quick.Grid} (h : grid src = some t) :
-    t.Valid _ (parts context plain sound fenced resumes) src := by
+    t.Valid _ (parts context plain sound fenced) src := by
   obtain ⟨ok, h⟩ := Option.ite_none_right_eq_some.mp h
   cases h
   exact ⟨ok.1, ok.2.1, ok.2.2.1, ok.2.2.2.1, ok.2.2.2.2.1, fun links =>
@@ -289,7 +289,7 @@ def lastCut (g : Whole.Grammar Token Links) (good : Whole.Cursor Token Links →
     next.tokens.length != c.tokens.length && good next).getD 0
 
 section
-variable {unicode : Unicode} (sound : unicode.Sound) (resumes : Resumes unicode)
+variable {unicode : Unicode} (sound : unicode.Sound)
 
 def memory : Memory where
   finders _ _ := { block := block unicode, start := closing, texts := fun old => [old], ended, grid }
@@ -299,11 +299,11 @@ def memory : Memory where
   restart context _ := restart context unicode
   pieces context plain src :=
     let g := grammarIn context plain sound fenced
-    let p := parts context plain sound fenced resumes
+    let p := parts context plain sound fenced
     piecesFrom (·.valid g p) (fun piece rest => piece.follows g p rest) src.length (lines src)
   history _ _ old := [old]
 
-theorem memory_right : (memory sound resumes).Right sound fenced resumes where
+theorem memory_right : (memory sound).Right sound fenced where
   finders _ _ := ⟨fun _ _ => block_right, fun _ _ => ended_right, fun _ _ => grid_right⟩
   rows _ _ _ _ := rows_right
   restart _ _ _ _ _ := restart_right
@@ -312,17 +312,17 @@ theorem memory_right : (memory sound resumes).Right sound fenced resumes where
 /-- One chunk more. -/
 def write (depth : Nat) (s : Retry.State (Whole.Cache Token Links)) (chunk : Text) :
     Retry.State (Whole.Cache Token Links) :=
-  Complete.step (laws {} rfl sound fenced resumes) (cursors sound fenced resumes (memory sound resumes) depth {} rfl)
+  Complete.step (laws {} rfl sound fenced) (cursors sound fenced (memory sound) depth {} rfl)
     s (.append chunk none)
 
 /-- The stream after these chunks. -/
 def run (depth : Nat) (chunks : List Text) : Retry.State (Whole.Cache Token Links) :=
-  chunks.foldl (write sound resumes depth)
-    (Complete.start (laws {} rfl sound fenced resumes)
-      (cursors sound fenced resumes (memory sound resumes) depth {} rfl))
+  chunks.foldl (write sound depth)
+    (Complete.start (laws {} rfl sound fenced)
+      (cursors sound fenced (memory sound) depth {} rfl))
 
 theorem write_healthy (depth : Nat) (s : Retry.State (Whole.Cache Token Links)) (chunk : Text)
-    (healthy : s.failed = false) : (write sound resumes depth s chunk).failed = false := by
+    (healthy : s.failed = false) : (write sound depth s chunk).failed = false := by
   unfold write Complete.step Whole.step
   simp only [Retry.step, Retry.write]
   split
@@ -333,15 +333,15 @@ theorem write_healthy (depth : Nat) (s : Retry.State (Whole.Cache Token Links)) 
 in all of them together. -/
 theorem run_correct (depth : Nat) (chunks : List Text) :
     let src := Normalize.whole chunks.flatten
-    Whole.view (grammar sound fenced) (run sound resumes depth chunks).cache.2 =
+    Whole.view (grammar sound fenced) (run sound depth chunks).cache.2 =
       (lex unicode src, definitions {} unicode src) := by
   let call (chunk : Text) : Retry.Call (Whole.Cache Token Links) := .append chunk none
   have healthy : ∀ s : Retry.State (Whole.Cache Token Links), s.failed = false →
-      (chunks.foldl (write sound resumes depth) s).failed = false := by
+      (chunks.foldl (write sound depth) s).failed = false := by
     induction chunks with
     | nil => exact fun _ h => h
-    | cons chunk more ih => exact fun s h => ih _ (write_healthy sound resumes depth s chunk h)
-  have same := every_prefix_deep sound fenced resumes (memory_right sound resumes) depth (chunks.map call)
+    | cons chunk more ih => exact fun s h => ih _ (write_healthy sound depth s chunk h)
+  have same := every_prefix_deep sound fenced (memory_right sound) depth (chunks.map call)
     chunks.length
   have all : (chunks.map call).take chunks.length = chunks.map call := by
     rw [← length_map (f := call), take_length]
