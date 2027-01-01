@@ -73,7 +73,7 @@ end
 in a quote or in an item. `history` are the writes that it got. -/
 structure Memory where
   finders : Context → Quick.Finders
-  count : Context → Text → Nat
+  count : Context → Whole.Cursor Token Links → Nat
   rows : Context → Text → Option (Lists.Rows Token Links)
   last : Context → Text → Option Lists.Last
   pieces : Context → Text → List Blocks.Piece × Blocks.End

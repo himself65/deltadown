@@ -51,7 +51,7 @@ abbrev grammar {unicode : Unicode} (sound : unicode.Sound) (fenced : Token → N
 /-- Eight paths of the stream, with no assumption about the grammar: after each call the tokens and
 the definitions are those that the model reads in the whole text. -/
 theorem every_prefix {unicode : Unicode} (sound : unicode.Sound) (fenced : Token → Nat)
-    (count : Text → Nat) (find : Text → Option Whole.Block)
+    (count : Whole.Cursor Token Links → Nat) (find : Text → Option Whole.Block)
     (right : ∀ src b, find src = some b → Whole.Open (grammar sound fenced) src b)
     (calls : List (Retry.Call (Whole.Cache Token Links))) (n : Nat) (s : Retry.State (Whole.Cache Token Links))
     (run : s = (calls.take n).foldl (Whole.step (grammar sound fenced)

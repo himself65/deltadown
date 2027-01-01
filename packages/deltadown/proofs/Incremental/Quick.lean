@@ -687,7 +687,7 @@ theorem readers_read (f : Finders) (right : f.Right g p) :
   · exact restTable_reads g p _ right.grid
 
 /-- The stream with these readers as paths. `rest` are the paths of other files. -/
-theorem every_prefix (f : Finders) (right : f.Right g p) (count : Text → Nat)
+theorem every_prefix (f : Finders) (right : f.Right g p) (count : Whole.Cursor Token Links → Nat)
     (more : Text → Whole.Cursor Token Links → Whole.Cursor Token Links)
     (rest : List (Whole.Path Token Links)) (swaps : List (Whole.Quick Token Links))
     (settles : Whole.Settles g more) (sound : ∀ q ∈ rest, Whole.Sound g q)

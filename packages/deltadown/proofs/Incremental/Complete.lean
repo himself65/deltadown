@@ -28,7 +28,7 @@ insides of quotes and items have readers of their own, such as another stream. -
 structure Cursors {Token Links Row Item : Type} {g : Grammar Token Links}
     (p : Laws g Row Item) where
   finders : Quick.Finders
-  count : Text → Nat
+  count : Cursor Token Links → Nat
   rows : Text → Option (Lists.Rows Token Links)
   last : Text → Option Lists.Last
   pieces : Text → List Blocks.Piece × Blocks.End

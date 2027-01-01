@@ -557,10 +557,10 @@ theorem relax_settles : Settles g (relax g) := by
   · exact valid
 
 /-- Move the cut behind the first `count` tokens after it, if the rules allow it. -/
-def moveCut (count : Text → Nat) (_ : Text) (c : Cursor Token Links) : Cursor Token Links :=
+def moveCut (count : Cursor Token Links → Nat) (_ : Text) (c : Cursor Token Links) : Cursor Token Links :=
   let move (src : Text) (shown : List Token) :=
-    let first : List Token := shown.take (count src)
-    let rest : List Token := shown.drop (count src)
+    let first : List Token := shown.take (count c)
+    let rest : List Token := shown.drop (count c)
     let raw := Cut.raws g.raw first
     let tail : Text := src.drop raw.length
     let isSealed := Cut.sealing c.labels.isSealed raw
@@ -578,13 +578,13 @@ def moveCut (count : Text → Nat) (_ : Text) (c : Cursor Token Links) : Cursor 
   | .block _ => c
 
 omit [DecidableEq Links] in
-theorem moveCut_settles (count : Text → Nat) : Settles g (moveCut g count) := by
+theorem moveCut_settles (count : Cursor Token Links → Nat) : Settles g (moveCut g count) := by
   rintro src c ⟨before, tail, prior, rfl, base, shown⟩
   have stay : Inv g (before ++ tail) c := ⟨before, tail, prior, rfl, base, shown⟩
   have move (text : Text) (tokens : List Token) (same : text = tail)
       (read : tokens = g.parse c.links tail) :
-      let first := tokens.take (count text)
-      let rest := tokens.drop (count text)
+      let first := tokens.take (count c)
+      let rest := tokens.drop (count c)
       let raw := Cut.raws g.raw first
       let next := text.drop raw.length
       let isSealed := Cut.sealing c.labels.isSealed raw
@@ -597,10 +597,10 @@ theorem moveCut_settles (count : Text → Nat) : Settles g (moveCut g count) := 
         wide := c.wide && first.all (Cut.linkable g.raw g.leaks)
         live := .pending next rest } := by
     subst same
-    have parts := (take_append_drop (count text) tokens).symm
+    have parts := (take_append_drop (count c) tokens).symm
     dsimp only
-    generalize take (count text) tokens = first at *
-    generalize drop (count text) tokens = rest at *
+    generalize take (count c) tokens = first at *
+    generalize drop (count c) tokens = rest at *
     rintro ⟨⟨after, rfl⟩, stop, free⟩
     simp only [drop_left] at stop free ⊢
     have shown := read.symm.trans parts
@@ -929,12 +929,12 @@ def paths (rest : List (Path Token Links)) : List (Path Token Links) :=
     (rest ++ [reading g (readTail g), again g])
 
 /-- Move the cut, end the recovery and look for an open block, then anything else. -/
-def settled (count : Text → Nat) (find : Text → Option Block)
+def settled (count : Cursor Token Links → Nat) (find : Text → Option Block)
     (more : Text → Cursor Token Links → Cursor Token Links)
     (src : Text) (c : Cursor Token Links) : Cursor Token Links :=
   more src (enter find src (relax g src (moveCut g count src c)))
 
-theorem settled_settles (count : Text → Nat) (find : Text → Option Block)
+theorem settled_settles (count : Cursor Token Links → Nat) (find : Text → Option Block)
     (more : Text → Cursor Token Links → Cursor Token Links)
     (right : ∀ src b, find src = some b → Open g src b) (settles : Settles g more) :
     Settles g (settled g count find more) := fun src _ valid =>
@@ -957,7 +957,7 @@ theorem paths_sound (rest : List (Path Token Links)) (sound : ∀ p ∈ rest, So
 
 /-- What is still open is visible in the premises: `Settles` for `more`, `Sound` for each
 path in `rest` and `Swaps` for each reader of a replacement. -/
-theorem every_prefix (count : Text → Nat) (find : Text → Option Block)
+theorem every_prefix (count : Cursor Token Links → Nat) (find : Text → Option Block)
     (more : Text → Cursor Token Links → Cursor Token Links) (rest : List (Path Token Links))
     (swaps : List (Quick Token Links))
     (right : ∀ src b, find src = some b → Open g src b) (settles : Settles g more)
