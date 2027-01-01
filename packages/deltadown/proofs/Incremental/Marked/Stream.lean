@@ -41,14 +41,14 @@ def parts : Quick.Parts (grammarIn context plain sound fenced) Token where
   fenceEnd links _ _ _ _ _ opener ended still ends := closed_law context links opener ended still ends
   fenceGap links _ _ _ _ _ opener ended still next none := closed_gap_law context links opener ended still next none
   prose links raw h admits := prose_law plain sound links raw h admits
-  proseGap links raw rest _ ended last _ free admits next none :=
+  proseGap links raw rest ended last _ free admits next none :=
     prose_gap_law plain sound links raw rest ended last free admits next none
   resume := resumes
   rows links _ _ ok angle free h := rows_law plain links ok angle free h
   rowsGap links _ _ _ ok angle free pipes last next none := rows_gap_law plain links ok angle free pipes last next none
   firstTable _ _ _ _ _ _ found := tableFirst_law found
-  rowsSplit links _ _ _ _ _ _ _ ok angle clean last free above below none :=
-    rows_split_law plain links ok angle clean last free above below none
+  rowsSplit links _ _ _ _ _ _ _ ok angle clean last free tail above below none :=
+    rows_split_law plain links ok angle clean last free tail above below none
 
 /-- No declared tags: without an extension Marked has none. -/
 def noTags : Edits.Laws (grammarIn context plain sound fenced) where

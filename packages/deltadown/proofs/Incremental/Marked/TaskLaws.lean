@@ -123,10 +123,14 @@ theorem oneItem_blocks (plain : context.column = none) (single : 10 ∉ u :: t) 
       ([.node (u :: t ++ gap.drop 1) (.textBlock (u :: t) (u :: t)) []], []) := by
   have ends : gap.drop 1 = [] ∨ gap.drop 1 = [10] := by rcases below with rfl | rfl | rfl <;> simp
   have free : Quick.unlabelled (u :: t ++ gap.drop 1) = true := by
-    have : Cut.Quiet (u :: t ++ gap.drop 1) :=
-      inert_gap (k := true) (by rcases ends with eq | eq <;> rw [eq] <;> simp [blankUnit]) quiet
-    unfold Quick.unlabelled
-    rw [decide_eq_true this, Bool.or_true]
+    have label : Quick.unlabelled (u :: t) = true := by
+      unfold Quick.unlabelled
+      have : Cut.Quiet ((u :: t).dropWhile Quick.blank).tail := fun found =>
+        quiet (found.trans ((tail_suffix _).trans (dropWhile_suffix _)).isInfix)
+      dsimp only
+      rw [Cut.quiet_fits _ this, Bool.or_true]
+    exact unlabelled_append label (by rcases ends with eq | eq <;> rw [eq] <;> decide)
+      (by rcases ends with eq | eq <;> rw [eq] <;> decide)
   have first : First { context with top := false } unicode (u :: t) (gap.drop 1) (.textBlock (u :: t) (u :: t)) [] :=
     .of_step (by simp) (by
       have made := prose_text (unicode := unicode) (lexer := level unicode (u :: t ++ gap.drop 1).length)

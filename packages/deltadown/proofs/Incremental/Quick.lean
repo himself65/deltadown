@@ -82,13 +82,15 @@ def tableRaw (start : Text) : Option Text → Text
   | some raw => start ++ raw
   | none => start.dropLast
 
-/-- No definition starts here: the text does not start with a bracket, or no label ends in it. -/
+/-- No definition starts here. The text does not start with a bracket, or the first bracket after
+it without a backslash does not end a label with a colon. -/
 def unlabelled (src : Text) : Bool :=
-  (src.dropWhile blank).head? != some 91 || decide (Cut.Quiet src)
+  let text := src.dropWhile blank
+  text.head? != some 91 || Cut.fits text.tail
 
 /-- Lines that stay one paragraph. The last one can end with an LF. An angle bracket is
-fine in a single line only. So is a line separator, if this line starts with neither a space
-nor a control character. -/
+fine in a single line without an LF. A line separator is fine in a single line that starts
+with neither a space nor a control character. -/
 def prose (unicode : Plain.Unicode) (raw : Text) : Bool :=
   let held := HeldLine.view raw
   match held.text.splitOn 10 with
@@ -97,14 +99,16 @@ def prose (unicode : Plain.Unicode) (raw : Text) : Bool :=
       firstLine unicode (first ++ if rest.isEmpty && !held.afterLF then [] else [10]) &&
       nextLines unicode held.afterLF rest &&
       (!raw.contains 10 || !raw.contains 60) &&
-      (!(raw.contains 10 || raw.head?.any (· ≤ 32)) || ![13, 0x2028, 0x2029].any raw.contains) &&
+      (!(held.text.contains 10 || raw.head?.any (· ≤ 32)) || ![13, 0x2028, 0x2029].any raw.contains) &&
       unlabelled raw
 
 /-- In an item each line starts like a block, so its indentation counts and a label in it can be
 a definition. No line above the first blank one is like this. -/
-def flush (src : Text) : Bool :=
-  ((src.splitOn 10).takeWhile (!·.isEmpty)).all fun line =>
-    line.head?.any fun u => !blank u && (u != 91 || decide (Cut.Quiet src))
+def flushLines : List Text → Bool
+  | [] => true
+  | line :: rest => line.isEmpty ||
+      !line.head?.any blank && unlabelled ([10].intercalate (line :: rest)) && flushLines rest
+def flush (src : Text) : Bool := flushLines (src.splitOn 10)
 
 /-- Marked drops the white space before every line, and the last LF. -/
 def text (raw : Text) : Text :=
@@ -194,8 +198,7 @@ structure Parts {Token Links : Type} (g : Grammar Token Links) (Row : Type) wher
     g.parse links body = [paragraph body (inline links (text body))] ∧ g.defs body = g.empty
   /-- The last line is more than spaces, or the gap would start with it. A label can go on
   after a blank line, if a backslash stands before it. -/
-  proseGap : ∀ links body rest, Quick.prose g.unicode body = true →
-    Quick.prose g.unicode (body ++ [10]) = true → body.getLast? ≠ some 10 →
+  proseGap : ∀ links body rest, Quick.prose g.unicode (body ++ [10]) = true → body.getLast? ≠ some 10 →
     60 ∉ body → unlabelled (body ++ ([10, 10] ++ rest)) = true → admits (body ++ ([10, 10] ++ rest)) = true →
     visible rest → g.defs rest = g.empty →
     g.parse links (body ++ ([10, 10] ++ rest)) =
@@ -231,7 +234,7 @@ structure Parts {Token Links : Type} (g : Grammar Token Links) (Row : Type) wher
   alone if there is no other row. -/
   rowsSplit : ∀ links header done tail before found raw rest, isHeader header = true →
     60 ∉ header ++ done → 13 ∉ done ++ tail → done.getLast? = some 10 →
-    unlabelled (header ++ done ++ tail) = true →
+    unlabelled (header ++ done ++ tail) = true → unlabelled (header ++ tail) = true →
     g.parse links (header ++ done) = [table links header before (header ++ done)] →
     g.parse links (header ++ tail) = table links header found (tableRaw header raw) :: rest →
     g.defs (header ++ tail) = g.empty →
@@ -473,8 +476,7 @@ def closeProse (texts : Text → List Text) : Quick Token Links := fun links old
   match Paragraph.split BlockCuts.space (heldLF old ++ chunk) with
   | some (delta, rest) =>
     let raw := body old ++ delta
-    if prose g.unicode raw = true ∧ prose g.unicode (raw ++ [10]) = true ∧
-        raw.getLast? ≠ some 10 ∧ 60 ∉ raw ∧ unlabelled (raw ++ ([10, 10] ++ rest)) = true ∧
+    if prose g.unicode (raw ++ [10]) = true ∧ raw.getLast? ≠ some 10 ∧ 60 ∉ raw ∧ unlabelled (raw ++ ([10, 10] ++ rest)) = true ∧
         p.admits (raw ++ ([10, 10] ++ rest)) = true ∧ g.defs rest = g.empty then
       some (p.paragraph raw (resumed g p links (texts old) raw) :: p.space [10, 10] ::
         g.parse links rest)
@@ -489,13 +491,13 @@ theorem closeProse_reads (texts : Text → List Text) : Reads g (closeProse g p 
     dsimp only at found
     split at found
     · rename_i ok
-      obtain ⟨after, solid, last, angle, label, here, nothing⟩ := ok
+      obtain ⟨solid, last, angle, label, here, nothing⟩ := ok
       obtain ⟨_, input, next⟩ := Paragraph.split_exact parts
       have same : old ++ chunk = body old ++ delta ++ ([10, 10] ++ rest) := by
         calc old ++ chunk = body old ++ (heldLF old ++ chunk) := by
               rw [← append_assoc, body_held]
           _ = _ := by rw [input]; simp only [append_assoc]
-      obtain ⟨shown, none⟩ := p.proseGap links _ rest after solid last angle label here next nothing
+      obtain ⟨shown, none⟩ := p.proseGap links _ rest solid last angle label here next nothing
       rw [same]
       exact ⟨by rw [shown, ← Option.some.inj found,
         resumed_correct g p links], none⟩
@@ -524,7 +526,7 @@ omit [DecidableEq Links] in
 /-- Put the complete rows back in front of what Marked says about the text after them. -/
 theorem split_rows (links : Links) (t : Grid) (src tail : Text) (valid : t.Valid g p src)
     (found : List Row) (raw : Option Text) (rest : List Token) (single : 13 ∉ tail)
-    (label : unlabelled (t.header ++ t.done ++ tail) = true)
+    (label : unlabelled (t.header ++ t.done ++ tail) = true) (below : unlabelled (t.header ++ tail) = true)
     (shown : g.parse links (t.header ++ tail) =
       p.table links t.header found (tableRaw t.header raw) :: rest)
     (none : g.defs (t.header ++ tail) = g.empty) :
@@ -540,7 +542,7 @@ theorem split_rows (links : Links) (t : Grid) (src tail : Text) (valid : t.Valid
     rw [no, empty]
     simpa using And.intro shown none
   · exact p.rowsSplit links t.header t.done tail _ found raw rest header clean
-      (by simp [lineEnds, single]) last label (before links) shown none
+      (by simp [lineEnds, single]) last label below (before links) shown none
 
 /-- New lines, or more of the last line. -/
 def growTable (find : Text → Option Grid) : Quick Token Links :=
@@ -571,7 +573,7 @@ theorem growTable_reads (find : Text → Option Grid)
       have clean := valid.2.2.1
       obtain ⟨shown, none⟩ := p.rows links t.header (t.pending ++ chunk) valid.2.1
         (by simp only [mem_append, not_or] at clean ok ⊢; exact ⟨clean.1, ok.1⟩) ok.2.2.1 ok.2.2.2.2
-      have whole := split_rows g p links t old _ valid _ (some _) _ ok.2.1 ok.2.2.2.1 shown none
+      have whole := split_rows g p links t old _ valid _ (some _) _ ok.2.1 ok.2.2.2.1 ok.2.2.1 shown none
       rw [← Option.some.inj found, valid.1]
       simpa only [append_assoc, tableRaw] using And.intro whole.1.symm whole.2
     · contradiction
@@ -613,6 +615,7 @@ theorem closeTable_reads (find : Text → Option Grid)
           (by simp only [mem_append, not_or] at clean ok ⊢; exact ⟨clean.1, ok.1⟩)
           ok.2.2.1 ok.2.2.2.2.1 ok.2.2.2.2.2.1 next ok.2.2.2.2.2.2
         have whole := split_rows g p links t old _ valid _ (some (t.pending ++ delta)) _ ok.2.1 ok.2.2.2.1
+          (by simpa only [append_assoc] using ok.2.2.1)
           (by simpa only [append_assoc, tableRaw] using shown) (by simpa only [append_assoc] using none)
         rw [← Option.some.inj found, valid.1]
         simpa only [append_assoc, tableRaw] using And.intro whole.1.symm whole.2
@@ -625,7 +628,7 @@ def restTable (find : Text → Option Grid) : Quick Token Links :=
   fun links old _ chunk => match find old with
     | some t =>
       let input := t.header ++ (t.pending ++ chunk)
-      if g.defs input = g.empty ∧ 13 ∉ t.pending ++ chunk ∧
+      if g.defs input = g.empty ∧ 13 ∉ t.pending ++ chunk ∧ unlabelled input = true ∧
           unlabelled (t.header ++ t.done ++ (t.pending ++ chunk)) = true then
         (p.first links t.header (g.parse links input)).map fun (found, raw, rest) =>
           p.table links t.header (rowsOf g p links t ++ found) (tableRaw (t.header ++ t.done) raw) :: rest
@@ -643,11 +646,11 @@ theorem restTable_reads (find : Text → Option Grid)
     dsimp only at found
     split at found
     · rename_i ok
-      obtain ⟨nothing, single, label⟩ := ok
+      obtain ⟨nothing, single, below, label⟩ := ok
       obtain ⟨⟨rows, raw, rest⟩, first, rfl⟩ := Option.map_eq_some_iff.mp found
       have shown := p.firstTable links t.header _ rows raw rest first
       rw [valid.1, append_assoc _ t.pending]
-      have whole := split_rows g p links t old _ valid rows raw rest single label shown nothing
+      have whole := split_rows g p links t old _ valid rows raw rest single label below shown nothing
       exact ⟨whole.1.symm, whole.2⟩
     · contradiction
   · contradiction

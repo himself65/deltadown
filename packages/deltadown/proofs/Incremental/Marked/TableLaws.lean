@@ -349,34 +349,11 @@ theorem done_rows {done lf : Text} (ok : isHeader header = true) (last : done.ge
     · exact append_cancel_left (trim.symm.trans eq)
   exact ⟨same, rows, by rw [← whole, same], single, by rw [same] at trim; exact trim⟩
 
-/-- Another text below the same header. -/
-theorem unlabelled_below {x y : Text} (ok : isHeader header = true) (free : Quick.unlabelled (header ++ x) = true)
-    (less : Cut.Quiet (header ++ x) → Cut.Quiet (header ++ y)) : Quick.unlabelled (header ++ y) = true := by
-  have first (z : Text) : ((header ++ z).dropWhile Quick.blank).head? = (header.dropWhile Quick.blank).head? := by
-    obtain ⟨l, m, rfl, one, _, opens, _⟩ := isHeader_lines ok
-    rw [opensTable, line_line one] at opens
-    have shown : blank l = false := by
-      cases h : blank l with
-      | false => rfl
-      | true => simp [h] at opens
-    have some : (l ++ 10 :: (m ++ [10])).dropWhile Quick.blank ≠ [] := fun none => by
-      have all := takeWhile_append_dropWhile (p := Quick.blank) (l := l ++ 10 :: (m ++ [10]))
-      rw [none, append_nil] at all
-      have inside : 10 ∈ (l ++ 10 :: (m ++ [10])).takeWhile Quick.blank := by rw [all]; simp
-      exact absurd (all_eq_true.mp all_takeWhile 10 inside) (by decide)
-    rw [dropWhile_append, ite_eq_right (by rwa [isEmpty_iff])]
-    obtain ⟨u, more, eq⟩ := exists_cons_of_ne_nil some
-    rw [eq]
-    rfl
-  unfold Quick.unlabelled at free ⊢
-  rw [first] at free ⊢
-  simp only [Bool.or_eq_true, decide_eq_true_eq] at free ⊢
-  exact free.imp_right less
-
 /-- Complete rows change nothing in the text after them, and it changes nothing in them. -/
 theorem rows_split_law (plain : context.column = none) (links : Links) {done tail : Text} {before found : List Token} {raw : Option Text}
     {rest : List Token} (ok : isHeader header = true) (angle : 60 ∉ header ++ done) (clean : 13 ∉ done ++ tail)
     (last : done.getLast? = some 10) (free : Quick.unlabelled (header ++ done ++ tail) = true)
+    (freeTail : Quick.unlabelled (header ++ tail) = true)
     (above : parse context unicode links (header ++ done) = [tableToken unicode links header before (header ++ done)])
     (below : parse context unicode links (header ++ tail) =
       tableToken unicode links header found (Quick.tableRaw header raw) :: rest)
@@ -386,13 +363,7 @@ theorem rows_split_law (plain : context.column = none) (links : Links) {done tai
     definitions context unicode (header ++ done ++ tail) = [] := by
   have inHeader : 60 ∉ header := fun m => angle (mem_append_left _ m)
   rw [append_assoc] at free ⊢
-  have freeDone : Quick.unlabelled (header ++ done) = true :=
-    unlabelled_below ok free fun h => inert_sub (k := true) h ⟨[], tail, by simp⟩
-  have freeTail : Quick.unlabelled (header ++ tail) = true := unlabelled_below ok free fun h => by
-    obtain ⟨a, l, rfl, _⟩ := isHeader_ends ok
-    rw [append_assoc (a ++ l), singleton_append] at h ⊢
-    exact inert_lf (k := true) (inert_sub (k := true) h ⟨[], _, rfl⟩)
-      (inert_sub (k := true) h ⟨a ++ l ++ 10 :: done, [], by simp⟩)
+  have freeDone : Quick.unlabelled (header ++ done) = true := unlabelled_prefix (b := tail) (by rwa [append_assoc])
   obtain ⟨z₁, _, lf₁, read₁⟩ := table_blocks (unicode := unicode) plain ok inHeader freeDone
   obtain ⟨z₂, src₂, lf₂, read₂⟩ := table_blocks (unicode := unicode) plain ok inHeader freeTail
   obtain ⟨z₃, src₃, lf₃, read₃⟩ := table_blocks (unicode := unicode) plain ok inHeader free

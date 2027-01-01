@@ -647,18 +647,40 @@ end
 
 /-! ## The first step -/
 
+theorem unlabelled_first {rest : Text} {n : Nat} : Quick.unlabelled (spaces n ++ 91 :: rest) = Cut.fits rest := by
+  rw [Quick.unlabelled, dropWhile_append_of_pos (by simp [spaces, Quick.blank])]
+  rfl
+
 theorem definition_unlabelled {src : Text} (h : Quick.unlabelled src = true) : definition src = none := by
   cases found : definition src with
   | none => rfl
   | some d =>
-    obtain ⟨n, after, _, _, _, whole, _⟩ := definition_parts found
-    have first : (src.dropWhile Quick.blank).head? = some 91 := by
-      rw [whole, dropWhile_append_of_pos (by simp [spaces, Quick.blank])]
-      rfl
-    have noisy : ¬ Cut.Quiet src := by
-      rw [whole, ← cons_append, ← append_assoc]
-      exact not_quiet _ _
-    simp [Quick.unlabelled, first, noisy] at h
+    obtain ⟨n, after, _, _, _, whole, label, _⟩ := definition_parts found
+    rw [whole, unlabelled_first] at h
+    exact absurd rfl (fits_body (after := 58 :: after) (labelEnd_body label) h)
+
+/-- The condition is about the first bracket only, so it holds for less text. -/
+theorem unlabelled_prefix {a b : Text} (h : Quick.unlabelled (a ++ b) = true) : Quick.unlabelled a = true := by
+  unfold Quick.unlabelled at h ⊢
+  rw [dropWhile_append] at h
+  cases first : a.dropWhile Quick.blank with
+  | nil => rfl
+  | cons u t =>
+    simp only [first, isEmpty_cons, Bool.false_eq_true, ↓reduceIte, cons_append, head?_cons, tail_cons, Bool.or_eq_true] at h ⊢
+    exact h.imp_right Cut.fits_prefix
+
+theorem unlabelled_append {a b : Text} (h : Quick.unlabelled a = true) (colon : 58 ∉ b) (bracket : 91 ∉ b) :
+    Quick.unlabelled (a ++ b) = true := by
+  unfold Quick.unlabelled at h ⊢
+  rw [dropWhile_append]
+  cases first : a.dropWhile Quick.blank with
+  | nil =>
+    have : (b.dropWhile Quick.blank).head? ≠ some 91 := fun h =>
+      bracket ((dropWhile_sublist _).subset (mem_of_mem_head? h))
+    simp [this]
+  | cons u t =>
+    simp only [first, isEmpty_cons, Bool.false_eq_true, ↓reduceIte, cons_append, head?_cons, tail_cons, Bool.or_eq_true] at h ⊢
+    exact h.imp_right (Cut.fits_append · colon)
 
 /-- The text of a paragraph. -/
 def proseText (raw : Text) : Text :=

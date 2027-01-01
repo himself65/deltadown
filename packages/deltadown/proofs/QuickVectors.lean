@@ -58,15 +58,17 @@ def main : IO Unit := do
       ("inners", toJson inners), ("rests", toJson rests)]
   let pieces := ["a", "é", "𝒳", " ", "*", "_", "`", "[b]", "(c)", "1", ".", "|", "-", "=", "#", ">", "<",
     "\t", "\u2028", ":", "\n", "+", "~", ")", "\u00a0"]
-  for first in ["", "a", " ", "𝒳", "a\n", "a\n ", "a\n\t", "*b*\nc", "    ", "[b", "a\n    ", "**", "1", "\x01", "\x01\u2028"] do
+  for first in ["", "a", " ", "𝒳", "a\n", "a\n ", "a\n\t", "*b*\nc", "    ", "[b", "[b] ", "a\n[b\\]", "a\n    ", "**", "1",
+      "\x01", "\x01\u2028"] do
     let mut lines := #[]
     let mut other := #[]
     for s in texts pieces 3 do
       let units := utf16 (first ++ s)
-      if Quick.prose unicode units then
-        let gap := Quick.prose unicode (units ++ [10]) && !units.contains 60 && units.getLast? != some 10
-        lines := lines.push (first ++ s, string? (Quick.text units), gap, Quick.flush units)
-      else
+      let whole := Quick.prose unicode units
+      let gap := Quick.prose unicode (units ++ [10]) && !units.contains 60 && units.getLast? != some 10
+      if whole || gap then
+        lines := lines.push (first ++ s, string? (Quick.text units), whole, gap, Quick.flush units)
+      if !whole then
         -- Outside prose, the whole suffix can still be a provisional pipe
         -- line. The consumer appends a literal x to test the next read.
         other := other.push (first ++ s, Blocks.pipeLine (units ++ [120]))

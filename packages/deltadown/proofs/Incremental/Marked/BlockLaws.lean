@@ -436,22 +436,6 @@ theorem block_gap_law (plain : context.column = none) (sound : unicode.Sound) (l
     exact first_law (prose_first plain sound (view_open last) prose (after := []) rfl (.inl rfl)
       (by rwa [append_nil]) (by rw [append_nil]; exact Context.admits_less admits)) below read anew none
 
-/-- One more LF starts no definition. -/
-theorem unlabelled_lf (h : Quick.unlabelled (raw ++ [10]) = true) : Quick.unlabelled (raw ++ [10, 10]) = true := by
-  have first : ((raw ++ [10, 10]).dropWhile Quick.blank).head? = ((raw ++ [10]).dropWhile Quick.blank).head? := by
-    rw [dropWhile_append, dropWhile_append]
-    split
-    · rfl
-    · rename_i some
-      obtain ⟨u, t, eq⟩ := exists_cons_of_ne_nil (by simpa using some)
-      rw [eq]; rfl
-  unfold Quick.unlabelled at h ⊢
-  rw [first]
-  simp only [Bool.or_eq_true, decide_eq_true_eq] at h ⊢
-  refine h.imp_right fun quiet => ?_
-  have := inert_gap (k := true) (pad := [10]) (by simp [blankUnit]) quiet
-  rwa [append_assoc] at this
-
 /-- The blank line alone below such a block. -/
 theorem block_end_law (plain : context.column = none) (sound : unicode.Sound) (links : Links) {token : Token}
     (h : Blocks.title raw = true ∨ Blocks.quoted unicode.toUnicode raw = true ∨
@@ -467,8 +451,8 @@ theorem block_end_law (plain : context.column = none) (sound : unicode.Sound) (l
     simp only [Blocks.paragraph, Bool.and_eq_true] at h
     obtain ⟨⟨⟨_, ended⟩, _⟩, _⟩ := h
     obtain ⟨_, _, _, _, _, _, _, free, _⟩ := prose_parts sound (view_lf raw) ended
-    rw [append_nil]
-    exact unlabelled_lf free
+    rw [append_nil, show raw ++ [10, 10] = raw ++ [10] ++ [10] by simp]
+    exact unlabelled_append free (by decide) (by decide)
 
 end
 

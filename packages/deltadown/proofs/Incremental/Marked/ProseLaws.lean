@@ -251,15 +251,12 @@ theorem prose_parts (sound : unicode.Sound) {raw body : Text} {ended : Bool}
           simp [HtmlGap.horizontal, a, b]
       simp [unlines, this]
     · rename_i alone
-      have dirty : (raw.contains 10 || raw.head?.any (· ≤ 32)) = true := by
+      have dirty : (body.contains 10 || raw.head?.any (· ≤ 32)) = true := by
         rw [Bool.and_eq_true, Classical.not_and_iff_not_or_not] at alone
         rw [Bool.or_eq_true]
         rcases alone with h | h
         · left
-          have : body.contains 10 = true := by simpa using h
-          rw [whole]
-          simp only [contains_eq_mem, decide_eq_true_eq, mem_append] at this ⊢
-          exact .inl this
+          simpa using h
         · right
           rw [whole, head?_append, full]
           rw [full] at h
@@ -305,14 +302,18 @@ theorem prose_parts (sound : unicode.Sound) {raw body : Text} {ended : Bool}
 /-! ## In an item -/
 
 /-- Several lines of prose have no angle bracket and no other line end. -/
-theorem prose_clean {raw : Text} (h : Quick.prose unicode.toUnicode raw = true) (lf : 10 ∈ raw) :
+theorem prose_clean {raw body : Text} {ended : Bool} (view : HeldLine.view raw = ⟨raw, body, ended⟩)
+    (h : Quick.prose unicode.toUnicode raw = true) (lf : 10 ∈ body) :
     60 ∉ raw ∧ ∀ v ∈ raw, v ≠ 10 → terminator v = false := by
+  have inside : 10 ∈ raw := by rw [(view_whole view).1]; exact mem_append_left _ lf
   unfold Quick.prose at h
+  rw [view] at h
   dsimp only at h
   split at h
   · contradiction
-  have has : raw.contains 10 = true := by simpa using lf
-  simp only [has, Bool.and_eq_true, Bool.not_true, Bool.false_or, Bool.true_or, Bool.not_eq_true', any_eq_false,
+  have has : raw.contains 10 = true := by simpa using inside
+  have held : body.contains 10 = true := by simpa using lf
+  simp only [has, held, Bool.and_eq_true, Bool.not_true, Bool.false_or, Bool.true_or, Bool.not_eq_true', any_eq_false,
     contains_eq_mem, decide_eq_false_iff_not, decide_eq_true_eq, mem_cons, not_mem_nil, or_false, forall_eq_or_imp,
     forall_eq] at h
   obtain ⟨⟨⟨_, angle⟩, one, two, three⟩, _⟩ := h
@@ -322,99 +323,103 @@ theorem prose_clean {raw : Text} (h : Quick.prose unicode.toUnicode raw = true) 
   have c : v ≠ 0x2029 := by rintro rfl; exact three member
   simp [terminator, other, a, b, c]
 
-theorem lines_under {l : Text} {more : List Text} (single : 10 ∉ l) (runs : Runs after more) (stops : Stops after) :
-    ∃ tail, lines (l ++ under more after) = l :: more ++ tail := by
-  induction more generalizing l with
-  | nil =>
-    rw [show under [] after = after by simp [under]]
-    rcases stops with rfl | rfl | ⟨rest, rfl⟩
-    · exact ⟨[], by rw [append_nil, lines, splitOn_eq_singleton single, append_nil]⟩
-    · exact ⟨[[]], by rw [lines, splitOn_append_cons_self_of_not_mem single]; rfl⟩
-    · exact ⟨lines (10 :: rest), by rw [lines, splitOn_append_cons_self_of_not_mem single]; rfl⟩
-  | cons m more ih =>
-    obtain ⟨tail, eq⟩ := ih runs.1 runs.2.2
-    exact ⟨tail, by rw [under_cons, lines, splitOn_append_cons_self_of_not_mem single, ← lines, eq]; rfl⟩
+theorem flush_cons {l x : Text} (single : 10 ∉ l) : Quick.flush (l ++ 10 :: x) =
+    (l.isEmpty || !l.head?.any Quick.blank && Quick.unlabelled (l ++ 10 :: x) && Quick.flush x) := by
+  have parts : [10].intercalate (l :: lines x) = l ++ 10 :: x := by
+    rw [← unlines, unlines_cons l (by simp [lines]), unlines_lines]
+  rw [Quick.flush, splitOn_append_cons_self_of_not_mem single, Quick.flushLines, show splitOn 10 x = lines x from rfl,
+    parts]
+  rfl
 
-/-- What `Quick.flush` says about the lines. -/
-theorem flush_lines {l : Text} {more : List Text} (some : l ≠ []) (single : 10 ∉ l) (runs : Runs after more)
-    (stops : Stops after) (h : Quick.flush (l ++ under more after) = true) :
-    ∀ m ∈ l :: more, ∃ u t, m = u :: t ∧ blankUnit u = false ∧ (u ≠ 91 ∨ Cut.Quiet (l ++ under more after)) := by
-  obtain ⟨tail, eq⟩ := lines_under single runs stops
-  have full : ∀ m ∈ l :: more, 10 ∉ m ∧ m ≠ [] := by
-    intro m member
-    rcases mem_cons.mp member with rfl | member
-    · exact ⟨single, some⟩
-    · clear eq h
-      induction more with
-      | nil => simp at member
-      | cons k more ih =>
-        rcases mem_cons.mp member with rfl | member
-        · refine ⟨runs.1, ?_⟩
-          rintro rfl
-          have := runs.2.1.more
-          rw [nil_append] at this
-          rcases under_start (more := more) stops with none | ⟨x, eq⟩
-          · rw [none] at this; exact this rfl
-          · rw [eq] at this; exact this (by simp [line])
-        · exact ih runs.2.2 (mem_cons_of_mem _ member) member
-  intro m member
-  obtain ⟨alone, more'⟩ := full m member
-  unfold Quick.flush at h
-  rw [show (l ++ under more after).splitOn 10 = lines (l ++ under more after) from rfl, eq,
-    takeWhile_append_of_pos (fun m member => by simpa using (full m member).2)] at h
-  have here := all_eq_true.mp h m (mem_append_left _ member)
-  cases m with
-  | nil => exact absurd rfl more'
+theorem flush_single {l : Text} (single : 10 ∉ l) : Quick.flush l =
+    (l.isEmpty || !l.head?.any Quick.blank && Quick.unlabelled l) := by
+  rw [Quick.flush, splitOn_eq_singleton single, Quick.flushLines, Quick.flushLines, Bool.and_true]
+  simp
+
+theorem flush_head {l x : Text} (some : l ≠ []) (single : 10 ∉ l)
+    (h : (l.isEmpty || !l.head?.any Quick.blank && Quick.unlabelled x) = true) :
+    (∃ u t, l = u :: t ∧ blankUnit u = false) ∧ Quick.unlabelled x = true := by
+  cases l with
+  | nil => exact absurd rfl some
   | cons u t =>
-    refine ⟨u, t, rfl, ?_⟩
-    simp only [head?_cons, Option.any_some, Quick.blank, Bool.and_eq_true, Bool.not_eq_true', Bool.or_eq_false_iff,
-      beq_eq_false_iff_ne, Bool.or_eq_true, bne_iff_ne, decide_eq_true_eq] at here
-    refine ⟨?_, here.2⟩
+    simp only [isEmpty_cons, Bool.false_or, head?_cons, Option.any_some, Quick.blank, Bool.and_eq_true,
+      Bool.not_eq_true', Bool.or_eq_false_iff, beq_eq_false_iff_ne] at h
+    refine ⟨⟨u, t, rfl, ?_⟩, h.2⟩
     simp only [blankUnit, Bool.or_eq_false_iff, beq_eq_false_iff_ne]
-    exact ⟨here.1, fun lf => alone (by simp [lf])⟩
+    exact ⟨h.1, fun lf => single (by simp [lf])⟩
+
+/-- What `Quick.flush` says about a line of prose and the text below it. -/
+theorem flush_lines {l : Text} {more : List Text} (some : l ≠ []) (single : 10 ∉ l) (runs : Runs after more)
+    (stops : Stops after) (h : Quick.flush (l ++ under more after) = true) {a b : List Text} {m : Text}
+    (split : l :: more = a ++ m :: b) :
+    (∃ u t, m = u :: t ∧ blankUnit u = false) ∧ Quick.unlabelled (m ++ under b after) = true := by
+  induction more generalizing l a with
+  | nil =>
+    have parts := append_eq_cons_iff.mp split.symm
+    rcases parts with ⟨rfl, same⟩ | ⟨a, _, same⟩
+    · obtain ⟨rfl, rfl⟩ := cons.inj same
+      rw [show under [] after = after by simp [under]] at h ⊢
+      refine flush_head some single ?_
+      rcases stops with rfl | rfl | ⟨rest, rfl⟩
+      · rw [append_nil] at h ⊢; rwa [flush_single single] at h
+      all_goals
+        rw [flush_cons single, Bool.or_eq_true, Bool.and_eq_true] at h
+        rw [Bool.or_eq_true]
+        exact h.imp_right (·.1)
+    · simp at same
+  | cons k more ih =>
+    rw [under_cons, flush_cons single, Bool.or_eq_true, Bool.and_eq_true] at h
+    cases a with
+    | nil =>
+      obtain ⟨rfl, rfl⟩ := cons.inj split
+      rw [under_cons]
+      exact flush_head some single (by rw [Bool.or_eq_true]; exact h.imp_right (·.1))
+    | cons _ a =>
+      obtain ⟨_, later⟩ := cons.inj split
+      have below : Quick.flush (k ++ under more after) = true := by
+        rcases h with empty | h
+        · exact absurd (isEmpty_iff.mp empty) some
+        · exact h.2
+      have filled : k ≠ [] := by
+        rintro rfl
+        have := runs.2.1.more
+        rw [nil_append] at this
+        rcases under_start (more := more) stops with none | ⟨x, eq⟩
+        · rw [none] at this; exact this rfl
+        · rw [eq] at this; exact this (by simp [line])
+      exact ih filled runs.1 runs.2.2 below later
 
 /-! ## The laws -/
 
 /-- Which prose is one block in this context. -/
 def Context.admits (context : Context) (src : Text) : Bool := context.top || Quick.flush src
 
-theorem lines_append (a b : Text) : lines (a ++ 10 :: b) = lines a ++ lines b := by
-  have rows (rows : List Text) (single : ∀ l ∈ rows, 10 ∉ l) (some : rows ≠ []) :
-      lines (unlines rows ++ 10 :: b) = rows ++ lines b := by
-    induction rows with
-    | nil => exact absurd rfl some
-    | cons l rows ih =>
-      have one := single l mem_cons_self
-      cases rows with
-      | nil => simpa [unlines, lines] using splitOn_append_cons_self_of_not_mem one b
-      | cons m rows =>
-        rw [unlines_cons l (by simp), append_assoc, cons_append, lines, splitOn_append_cons_self_of_not_mem one, ← lines,
-          ih (fun l member => single l (mem_cons_of_mem _ member)) (by simp)]
-        rfl
-  have := rows (lines a) lines_single (by simp [lines])
-  rwa [unlines_lines] at this
-
 /-- Above an LF the lines are the same. -/
 theorem Context.admits_less {context : Context} {raw x : Text} (h : context.admits (raw ++ 10 :: x) = true) :
     context.admits raw = true := by
   unfold Context.admits at h ⊢
   refine Bool.or_eq_true_iff.mpr ((Bool.or_eq_true_iff.mp h).imp_right fun h => ?_)
-  unfold Quick.flush at h ⊢
-  rw [show (raw ++ 10 :: x).splitOn 10 = lines raw ++ lines x from lines_append raw x] at h
-  refine all_eq_true.mpr fun l member => ?_
-  have inside : l ∈ (lines raw ++ lines x).takeWhile (!·.isEmpty) := by
-    rw [takeWhile_append]
-    split
-    · rename_i all
-      have : (lines raw).takeWhile (!·.isEmpty) = lines raw := (takeWhile_prefix _).eq_of_length all
-      exact mem_append_left _ (this ▸ member)
-    · exact member
-  have here := all_eq_true.mp h l inside
-  cases l with
-  | nil => exact here
-  | cons u t =>
-    simp only [head?_cons, Option.any_some, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at here ⊢
-    exact ⟨here.1, here.2.imp_right fun quiet found => quiet (found.trans (infix_append' [] raw _))⟩
+  have rows (rows : List Text) (single : ∀ l ∈ rows, 10 ∉ l) (h : Quick.flush (unlines rows ++ 10 :: x) = true) :
+      Quick.flush (unlines rows) = true := by
+    induction rows with
+    | nil => rfl
+    | cons l rows ih =>
+      have one := single l mem_cons_self
+      cases rows with
+      | nil =>
+        simp only [unlines, intercalate_singleton] at h ⊢
+        rw [flush_cons one, Bool.or_eq_true, Bool.and_eq_true, Bool.and_eq_true] at h
+        rw [flush_single one, Bool.or_eq_true, Bool.and_eq_true]
+        exact h.imp_right fun h => ⟨h.1.1, unlabelled_prefix h.1.2⟩
+      | cons m rows =>
+        rw [unlines_cons l (by simp)] at h ⊢
+        rw [append_assoc, cons_append, flush_cons one, Bool.or_eq_true, Bool.and_eq_true, Bool.and_eq_true] at h
+        rw [flush_cons one, Bool.or_eq_true, Bool.and_eq_true, Bool.and_eq_true]
+        refine h.imp_right fun h => ⟨⟨h.1.1, unlabelled_prefix (b := 10 :: x) ?_⟩, ih (fun l m => single l (mem_cons_of_mem _ m)) h.2⟩
+        rw [append_assoc]
+        exact h.1.2
+  have := rows (lines raw) lines_single (by rwa [unlines_lines])
+  rwa [unlines_lines] at this
 
 /-- All lines are one block. The end of the text, one LF or a blank line is below them. -/
 theorem prose_first {context : Context} (plain : context.column = none) (sound : unicode.Sound) {raw body after : Text}
@@ -433,9 +438,9 @@ theorem prose_first {context : Context} (plain : context.column = none) (sound :
     rfl
   | false =>
     rw [Context.admits, top, Bool.false_or] at admits
-    have flush := flush_lines (by simp) single runs stops admits
+    have flush {a b : List Text} {m : Text} := flush_lines (a := a) (b := b) (m := m) (by simp) single runs stops admits
     obtain rfl : n = 0 := by
-      obtain ⟨v, r, eq, seen, _⟩ := flush _ mem_cons_self
+      obtain ⟨⟨v, r, eq, seen⟩, _⟩ := flush (a := []) rfl
       cases n with
       | zero => rfl
       | succ n =>
@@ -444,30 +449,22 @@ theorem prose_first {context : Context} (plain : context.column = none) (sound :
         exact absurd seen (by decide)
     simp only [show spaces 0 = [] from rfl, nil_append] at *
     have next (a : List Text) (l : Text) (b : List Text) (split : more = a ++ l :: b) : Flush l (l ++ under b after) := by
-      obtain ⟨v, r, rfl, seen, label⟩ := flush l (by rw [split]; simp)
+      obtain ⟨⟨v, r, rfl, seen⟩, label⟩ := flush (a := (u :: t) :: a) (by rw [split]; rfl)
       have within : ∀ w ∈ v :: r, w ∈ raw := fun w member => by
         rw [(view_whole view).1, eq, split]
         refine mem_append_left _ (mem_append_right _ ?_)
         simp only [under, map_append, map_cons, flatten_append, flatten_cons, append_nil]
         exact mem_append_right _ (mem_append_left _ (mem_cons_of_mem _ member))
-      obtain ⟨angle, clean⟩ := prose_clean h (by rw [(view_whole view).1, eq, split]; simp [under])
+      obtain ⟨angle, clean⟩ := prose_clean view h (by rw [eq, split]; simp [under])
       have alone : 10 ∉ v :: r := runs.single _ (by rw [split]; simp)
-      refine ⟨⟨v, r, rfl, seen, fun same => angle (same ▸ within v mem_cons_self)⟩, ?_, fun w member =>
+      exact ⟨⟨v, r, rfl, seen, fun same => angle (same ▸ within v mem_cons_self)⟩, label, fun w member =>
         clean w (within w member) fun lf => alone (lf ▸ member)⟩
-      have tab := blank_tab seen
-      simp only [spaceTab, HtmlGap.horizontal, Bool.or_eq_false_iff, beq_eq_false_iff_ne] at tab
-      rw [Quick.unlabelled, cons_append, dropWhile_cons_of_neg (by simp [Quick.blank, tab])]
-      rcases label with other | quiet
-      · simp [other]
-      · have : Cut.Quiet (v :: (r ++ under b after)) := fun found => quiet (found.trans (by
-          rw [split]
-          exact ⟨u :: t ++ under a [] ++ [10], [], by simp [under]⟩))
-        rw [decide_eq_true this, Bool.or_true]
     have same : Quick.text raw = u :: t ++ under more [] := by
       rw [quick_text view, eq, ← unlines_under, lines_unlines (fun l member => ?_) (by simp)]
       · congr 1
         refine (map_congr_left fun l member => ?_).trans (map_id _)
-        obtain ⟨v, r, rfl, seen, _⟩ := flush l member
+        obtain ⟨a, b, parts⟩ := append_of_mem member
+        obtain ⟨⟨v, r, rfl, seen⟩, _⟩ := flush parts
         exact dropWhile_cons_of_neg (by simp [blank_tab seen])
       · rcases mem_cons.mp member with rfl | member
         · exact single

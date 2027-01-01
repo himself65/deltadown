@@ -9,7 +9,7 @@ type Law =
   | { law: 'fence'; header: string; run: string; inners: [string, string][]; rests: Rests }
   | {
       law: 'prose';
-      lines: [line: string, [text: string, [gap: boolean, flush: boolean]]][];
+      lines: [line: string, [text: string, [whole: boolean, [gap: boolean, flush: boolean]]]][];
       other: [text: string, pipe: boolean][];
       rests: Rests;
     }
@@ -49,10 +49,15 @@ function inItem(text: string, quoted: boolean): Token[] {
 }
 
 /** In an item the same lines are a text. Marked has another rule for them in a quote. */
-function checkItem(raw: string, text: Token, below: Rests[number] | undefined): void {
+function checkItem(
+  raw: string,
+  text: Token,
+  whole: boolean,
+  below: Rests[number] | undefined,
+): void {
   const [rest, visible] = below ?? ['', false];
   for (const quoted of [false, true]) {
-    assert.deepStrictEqual(inItem(raw, quoted), [text], JSON.stringify(raw));
+    if (whole) assert.deepStrictEqual(inItem(raw, quoted), [text], JSON.stringify(raw));
     if (visible && rest)
       assert.deepStrictEqual(
         inItem(`${raw}\n\n${rest}`, quoted),
@@ -85,9 +90,10 @@ for (const line of vectors.trim().split('\n')) {
       inputs.fence++;
     }
   } else if (row.law === 'prose') {
-    for (const [raw, [text, [gap, flush]]] of row.lines) {
+    // Some lines are only text if an LF follows, such as a single backtick.
+    for (const [raw, [text, [whole, [gap, flush]]]] of row.lines) {
       const block = { type: 'paragraph', raw, text, tokens: Lexer.lexInline(text) };
-      check(raw, [block]);
+      if (whole) check(raw, [block]);
       // Every rest after some lines, and one rest after every line.
       const { rests } = row;
       const some = inputs.prose % 16 ? [rests[inputs.prose % rests.length] ?? ['', false]] : rests;
@@ -102,14 +108,14 @@ for (const line of vectors.trim().split('\n')) {
         checkItem(
           raw,
           { ...block, type: 'text' },
+          whole,
           gap ? rests[inputs.prose % rests.length] : undefined,
         );
     }
     // Outside prose, only a provisional pipe line can skip the block read.
-    // As before, the model leaves out potential definitions.
     for (const [text, pipe] of row.other) {
       const [first, second] = marked.lexer(text);
-      if (first?.type !== 'paragraph' || second || /^ *\[[^]*\]:/.test(text)) continue;
+      if (first?.type !== 'paragraph' || second) continue;
       const stream = createIncrementalLexer();
       const previous = stream.write(text);
       const before = stream.stats.lexCalls;
@@ -232,14 +238,14 @@ for (const header of ['|a|b|\n|-|-|\n', 'a\n:-:|\n', 'a | *b*\n--|:--\n', '  |a|
 }
 assert.deepStrictEqual(inputs, {
   fence: 936,
-  prose: 143452,
-  items: 226658,
+  prose: 172191,
+  items: 283418,
   table: 15057,
-  gaps: 177141,
-  other: 72270,
+  gaps: 219203,
+  other: 76444,
   pipes: 307,
   splits: 175560,
 });
 console.log(
-  'Marked follows the laws of fences, paragraphs and tables on 159445 inputs, 226658 texts in items, 177141 gaps and 175560 splits of rows.',
+  'Marked follows the laws of fences, paragraphs and tables on 188184 inputs, 283418 texts in items, 219203 gaps and 175560 splits of rows.',
 );

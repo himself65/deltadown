@@ -77,6 +77,42 @@ theorem quiet_fits (src : Text) (quiet : Quiet src) : fits src = true := by
     exact quiet (prefix_append [93, 58] rest).isInfix
   | case6 u v rest _ _ _ ih => exact ih fun h => quiet (h.trans (suffix_cons u _).isInfix)
 
+/-- Less text can only leave the label open. -/
+theorem fits_prefix {a b : Text} (h : fits (a ++ b) = true) : fits a = true := by
+  fun_induction fits a with
+  | case1 | case2 => rfl
+  | case3 v rest ih => exact ih (by simpa [fits] using h)
+  | case4 => rfl
+  | case5 v rest => simpa [fits] using h
+  | case6 u v rest no₁ no₂ no₃ ih => exact ih (by simpa [fits, no₁, no₂, no₃] using h)
+
+/-- Text without a colon ends no label of a definition. -/
+theorem fits_append {a b : Text} (h : fits a = true) (plain : 58 ∉ b) : fits (a ++ b) = true := by
+  have alone {b : Text} (plain : 58 ∉ b) : fits b = true :=
+    quiet_fits b fun found => plain (found.subset (by simp))
+  fun_induction fits a with
+  | case1 => exact alone plain
+  | case2 u =>
+    cases b with
+    | nil => rfl
+    | cons v b =>
+      have tail := alone (b := b) fun m => plain (mem_cons_of_mem _ m)
+      have all := alone plain
+      have colon : v ≠ 58 := fun h => plain (h ▸ mem_cons_self)
+      simp only [singleton_append]
+      unfold fits
+      split
+      · exact tail
+      · split
+        · rfl
+        · split
+          · simpa using colon
+          · exact all
+  | case3 v rest ih => simpa [fits] using ih h
+  | case4 => simp [fits]
+  | case5 v rest => simpa [fits] using h
+  | case6 u v rest no₁ no₂ no₃ ih => simpa [fits, no₁, no₂, no₃] using ih h
+
 /-- The verdict about a text with an unescaped `]` does not need what follows. -/
 private theorem fits_early (a b : Text) (last : a.getLast? ≠ some 92) (more : b ≠ [])
     (x y : Text) : fits (a ++ 93 :: b ++ x) = fits (a ++ 93 :: b ++ y) := by
