@@ -58,16 +58,21 @@ theorem step_some {last : Option Token} {src : Text} (more : src ≠ []) :
       · split at noText <;> contradiction
       · contradiction
 
-theorem run_step {last : Option Token} {src : Text} {s : Step} (ready : Ready last src)
-    (more : src ≠ []) (h : step unicode lexer context last src = some s) :
+theorem run_takes {last : Option Token} {src : Text} {s : Step} (more : src ≠ [])
+    (h : step unicode lexer context last src = some s) :
     run unicode lexer context last src =
       ((if s.amends then [] else last.toList) ++ (run unicode lexer context (some s.token) (src.drop s.size)).1,
         s.defs ++ (run unicode lexer context (some s.token) (src.drop s.size)).2) := by
-  have took := step_took ready more h
-  have pos := took.pos
+  have pos := (step_takes more h).pos
   rw [run]
   simp only [more, ↓reduceDIte, h, show s.size - 1 + 1 = s.size by omega]
   cases s.amends <;> rfl
+
+theorem run_step {last : Option Token} {src : Text} {s : Step} (_ : Ready last src)
+    (more : src ≠ []) (h : step unicode lexer context last src = some s) :
+    run unicode lexer context last src =
+      ((if s.amends then [] else last.toList) ++ (run unicode lexer context (some s.token) (src.drop s.size)).1,
+        s.defs ++ (run unicode lexer context (some s.token) (src.drop s.size)).2) := run_takes more h
 
 theorem run_nil (last : Option Token) : run unicode lexer context last [] = (last.toList, []) := by
   rw [run]; rfl

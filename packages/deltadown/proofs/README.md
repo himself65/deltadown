@@ -212,6 +212,9 @@ These theorems are about the model itself:
 | [mode_splits](Incremental/Marked/TableCut.lean), [Mode.reads](Incremental/Marked/Modes.lean) | Each of the six rules for a cut gives the rest of `Kept`. So the steps before the cut read the same text, whatever follows |
 | [fresh_step](Incremental/Marked/Fresh.lean) | The first block below the cut does not depend on the block above it. No prose ends with a blank line, and where prose stands right above the cut, the new text starts with a block that wins for each `last` |
 | [run_cut](Incremental/Marked/Cuts.lean) | The cut theorem for blocks: where `splits` accepts a cut, the tokens and definitions above it stay the same for every text that can follow, and the text below it is read like a text of its own |
+| [listToken_same, quoteToken_same](Incremental/Marked/Nested.lean) | A list or a quote only gives texts from inside of it to the lexer of the next level. Such a text has fewer visible units than the source, and no `]:` if the source has none |
+| [levels_enough](Incremental/Marked/Levels.lean) | More levels of containers than visible units make no difference. So the tokens of a part do not depend on the length of the document |
+| [definitions_quiet](Incremental/Marked/Levels.lean) | A text without `]:` defines nothing, also not in its lists and quotes |
 
 [Marked vectors](MarkedVectors.lean) and the [consumer](../test/marked-model.ts) give the same documents to the model and to Marked and compare all tokens and definitions. A run has 17,000 random documents from 17 short alphabets, one for each group of rules. With `SPECS=1` it also has the 680 examples of CommonMark and GFM. Arguments for another seed, more documents and longer ones are in the file.
 

@@ -39,9 +39,36 @@ structure Took (last : Option Token) (src : Text) (s : Step) : Prop where
 def Ready (last : Option Token) (src : Text) : Prop :=
   ∀ t, last = some t → Ended t.raw src
 
+/-- The line has text, so the token before it ends with LF. -/
+theorem Ready.lf {last : Option Token} {src : Text} (ready : Ready last src)
+    (text : blank (line src) = false) {t : Token} (h : last = some t) : t.raw.getLast? = some 10 :=
+  (ready t h).resolve_left (by simp [text])
+
+/-- The same without `Ready`: Marked adds an LF between the token and a new line. -/
+structure Takes (last : Option Token) (src : Text) (s : Step) : Prop where
+  pos : 0 < s.size
+  fits : s.size ≤ src.length
+  raw : s.amends = false → s.token.raw = src.take s.size
+  amended : s.amends = true → ∃ t gap, last = some t ∧ s.token.raw = t.raw ++ gap ++ src.take s.size ∧
+    (gap = [] ∧ (t.raw.getLast? = some 10 ∨ src.head?.any blankUnit = true) ∨
+      gap = [10] ∧ t.raw.getLast? ≠ some 10 ∧ blank (line src) = false) ∧
+    s.token.kind = t.kind ∧ s.token.isDefinition = t.isDefinition
+  ended : Ended s.token.raw (src.drop s.size)
+
+theorem Takes.took {last : Option Token} {src : Text} {s : Step} (takes : Takes last src s)
+    (ready : Ready last src) : Took last src s where
+  pos := takes.pos
+  fits := takes.fits
+  raw := takes.raw
+  ended := takes.ended
+  amended h := by
+    obtain ⟨t, gap, here, raw, ⟨rfl, _⟩ | ⟨_, no, text⟩, same⟩ := takes.amended h
+    · exact ⟨t, here, by simpa using raw, same⟩
+    · exact (no (ready.lf text here)).elim
+
 theorem single_took {last : Option Token} {src raw : Text} {info : Info} {children : List Token}
     (pre : raw <+: src) (some : raw ≠ []) (ended : Ended raw (src.drop raw.length)) :
-    Took last src (single raw info children) where
+    Takes last src (single raw info children) where
   pos := length_pos_iff.mpr some
   fits := pre.length_le
   raw _ := prefix_iff_eq_take.mp pre
@@ -80,13 +107,8 @@ theorem visible_of_line {s : Text} (h : blank (line s) = false) : ∃ u ∈ line
   | false => rfl
   | true => exact absurd ((blankUnit_cases b).resolve_right lf) hit
 
-/-- The line has text, so the token before it ends with LF. -/
-theorem Ready.lf {last : Option Token} {src : Text} (ready : Ready last src)
-    (text : blank (line src) = false) {t : Token} (h : last = some t) : t.raw.getLast? = some 10 :=
-  (ready t h).resolve_left (by simp [text])
-
 theorem space_took {last : Option Token} {src : Text} {s : Step}
-    (h : spaceStep last src = some s) : Took last src s := by
+    (h : spaceStep last src = some s) : Takes last src s := by
   unfold spaceStep at h
   dsimp only at h
   split at h
@@ -102,8 +124,16 @@ theorem space_took {last : Option Token} {src : Text} {s : Step}
     · rename_i one
       cases h
       have one : (space src).length = 1 := by simpa using one
+      have first : src.head?.any blankUnit = true := by
+        cases src with
+        | nil => simp [space] at one
+        | cons u src =>
+          cases h : blankUnit u with
+          | true => simpa using h
+          | false => simp [space, h, trimEnd] at one
       refine ⟨Nat.one_pos, one ▸ pre.length_le, fun h => by simp at h, fun _ =>
-        ⟨_, rfl, by rw [← one, ← prefix_iff_eq_take.mp pre]; rfl, rfl, rfl⟩, ?_⟩
+        ⟨_, [], rfl, by rw [← one, ← prefix_iff_eq_take.mp pre, append_nil]; rfl, .inl ⟨rfl, .inr first⟩,
+          rfl, rfl⟩, ?_⟩
       rcases whole with all | lf
       · left
         have := congrArg length all
@@ -117,7 +147,7 @@ theorem space_took {last : Option Token} {src : Text} {s : Step}
   · cases h; exact alone
 
 theorem code_took {last : Option Token} {src : Text} {s : Step} (text : blank (line src) = false)
-    (h : codeStep last src = some s) : Took last src s := by
+    (h : codeStep last src = some s) : Takes last src s := by
   unfold codeStep at h
   split at h
   · contradiction
@@ -186,17 +216,19 @@ where
 
 /-- A token that goes into the one before it starts a new line there. -/
 theorem append_took {last : Option Token} {src : Text} {t : Token} {raw text : Text}
-    (here : last = some t) (lf : t.raw.getLast? = some 10) (prose : t.isParagraph || t.isText)
+    (here : last = some t) (line : blank (line src) = false) (prose : t.isParagraph || t.isText)
     (pre : raw <+: src) (some : raw ≠ []) (ended : AtLF (src.drop raw.length)) (defs : Links) :
-    Took last src { token := t.append raw text, size := raw.length, amends := true, defs } where
+    Takes last src { token := t.append raw text, size := raw.length, amends := true, defs } where
   pos := length_pos_iff.mpr some
   fits := pre.length_le
   raw h := by simp at h
   amended _ := by
     obtain ⟨old, info, children⟩ := t
-    refine ⟨_, here, ?_, ?_, ?_⟩
-    · simp only [Token.raw] at lf
-      simp [Token.append, Token.raw, lf, ← prefix_iff_eq_take.mp pre]
+    refine ⟨_, if old.getLast? == Option.some 10 then [] else [10], here, ?_, ?_, ?_, ?_⟩
+    · simp [Token.append, Token.raw, ← prefix_iff_eq_take.mp pre]
+    · by_cases lf : old.getLast? = Option.some 10
+      · exact .inl ⟨by simp [lf], .inl lf⟩
+      · exact .inr ⟨by simp [lf], lf, line⟩
     · cases info <;> first | rfl | simp [Token.isParagraph, Token.isText, Token.info] at prose
     · cases info <;> first | rfl | simp [Token.isParagraph, Token.isText, Token.info] at prose
   ended := .inl ended.blank
@@ -205,8 +237,8 @@ section
 variable {unicode : Unicode} {lexer : Lexer} {context : Context} {last : Option Token} {src : Text}
   {s : Step}
 
-theorem definition_took (ready : Ready last src) (text : blank (line src) = false)
-    (h : definitionStep unicode last src = some s) : Took last src s := by
+theorem definition_took (text : blank (line src) = false)
+    (h : definitionStep unicode last src = some s) : Takes last src s := by
   unfold definitionStep at h
   simp only [Option.map_eq_some_iff] at h
   obtain ⟨token, found, h⟩ := h
@@ -230,10 +262,10 @@ theorem definition_took (ready : Ready last src) (text : blank (line src) = fals
       split at h
       · rename_i prose
         cases h
-        exact append_took rfl (ready.lf text rfl) prose pre some ends []
+        exact append_took rfl text prose pre some ends []
       · cases h; exact ⟨alone.pos, alone.fits, alone.raw, alone.amended, alone.ended⟩
 
-theorem table_took (h : tableStep context src = some s) : Took last src s := by
+theorem table_took (h : tableStep context src = some s) : Takes last src s := by
   unfold tableStep at h
   simp only [Option.map_eq_some_iff] at h
   obtain ⟨_, found, h⟩ := h
@@ -244,7 +276,7 @@ theorem table_took (h : tableStep context src = some s) : Took last src s := by
   rw [← h]
   exact single_took pre some (.inl ends.blank)
 
-theorem setext_took (h : setextStep context last src = some s) : Took last src s := by
+theorem setext_took (h : setextStep context last src = some s) : Takes last src s := by
   unfold setextStep at h
   simp only [Option.bind_eq_some_iff] at h
   obtain ⟨⟨text, below⟩, found, h⟩ := h
@@ -255,8 +287,8 @@ theorem setext_took (h : setextStep context last src = some s) : Took last src s
     refine single_took (setext_prefix found) (by simp) (.inl (AtLF.blank ?_))
     exact setext_atLF found
 
-theorem paragraph_took (ready : Ready last src) (text : blank (line src) = false)
-    (h : paragraphStep context last src = some s) : Took last src s := by
+theorem paragraph_took (text : blank (line src) = false)
+    (h : paragraphStep context last src = some s) : Takes last src s := by
   unfold paragraphStep at h
   split at h
   · contradiction
@@ -272,12 +304,12 @@ theorem paragraph_took (ready : Ready last src) (text : blank (line src) = false
         split at h
         · rename_i prose
           cases h
-          exact append_took rfl (ready.lf text rfl) (by simp [prose]) pre some ends []
+          exact append_took rfl text (by simp [prose]) pre some ends []
         · cases h; exact single_took pre some (.inl ends.blank)
       · cases h; exact single_took pre some (.inl ends.blank)
 
-theorem text_took (ready : Ready last src) (text : blank (line src) = false)
-    (h : textStep context last src = some s) : Took last src s := by
+theorem text_took (text : blank (line src) = false)
+    (h : textStep context last src = some s) : Takes last src s := by
   unfold textStep at h
   dsimp only at h
   split at h
@@ -305,7 +337,7 @@ theorem text_took (ready : Ready last src) (text : blank (line src) = false)
       split at h
       · rename_i prose
         cases h
-        exact append_took rfl (ready.lf text rfl) (by simp [prose]) pre some ends []
+        exact append_took rfl text (by simp [prose]) pre some ends []
       · cases h; exact single_took pre some (.inl ends.blank)
     · cases h; exact single_took pre some (.inl ends.blank)
 
@@ -342,8 +374,8 @@ theorem spaceStep_none (none : spaceStep last src = none) : space src = [] := by
     · split at none <;> contradiction
     · contradiction
 
-theorem step_took {s : Step} (ready : Ready last src) (more : src ≠ [])
-    (h : step unicode lexer context last src = some s) : Took last src s := by
+theorem step_takes {s : Step} (more : src ≠ [])
+    (h : step unicode lexer context last src = some s) : Takes last src s := by
   rw [step_iff] at h
   rcases h with h | ⟨none, h⟩
   · exact space_took h
@@ -416,14 +448,17 @@ theorem step_took {s : Step} (ready : Ready last src) (more : src ≠ [])
       exact single_took ((trimBlankLines_prefix _).trans pre) (trimBlankLines_ne seen)
         (html_ended pre whole seen)
   rcases h with h | ⟨-, h⟩
-  · exact definition_took ready text h
+  · exact definition_took text h
   rcases h with h | ⟨-, h⟩
   · exact table_took h
   rcases h with h | ⟨-, h⟩
   · exact setext_took h
   rcases h with h | ⟨-, h⟩
-  · exact paragraph_took ready text h
-  · exact text_took ready text h
+  · exact paragraph_took text h
+  · exact text_took text h
+
+theorem step_took {s : Step} (ready : Ready last src) (more : src ≠ [])
+    (h : step unicode lexer context last src = some s) : Took last src s := (step_takes more h).took ready
 
 end
 

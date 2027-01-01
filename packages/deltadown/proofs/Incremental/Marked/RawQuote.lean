@@ -278,31 +278,21 @@ theorem quoteStart_line_self (s : Text) : quoteStart 3 (line s) = quoteStart 3 s
     rintro rfl
     exact has h
 
-/-- The raw of a quote is some of its lines. -/
-theorem quoteToken_raw {lexer : Lexer} {context : Context} {src : Text} {t : Token} {defs : Links}
-    (h : quoteToken lexer context src = some (t, defs)) :
-    quoteStart 3 src = true ∧ t.raw <+: src ∧ t.raw ≠ [] ∧ AtLF (src.drop t.raw.length) := by
-  unfold quoteToken at h
-  dsimp only at h
-  split at h
-  · contradiction
-  rename_i some
-  have some : quoteSource true src ≠ [] := by simpa using some
+/-- The lines of a quote start with the first line of the text, and behind them there is an LF or
+nothing. -/
+theorem quoteSource_body {src : Text} (some : quoteSource true src ≠ []) :
+    quoteStart 3 src = true ∧ line src = line (trimEnd (· == 10) (quoteSource true src)) ∧
+      ∃ left, src = trimEnd (· == 10) (quoteSource true src) ++ left ∧ AtLF left := by
   have start : quoteStart 3 src = true := by
     rw [quoteSource_eq] at some
     by_cases ok : quoteStart 3 src = true ∧ quoteLine true src ≠ [] ∧ src ≠ []
     · exact ok.1
     · simp [ok] at some
-  simp only [Option.some.injEq, Prod.mk.injEq] at h
-  obtain ⟨rfl, -⟩ := h
-  refine ⟨start, ?_⟩
-  simp only [Token.raw]
   obtain ⟨ends, split, lf⟩ := trimEnd_split (· == 10) (quoteSource true src)
   obtain ⟨after, whole⟩ := quoteSource_prefix true src
   have last : ∀ u, (trimEnd (· == 10) (quoteSource true src)).getLast? = Option.some u → u ≠ 10 :=
     fun u h => by simpa using trimEnd_last h
   generalize hbody : trimEnd (· == 10) (quoteSource true src) = body at split last
-  -- Behind the last line of the body there is an LF or nothing.
   have behind : AtLF (ends ++ after) := by
     cases ends with
     | cons u ends => exact .inr (by simpa using lf u (by simp))
@@ -315,24 +305,41 @@ theorem quoteToken_raw {lexer : Lexer} {context : Context} {src : Text} {t : Tok
       · rw [split] at lf
         exact (last 10 lf rfl).elim
   have text : src = body ++ (ends ++ after) := by rw [← whole, split, append_assoc]
-  have opening : line src = line body := by
-    by_cases has : 10 ∈ body
-    · obtain ⟨l, b, rfl, single⟩ := rows_iff.append_of_mem_left has
-      rw [text, append_assoc, cons_append, line_line single, line_line single]
-    · have alone : line body = body := by
-        rw [line, takeWhile_all]
-        intro u h
-        simp only [bne_iff_ne, ne_eq]
-        rintro rfl
-        exact has h
-      rw [alone]
-      rcases behind with none | lf
-      · rw [text, none, append_nil, alone]
-      · cases h : ends ++ after with
-        | nil => rw [h] at lf; simp at lf
-        | cons u t =>
-          obtain rfl : u = 10 := by simpa [h] using lf
-          rw [text, h, line_line has]
+  refine ⟨start, ?_, _, text, behind⟩
+  by_cases has : 10 ∈ body
+  · obtain ⟨l, b, rfl, single⟩ := rows_iff.append_of_mem_left has
+    rw [text, append_assoc, cons_append, line_line single, line_line single]
+  · have alone : line body = body := by
+      rw [line, takeWhile_all]
+      intro u h
+      simp only [bne_iff_ne, ne_eq]
+      rintro rfl
+      exact has h
+    rw [alone]
+    rcases behind with none | lf
+    · rw [text, none, append_nil, alone]
+    · cases h : ends ++ after with
+      | nil => rw [h] at lf; simp at lf
+      | cons u t =>
+        obtain rfl : u = 10 := by simpa [h] using lf
+        rw [text, h, line_line has]
+
+/-- The raw of a quote is some of its lines. -/
+theorem quoteToken_raw {lexer : Lexer} {context : Context} {src : Text} {t : Token} {defs : Links}
+    (h : quoteToken lexer context src = some (t, defs)) :
+    quoteStart 3 src = true ∧ t.raw <+: src ∧ t.raw ≠ [] ∧ AtLF (src.drop t.raw.length) := by
+  unfold quoteToken at h
+  dsimp only at h
+  split at h
+  · contradiction
+  rename_i some
+  have some : quoteSource true src ≠ [] := by simpa using some
+  simp only [Option.some.injEq, Prod.mk.injEq] at h
+  obtain ⟨rfl, -⟩ := h
+  simp only [Token.raw]
+  obtain ⟨start, opening, left, text, behind⟩ := quoteSource_body some
+  refine ⟨start, ?_⟩
+  generalize trimEnd (· == 10) (quoteSource true src) = body at opening text
   obtain ⟨more, first⟩ := lines_first body
   have marker : quoteStart 3 (line body) = true := by rw [← opening, quoteStart_line_self, start]
   have long : line body ≠ [] := by rintro none; rw [none] at marker; simp [quoteStart, within, indent] at marker
@@ -357,8 +364,8 @@ theorem quoteToken_raw {lexer : Lexer} {context : Context} {src : Text} {t : Tok
   rw [rows] at short offset
   have two := width_pos (rows := lines body) pos (l := line body) (by rw [first]; rfl) long
   have fits := width_take_le (lines body) s.start (by rw [first]; simp)
-  have left := unlines_drop (lines body) s.start pos short
-  rw [unlines_lines, ← offset] at fits left
+  have below := unlines_drop (lines body) s.start pos short
+  rw [unlines_lines, ← offset] at fits below
   rw [← offset] at two
   have size : (src.take (s.offset - 1)).length = s.offset - 1 := by
     rw [length_take, text, length_append]; omega
@@ -366,7 +373,7 @@ theorem quoteToken_raw {lexer : Lexer} {context : Context} {src : Text} {t : Tok
   · intro none
     rw [none] at size
     simp at size; omega
-  · rw [size, text, drop_append_of_le_length fits, left]
+  · rw [size, text, drop_append_of_le_length fits, below]
     split
     · simpa using behind
     · exact .inr rfl
