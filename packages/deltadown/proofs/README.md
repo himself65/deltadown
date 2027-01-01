@@ -180,6 +180,23 @@ A path may always decline, so additional guards at run time need no proof (`guar
 
 The consumer fails if a kind of open block in `src/` is missing here.
 
+## The model of Marked
+
+[Incremental/Marked](Incremental/Marked/Parse.lean) is the lexer of Marked 18.4.5 with its default options, written in Lean. It has all rules for blocks and for text, and it gives complete tokens with all their fields.
+
+| File | Part of Marked |
+| --- | --- |
+| [Text](Incremental/Marked/Text.lean), [Token](Incremental/Marked/Token.lean) | Lines, tabs and white space, and the tree of tokens |
+| [Rules](Incremental/Marked/Rules.lean), [Definition](Incremental/Marked/Definition.lean) | The rules for blocks |
+| [Items](Incremental/Marked/Items.lean), [Containers](Incremental/Marked/Containers.lean) | Lists and quotes, with lazy lines, tabs and nested containers |
+| [Blocks](Incremental/Marked/Blocks.lean) | `blockTokens` |
+| [InlineRules](Incremental/Marked/InlineRules.lean), [Mask](Incremental/Marked/Mask.lean), [Emphasis](Incremental/Marked/Emphasis.lean) | The rules for text, and the pairs of delimiters |
+| [Inline](Incremental/Marked/Inline.lean), [Parse](Incremental/Marked/Parse.lean) | `inlineTokens` and `lex` |
+
+The rules are functions on lists of UTF-16 units and not regular expressions. Two things are not in the model. The tables of Unicode and the case mapping for labels come from the JavaScript engine, so they are parameters. Marked also limits how much text it lexes ahead to find out whether a lazy line continues a paragraph, and the model has no such limit. `Complete.every_limited_prefix` is about that limit.
+
+[Marked vectors](MarkedVectors.lean) and the [consumer](../test/marked-model.ts) give the same documents to the model and to Marked and compare all tokens and definitions. A run has 17,000 random documents from 17 short alphabets, one for each group of rules. With `SPECS=1` it also has the 680 examples of CommonMark and GFM. Arguments for another seed, more documents and longer ones are in the file.
+
 ## Reproduce
 
 Install [elan](https://github.com/leanprover/elan), then run from the repository root.

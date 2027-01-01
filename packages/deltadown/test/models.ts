@@ -58,6 +58,7 @@ import './block-model.ts';
 import './list-model.ts';
 import './quick-model.ts';
 import './settle-model.ts';
+import './marked-model.ts';
 import { tokenAt } from './tokens.ts';
 
 interface Step {

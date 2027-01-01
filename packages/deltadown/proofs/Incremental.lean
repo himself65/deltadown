@@ -70,3 +70,4 @@ import Incremental.Lists
 import Incremental.Blocks
 import Incremental.Edits
 import Incremental.Complete
+import Incremental.Marked.Parse
