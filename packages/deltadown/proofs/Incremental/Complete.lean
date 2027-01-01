@@ -69,11 +69,25 @@ theorem readers_read (right : c.Right) : ∀ q ∈ readers p c, Reads g q := by
 def settle : Text → Cursor Token Links → Cursor Token Links :=
   Whole.settled g c.count c.finders.block fun _ cursor => cursor
 
+def paths : List (Whole.Path Token Links) := Whole.paths g ((readers p c).map (Whole.reading g))
+
+theorem paths_sound (right : c.Right) : ∀ q ∈ paths p c, Whole.Sound g q := by
+  refine Whole.paths_sound g _ fun path known => ?_
+  obtain ⟨q, member, rfl⟩ := mem_map.mp known
+  exact Whole.reading_sound g q (readers_read p c right q member)
+
+/-- This stream as a reader for the inside of a quote or an item. `history` are its writes. -/
+def inside (history : Text → List Text) : Quick Token Links := Lists.streamed g (settle p c) (paths p c) history
+
+theorem inside_reads (right : c.Right) (history : Text → List Text) (complete : ∀ old, (history old).flatten = old) :
+    Reads g (inside p c history) :=
+  Lists.streamed_reads g _ _ _ (Whole.settled_settles g _ _ _ right.finders.block fun _ _ valid => valid)
+    (paths_sound p c right) complete
+
 /-- One call to write, update or reset, which can throw. -/
 def step : Retry.State (Cache Token Links) → Retry.Call (Cache Token Links) →
     Retry.State (Cache Token Links) :=
-  Whole.step g (settle p c) (Whole.paths g ((readers p c).map (Whole.reading g)))
-    [Edits.editTag g p.tags c.tag]
+  Whole.step g (settle p c) (paths p c) [Edits.editTag g p.tags c.tag]
 
 def start : Retry.State (Cache Token Links) := Retry.reset (Whole.parse g (settle p c))
 
@@ -83,14 +97,11 @@ theorem every_prefix (right : c.Right) (calls : List (Retry.Call (Cache Token Li
     (healthy : ((calls.take n).foldl (step p c) (start p c)).failed = false) :
     Whole.view g ((calls.take n).foldl (step p c) (start p c)).cache.2 =
       g.lex (Normalize.whole ((calls.take n).foldl Retry.consume [])) := by
-  refine Whole.every_prefix g c.count c.finders.block _ _ _ right.finders.block
-    (fun _ _ valid => valid) ?_ ?_ calls n _ rfl healthy
-  · intro path known
-    obtain ⟨q, member, rfl⟩ := mem_map.mp known
-    exact Whole.reading_sound g q (readers_read p c right q member)
-  · intro q known
-    rw [mem_singleton.mp known]
-    exact Edits.editTag_swaps g p.tags c.tag
+  refine Whole.stream_correct g _ _ _ (Whole.settled_settles g _ _ _ right.finders.block fun _ _ valid => valid)
+    (paths_sound p c right) ?_ calls n _ rfl healthy
+  intro q known
+  rw [mem_singleton.mp known]
+  exact Edits.editTag_swaps g p.tags c.tag
 
 /-- Marked gives each item an allowance to read ahead, and all items of a document share
 another one. `Grammar` is about texts in which no item draws on the shared one, so there

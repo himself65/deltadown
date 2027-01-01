@@ -143,7 +143,7 @@ These are the laws, and the consumers that check them against Marked:
 | `Blocks.Laws` | Simple blocks and tasks | [block-model](../test/block-model.ts) |
 | `Edits.Laws` | The spans before a closed tag do not depend on its body | [edit-model](../test/edit-model.ts), [tag-edit-model](../test/tag-edit-model.ts) |
 
-These checks use a finite number of inputs. Lean knows neither of the two programs: that the TypeScript code does what the model does is an assumption, and so is that Marked follows the laws on all inputs. For the laws of `Cut.Reader`, `Relink.Jobs`, `Grammar`, `Lists.Laws` and `Blocks.Laws` there is more. They are theorems about a [model of Marked](#the-model-of-marked), which the consumers compare with Marked token by token. The consumers use stock Marked, and declared tags only for `Edits.Laws`. For the other options, such as the CJK rules, there are only comparison tests.
+These checks use a finite number of inputs. Lean knows neither of the two programs: that the TypeScript code does what the model does is an assumption, and so is that Marked follows the laws on all inputs. For all laws but `Quick.Parts.resume` and `Edits.Laws` there is more. They are theorems about a [model of Marked](#the-model-of-marked), which the consumers compare with Marked token by token. The consumers use stock Marked, and declared tags only for `Edits.Laws`. For the other options, such as the CJK rules, there are only comparison tests.
 
 A path that appends to one block only has to keep that block open (`Grows`). Every other path only has to give the tokens that Marked gives for the old and the new text after the last cut (`Reads`), or for the text that replaces it (`Swaps`). `reading_sound` and `edit_correct` turn these into the invariant of the stream.
 
@@ -235,6 +235,7 @@ These theorems are about the model itself:
 | [heading_law, quote_law, block_gap_law](Incremental/Marked/BlockLaws.lean) | A title, a quote of one line or a paragraph is one block, also with a blank line and other text below it |
 | [tasks_read](Incremental/Marked/TaskLaws.lean) | The lexer reads each row of a list of tasks as the stream does, with the box in the right place and the blank lines on the right item |
 | [blockLaws](Incremental/Marked/TaskLaws.lean) | The model has all laws in `Blocks.Laws`, for a document and for the inside of an item or a quote |
+| [laws, every_prefix_deep](Incremental/Marked/Stream.lean) | `Complete.every_prefix` for the model: the stream with all its paths, and with streams inside quotes and items down to any depth, shows what the model reads in the whole text. Two premises are left, the law `resume` (`Resumes`) and that the stream remembers the old text right (`Memory.Right`). There are no declared tags |
 
 [Marked vectors](MarkedVectors.lean) and the [consumer](../test/marked-model.ts) give the same documents to the model and to Marked and compare all tokens and definitions. A run has 17,000 random documents from 17 short alphabets, one for each group of rules. With `SPECS=1` it also has the 680 examples of CommonMark and GFM. Arguments for another seed, more documents and longer ones are in the file.
 

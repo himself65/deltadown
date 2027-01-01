@@ -934,6 +934,27 @@ def settled (count : Text → Nat) (find : Text → Option Block)
     (src : Text) (c : Cursor Token Links) : Cursor Token Links :=
   more src (enter find src (relax g src (moveCut g count src c)))
 
+theorem settled_settles (count : Text → Nat) (find : Text → Option Block)
+    (more : Text → Cursor Token Links → Cursor Token Links)
+    (right : ∀ src b, find src = some b → Open g src b) (settles : Settles g more) :
+    Settles g (settled g count find more) := fun src _ valid =>
+  settles src _ (enter_settles g find right src _ (relax_settles g src _ (moveCut_settles g count src _ valid)))
+
+theorem paths_sound (rest : List (Path Token Links)) (sound : ∀ p ∈ rest, Sound g p) :
+    ∀ p ∈ paths g rest, Sound g p := by
+  intro p known
+  simp only [paths, mem_cons, mem_append, not_mem_nil, or_false] at known
+  rcases known with rfl | rfl | rfl | rfl | rfl | rfl | other | rfl | rfl
+  · exact within_sound g _ (fence_grows g)
+  · exact within_sound g _ (rawHtml_grows g)
+  · exact within_sound g _ (htmlGap_grows g)
+  · exact within_sound g _ (plain_grows g)
+  · exact within_sound g _ (ascii_grows g)
+  · exact within_sound g _ (heading_grows g)
+  · exact sound p other
+  · exact reading_sound g _ (tail_reads g)
+  · exact again_sound g
+
 /-- What is still open is visible in the premises: `Settles` for `more`, `Sound` for each
 path in `rest` and `Swaps` for each reader of a replacement. -/
 theorem every_prefix (count : Text → Nat) (find : Text → Option Block)
@@ -946,22 +967,8 @@ theorem every_prefix (count : Text → Nat) (find : Text → Option Block)
     (run : s = (calls.take n).foldl (step g (settled g count find more) (paths g rest) swaps)
       (Retry.reset (parse g (settled g count find more)))) (healthy : s.failed = false) :
     view g s.cache.2 =
-      g.lex (Normalize.whole ((calls.take n).foldl Retry.consume [])) := by
-  refine stream_correct g _ _ _ ?_ ?_ swap calls n s run healthy
-  · intro src c valid
-    exact settles src _ (enter_settles g find right src _
-      (relax_settles g src _ (moveCut_settles g count src _ valid)))
-  · intro p known
-    simp only [paths, mem_cons, mem_append, not_mem_nil, or_false] at known
-    rcases known with rfl | rfl | rfl | rfl | rfl | rfl | other | rfl | rfl
-    · exact within_sound g _ (fence_grows g)
-    · exact within_sound g _ (rawHtml_grows g)
-    · exact within_sound g _ (htmlGap_grows g)
-    · exact within_sound g _ (plain_grows g)
-    · exact within_sound g _ (ascii_grows g)
-    · exact within_sound g _ (heading_grows g)
-    · exact sound p other
-    · exact reading_sound g _ (tail_reads g)
-    · exact again_sound g
+      g.lex (Normalize.whole ((calls.take n).foldl Retry.consume [])) :=
+  stream_correct g _ _ _ (settled_settles g count find more right settles) (paths_sound g rest sound) swap calls n s
+    run healthy
 
 end Incremental.Whole

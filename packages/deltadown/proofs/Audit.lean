@@ -54,6 +54,7 @@ run_cmd do
     ``Incremental.Whole.moveCut_settles,
     ``Incremental.Whole.enter_settles,
     ``Incremental.Complete.readers_read,
+    ``Incremental.Complete.inside_reads,
     ``Incremental.Complete.every_prefix,
     ``Incremental.Complete.every_limited_prefix,
     ``Incremental.Edits.editTag_swaps,
@@ -492,6 +493,9 @@ run_cmd do
     ``Incremental.Marked.block_gap_law,
     ``Incremental.Marked.tasks_read,
     ``Incremental.Marked.blockLaws,
+    ``Incremental.Marked.laws,
+    ``Incremental.Marked.cursors_right,
+    ``Incremental.Marked.every_prefix_deep,
     ``Incremental.Pipes.skipProbe_line,
     ``Incremental.Marked.lex_raws]
   for decl in theorems do

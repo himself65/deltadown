@@ -96,3 +96,4 @@ import Incremental.Marked.QuoteLaws
 import Incremental.Marked.ListLaws
 import Incremental.Marked.BlockLaws
 import Incremental.Marked.TaskLaws
+import Incremental.Marked.Stream
