@@ -909,7 +909,7 @@ private theorem write_valid {src : Text} {s : Retry.State (Cache Token Links)}
       simpa [Valid, cr, healthy] using next
 
 omit [DecidableEq Links] sound in
-private theorem reset_valid : Valid g [] (Retry.reset (parse g settle)) := by
+theorem reset_valid : Valid g [] (Retry.reset (parse g settle)) := by
   simpa [Valid, Retry.reset, Normalize.whole, Normalize.endsCR] using
     parse_good g settle settles []
 
@@ -937,7 +937,8 @@ variable (right : ∀ q ∈ swaps, Swaps g q)
 include right
 
 omit [DecidableEq Links] in
-private theorem step_valid {src : Text} {s : Retry.State (Cache Token Links)}
+/-- Every call keeps this. It says nothing about the cache after a failure, so any call can fail. -/
+theorem step_valid {src : Text} {s : Retry.State (Cache Token Links)}
     (valid : Valid g src s) (call : Retry.Call (Cache Token Links)) :
     Valid g (Retry.consume src call) (step g settle paths swaps s call) := by
   have other := plain_valid g settle paths settles sound valid call

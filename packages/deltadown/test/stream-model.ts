@@ -84,6 +84,16 @@ for (let i = 0; i < 10 * count; i++) {
   const document = (i % 5 ? '' : '[a]: /u\n\n') + parts.join(random(4) ? '\n\n' : '\n');
   streams.push(split(document, 1 + random(20)));
 }
+// Items that need more for the lookahead than what each of them has for itself. Then Marked reads
+// the whole text, and so does the next write. A `1` is text, but `1.` is an item.
+for (let i = 0; i < count; i++) {
+  const parts = Array.from({ length: 1 + random(4) }, () =>
+    random(2)
+      ? (blocks[random(blocks.length)] ?? '')
+      : `${'- '.repeat(random(40))}1.\n${random(2) ? 'lazy' : '1. next'}`,
+  );
+  streams.push(split(parts.join('\n\n'), 1 + random(20)));
+}
 // Long documents. Lean takes minutes for these three, which have long lines with many delimiters.
 const slow = /^(?:rich-long|cue-review|departure-board)$/;
 for (const { id, chunks } of cases()) if (!slow.test(id)) streams.push(chunks);

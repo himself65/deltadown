@@ -1,5 +1,6 @@
 import Incremental.Marked.Stream
 import Incremental.Marked.Tables
+import Incremental.Marked.Unshared
 
 /-!
 # What the stream recalls
@@ -7,6 +8,7 @@ import Incremental.Marked.Tables
 `every_prefix_deep` holds for every stream that describes its old text right. Here is one. Each
 function looks for something in the old text and checks what it found, so that it is easy to see
 that it is right. The final theorem is then about a program, which a test runs next to the lexer.
+The program also does what the lexer does if an item draws on the part that all items share.
 -/
 namespace Incremental.Marked.Recall
 open List
@@ -325,57 +327,62 @@ theorem memory_right : (memory sound).Right sound fenced where
   restart _ _ _ _ _ := restart_right
   history _ _ old := by simp [memory]
 
-/-- One chunk more. -/
-def write (depth : Nat) (s : Retry.State (Whole.Cache Token Links)) (chunk : Text) :
-    Retry.State (Whole.Cache Token Links) :=
-  Complete.step (laws {} rfl sound fenced) (cursors sound fenced (memory sound) depth {} rfl)
-    s (.append chunk none)
+/-! ## The stream as a program -/
 
-/-- The stream after these chunks. -/
-def run (depth : Nat) (chunks : List Text) : Retry.State (Whole.Cache Token Links) :=
-  chunks.foldl (write sound depth)
-    (Complete.start (laws {} rfl sound fenced)
-      (cursors sound fenced (memory sound) depth {} rfl))
+abbrev State := Retry.State (Whole.Cache Token Links)
 
-theorem write_healthy (depth : Nat) (s : Retry.State (Whole.Cache Token Links)) (chunk : Text)
-    (healthy : s.failed = false) : (write sound depth s chunk).failed = false := by
-  unfold write Complete.step Whole.step
-  simp only [Retry.step, Retry.write]
+def start (depth : Nat) : State :=
+  Complete.start (laws {} rfl sound fenced) (cursors sound fenced (memory sound) depth {} rfl)
+
+/-- One call to write, update or reset. If an item draws on the part of the lookahead that all items
+share, the lexer throws, and the next call reads the complete text again. -/
+def step (depth : Nat) (s : State) (call : Retry.Call (Whole.Cache Token Links)) : State :=
+  let next := Complete.step (laws {} rfl sound fenced) (cursors sound fenced (memory sound) depth {} rfl) s call
+  { next with failed := next.failed || drawnAny (Whole.view (grammar sound fenced) next.cache.2).1 }
+
+/-- What the caller gets. After such an error this is what Marked reads in the complete text. -/
+def shown (s : State) : List Token × Links :=
+  if s.failed then lexShared unicode (Normalize.whole s.source) else Whole.view (grammar sound fenced) s.cache.2
+
+/-- Whatever the calls are, and even if some of them fail, the stream shows the tokens and the
+definitions that Marked reads in the text that they give. -/
+theorem run_correct (depth : Nat) (calls : List (Retry.Call (Whole.Cache Token Links))) :
+    shown sound (calls.foldl (step sound depth) (start sound depth)) =
+      lexShared unicode (Normalize.whole (calls.foldl Retry.consume [])) := by
+  let g := grammar sound fenced
+  have right := cursors_right sound fenced (memory_right sound) depth {} rfl
+  have all (src : Text) (s : State) (valid : Whole.Valid g src s)
+      (own : s.failed = false → drawnAny (Whole.view g s.cache.2).1 = false) :
+      Whole.Valid g (calls.foldl Retry.consume src) (calls.foldl (step sound depth) s) ∧
+        ((calls.foldl (step sound depth) s).failed = false →
+          drawnAny (Whole.view g (calls.foldl (step sound depth) s).cache.2).1 = false) := by
+    induction calls generalizing src s with
+    | nil => exact ⟨valid, own⟩
+    | cons call more ih =>
+      have next := Complete.step_valid _ _ right valid call
+      refine ih _ _ ⟨next.1, next.2.1, fun healthy => next.2.2 ?_⟩ fun healthy => ?_
+      · exact (Bool.or_eq_false_iff.mp healthy).1
+      · exact (Bool.or_eq_false_iff.mp healthy).2
+  have valid : Whole.Valid g [] (start sound depth) := Complete.start_valid _ _ right
+  obtain ⟨⟨source, _, good⟩, own⟩ := all [] (start sound depth) valid fun healthy => by
+    rw [Whole.view_correct g _ _ (valid.2.2 healthy).2]
+    change drawnAny ((blocks {} unicode []).1.map _) = false
+    rw [blocks_nil]
+    rfl
+  unfold shown
   split
-  · exact healthy
-  · rfl
-
-/-- Whatever the chunks are, the stream shows the tokens and the definitions that the model reads
-in all of them together. -/
-theorem run_correct (depth : Nat) (chunks : List Text) :
-    let src := Normalize.whole chunks.flatten
-    Whole.view (grammar sound fenced) (run sound depth chunks).cache.2 =
-      (lex unicode src, definitions {} unicode src) := by
-  let call (chunk : Text) : Retry.Call (Whole.Cache Token Links) := .append chunk none
-  have healthy : ∀ s : Retry.State (Whole.Cache Token Links), s.failed = false →
-      (chunks.foldl (write sound depth) s).failed = false := by
-    induction chunks with
-    | nil => exact fun _ h => h
-    | cons chunk more ih => exact fun s h => ih _ (write_healthy sound depth s chunk h)
-  have same := every_prefix_deep sound fenced (memory_right sound) depth (chunks.map call)
-    chunks.length
-  have all : (chunks.map call).take chunks.length = chunks.map call := by
-    rw [← length_map (f := call), take_length]
-  have source (src : Text) : (chunks.map call).foldl Retry.consume src = src ++ chunks.flatten := by
-    clear same all healthy
-    induction chunks generalizing src with
-    | nil => simp
-    | cons chunk more ih => simp [call, Retry.consume, ih]
-  dsimp only at same
-  rw [all, source, foldl_map] at same
-  exact same (healthy _ rfl)
+  · rw [source]
+  · rename_i healthy
+    have healthy := Bool.eq_false_iff.mpr healthy
+    have own := own healthy
+    rw [Whole.view_correct g _ _ (good healthy).2] at own ⊢
+    exact (shared_lex own).symm
 
 /-- The same without a premise, for classes of characters from lists. -/
-theorem run_tables (tables : Tables) (depth : Nat) (chunks : List Text) :
-    let src := Normalize.whole chunks.flatten
-    Whole.view (grammar tables.sound fenced) (run tables.sound depth chunks).cache.2 =
-      (lex tables.unicode src, definitions {} tables.unicode src) :=
-  run_correct tables.sound depth chunks
+theorem run_tables (tables : Tables) (depth : Nat) (calls : List (Retry.Call (Whole.Cache Token Links))) :
+    shown tables.sound (calls.foldl (step tables.sound depth) (start tables.sound depth)) =
+      lexShared tables.unicode (Normalize.whole (calls.foldl Retry.consume [])) :=
+  run_correct tables.sound depth calls
 
 end
 

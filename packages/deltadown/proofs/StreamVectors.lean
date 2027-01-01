@@ -2,7 +2,7 @@ import Lean
 import Incremental.Marked.Recall
 
 /-!
-Reads streams from standard input and gives their chunks to `Recall.run`. For each write it prints
+Reads streams from standard input and gives their chunks to `Recall.step`. For each write it prints
 which path gives the least text to the block lexer, and how many units this is.
 
 The first line has the classes of Unicode for the characters in the streams, see `Tables`, and the
@@ -150,15 +150,20 @@ def cheapest (t : Tables) : Nat → (context : Context) → (plain : context.col
         if units < best.2 then (way.name, units) else best
 termination_by depth => depth
 
-/-- The cheapest path for each chunk. -/
+/-- The cheapest path for each chunk. The whole text is read if an item draws on what all items
+share, and in the write after that. -/
 def answer (t : Tables) (depth : Nat) (chunks : List Text) : List (String × Nat) := Id.run do
-  let mut s := Complete.start (lawsOf t {} rfl) (cursorsOf t {} rfl depth)
+  let mut s := Recall.start t.sound depth
   let mut rows := []
   for chunk in chunks do
     let input := Retry.input s chunk
-    rows := (if input.text.isEmpty then ("none", 0) else
-      cheapest t depth {} rfl s.cache.1 s.cache.2 input.text) :: rows
-    s := Recall.write t.sound depth s chunk
+    let next := Recall.step t.sound depth s (.append chunk none)
+    rows := (
+      if next.failed || s.failed then
+        (if next.failed then "shared" else "retry", (Normalize.whole next.source).length)
+      else if input.text.isEmpty then ("none", 0)
+      else cheapest t depth {} rfl s.cache.1 s.cache.2 input.text) :: rows
+    s := next
   return rows.reverse
 
 def main : IO Unit := do
@@ -167,7 +172,7 @@ def main : IO Unit := do
   let tables ← match Json.parse first >>= fromJson? (α := Tables) with
     | .ok t => pure t
     | .error e => throw (IO.userError e)
-  let names := (paths tables {} rfl 1 fun _ _ _ _ => 0).map (·.name)
+  let names := (paths tables {} rfl 1 fun _ _ _ _ => 0).map (·.name) ++ ["shared", "retry"]
   IO.println (toJson names.eraseDups).compress
   repeat
     let line ← stdin.getLine
@@ -175,4 +180,4 @@ def main : IO Unit := do
     match Json.parse line >>= fromJson? (α := List (List Nat)) with
     | .error e => throw (IO.userError e)
     | .ok chunks =>
-      IO.println (toJson (answer tables 12 (chunks.map (·.map Nat.toUInt16)))).compress
+      IO.println (toJson (answer tables 50 (chunks.map (·.map Nat.toUInt16)))).compress
