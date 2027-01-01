@@ -616,13 +616,22 @@ theorem definition_same {d : Definition} (x : Start X) (full : X ≠ [])
 /-- A bare destination, and a word behind it in the same line. -/
 structure Dead (s : Text) (pad word gap : Text) (u : UInt16) : Prop where
   starts : pad ++ word ++ gap ++ [u] <+: s
+  short : (pad ++ word ++ gap ++ [u]).length ≤ 128
   pads : ∀ v ∈ pad, v = 32
   words : ∀ v ∈ word, BlockCuts.space v = false
   filled : word ≠ []
   bare : word.head? ≠ some 60
   gaps : ∀ v ∈ gap, v = 32
   apart : gap ≠ []
-  letter : 65 ≤ u ∧ u ≤ 122
+  letter : 65 ≤ u ∧ u ≤ 90 ∨ 97 ≤ u ∧ u ≤ 122
+
+theorem Dead.range {s pad word gap : Text} {u : UInt16} (dead : Dead s pad word gap u) : 65 ≤ u ∧ u ≤ 122 := by
+  have letter := dead.letter
+  simp only [UInt16.le_iff_toNat_le] at letter ⊢
+  rcases letter with l | l <;>
+  · have a := l.1; have b := l.2
+    simp at a b ⊢
+    omega
 
 theorem dead_parts {s : Text} (h : Cut.dead s = true) : ∃ pad word gap u, Dead s pad word gap u := by
   unfold Cut.dead at h
@@ -657,20 +666,41 @@ theorem dead_parts {s : Text} (h : Cut.dead s = true) : ∃ pad word gap u, Dead
     obtain rfl : w = u := by simpa using last
     obtain ⟨filled, head⟩ := has (by rintro rfl; simp at first) fun u hit => by
       rw [first] at hit; cases hit; exact visible
-    refine ⟨pad, word, gap, w, ?_, fun v m => by simpa using pads v m,
-      fun v m => by simpa using words v m, filled, ?_, fun v m => by simpa using gaps v m, ?_, ?_⟩
-    · refine IsPrefix.trans ⟨t, ?_⟩ (take_prefix 128 s)
-      rw [← one, ← two, ← three]; simp
+    obtain ⟨starts, short⟩ := prefix_take_iff.mp (show pad ++ word ++ gap ++ [w] <+: s.take 128 from
+      ⟨t, by rw [← one, ← two, ← three]; simp⟩)
+    refine ⟨pad, word, gap, w, starts, short, fun v m => by simpa using pads v m,
+      fun v m => by simpa using words v m, filled, ?_, fun v m => by simpa using gaps v m, ?_, letter⟩
     · rw [head, first]; simpa using bare
     · rintro rfl
       rw [← three] at space
       obtain rfl : w = 32 := by simpa using space
       rcases letter with l | l <;> exact absurd l.1 (by decide)
-    · simp only [UInt16.le_iff_toNat_le] at letter ⊢
-      rcases letter with l | l <;>
-      · have a := l.1; have b := l.2
-        simp at a b ⊢
-        omega
+
+theorem Dead.dead {s pad word gap : Text} {u : UInt16} (dead : Dead s pad word gap u) : Cut.dead s = true := by
+  obtain ⟨t, whole⟩ := prefix_take_iff.mpr ⟨dead.starts, dead.short⟩
+  obtain ⟨v, word', rfl⟩ := exists_cons_of_ne_nil dead.filled
+  obtain ⟨w, gap', rfl⟩ := exists_cons_of_ne_nil dead.apart
+  obtain rfl : w = 32 := dead.gaps w mem_cons_self
+  have visible := dead.words v mem_cons_self
+  have pad' : (v == (32 : UInt16)) = false := by
+    rw [beq_eq_false_iff_ne]; rintro rfl; revert visible; decide
+  have bare : v ≠ 60 := by simpa using dead.bare
+  have last : (u == (32 : UInt16)) = false := by
+    rw [beq_eq_false_iff_ne]; rintro rfl
+    rcases dead.letter with l | l <;> exact absurd l.1 (by decide)
+  have one : (s.take 128).dropWhile (· == 32) = v :: word' ++ (32 :: gap' ++ u :: t) := by
+    rw [← whole, append_assoc, append_assoc, append_assoc, dropWhile_append_of_pos (by simpa using dead.pads)]
+    simp [pad']
+  have two : (v :: word' ++ (32 :: gap' ++ u :: t)).dropWhile (fun u => !BlockCuts.space u) = 32 :: gap' ++ u :: t := by
+    rw [dropWhile_append_of_pos (by simpa using dead.words)]
+    simp [show BlockCuts.space 32 = true by decide]
+  have three : (32 :: gap' ++ u :: t).dropWhile (· == 32) = u :: t := by
+    rw [dropWhile_append_of_pos (by simpa using dead.gaps)]
+    simp [last]
+  unfold Cut.dead
+  dsimp only
+  rw [one, two, three]
+  simpa [bare, visible] using dead.letter
 
 theorem Dead.single {s pad word gap : Text} {u : UInt16} (dead : Dead s pad word gap u) :
     10 ∉ pad ++ word ++ gap ++ [u] := by
@@ -680,7 +710,7 @@ theorem Dead.single {s pad word gap : Text} {u : UInt16} (dead : Dead s pad word
   · have := dead.pads 10 h; contradiction
   · have := dead.words 10 h; revert this; decide
   · have := dead.gaps 10 h; contradiction
-  · have := dead.letter.1; rw [← h] at this; revert this; decide
+  · have := dead.range.1; rw [← h] at this; revert this; decide
 
 /-- It stands in the first line, so nothing behind that line matters. -/
 theorem Dead.swap {r pad word gap : Text} {u : UInt16} (lf : 10 ∈ r)
@@ -689,6 +719,26 @@ theorem Dead.swap {r pad word gap : Text} {u : UInt16} (lf : 10 ∈ r)
   rcases prefix_or_prefix_of_prefix dead.starts (prefix_append r X) with inside | long
   · exact inside.trans (prefix_append r Z)
   · exact (dead.single (long.subset lf)).elim
+
+theorem dead_append {a b : Text} (h : Cut.dead a = true) : Cut.dead (a ++ b) = true := by
+  obtain ⟨_, _, _, _, dead⟩ := dead_parts h
+  exact Dead.dead { dead with starts := dead.starts.trans (prefix_append a b) }
+
+/-- The whole line is in the first part. -/
+theorem dead_prefix {a b : Text} (lf : a.getLast? = some 10 ∨ b.head? = some 10) (h : Cut.dead (a ++ b) = true) :
+    Cut.dead a = true := by
+  obtain ⟨_, _, _, _, dead⟩ := dead_parts h
+  refine Dead.dead { dead with starts := ?_ }
+  rcases lf with last | first
+  · rcases prefix_or_prefix_of_prefix dead.starts (prefix_append a b) with inside | long
+    · exact inside
+    · exact (dead.single (long.subset (mem_of_getLast? last))).elim
+  · obtain ⟨x, rfl⟩ := head?_eq_some_iff.mp first
+    rcases prefix_or_prefix_of_prefix dead.starts (show a ++ [10] <+: a ++ 10 :: x from ⟨x, by simp⟩) with inside | long
+    · rcases prefix_concat_iff.mp inside with whole | inside
+      · exact (dead.single (by rw [whole]; simp)).elim
+      · exact inside
+    · exact (dead.single (long.subset (by simp))).elim
 
 theorem visible_unit {v : UInt16} (h : BlockCuts.space v = false) : spaceTab v = false ∧ v ≠ 10 := by
   constructor
@@ -701,7 +751,7 @@ theorem visible_unit {v : UInt16} (h : BlockCuts.space v = false) : spaceTab v =
 
 theorem Dead.visible {s pad word gap : Text} {u : UInt16} (dead : Dead s pad word gap u) :
     (spaceTab u = false ∧ u ≠ 10) ∧ u ≠ 34 ∧ u ≠ 39 ∧ u ≠ 40 := by
-  have low : 65 ≤ u.toNat := UInt16.le_iff_toNat_le.mp dead.letter.1
+  have low : 65 ≤ u.toNat := UInt16.le_iff_toNat_le.mp dead.range.1
   have other (v : UInt16) (h : v.toNat < 65) : u ≠ v := by rintro rfl; omega
   refine ⟨⟨?_, other 10 (by decide)⟩, other 34 (by decide), other 39 (by decide), other 40 (by decide)⟩
   simp only [spaceTab, HtmlGap.horizontal, Bool.or_eq_false_iff, beq_eq_false_iff_ne]

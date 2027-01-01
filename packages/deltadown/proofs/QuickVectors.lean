@@ -59,7 +59,7 @@ def main : IO Unit := do
   let pieces := ["a", "é", "𝒳", " ", "*", "_", "`", "[b]", "(c)", "1", ".", "|", "-", "=", "#", ">", "<",
     "\t", "\u2028", ":", "\n", "+", "~", ")", "\u00a0"]
   for first in ["", "a", " ", "𝒳", "a\n", "a\n ", "a\n\t", "*b*\nc", "    ", "[b", "[b] ", "a\n[b\\]", "a\n    ", "**", "1",
-      "\x01", "\x01\u2028"] do
+      "\x01", "\x01\u2028", "[b]: c ", "[b\\]]: c d", "a\n[b]: c d"] do
     let mut lines := #[]
     let mut other := #[]
     for s in texts pieces 3 do

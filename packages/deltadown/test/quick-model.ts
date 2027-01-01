@@ -258,15 +258,15 @@ for (const header of ['|a|b|\n|-|-|\n', 'a\n:-:|\n', 'a | *b*\n--|:--\n', '  |a|
 }
 assert.deepStrictEqual(inputs, {
   fence: 936,
-  prose: 172191,
-  items: 283418,
+  prose: 200749,
+  items: 340230,
   lead: 64935,
   table: 15057,
-  gaps: 219203,
-  other: 76444,
+  gaps: 251350,
+  other: 95552,
   pipes: 307,
   splits: 175560,
 });
 console.log(
-  'Marked follows the laws of fences, paragraphs and tables on 188184 inputs, 283418 texts in items, 64935 texts below blank lines, 219203 gaps and 175560 splits of rows.',
+  'Marked follows the laws of fences, paragraphs and tables on 216742 inputs, 340230 texts in items, 64935 texts below blank lines, 251350 gaps and 175560 splits of rows.',
 );

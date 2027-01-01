@@ -363,7 +363,8 @@ theorem rows_split_law (plain : context.column = none) (links : Links) {done tai
     definitions context unicode (header ++ done ++ tail) = [] := by
   have inHeader : 60 ∉ header := fun m => angle (mem_append_left _ m)
   rw [append_assoc] at free ⊢
-  have freeDone : Quick.unlabelled (header ++ done) = true := unlabelled_prefix (b := tail) (by rwa [append_assoc])
+  have freeDone : Quick.unlabelled (header ++ done) = true :=
+    unlabelled_prefix (b := tail) (.inl (by rw [getLast?_append, last]; rfl)) (by rwa [append_assoc])
   obtain ⟨z₁, _, lf₁, read₁⟩ := table_blocks (unicode := unicode) plain ok inHeader freeDone
   obtain ⟨z₂, src₂, lf₂, read₂⟩ := table_blocks (unicode := unicode) plain ok inHeader freeTail
   obtain ⟨z₃, src₃, lf₃, read₃⟩ := table_blocks (unicode := unicode) plain ok inHeader free

@@ -128,7 +128,7 @@ theorem oneItem_blocks (plain : context.column = none) (single : 10 ∉ u :: t) 
       have : Cut.Quiet ((u :: t).dropWhile Quick.blank).tail := fun found =>
         quiet (found.trans ((tail_suffix _).trans (dropWhile_suffix _)).isInfix)
       dsimp only
-      rw [Cut.quiet_fits _ this, Bool.or_true]
+      rw [undefined_fits (Cut.quiet_fits _ this), Bool.or_true]
     exact unlabelled_append label (by rcases ends with eq | eq <;> rw [eq] <;> decide)
       (by rcases ends with eq | eq <;> rw [eq] <;> decide)
   have first : First { context with top := false } unicode (u :: t) (gap.drop 1) (.textBlock (u :: t) (u :: t)) [] :=

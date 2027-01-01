@@ -410,12 +410,12 @@ theorem Context.admits_less {context : Context} {raw x : Text} (h : context.admi
         simp only [unlines, intercalate_singleton] at h ⊢
         rw [flush_cons one, Bool.or_eq_true, Bool.and_eq_true, Bool.and_eq_true] at h
         rw [flush_single one, Bool.or_eq_true, Bool.and_eq_true]
-        exact h.imp_right fun h => ⟨h.1.1, unlabelled_prefix h.1.2⟩
+        exact h.imp_right fun h => ⟨h.1.1, unlabelled_prefix (.inr rfl) h.1.2⟩
       | cons m rows =>
         rw [unlines_cons l (by simp)] at h ⊢
         rw [append_assoc, cons_append, flush_cons one, Bool.or_eq_true, Bool.and_eq_true, Bool.and_eq_true] at h
         rw [flush_cons one, Bool.or_eq_true, Bool.and_eq_true, Bool.and_eq_true]
-        refine h.imp_right fun h => ⟨⟨h.1.1, unlabelled_prefix (b := 10 :: x) ?_⟩, ih (fun l m => single l (mem_cons_of_mem _ m)) h.2⟩
+        refine h.imp_right fun h => ⟨⟨h.1.1, unlabelled_prefix (b := 10 :: x) (.inr rfl) ?_⟩, ih (fun l m => single l (mem_cons_of_mem _ m)) h.2⟩
         rw [append_assoc]
         exact h.1.2
   have := rows (lines raw) lines_single (by rwa [unlines_lines])
