@@ -40,6 +40,7 @@ run_cmd do
     ``Incremental.Quick.readers_read,
     ``Incremental.Quick.every_prefix,
     ``Incremental.Lists.inside_correct,
+    ``Incremental.Lists.linked_correct,
     ``Incremental.Lists.streamed_reads,
     ``Incremental.Lists.growQuote_reads,
     ``Incremental.Lists.join_correct,

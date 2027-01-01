@@ -166,7 +166,7 @@ A path may always decline, so additional guards at run time need no proof (`guar
 | Close a paragraph at a blank line | `closed` | Connected: `closeProse_reads` |
 | Append to a table | `table` | Connected, without `<`: `growTable_reads`, `closeTable_reads`, `restTable_reads` |
 | Append to a list | `list` | Connected: `growItem_reads`, `nextItem_reads`, with `growProse_reads` for the text in an item. Related models: List, ItemTail, ItemReopen, TightSibling |
-| Append to the body of an item or a quote | `item-body`, `quote` | Connected: `growItem_reads`, `growQuote_reads`, with a stream inside (`streamed_reads`). The body can start with blank lines (`below_reads`) |
+| Append to the body of an item or a quote | `item-body`, `quote` | Connected: `growItem_reads`, `growQuote_reads`, with a stream inside (`streamed_reads`). It does not know the definitions of the document, so its text is linked at the end (`linked_correct`). The body can start with blank lines (`below_reads`) |
 | Close a code fence, also provisionally | `closeFence`, `showCloser` | Connected: `closeFence_reads`, `afterCloser_reads` |
 | Read only the text after the last cut | `lex(tail)` | Connected: `tail_reads` |
 | Cut behind a blank line, or behind a finished heading, rule or code fence | `splitAt` | Connected: `moveCut_settles`, and `moveCuts_settles` for several cuts in one write. The search itself is in Boundary |

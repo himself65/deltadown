@@ -138,7 +138,25 @@ theorem inside_correct (inner : Grammar Token Links) (q : Whole.Quick Token Link
 
 /-! ## A stream inside a block -/
 
-/-- The inside of a block is a stream of its own. `history` are the writes that it got. -/
+/-- Tokens that were read without definitions get their links from this dictionary. -/
+def linked (links : Links) (tokens : List Token) : Option (List Token) :=
+  if links = g.empty then some tokens
+  else if tokens.all (Cut.linkable g.kind g.raw g.leaks) = true then g.jobs.relink g.empty links tokens
+  else none
+
+theorem linked_correct {links : Links} {src : Text} {out : List Token}
+    (found : linked g links (g.parse g.empty src) = some out) : out = g.parse links src := by
+  unfold linked at found
+  split at found
+  · rename_i none
+    rw [none]; exact (Option.some.inj found).symm
+  · split at found
+    · rename_i all
+      exact Relink.relink_correct g.jobs _ _ src out all found
+    · contradiction
+
+/-- The inside of a block is a stream of its own. It does not know the definitions of the
+document. `history` are the writes that it got. -/
 def streamed (settle : Text → Whole.Cursor Token Links → Whole.Cursor Token Links)
     (paths : List (Whole.Path Token Links)) (history : Text → List Text) :
     Whole.Quick Token Links := fun links old _ chunk =>
@@ -146,9 +164,8 @@ def streamed (settle : Text → Whole.Cursor Token Links → Whole.Cursor Token 
     (Retry.Call.append text none : Retry.Call (Whole.Cache Token Links))
   let s := calls.foldl (Whole.step g settle paths [])
     (Retry.reset (Whole.parse g settle))
-  if s.failed = false ∧ links = g.empty ∧ g.defs (old ++ chunk) = g.empty ∧
-      Normalize.cr ∉ old ++ chunk then
-    some (Whole.view g s.cache.2).1
+  if s.failed = false ∧ g.defs (old ++ chunk) = g.empty ∧ Normalize.cr ∉ old ++ chunk then
+    linked g links (Whole.view g s.cache.2).1
   else none
 
 /-- By the theorem about the whole stream it is a reader like any other. -/
@@ -162,7 +179,7 @@ theorem streamed_reads (settle : Text → Whole.Cursor Token Links → Whole.Cur
   dsimp only at found
   split at found
   · rename_i ok
-    obtain ⟨healthy, rfl, none, normal⟩ := ok
+    obtain ⟨healthy, none, normal⟩ := ok
     have consumed (texts : List Text) (src : Text) :
         (texts.map fun text =>
           (Retry.Call.append text .none : Retry.Call (Whole.Cache Token Links))).foldl
@@ -176,8 +193,8 @@ theorem streamed_reads (settle : Text → Whole.Cursor Token Links → Whole.Cur
     rw [take_length, consumed] at whole
     simp only [flatten_append, complete, nil_append, flatten_cons, flatten_nil, append_nil] at whole
     rw [Normalize.unchanged _ normal] at whole
-    refine ⟨?_, none⟩
-    rw [← Option.some.inj found, whole, Cut.Reader.lex, none]
+    rw [whole, Cut.Reader.lex, none] at found
+    exact ⟨linked_correct g found, none⟩
   · contradiction
 
 /-! ## Quotes -/
