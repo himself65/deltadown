@@ -9,9 +9,10 @@ import { createIncrementalLexer } from 'deltadown';
 import type { Lexer, Token, Tokens } from 'marked';
 import * as stock from 'marked';
 import { alphabets } from './alphabets.ts';
+import { corners } from './corners.ts';
 import { loadExamples } from './examples.ts';
 import { ask } from './lean.ts';
-import { corners, limits, page, sweep } from './samples.ts';
+import { limits, page, sweep } from './samples.ts';
 import { tables } from './unicode.ts';
 
 const [seed = 1, count = 2000, most = 14] = process.argv.slice(2).map(Number);
@@ -27,7 +28,7 @@ for (const alphabet of Object.values(alphabets))
       Array.from({ length: 1 + random(most) }, () => alphabet[random(alphabet.length)]).join(''),
     );
 const pieces = Object.values(alphabets).flat();
-for (let i = 0; i < count; i++) {
+for (let i = 0; i < 3 * count; i++) {
   let source = corners[random(corners.length)] ?? '';
   for (let edits = 1 + random(5); edits; edits--) {
     const at = random(source.length + 1);
