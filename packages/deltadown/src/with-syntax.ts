@@ -100,11 +100,13 @@ export function withSyntax(
   }
 
   function show(tokens: TokensList): TokensList {
+    const links = restorer.define(tokens.links);
     // An open formula can grow while its placeholder stays the same.
     const next = restorer.list(tokens);
+    // A definition is a token too, so the links cannot change alone.
     if (next === tokens) snapshot = tokens;
     else if (tokens !== inner || next.length !== snapshot.length || next.some(changed))
-      snapshot = withLinks(next, tokens.links);
+      snapshot = withLinks(next, links);
     inner = tokens;
     return snapshot;
   }

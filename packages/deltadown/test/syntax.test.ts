@@ -7,7 +7,7 @@ import {
   isMath,
   type MarkdownOptions,
 } from 'deltadown';
-import { Marked, type Token, type Tokens } from 'marked';
+import { Marked, marked, type Token, type Tokens } from 'marked';
 import { test } from 'vitest';
 import { checkSyntax } from './syntax-model.ts';
 
@@ -112,6 +112,78 @@ test('writes both as HTML', () => {
   assert.equal(new Marked(createIncrementalLexer(all).extension).parse(source), html);
 });
 
-test('every step reads the same as the whole text', () => {
+// An address, a title and the label of a definition are not text, so their formulas and notes are
+// what Marked makes of their source.
+test.each([
+  '[a]: http://x.y/$$z$$\n\nSee [a].',
+  '[a]: /u "the \\(x\\) title"\n\nSee [a].',
+  '[a]: https://en.wikipedia.org/wiki/Foo_\\(bar\\)\n\nSee ![a].',
+  'See [a] and ![a].\n\n[a]: http://x.y/$$z$$ "the \\(x\\) title"',
+  '[a](https://en.wikipedia.org/wiki/Foo_\\(bar\\)) and ![a](/u "the \\(x\\) title")',
+  '<https://x.y/\\(z\\)> and https://x.y/\\(z\\)',
+  '> - [a]: </u\\[x\\]> "\\*\\(x\\)\\*"\n\n- [a]\n- *[b][A]*\n\n| [a] |\n|---|\n| ![a] |\n| b |',
+  '[a]: /u$x$[^1] "one\n$$y$$\ntwo[^1]"\n[a]: /v\n\n[a]',
+  '[\\(X  \u0131\\)]: /u\n[\\(x \u0131\\)]: /v',
+])('reads the links in %j like Marked', (source) => {
+  // Until a link or a definition is complete, it is text that can have a formula or a note.
+  const special = /language-math|<sup>|"type":"(?:math|footnote)/;
+  for (const options of [{ math: true }, all]) {
+    const stream = createIncrementalLexer(options);
+    const parser = new Marked(createIncrementalLexer(options).extension);
+    for (let end = 1; end <= source.length; end++) {
+      const prefix = source.slice(0, end);
+      const tokens = stream.write(source.slice(end - 1, end));
+      const html = parser.parse(prefix, { async: false });
+      assert.equal(html, new Marked(createMarkdownExtension(options)).parse(prefix), prefix);
+      assert.deepStrictEqual(tokens.links, marked.lexer(prefix).links, prefix);
+      if (!special.test(JSON.stringify(tokens)))
+        assert.deepStrictEqual(tokens, marked.lexer(prefix), prefix);
+      if (!special.test(html) || end === source.length)
+        assert.equal(html, marked.parse(prefix), prefix);
+    }
+  }
+});
+
+test('a link follows the formula in its definition, and all else keeps its object', () => {
+  const text =
+    'See [a].\n\nSee [b] and $z$.\n\n| [a] | [b] |\n|---|---|\n| [b] | $z$ |\n\n[b]: /v\n[a]: /u$$x';
+  const stream = createIncrementalLexer(all);
+  const changed = (before: Token[], after: Token[]) =>
+    after.filter((token, i) => token !== before[i]).map((token) => token.type);
+  const table = (tokens: Token[]) => tokens.find((token) => token.type === 'table') as Tokens.Table;
+
+  const before = stream.write(text);
+  const json = JSON.stringify([before, before.links]);
+  const after = stream.write('y');
+  assert.equal(after.links.a?.href, '/u$$xy');
+  assert.deepEqual(changed(before, after), ['paragraph', 'table', 'def']);
+  assert.notEqual(table(after).header[0], table(before).header[0]);
+  assert.equal(table(after).header[1], table(before).header[1]);
+  assert.equal(table(after).rows[0], table(before).rows[0]);
+  assert.equal(JSON.stringify([before, before.links]), json);
+
+  const closed = stream.write('$$\n');
+  const more = stream.write('[c]: /w');
+  assert.deepEqual(new Set(changed(closed, more)), new Set(['def']));
+  assert.equal(stream.end(), more);
+  assert.equal(stream.update(`${text}y$$\n[c]: /w`), more);
+});
+
+test('a quote in a quote has no part of a placeholder in its text', () => {
+  // Marked cuts the text of the outer quote at the wrong place.
+  const [quote] = createIncrementalLexer(all).write('> > \\(x\\)\n>> \na');
+  assert.equal((quote as Tokens.Blockquote).text, '> \\(x\\)\n');
+});
+
+test('the rows of a table keep their objects while it grows', () => {
+  const stream = createIncrementalLexer(all);
+  const [before] = stream.write('| $a$ |\n|---|\n| $b$ |\n') as Token[] as Tokens.Table[];
+  const [after] = stream.write('| $c$ |') as Token[] as Tokens.Table[];
+  assert.notEqual(after, before);
+  assert.equal(after?.header, before?.header);
+  assert.equal(after?.rows[0], before?.rows[0]);
+});
+
+test('every step reads the same as the whole text, and no placeholder is left', () => {
   assert.ok(checkSyntax(20261227, 400) > 5000);
 });

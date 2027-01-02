@@ -64,6 +64,13 @@ for (const options of settings) {
   }
 }
 
+// A formula in the address or the title of a definition is what Marked makes of its source.
+const definition = '[a] ![a]\n\n[a]: /u_\\(b\\) "the \\(x\\) title"';
+assert.deepStrictEqual(
+  createIncrementalLexer({ math: true }).write(definition),
+  marked.lexer(definition),
+);
+
 // Finished blocks keep their identity, and an error loses no text.
 const stream = createIncrementalLexer();
 const [first] = stream.write('One\n\nTwo');
