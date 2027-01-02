@@ -3,20 +3,21 @@
 import assert from 'node:assert/strict';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-import { createIncrementalLexer } from 'deltadown';
+import { createIncrementalLexer, createMarkdownExtension, type MarkdownOptions } from 'deltadown';
 import { Lexer, Marked, type MarkedExtension, marked } from 'marked';
 import { describe, test } from 'vitest';
 import { tokenAt } from './tokens.ts';
 
-function everyPrefix(chunks: string[]) {
-  const stream = createIncrementalLexer();
-  const html = createIncrementalLexer();
+function everyPrefix(chunks: string[], options?: MarkdownOptions) {
+  const reader = new Marked(options ? createMarkdownExtension(options) : {});
+  const stream = createIncrementalLexer(options);
+  const html = createIncrementalLexer(options);
   const parser = new Marked(html.extension);
   let text = '';
   for (const chunk of chunks) {
     text += chunk;
-    assert.deepStrictEqual(stream.write(chunk), marked.lexer(text));
-    assert.equal(parser.parse(text), marked.parse(text));
+    assert.deepStrictEqual(stream.write(chunk), reader.lexer(text));
+    assert.equal(parser.parse(text), reader.parse(text));
   }
   return stream.stats;
 }
@@ -320,6 +321,40 @@ describe('guards that the proofs assume', () => {
   test('a line of spaces after a raw HTML opener counts as blank', () => {
     everyPrefix(['<script\n', ' ', '\n']);
   });
+});
+
+// Marked reads such an address as a whole only with its own rules for text and bare URLs.
+// The option replaces both, so what was linked depended on where a write ended.
+describe('cjkUrlBoundary keeps an address with an escape in its name whole', () => {
+  const options = { cjkUrlBoundary: true };
+  const reader = new Marked(createMarkdownExtension(options));
+
+  for (const [chunks, html] of [
+    [['a b\\_@c', '.d'], '<p>a <a href="mailto:b_@c.d">b_@c.d</a></p>\n'],
+    [
+      ['Mail john\\_doe@example', '.com'],
+      '<p>Mail <a href="mailto:john_doe@example.com">john_doe@example.com</a></p>\n',
+    ],
+  ] as const) {
+    test(JSON.stringify(chunks), () => {
+      const text = chunks.join('');
+      everyPrefix([...chunks], options);
+      everyPrefix(text.split(''), options);
+      assert.equal(reader.parse(text), html);
+    });
+  }
+
+  for (const mark of ['\\_', '\\.', '\\+', '\\-']) {
+    test(`${mark} in a paragraph and in list items`, () => {
+      for (const before of ['Mail ', '- Mail ', '1. a\n   - Mail ']) {
+        const text = `${before}john${mark}doe@example.com today`;
+        for (let at = before.length; at < text.length; at++)
+          everyPrefix([text.slice(0, at), text.slice(at)], options);
+        everyPrefix(text.split(''), options);
+        assert.deepStrictEqual(reader.lexer(text), marked.lexer(text));
+      }
+    });
+  }
 });
 
 describe('a raw HTML block ends at the end tag of any raw element', () => {

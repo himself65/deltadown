@@ -31,6 +31,7 @@ const letters = '\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Scri
 const wwwAfterCjk = new RegExp(`(?<=[${letters}${marks}])www\\.`, 'u');
 const wwwInWord = new RegExp(`[^\\s*_~(${letters}${marks}]$`, 'u');
 const wwwUrl = /^www\.(?![A-Za-z0-9._+-]*@)/;
+const nameAtEnd = /(?<![\w.+-])[\w.+-]+$/;
 
 // Only the stock bare-URL rule is affected. Explicit link destinations
 // and angle autolinks keep punctuation that belongs to their URL.
@@ -48,10 +49,18 @@ const url: TokenizerObject['url'] = function (src) {
 // Before an address with "@", Marked reads the text in steps of one character if a rule is replaced.
 // A step can end before the "www." of a word such as "awww.", which is not the start of a URL.
 const inlineText: TokenizerObject['inlineText'] = function (src) {
-  // Almost all text is without one. Reading it here too would double the work.
-  if (!src.includes('www.')) return false;
+  // Almost all text is without these. Reading it here too would double the work.
+  if (!src.includes('www.') && !(src.includes('\\') && src.includes('@'))) return false;
   const text = this.rules.inline.text.exec(src)?.[0];
   if (!text) return false;
+  // Since 18.4.5, Marked ends the text before an address with an escape in its name, such as
+  // "john\_doe@example.com", but only if both rules are its own. Here the text runs on to the first
+  // "_" or backslash of the name, where the rule for bare URLs matches the rest of an address only.
+  if (/[_\\]/.test(src.charAt(text.length))) {
+    const at = text.search(nameAtEnd);
+    if (at > 0 && this.rules.inline.url.exec(src.slice(text.length)))
+      return this.inlineText(text.slice(0, at));
+  }
   if (
     src.startsWith('www.', text.length) &&
     wwwInWord.test(text) &&
