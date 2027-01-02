@@ -1,4 +1,6 @@
-import { createView, type TagProps, type View } from 'deltadown/view';
+import { createMarkdownExtension } from 'deltadown';
+import { createView, decode, type TagProps, type View } from 'deltadown/view';
+import { Marked } from 'marked';
 import { expect, test } from 'vitest';
 
 const options = {
@@ -141,4 +143,17 @@ test('an ignored mark does not move the cursor for later tokens or nested marks'
   expect(textOf(before)).toBe('snake_case bold open label');
   expect(view.update(input + '](/url)*')).toEqual(read(input + '](/url)*'));
   expect(view.update(input)).toEqual(before);
+});
+
+test.each([
+  '![The $$E=mc^2$$ plot[^1]](/u)',
+  '![The $$E=mc^2$$ plot[^1]][a]\n\n[a]: /u',
+  '![**The \\(x\\)** and \\[y\\]*[^b]* in ![$z$[^1]](/v)](/u)',
+  '![$a<b$ & "$c$" $d &lt; e$](/u)',
+])('the alternative text of %j is the same in HTML', (source) => {
+  const syntax = { math: { singleDollar: true }, footnotes: true };
+  const html = new Marked(createMarkdownExtension(syntax)).parse(source, { async: false });
+  const alt = decode(/ alt="([^"]*)"/.exec(html)?.[1] ?? '');
+  const views = createView({ options: syntax, images: true }).update(source, false);
+  expect(views).toMatchObject([{ name: 'p', children: [{ name: 'img', props: { alt } }] }]);
 });

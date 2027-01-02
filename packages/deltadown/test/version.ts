@@ -77,4 +77,14 @@ assert.throws(() => stream.write('\n\n> [x](y'), RangeError);
 Object.assign(Lexer.prototype, { lex, inlineTokens });
 assert.deepStrictEqual(stream.write(')'), marked.lexer('One\n\nTwo more\n\n> [x](y)'));
 
+// The alternative text of an image has no HTML. That depends on how Marked calls an extension.
+const syntax = { math: true, footnotes: true };
+for (const { extension } of [
+  { extension: createMarkdownExtension(syntax) },
+  createIncrementalLexer(syntax),
+]) {
+  const html = new Marked(extension).parse('![A $$x$$[^1] b](/u)\n\n[^1]: Note', { async: false });
+  assert.match(html, /<img src="\/u" alt="A x b">/);
+}
+
 console.log(stream.incremental ? 'incremental' : 'complete', markedFingerprint());

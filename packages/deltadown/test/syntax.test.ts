@@ -102,6 +102,108 @@ test('an open formula grows, and what is finished keeps its object', () => {
   assert.equal(stream.update('First $$a$$.\n\n$$\nx + y'), after);
 });
 
+test.each([
+  ['![The $$E=mc^2$$ plot](/u)', 'The E=mc^2 plot'],
+  ['![The $$E=mc^2$$ plot][a]\n\n[a]: /u', 'The E=mc^2 plot'],
+  ['![Plot[^1]](/u)\n\n[^1]: Note', 'Plot'],
+  ['![Plot[^1]][a]\n\n[a]: /u\n[^1]: Note', 'Plot'],
+  ['![**The \\(x\\)** and \\[y\\]*[^b]* in ![$z$[^1]](/v)](/u)', 'The x and y in z'],
+  ['- | ![$a<b$ & "$c$" $d &lt; e$](/u) |\n  |---|', 'a&lt;b &amp; &quot;c&quot; d &lt; e'],
+])('the alternative text in %j has no HTML', (source, alt) => {
+  const complete = new Marked(createMarkdownExtension(all));
+  const stream = new Marked(createIncrementalLexer(all).extension);
+  for (let end = 1; end <= source.length; end++) {
+    const prefix = source.slice(0, end);
+    assert.equal(stream.parse(prefix), complete.parse(prefix), prefix);
+  }
+  const html = stream.parse(source, { async: false });
+  assert.ok(html.includes(`<img src="/u" alt="${alt}">`), html);
+});
+
+const formula = (text: string) => `<code class="language-math math-inline">${text}</code>`;
+const mention = '<sup><a href="#fn-1">1</a></sup>';
+
+test('an image of the application has text in `alt`, and HTML in its caption', () => {
+  const syntax = createMarkdownExtension(all);
+  const figure: typeof syntax = {
+    renderer: {
+      image({ tokens }) {
+        const alt = this.parser.parseInline(tokens, this.parser.textRenderer);
+        return `<img alt="${alt}"><i>${this.parser.parseInline(tokens)}</i>`;
+      },
+    },
+  };
+  const source = '$a$[^1] ![*$b$*[^1]](/u) $c$[^1]\n\n[^1]: \\(d\\)';
+  const html =
+    `<p>${formula('a')}${mention} ` +
+    `<img alt="b"><i><em>${formula('b')}</em>${mention}</i> ${formula('c')}${mention}</p>\n` +
+    `<div class="footnote" id="fn-1"><sup>1</sup>\n<p>${formula('d')}</p>\n</div>\n`;
+  for (const app of [new Marked(syntax, figure), new Marked(figure, syntax)]) {
+    assert.equal(app.parse(source), html);
+    assert.equal(app.parser(createIncrementalLexer(all).write(source)), html);
+  }
+});
+
+/** The first line of a block as text, as for the `id` of a heading. */
+function firstLine(
+  this: { parser: InstanceType<Marked['Parser']> },
+  { tokens }: { tokens: Token[] },
+): string {
+  const [first] = tokens;
+  const line = first && 'tokens' in first ? first.tokens : tokens;
+  return this.parser.parseInline(line ?? tokens, this.parser.textRenderer);
+}
+
+test.each([
+  '# The $x$[^1] law',
+  'The $x$[^1] law',
+  '> The $x$[^1] law',
+  '- The $x$[^1] law',
+  '| The $x$[^1] law |\n|---|',
+])('a renderer of the application gets the text of %j', (source) => {
+  const syntax = createMarkdownExtension(all);
+  const own: typeof syntax = {
+    renderer: {
+      blockquote: firstLine,
+      heading: firstLine,
+      listitem: firstLine,
+      paragraph: firstLine,
+      tablecell: firstLine,
+    },
+  };
+  for (const app of [new Marked(syntax, own), new Marked(own, syntax)]) {
+    assert.match(app.parse(source, { async: false }), /The x law/);
+    assert.match(app.parser(createIncrementalLexer(all).write(source)), /The x law/);
+  }
+});
+
+test('a text has no formula and no note of the application', () => {
+  const syntax = createMarkdownExtension(all);
+  const own: typeof syntax = {
+    extensions: [
+      { name: 'math', renderer: () => '<math>' },
+      { name: 'footnoteReference', renderer: () => '<note>' },
+    ],
+  };
+  const html = new Marked(syntax, own).parse('$a$[^1] ![$a$[^1]](/u)');
+  assert.equal(html, '<p><math><note> <img src="/u" alt="a"></p>\n');
+});
+
+test('a text is the same with a copy of Marked', async () => {
+  const copy = (await import(`${import.meta.resolve('marked')}?copy`)) as { Marked: typeof Marked };
+  assert.notEqual(copy.Marked, Marked);
+  const { TextRenderer } = new copy.Marked();
+  const app = new copy.Marked(createMarkdownExtension(all), {
+    renderer: {
+      heading({ tokens }) {
+        return this.parser.parseInline(tokens, new TextRenderer());
+      },
+    },
+  });
+  assert.equal(app.parse('# The $x$ law'), 'The x law');
+  assert.equal(app.parse('![The $x$ law](/u)'), '<p><img src="/u" alt="The x law"></p>\n');
+});
+
 test('writes both as HTML', () => {
   const source = 'A \\(a<b\\)[^1]\n\n$$\nx\n$$\n\n[^1]: Note';
   const html =
