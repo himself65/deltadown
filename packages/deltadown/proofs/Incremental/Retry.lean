@@ -5,8 +5,8 @@ import Incremental.Normalize
 
 A throw occurs after consuming the string and updating the CR carry. The
 remaining cache may be arbitrary. The next write must retry even when
-its normalized delta is empty. We model the cache by its value on success,
-without specifying what end() exposes between a throw and recovery.
+its normalized delta is empty. We model the cache by its value on success.
+What `end()` gives between a throw and the next call is in `Seen`.
 -/
 namespace Incremental.Retry
 
@@ -151,6 +151,36 @@ def consume (src : Text) : Call α → Text
   | .append chunk _ => src ++ chunk
   | .snapshot input _ => input
   | .clear => []
+
+/-- An exception gets to the caller, if the call gets to the lexer. -/
+def Call.throws : Call α → Bool
+  | .append _ failure | .snapshot _ failure => failure.isSome
+  | .clear => false
+
+/-- The text that the stream has got, and the one that it shows. -/
+structure Seen where
+  source : Text := []
+  shown : Text := []
+
+/-- A call that throws leaves the last snapshot as it is. But if it replaces the text, nothing is left. -/
+def Seen.next (s : Seen) (call : Call α) : Seen :=
+  let source := consume s.source call
+  ⟨source, if !call.throws then source else if s.source <+: source then s.shown else []⟩
+
+def seen (calls : List (Call α)) : Seen := calls.foldl Seen.next {}
+
+theorem seen_source (calls : List (Call α)) : (seen calls).source = calls.foldl consume [] := by
+  have (s : Seen) : (calls.foldl Seen.next s).source = calls.foldl consume s.source := by
+    induction calls generalizing s with
+    | nil => rfl
+    | cons call rest ih => exact ih (s.next call)
+  exact this {}
+
+/-- After a call that returns, the complete text is shown, whatever came before this call. -/
+theorem seen_shown (calls : List (Call α)) (call : Call α) (returns : call.throws = false) :
+    (seen (calls ++ [call])).shown = (calls ++ [call]).foldl consume [] := by
+  rw [← seen_source]
+  simp [seen, Seen.next, returns]
 
 def Valid (src : Text) (s : State α) : Prop :=
   s.source = src ∧ s.previousCR = Normalize.endsCR src ∧

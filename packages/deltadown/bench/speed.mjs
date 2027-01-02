@@ -7,7 +7,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { join, resolve } from 'node:path';
 import { build } from 'vite';
 
-/** A case fails when it is this much slower, in all rounds but one. */
+/** A case fails when it is this much slower, and slower in three of four rounds. */
 const limit = 1.2;
 
 const dir = import.meta.dirname;
@@ -61,12 +61,24 @@ try {
   const files = [await bundle('base', join(work, 'src')), await bundle('head', join(dir, '../src'))];
   const run = (file) => JSON.parse(execFileSync(process.execPath, [file], { encoding: 'utf8' }));
   const pairs = [];
-  for (let i = 0; i < rounds; i++) {
-    const order = i % 2 ? [1, 0] : [0, 1];
-    const pair = [];
-    for (const arm of order) pair[arm] = run(files[arm]);
-    pairs.push(pair);
-  }
+  const measure = (count) => {
+    for (let i = 0; i < count; i++) {
+      const order = i % 2 ? [1, 0] : [0, 1];
+      const pair = [];
+      for (const arm of order) pair[arm] = run(files[arm]);
+      pairs.push(pair);
+    }
+  };
+  const compare = (name) => {
+    const times = pairs.map(([base, head]) => [base[name], head[name]]);
+    const change = median(times.map(([base, head]) => head / base));
+    const lost = times.filter(([base, head]) => head > base).length;
+    return { times, change, lost, slower: change > limit && lost >= 0.75 * times.length };
+  };
+  measure(rounds);
+  const names = Object.keys(pairs[0][1]);
+  // In few rounds, one of this many cases often looks slower by chance. Then more rounds decide.
+  if (names.some((name) => compare(name).slower)) measure(3 * rounds);
 
   const lines = [
     `### Speed against ${sha.slice(0, 10)}`,
@@ -76,12 +88,9 @@ try {
     '| Case | Base | Head | Change | Slower in |',
     '| --- | ---: | ---: | ---: | ---: |',
   ];
-  const slower = [];
-  for (const name of Object.keys(pairs[0][1])) {
-    const times = pairs.map(([base, head]) => [base[name], head[name]]);
-    const change = median(times.map(([base, head]) => head / base));
-    const lost = times.filter(([base, head]) => head > base).length;
-    if (change > limit && lost >= times.length - 1) slower.push(name);
+  const slow = names.filter((name) => compare(name).slower);
+  for (const name of names) {
+    const { times, change, lost } = compare(name);
     const [base, head] = [0, 1].map((arm) => median(times.map((pair) => pair[arm])).toFixed(3));
     const percent = `${change > 1 ? '+' : ''}${((change - 1) * 100).toFixed(1)}%`;
     lines.push(`| ${name} | ${base} | ${head} | ${percent} | ${lost}/${times.length} |`);
@@ -89,8 +98,8 @@ try {
   console.log(lines.join('\n'));
   if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.join('\n')}\n`);
-  if (slower.length) {
-    console.error(`::error::More than ${Math.round((limit - 1) * 100)}% slower: ${slower.join(', ')}`);
+  if (slow.length) {
+    console.error(`::error::More than ${Math.round((limit - 1) * 100)}% slower: ${slow.join(', ')}`);
     process.exitCode = 1;
   }
 } finally {

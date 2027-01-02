@@ -11,6 +11,7 @@ private def stale := some (units "stale")
 
 private def emit (calls : List (Call Text)) : IO Unit := do
   let mut state : State Text := reset id
+  let mut seen : Seen := {}
   let mut steps := #[]
   for call in calls do
     let (op, arg, retry, unchanged) := match call with
@@ -21,10 +22,12 @@ private def emit (calls : List (Call Text)) : IO Unit := do
     state := match call with
       | .snapshot src failure => directUpdate id (· ++ ·) state src failure
       | _ => step id (· ++ ·) state call
+    seen := seen.next call
     let normalized := if state.failed then Incremental.Normalize.whole state.source else state.cache
     steps := steps.push (Json.mkObj [
       ("op", toJson op), ("arg", toJson (str arg)), ("retry", toJson retry),
       ("source", toJson (str state.source)), ("normalized", toJson (str normalized)),
+      ("shown", toJson (str seen.shown)),
       ("failed", toJson state.failed), ("unchanged", toJson unchanged)])
   IO.println (Json.arr steps).compress
 
@@ -63,3 +66,13 @@ def main : IO Unit := do
           [.clear, .append (units "\nFresh") none],
           [.snapshot next stale, .snapshot next none]] : List (List (Call Text))) do
         emit (start ++ tail ++ [.append (units " and *more*") none])
+    -- The new text keeps the cut or reads everything again. Nothing of the old one is left.
+    for other in [(units shown).dropLast ++ units "\n~~~\n<b>?</b>", units "Other www.example.org\r"] do
+      for tail in ([
+          [.append (units "\nNext") none],
+          [.append [] stale, .append [10, 33] none],
+          [.append [10] stale, .snapshot src stale, .snapshot src none],
+          [.snapshot src stale, .append [] none],
+          [.snapshot [] stale, .append src none],
+          [.clear, .append src stale, .append [] none]] : List (List (Call Text))) do
+        emit ([.append (units shown) none, .snapshot other stale] ++ tail)

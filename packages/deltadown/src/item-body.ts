@@ -37,8 +37,9 @@ const marker = /^ {0,3}(?:[-*+]|\d{1,9}[.)]) {1,4}(?=\S)/;
 const undecided = /^(?:[*_ -]+$|\[(?:$|[\t\fxX\p{Z}](?:$|\](?:$|[ \t]))))/u;
 
 // Marked measures the tabs of a table from the start of the source line, which a child does not
-// see. A line of markers, pipes and colons can be the delimiter row of a table.
-const delimiterRow = /^(?=[^\n]*[|:])[-*+>\d.) \t|:]+$/m;
+// see. A line of hyphens, pipes and colons can be the delimiter row of a table. Markers and all
+// kinds of white space can stand before it.
+const delimiterRow = /^(?:[-*+>\d.)]|[^\S\n])*[|:][-:| \t]*$/m;
 
 function hasGap(blocks: Token[]): boolean {
   return blocks.some((block) => block.type === 'space' && /\n.*\n/.test(block.raw));

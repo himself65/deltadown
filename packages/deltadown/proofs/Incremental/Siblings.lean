@@ -146,6 +146,40 @@ theorem resume_correct (emit : Bool → Row → α) (promote : α → α)
       simp [raw, List.append_assoc, promote_correct emit promote law]
   · rfl
 
+/-- The same list as soon as its mode stays. The complete rows keep their items. -/
+def splice (promote : α → α) (kept : List Row) (prior tail : Block α) : Block α :=
+  ⟨prior.start, raw kept ++ tail.raw, prior.loose, prior.items.take kept.length ++
+    if prior.loose = tail.loose then tail.items else tail.items.map promote⟩
+
+theorem splice_correct (emit : Bool → Row → α) (promote : α → α)
+    (law : PromotionLaw emit promote) (start next : Option Nat)
+    (kept old fresh : List Row) (before ending : Text)
+    (mode : loose (kept ++ old) = loose (kept ++ fresh)) :
+    splice promote kept (render emit start (kept ++ old) before) (render emit next fresh ending) =
+      render emit start (kept ++ fresh) ending := by
+  simp only [splice, render, mode]
+  have items : (if loose (kept ++ fresh) = loose fresh then fresh.map (emit (loose fresh))
+      else (fresh.map (emit (loose fresh))).map promote) = fresh.map (emit (loose (kept ++ fresh))) := by
+    split
+    · rename_i eq; rw [eq]
+    · rename_i eq
+      have both : loose (kept ++ fresh) = (loose kept || loose fresh) := List.any_append
+      cases tight : loose fresh
+      · have all : loose (kept ++ fresh) = true := by simpa [tight] using eq
+        rw [all, promote_correct emit promote law]
+      · simp [both, tight] at eq
+  rw [items]
+  simp [raw, List.append_assoc]
+
+/-- The rule of `resume` is enough for this. -/
+theorem compatible_mode {kept old fresh : List Row}
+    (ok : compatible kept (loose (kept ++ old)) (loose fresh) = true) :
+    loose (kept ++ old) = loose (kept ++ fresh) := by
+  by_cases eq : loose (kept ++ old) = loose fresh
+  · rw [same_mode kept old fresh eq, eq]
+  · simp only [compatible, beq_eq_false_iff_ne.mpr eq, Bool.false_or, Bool.and_eq_true] at ok
+    rw [retained_loose kept fresh ok.2, ok.1]
+
 /-- When the last item was exactly one unit, rewind that unit as well.
 The fresh source still begins with that marker. The old token's empty
 body is discarded, and the original mode and promotion checks apply. -/

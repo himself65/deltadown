@@ -64,9 +64,11 @@ function leaks(token: Token): boolean {
   return seen.open || seen.quote;
 }
 
-/** Like the model: no open anchor, and no token with both an anchor and a bracket. */
+/** Like the model: no open anchor, and no token with both an anchor and a bracket that has jobs. */
 const linkable = (token: Token) =>
-  !leaks(token) && !(token.raw.includes('[') && /<a/i.test(token.raw));
+  !leaks(token) &&
+  (/^(?:code|html|def|space)$/.test(token.type) ||
+    !(token.raw.includes('[') && /<a/i.test(token.raw)));
 
 /** The markers in fences inside a list, like in src/boundaries.ts. */
 function fenced(token: Token): number {
@@ -218,6 +220,7 @@ const counts = {
   swapped: 0,
   joined: 0,
   linked: 0,
+  turned: 0,
 };
 let reads = 0;
 let equal = 0;
@@ -236,6 +239,13 @@ for (const [i, { tokens, links, source, more, swaps }] of documents.entries()) {
     const next = tokens.map((token) => build(token, (job) => inline(other, job)));
     assert.deepStrictEqual(next, parse(other, source).tokens, JSON.stringify(source));
     if (source.includes('[')) counts.linked++;
+  }
+  // Only the targets of the labels matter, not how the dictionary came about.
+  const labels = Object.entries(links).reverse();
+  if (labels.length > 1) {
+    const turned = parse(Object.fromEntries(labels), source).tokens;
+    assert.deepStrictEqual(turned, tokens, JSON.stringify(source));
+    counts.turned++;
   }
   let last = 0;
   let end = 0;
@@ -304,15 +314,16 @@ assert.deepStrictEqual(
   [counts, reads, equal, less],
   [
     {
-      cuts: 87518,
-      ends: 45721,
-      stops: 39429,
-      run: 2368,
-      defined: 9418,
-      kept: 376175,
-      swapped: 66623,
-      joined: 366537,
-      linked: 101347,
+      cuts: 93123,
+      ends: 47622,
+      stops: 43118,
+      run: 2383,
+      defined: 9476,
+      kept: 399867,
+      swapped: 69833,
+      joined: 390290,
+      linked: 103124,
+      turned: 17751,
     },
     39893,
     39569,
@@ -320,5 +331,5 @@ assert.deepStrictEqual(
   ],
 );
 console.log(
-  'Lean and Marked agree on 376175 texts after 87518 cuts and on the jobs of 101347 documents, and the bundled JS reads no more than the model in 39893 streams.',
+  'Lean and Marked agree on 399867 texts after 93123 cuts and on the jobs of 103124 documents, and the bundled JS reads no more than the model in 39893 streams.',
 );

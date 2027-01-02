@@ -234,6 +234,86 @@ test('the fast stream repeats a write in which the small one failed', () => {
   assert.deepStrictEqual(fast.write('*'), marked.lexer('# A\n\nb *c*'));
 });
 
+/** Calls this with hardly any stack left, then with a little more each time, until it returns. */
+function squeeze(call: () => void, ...padding: number[]): void {
+  try {
+    squeeze(call, ...padding);
+  } catch {
+    call();
+  }
+}
+
+test('an update that runs out of stack leaves no old text for the next one', () => {
+  for (const create of [createSmallStream, createFastStream])
+    for (const settings of [undefined, options]) {
+      const grammar = settings && compileGrammar(settings);
+      const read = reader(settings);
+      let failures = 0;
+      for (const next of ['', 'New', '- a\n- b\n\n[c]: /d\n\n[c]'])
+        for (let size = 0; size < 20; size++) {
+          const stream = create(grammar);
+          stream.write('Old *text*\n\n- a\n- b');
+          failures--;
+          const update = () => {
+            failures++;
+            stream.update(next);
+          };
+          squeeze(update, ...Array.from({ length: size }, () => 0));
+          assert.deepStrictEqual(stream.end(), read(next), next);
+          assert.deepStrictEqual(stream.write('\n\nd'), read(`${next}\n\nd`));
+        }
+      // Once its code is warm, a small update can have enough stack at the first call.
+      assert.ok(failures > 60);
+    }
+});
+
+/** Runs this with an error in one of the calls of `Object.create`. Each lexer of Marked has one. */
+function fails(at: number, run: () => void): boolean {
+  const { create } = Object;
+  const error = new RangeError('stack');
+  let left = at;
+  Object.assign(Object, {
+    create(from: object | null): unknown {
+      left--;
+      if (!left) throw error;
+      return create(from);
+    },
+  });
+  try {
+    run();
+    return false;
+  } catch (thrown) {
+    assert.equal(thrown, error);
+    return true;
+  } finally {
+    Object.assign(Object, { create });
+  }
+}
+
+test('after an error the stream has one text, also if the call had hardly begun', () => {
+  const old = 'Old *text*\n\n- a';
+  for (const create of [createSmallStream, createFastStream]) {
+    for (const next of ['', 'New', 'Old *text*\n\n- b', `${old}\n- b`]) {
+      let at = 1;
+      for (let failed = true; failed; at++) {
+        const stream = create();
+        stream.write(old);
+        failed = fails(at, () => stream.update(next));
+        const shown = failed ? (next.startsWith(old) ? old : '') : next;
+        assert.deepStrictEqual(stream.end(), marked.lexer(shown), next);
+        assert.deepStrictEqual(stream.write('\n\nc'), marked.lexer(`${next}\n\nc`), next);
+      }
+      // At least one call has failed.
+      assert.ok(at > 2);
+    }
+    const stream = create();
+    stream.write(old);
+    assert.ok(fails(1, stream.reset));
+    assert.deepStrictEqual(stream.end(), marked.lexer(old));
+    assert.deepStrictEqual(stream.write('\n- b'), marked.lexer(`${old}\n- b`));
+  }
+});
+
 beforeEach(() => {
   vi.resetModules();
 });

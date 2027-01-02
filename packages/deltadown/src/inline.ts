@@ -300,9 +300,10 @@ function settleLines(state: OpenInline): OpenInline {
   return { ...next, lines: true, held: state.held, proseTail };
 }
 
-// Marked also drops the white space after a line separator, if it drops that of the first line.
+// Marked also drops the white space behind a line separator. In a paragraph of one line, it looks
+// for white space only if the line starts with a space or a control character.
 function separated(token: Prose, text: string): boolean {
-  return /[\u2028\u2029]/.test(text) && token.raw.startsWith(' ');
+  return /[\u2028\u2029]/.test(text) && token.raw.charCodeAt(0) <= 32;
 }
 
 export function classifyInline(token: Token, grammar?: Grammar): OpenInline | undefined {

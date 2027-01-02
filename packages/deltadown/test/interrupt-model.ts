@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createIncrementalLexer } from 'deltadown';
-import { Marked, marked, type TokensList } from 'marked';
+import { Lexer, Marked, marked, type TokensList } from 'marked';
 
 interface Example {
-  above: 'paragraph' | 'list' | 'table' | 'heading' | 'hr' | 'code';
+  /** All of it stands in a list item. */
+  item: boolean;
+  /** Text above the block, and how many tokens it has. Its prose can still be open. */
+  prior: string;
+  tokens: number;
+  above: 'paragraph' | 'text' | 'list' | 'table' | 'heading' | 'hr' | 'code';
   raw: string;
   gap: string;
   next: string;
@@ -28,26 +33,43 @@ let kept = 0;
 let changed = 0;
 const cuts = { block: 0, number: 0, table: 0, rejected: 0 };
 
+/** The blocks of an item, before a loose list makes paragraphs of its texts. */
+function lexItem(text: string): TokensList {
+  const lexer = new Lexer();
+  lexer.state.top = false;
+  return lexer.lex(text);
+}
+
+const wrapItem = (text: string) => `- ${text.replaceAll(/\n(?!\r?\n|$)/g, '\n  ')}`;
+
 function replay(row: Example, newline: string) {
-  const { above, raw, gap, next, table, more, accepted, changes } = row;
+  const { item, prior, tokens, above, raw, gap, next, table, more, accepted, changes } = row;
   const input = (s: string) => s.replaceAll('\n', newline);
-  const fixed = input(raw + gap);
+  const lex = (s: string) => (item ? lexItem(s) : marked.lexer(s));
+  const place = (s: string) => (item ? wrapItem(s) : s);
+  const fixed = input(prior + raw + gap);
   let tail = input(next);
-  const count = gap ? 2 : 1;
-  const initial = marked.lexer(fixed + tail);
-  assert.equal(initial[0]?.type, above, fixed + tail);
-  assert.equal(initial[0].raw, raw, fixed + tail);
-  if (gap) assert.deepStrictEqual(initial[1], { type: 'space', raw: gap });
+  const count = tokens + (gap ? 2 : 1);
+  const initial = lex(fixed + tail);
+  assert.equal(initial[tokens]?.type, above, fixed + tail);
+  assert.equal(initial[tokens].raw, raw, fixed + tail);
+  if (gap) assert.deepStrictEqual(initial[tokens + 1], { type: 'space', raw: gap });
   assert.ok(initial[count], fixed + tail);
   assert.equal(initial[count].type === 'table', table, fixed + tail);
   assert.ok((raw + gap).endsWith('\n'));
-  // A heading after a paragraph needs its complete line.
-  const heading = above === 'paragraph' ? /^ {0,3}#{1,6}(?:[ \t].*)?\n/ : /^ {0,3}#{1,6}[ \t\n]/;
+  // A heading after prose needs its complete line.
+  const heading =
+    above === 'paragraph' || above === 'text'
+      ? /^ {0,3}#{1,6}(?:[ \t].*)?\n/
+      : /^ {0,3}#{1,6}[ \t\n]/;
   const block =
     heading.test(next) ||
     /^ {0,3}(?:\x60{3,}[^\x60\n]*\n|~{3}[^\n]*\n|(?:[*+-]|1[.)]) +[*_]{0,3}[^\s|:*_=-])/.test(next);
-  const number = above === 'list' && /^ {0,3}\d{1,9}[.)] +\S/.test(next);
+  // A quote, a comment or a blank line closes the prose above it.
+  const alone = !prior || /^(?:p\n)?(?:>|<!--| \n)/.test(prior);
+  const number = alone && above === 'list' && /^ {0,3}\d{1,9}[.)] +\S/.test(next);
   const grid =
+    alone &&
     above === 'paragraph' &&
     table &&
     !/^(?: {4}| {0,3}(?:[\t[<]|(?:[*+-]|\d{1,9}[.)])[ \t]))/.test(next) &&
@@ -60,25 +82,29 @@ function replay(row: Example, newline: string) {
   const parser = new Marked(rendered.extension);
   const history: [TokensList, TokensList, TokensList][] = [];
   let previous: TokensList | undefined;
+  let written = '';
   for (const [i, delta] of ['', ...more].entries()) {
-    const chunk = i ? input(delta) : fixed + tail;
-    if (i) tail += chunk;
-    const source = fixed + tail;
+    if (i) tail += input(delta);
+    const blocks = lex(fixed + tail);
+    const source = place(fixed + tail);
     const full = marked.lexer(source);
     const before = stream.stats;
-    const actual = stream.write(chunk);
+    const actual = stream.write(source.slice(written.length));
     assert.deepStrictEqual(actual, full, source);
     assert.equal(parser.parse(source), marked.parse(source), source);
     history.push([actual, rendered.end(), full]);
+    written = source;
     prefixes++;
     if (accepted) {
       // Check both parser premises against stock Marked at every prefix.
-      const joined = marked.lexer(tail);
+      const joined = lex(tail);
       joined.unshift(...initial.slice(0, count));
-      assert.deepStrictEqual(joined, full, source);
+      assert.deepStrictEqual(joined, blocks, source);
       projected++;
-      if (previous) {
-        for (let j = 0; j < count; j++) assert.strictEqual(actual[j], previous[j], source);
+      if (previous && !(item && stream.stats.full > before.full)) {
+        // A loose list shows copies of the texts in its items.
+        if (!item)
+          for (let j = 0; j < count; j++) assert.strictEqual(actual[j], previous[j], source);
         if (i === 1) {
           // Reconciliation could preserve identity after a complete replay.
           // The first append must read at most the normalized suffix.
@@ -88,7 +114,7 @@ function replay(row: Example, newline: string) {
         }
       }
     } else if (changes && i === 1) {
-      assert.notDeepStrictEqual(full[0], initial[0], source);
+      assert.notDeepStrictEqual(blocks[0], initial[0], source);
       assert.equal(stream.stats.full - before.full, 1, source);
       changed++;
     }
@@ -105,12 +131,12 @@ for (const line of rows) {
   replay(row, '\n');
   replay(row, '\r\n');
 }
-assert.equal(rows.length, 112);
-assert.equal(prefixes, 1312);
-assert.deepStrictEqual(cuts, { block: 166, number: 16, table: 10, rejected: 32 });
-assert.equal(projected, 1152);
-assert.equal(kept, 192);
-assert.equal(changed, 4);
+assert.equal(rows.length, 143);
+assert.equal(prefixes, 1644);
+assert.deepStrictEqual(cuts, { block: 188, number: 28, table: 22, rejected: 48 });
+assert.equal(projected, 1428);
+assert.equal(kept, 226);
+assert.equal(changed, 14);
 console.log(
   `Lean / bundled JS / Marked agree on ${String(prefixes)} interruption prefixes. Checked ${String(projected)} ` +
     `suffix projections, ${String(kept)} retained cuts and ${String(changed)} counterexamples to broader cuts.`,

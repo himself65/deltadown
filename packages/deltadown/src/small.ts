@@ -39,7 +39,7 @@ export function createSmallStream(grammar?: Grammar): Engine & { state(): Stream
 
   function clear(): void {
     options = grammar ? new Marked(grammar.extension).defaults : getDefaults();
-    source = tail = '';
+    tail = '';
     normalizedLength = 0;
     firstBracket = Infinity;
     count = 0;
@@ -47,10 +47,18 @@ export function createSmallStream(grammar?: Grammar): Engine & { state(): Stream
     failed = recovering = previousCR = bracket = false;
   }
 
+  const noTokens = () => new BlockLexer(getDefaults()).tokens;
+  // An update that runs out of stack shows this list, because it cannot make one.
+  const nothing = noTokens();
+
+  // What can throw comes before all changes, so that the old text keeps its tokens.
   function reset(): void {
+    const counters = noStats();
+    const empty = noTokens();
     clear();
-    stats = noStats();
-    snapshot = new BlockLexer(options).tokens;
+    source = '';
+    stats = counters;
+    snapshot = empty;
   }
 
   function lex(): TokensList {
@@ -67,12 +75,13 @@ export function createSmallStream(grammar?: Grammar): Engine & { state(): Stream
 
   function write(chunk: string): TokensList {
     if (typeof chunk !== 'string') throw new TypeError('Expected a string chunk');
+    // An error leaves the new text, and the next write starts again with all of it.
+    source += chunk;
     if (failed) {
-      chunk = source + chunk;
       clear();
+      chunk = source;
     }
     if (!chunk) return snapshot;
-    // An error leaves this set, so that the next write starts again with the complete text.
     failed = true;
     try {
       apply(chunk);
@@ -86,7 +95,6 @@ export function createSmallStream(grammar?: Grammar): Engine & { state(): Stream
 
   function apply(chunk: string): void {
     stats.writes++;
-    source += chunk;
     // The same normalization as in Marked.
     if (previousCR && chunk.startsWith('\n')) chunk = chunk.slice(1);
     previousCR = chunk.endsWith('\r');
@@ -127,8 +135,15 @@ export function createSmallStream(grammar?: Grammar): Engine & { state(): Stream
     if (hasPrefix(input, source)) write(source ? detach(input.slice(source.length)) : input);
     else {
       const before = snapshot;
-      reset();
-      write(input);
+      try {
+        reset();
+        write(input);
+      } catch (error) {
+        snapshot = nothing;
+        source = input;
+        failed = true;
+        throw error;
+      }
       retain(before, 0, snapshot);
       retainItems(before, 0, snapshot);
     }

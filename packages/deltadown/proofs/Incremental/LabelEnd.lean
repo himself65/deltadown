@@ -22,14 +22,15 @@ def allowed (u : UInt16) : Bool :=
      62, 42, 43, 45, 46, 41].contains u
 
 -- Both searches run backwards from immediately before the tested unit.
-private def line : Text → Bool
+/-- Nothing else stands between here and the start of the line. -/
+def margin : Text → Bool
   | [] => true
-  | u :: rest => u == 10 || (allowed u && line rest)
+  | u :: rest => u == 10 || (allowed u && margin rest)
 
 private def nearest : Text → Bool
   | [] => true
   | u :: rest =>
-    if u = 91 ∨ u = 93 then rest.head? == some 92 || (u == 91 && line rest)
+    if u = 91 ∨ u = 93 then rest.head? == some 92 || (u == 91 && margin rest)
     else nearest rest
 
 def endsLabel (left : Text) : Bool :=
@@ -63,15 +64,15 @@ private theorem body_search (body : Text) (valid : Body body)
     apply ih
     by_cases bracket : u = 91 ∨ u = 93 <;> simp [nearest, bracket, initial]
 
-private theorem line_search (indent prior : Text)
-    (valid : ∀ u ∈ indent, allowed u = true) (start : line prior = true) :
-    line (indent ++ prior) = true := by
+theorem margin_append (indent prior : Text)
+    (valid : ∀ u ∈ indent, allowed u = true) (start : margin prior = true) :
+    margin (indent ++ prior) = true := by
   induction indent with
   | nil => exact start
   | cons u rest ih =>
     have ok := valid u (by simp)
     have more := ih (fun x mem => valid x (by simp [mem]))
-    simp [line, ok, more]
+    simp [margin, ok, more]
 
 theorem ends_complete (left : Text) (possible : Possible left) :
     endsLabel left = true := by
@@ -81,12 +82,12 @@ theorem ends_complete (left : Text) (possible : Possible left) :
   · simpa using body_search left body [] rfl
   rw [List.reverse_append]
   apply body_search _ label
-  have base : line prior.reverse = true := by
+  have base : margin prior.reverse = true := by
     rcases start with rfl | last
     · rfl
     · obtain ⟨xs, rfl⟩ := List.getLast?_eq_some_iff.mp last
-      simp [line]
-  have ok := line_search indent.reverse _ (by simpa using valid) base
+      simp [margin]
+  have ok := margin_append indent.reverse _ (by simpa using valid) base
   simp [nearest, ok]
 
 /-- Covers both scanning back to the last candidate and inspecting one

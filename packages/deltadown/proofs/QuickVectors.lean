@@ -58,19 +58,28 @@ def main : IO Unit := do
       ("inners", toJson inners), ("rests", toJson rests)]
   let pieces := ["a", "é", "𝒳", " ", "*", "_", "`", "[b]", "(c)", "1", ".", "|", "-", "=", "#", ">", "<",
     "\t", "\u2028", ":", "\n", "+", "~", ")", "\u00a0"]
-  for first in ["", "a", " ", "𝒳", "a\n", "a\n ", "a\n\t", "*b*\nc", "    ", "[b", "a\n    ", "**", "1"] do
+  for first in ["", "a", " ", "𝒳", "a\n", "a\n ", "a\n\t", "*b*\nc", "    ", "[b", "[b] ", "a\n[b\\]", "a\n    ", "**", "1",
+      "\x01", "\x01\u2028", "[b]: c ", "[b\\]]: c d", "a\n[b]: c d"] do
     let mut lines := #[]
     let mut other := #[]
     for s in texts pieces 3 do
       let units := utf16 (first ++ s)
-      if Quick.prose unicode units then
-        let gap := Quick.prose unicode (units ++ [10]) && !units.contains 60 && units.getLast? != some 10
-        lines := lines.push (first ++ s, string? (Quick.text units), gap)
-      else
+      let whole := Quick.prose unicode units
+      let gap := Quick.prose unicode (units ++ [10]) && !units.contains 60 && units.getLast? != some 10
+      if whole || gap then
+        lines := lines.push (first ++ s, string? (Quick.text units), whole, gap, Quick.flush units)
+      if !whole then
         -- Outside prose, the whole suffix can still be a provisional pipe
         -- line. The consumer appends a literal x to test the next read.
         other := other.push (first ++ s, Blocks.pipeLine (units ++ [120]))
     emit "prose" [("lines", toJson lines), ("other", toJson other), ("rests", toJson rests)]
+  let mut below := #[]
+  for first in ["\n", " \n", "\n\n", "\t\n ", "\n  "] do
+    for s in texts ["\n", " ", "\t", "a", "- b", "1. ", "\u00a0", "[k]: /u", "[k]", "# h", "```", "===", "|a|\n|-|", "<b>",
+        "> q", "\x0c"] 3 do
+      let gap := Quick.blankLines (utf16 (first ++ s))
+      if gap != [] then below := below.push (string gap, string ((utf16 (first ++ s)).drop gap.length))
+  emit "lead" [("texts", toJson below)]
   for header in ["|a|b|\n|-|-|\n", "a\n:-:|\n", "a | *b*\n--|:--\n"] do
     let bodies := (texts ["|", "x", "\n", "\\", " ", "**y**", "`", "- ", "\u00a0"] 4).map fun s =>
       let units := utf16 s

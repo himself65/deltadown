@@ -88,10 +88,13 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      # Lake compares the content of every file and checks again what changed.
+      # Lake compares the content of every file and checks again what changed. The programs next to
+      # these folders are large, and linking them takes a second.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: packages/deltadown/proofs/.lake
+          path: |
+            packages/deltadown/proofs/.lake/build/lib
+            packages/deltadown/proofs/.lake/build/ir
           key: lake-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/deltadown/proofs/lean-toolchain') }}-${{ hashFiles('packages/deltadown/proofs/**/*.lean', 'packages/deltadown/proofs/lake*') }}
           restore-keys: lake-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/deltadown/proofs/lean-toolchain') }}-
       - uses: leanprover/lean-action@841eaf6e2f0625d0822542fb7d8c2ebde453927c # v1.8.0

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { Lexer, marked, type Token, type Tokens } from 'marked';
+import { promote } from './promote.ts';
 
 type Fields = [
   raw: string,
@@ -13,7 +14,7 @@ type Fields = [
 ];
 type Law =
   | { law: 'title'; rows: [line: string, text: string][] }
-  | { law: 'quote' | 'parent' | 'incomplete'; rows: string[] }
+  | { law: 'quote' | 'pipe' | 'parent' | 'incomplete'; rows: string[] }
   | { law: 'tasks'; rows: [source: string, loose: boolean, fields: Fields[]][] };
 
 const vectors = execFileSync(
@@ -26,7 +27,7 @@ const vectors = execFileSync(
   },
 );
 
-const inputs = { title: 0, quote: 0, tasks: 0, gaps: 0, rows: 0, resumed: 0 };
+const inputs = { title: 0, quote: 0, pipe: 0, tasks: 0, gaps: 0, rows: 0, resumed: 0, promoted: 0 };
 const space: Token = { type: 'space', raw: '\n\n' };
 
 function check(source: string, expected: Token[]) {
@@ -88,6 +89,12 @@ for (const line of vectors.trim().split('\n')) {
       block(`> ${text}`, token, [...letters, ...others], inputs.quote % 32 === 0);
       inputs.quote++;
     }
+  } else if (law.law === 'pipe') {
+    for (const raw of law.rows) {
+      const tokens = [{ type: 'text', raw, text: raw, escaped: false }];
+      check(raw, [{ type: 'paragraph', raw, text: raw, tokens }]);
+      inputs.pipe++;
+    }
   } else if (law.law === 'tasks') {
     for (const [source, loose, fields] of law.rows) {
       const items = fields.map((row) => task(row, loose));
@@ -99,7 +106,8 @@ for (const line of vectors.trim().split('\n')) {
   } else (law.law === 'parent' ? parents : ends).push(...law.rows);
 }
 
-// Complete tasks stay if the list after them has only tasks and the same mode.
+// Complete tasks stay if the list after them has only tasks. One of the two parts can make the
+// other one loose.
 let state = 20_261_228;
 function random(limit: number): number {
   state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
@@ -121,27 +129,36 @@ for (let i = 0; i < 600_000; i++) {
     if (n) {
       if (!known.has(list.items[n - 1]?.raw ?? '')) break;
       const [fresh, ...rest] = marked.lexer(more.slice(offset));
-      if (!isList(fresh) || fresh.ordered || rest.length || fresh.loose !== list.loose) continue;
+      if (!isList(fresh) || fresh.ordered || rest.length) continue;
       if (
         !fresh.items.every(
           ({ raw }, at) => known.has(raw) || (at === fresh.items.length - 1 && open.has(raw)),
         )
       )
         continue;
-      const items = [...list.items.slice(0, n), ...fresh.items];
-      check(more, [{ ...fresh, raw: more.slice(0, offset) + fresh.raw, items }]);
+      const kept = list.items.slice(0, n);
+      const loose = fresh.loose || kept.some(({ raw: text }) => text.endsWith('\n\n'));
+      // A row that is no longer there made the old list loose.
+      if (list.loose && !loose) continue;
+      const items = [...kept, ...fresh.items].map((item) =>
+        loose && !item.loose ? promote(item) : item,
+      );
+      check(more, [{ ...fresh, raw: more.slice(0, offset) + fresh.raw, loose, items }]);
       inputs.resumed++;
+      if (fresh.loose !== list.loose) inputs.promoted++;
     }
     offset += item.raw.length;
   }
 }
 inputs.rows = known.size + open.size;
 assert.deepStrictEqual(inputs, {
-  title: 95772,
+  title: 95860,
   quote: 8738,
+  pipe: 110069,
   tasks: 1764,
-  gaps: 146141,
+  gaps: 146265,
   rows: 15437,
-  resumed: 24351,
+  resumed: 25520,
+  promoted: 1169,
 });
-console.log('Marked follows the laws of simple blocks and tasks on 276766 inputs.');
+console.log('Marked follows the laws of simple blocks and tasks on 388216 inputs.');

@@ -15,12 +15,12 @@ open List
 open Lookback (keep)
 abbrev Text := List UInt16
 
-private def alpha (u : UInt16) : Bool :=
+def alpha (u : UInt16) : Bool :=
   (65 ≤ u && u ≤ 90) || (97 ≤ u && u ≤ 122)
 
 def alnum (u : UInt16) : Bool := alpha u || (48 ≤ u && u ≤ 57)
 
-private def unit (prev u : UInt16) : Bool :=
+def unit (prev u : UInt16) : Bool :=
   alnum u || [32, 46, 44, 47, 45, 38].contains u ||
     (u == 95 && alnum prev) || (u == 126 && prev == 32)
 
@@ -36,7 +36,7 @@ theorem scan_append (prev : UInt16) (old more : Text) :
   | cons u rest ih => simp [scan, ih, getLast?_cons, Bool.and_assoc]
 
 -- Only W needs folding in the URL introducer.
-private def foldW (u : UInt16) : UInt16 := if u == 87 then 119 else u
+def foldW (u : UInt16) : UInt16 := if u == 87 then 119 else u
 
 def valid (raw : Text) : Bool :=
   raw.head?.any alpha && scan 0 raw &&

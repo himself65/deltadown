@@ -23,6 +23,11 @@ def space (u : UInt16) : Bool :=
   (9 ≤ u && u ≤ 13) || (8192 ≤ u && u ≤ 8202) ||
     ([32, 160, 5760, 8232, 8233, 8239, 8287, 12288, 65279] : Text).contains u
 
+/-- `[\t\fxX\p{Z}]`: what can stand in the box of a task. -/
+def taskUnit (u : UInt16) : Bool :=
+  ([9, 12, 120, 88, 32, 160, 5760, 8232, 8233, 8239, 8287, 12288] : Text).contains u ||
+    (8192 ≤ u && u ≤ 8202)
+
 def digit (u : UInt16) : Bool := 48 ≤ u && u ≤ 57
 def bullet (u : UInt16) : Bool := u == 42 || u == 43 || u == 45
 def stop (u : UInt16) : Bool := u == 46 || u == 41

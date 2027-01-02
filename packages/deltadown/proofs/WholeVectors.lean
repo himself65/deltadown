@@ -52,11 +52,11 @@ private def emit (first : String) (block : Block) (chunks : List String) : IO Un
   let mut cursor := ⟨[], (), (), Cut.Labels.first true source.text, true, .block block⟩
   let mut steps := #[]
   for chunk in chunks do
-    let next := Normalize.write source (utf16 chunk)
-    let delta := next.text.drop source.text.length
-    source := next
+    let old := source.text
+    source := Normalize.write source (utf16 chunk)
+    let delta := source.text.drop old.length
     -- The stream returns the old snapshot if normalization leaves nothing.
-    let result := if delta.isEmpty then some cursor else paths.findSome? fun p => p cursor delta
+    let result := if delta.isEmpty then some cursor else paths.findSome? fun p => p old cursor delta
     let token := result.bind shown
     steps := steps.push (Json.mkObj [("chunk", toJson chunk),
       ("raw", toJson (token.map (string ·.1))), ("text", toJson (token.map (string ·.2)))])

@@ -132,7 +132,7 @@ function replay({ first, steps }: Example) {
         continue;
       }
       // The runtime may decline more often. It makes no cut before an indented block.
-      if (before && first.startsWith(' ')) indented++;
+      if (before && first.startsWith(' ')) indented += Number(stream.stats.lexCalls > lexCalls);
       else assert.equal(stream.stats.lexCalls, lexCalls, JSON.stringify(source));
       assert.equal(actual.length, index + 1);
       assert.equal(actual[index]?.raw, raw);
@@ -178,7 +178,7 @@ for (const kind of kinds)
 
 assert.deepStrictEqual(
   [rows.length, inputs, openInputs, entered, prefixes, declined, indented],
-  [78159, 665921, 244939, 224516, 1146736, 138665, 13672],
+  [78159, 665921, 244939, 224516, 1146736, 138665, 13519],
 );
 console.log(
   'Lean / bundled JS / Marked agree on 1146736 prefixes of open fences, HTML blocks, lines of text and headings in the whole stream, ' +
