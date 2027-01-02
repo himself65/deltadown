@@ -243,8 +243,8 @@ for (let i = 0; i < 400_000; i++) {
 }
 assert.deepStrictEqual(inputs, {
   quote: 75_109,
-  grow: 239_782,
-  tabs: 74_334,
+  grow: 239_882,
+  tabs: 74_434,
   next: 310_443,
   split: 165_399,
   edits: 80_185,

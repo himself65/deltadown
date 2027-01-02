@@ -166,6 +166,9 @@ test('a table in an item measures its tabs from the start of the line', () => {
     replay(...chunks)('\n  x');
   const write = replay('- z\n  - a\tb', ' c');
   assert.equal(write(' d').units, 0);
+  // A delimiter row has no digits behind its first colon or pipe.
+  for (const line of ['12:30', '12|30', '12\u00a0: 30'])
+    assert.equal(replay(`- a\tb\n  ${line}`, '\n  c')('\n  d').units, 0, line);
 });
 
 test('a task can have any white space of one line in its brackets', () => {

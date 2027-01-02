@@ -69,11 +69,15 @@ def boxed : Text → Bool
       (text.dropWhile blank).head?.any (!BlockCuts.space ·)
   | _ => false
 
-/-- Only what stands in the delimiter row of a table, and markers. -/
+/-- White space and what markers are made of. -/
+def leads (u : UInt16) : Bool :=
+  BlockCuts.space u || BlockCuts.digit u || BlockCuts.bullet u || BlockCuts.stop u || u == 62
+
+/-- From its first pipe or colon the line has only what stands in the delimiter row of a table. -/
 def rowLike (line : Text) : Bool :=
-  line.any (fun u => u == 124 || u == 58) && line.all fun u =>
-    BlockCuts.space u || BlockCuts.digit u || BlockCuts.bullet u || BlockCuts.stop u ||
-      u == 62 || u == 124 || u == 58
+  let row := line.dropWhile leads
+  row.head?.any (fun u => u == 124 || u == 58) &&
+    row.all fun u => blank u || u == 45 || u == 124 || u == 58
 
 /-- Marked reads the text of this item like any other text. It does not if a delimiter row is a lazy
 line, and if there is one in a text with a tab, whose width depends on the column in the document. -/

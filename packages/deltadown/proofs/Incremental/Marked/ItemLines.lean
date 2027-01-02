@@ -387,17 +387,19 @@ theorem row_like {p l : Text} (marks : ∀ u ∈ p, markUnit u = true ∨ white 
   simp only [Bool.and_eq_true] at row
   have units := delimiter_units row.2
   have whole := takeWhile_append_dropWhile (p := spaceTab) (l := l)
-  have some : l.any (fun u => u == 124 || u == 58) = true := by
-    obtain ⟨u, first, hit⟩ := (Option.any_eq_true ..).mp row.1
-    refine any_eq_true.mpr ⟨u, (dropWhile_sublist _).subset (mem_of_head? first), by simpa [Bool.or_comm] using hit⟩
-  unfold LastItem.rowLike
-  rw [any_append, some, Bool.or_true, Bool.true_and]
-  refine all_eq_true.mpr fun u member => ?_
+  have cells : ∀ u ∈ l, cellUnit u = true := by
+    intro u member
+    rw [← whole] at member
+    rcases mem_append.mp member with member | member
+    · simp [cellUnit, all_eq_true.mp all_takeWhile u member]
+    · exact units u member
   have space {u : UInt16} (h : spaceTab u = true) : BlockCuts.space u = true := by
     simp only [HtmlGap.horizontal, Bool.or_eq_true, beq_iff_eq] at h
     rcases h with rfl | rfl <;> decide
-  rcases mem_append.mp member with member | member
-  · rcases marks u member with mark | pad
+  have skip : ∀ u ∈ p, LastItem.leads u = true := by
+    intro u member
+    unfold LastItem.leads
+    rcases marks u member with mark | pad
     · simp only [markUnit, Bool.or_eq_true] at mark
       rcases mark with (((tab | one) | two) | three) | four
       · simp [space tab]
@@ -406,17 +408,41 @@ theorem row_like {p l : Text} (marks : ∀ u ∈ p, markUnit u = true ∨ white 
       · simp [three]
       · simp [four]
     · simp [show BlockCuts.space u = true from pad]
-  · have cell : cellUnit u = true := by
-      rw [← whole] at member
-      rcases mem_append.mp member with member | member
-      · simp [cellUnit, all_eq_true.mp all_takeWhile u member]
-      · exact units u member
-    simp only [cellUnit, Bool.or_eq_true, beq_iff_eq] at cell
-    rcases cell with ((tab | rfl) | rfl) | rfl
-    · simp [space tab]
-    · decide
-    · decide
-    · decide
+  -- In a delimiter row only white space and hyphens lead.
+  have same : l.dropWhile LastItem.leads = l.dropWhile fun u => u == 45 || spaceTab u := by
+    clear row units whole
+    induction l with
+    | nil => rfl
+    | cons u l ih =>
+      have here : LastItem.leads u = (u == 45 || spaceTab u) := by
+        have cell := cells u mem_cons_self
+        simp only [cellUnit, Bool.or_eq_true, beq_iff_eq] at cell
+        rcases cell with ((tab | rfl) | rfl) | rfl
+        · simp [LastItem.leads, space tab, tab]
+        all_goals decide
+      rw [dropWhile_cons, dropWhile_cons, here, ih fun u member => cells u (mem_cons_of_mem _ member)]
+  unfold LastItem.rowLike
+  rw [dropWhile_append_of_pos skip, same, Bool.and_eq_true]
+  refine ⟨by simpa [Bool.or_comm] using row.1, all_eq_true.mpr fun u member => ?_⟩
+  have cell := cells u ((dropWhile_sublist _).subset member)
+  simp only [cellUnit, Bool.or_eq_true, beq_iff_eq] at cell
+  rcases cell with ((tab | rfl) | rfl) | rfl
+  · simp only [LastItem.blank, show (u == 32 || u == 9) = true from tab, Bool.true_or]
+  all_goals decide
+
+/-- Spaces at the end of a line change nothing. -/
+theorem row_spaces (l : Text) (k : Nat) : LastItem.rowLike (l ++ spaces k) = LastItem.rowLike l := by
+  have pad : (spaces k).dropWhile LastItem.leads = [] := by
+    have := dropWhile_append_of_pos (p := LastItem.leads) (l₁ := spaces k) (l₂ := []) fun u inside => by
+      rw [eq_of_mem_replicate inside]; decide
+    rwa [append_nil] at this
+  have cells : ((spaces k).all fun u => LastItem.blank u || u == 45 || u == 124 || u == 58) = true :=
+    all_eq_true.mpr fun u inside => by rw [eq_of_mem_replicate inside]; decide
+  unfold LastItem.rowLike
+  rw [dropWhile_append, pad]
+  cases l.dropWhile LastItem.leads with
+  | nil => rfl
+  | cons u r => simp [cells]
 
 theorem row_plain {l : Text} (h : LastItem.rowLike l = false) : delimiterRow l = false :=
   Bool.eq_false_iff.mpr fun row => by
@@ -493,18 +519,8 @@ theorem quiet_table {text z : Text} (blanks : ∀ u ∈ z, u = 32 ∨ u = 10)
     refine any_eq_false.mpr fun l member => ?_
     have calm : LastItem.rowLike l = false := by
       rcases lines_blanks blanks member with ⟨m, known, k, rfl⟩ | ⟨k, rfl⟩
-      · have := all_eq_true.mp calm m known
-        have pad : (spaces k).all (fun u => BlockCuts.space u || BlockCuts.digit u || BlockCuts.bullet u ||
-            BlockCuts.stop u || u == 62 || u == 124 || u == 58) = true :=
-          all_eq_true.mpr fun u inside => by rw [eq_of_mem_replicate inside]; decide
-        have none : (spaces k).any (fun u => u == 124 || u == 58) = false :=
-          any_eq_false.mpr fun u inside => by rw [eq_of_mem_replicate inside]; decide
-        unfold LastItem.rowLike at this ⊢
-        rw [any_append, none, Bool.or_false, all_append, pad, Bool.and_true]
-        rw [Bool.not_eq_true'] at this; exact this
-      · unfold LastItem.rowLike
-        rw [Bool.and_eq_false_iff]
-        exact .inl (any_eq_false.mpr fun u inside => by rw [eq_of_mem_replicate inside]; decide)
+      · simpa [row_spaces] using all_eq_true.mp calm m known
+      · exact row_spaces [] k
     rw [row_behind calm]; simp
 
 /-! ## The scan over the lines of an item -/

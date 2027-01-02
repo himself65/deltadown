@@ -151,6 +151,10 @@ streams.push(
   // A space below a fence, a form feed before a table, and a separator behind a control character.
   ['```\na\n', '```\n\n \nx'],
   ['- a\n  \f|-|\n  -\tb', '\n      c'],
+  // With a tab in the item, only a line like a row of a table stops the fast path.
+  ['- a\tb\n  12:30', '\n  c', '\n  d'],
+  ['- a\tb\n  12\u00a0: 30', '\n  c', '\n  d'],
+  ['- a\tb\n  12\u00a0:', '\n  c', '\n  d'],
   ['\u0001*q* a\u2028', ' b'],
 );
 // Long documents. Lean takes minutes for these three, which have long lines with many delimiters.
@@ -221,7 +225,7 @@ if (process.argv.length === 2) {
   // Nobody has proved how much text each path gives to Marked. If Lean said too little, the lexer
   // could do less than any path and pass, but then it would also do as much as a path less often.
   // Some paths are seldom the cheapest, so an error in one of them changes these numbers by few.
-  assert.deepStrictEqual(same, { fast: 127_039, small: 85_301, both: 109_526 });
+  assert.deepStrictEqual(same, { fast: 127_048, small: 85_306, both: 109_562 });
 }
 console.log(
   `In ${String(calls.flat().length)} calls of ${String(calls.length)} streams, ${String(replaced)} of ` +
