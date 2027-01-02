@@ -199,6 +199,13 @@ def answer (t : Tables) (depth : Nat) (calls : List (Retry.Call (Whole.Cache Tok
     (next, least t depth s next call :: out)) (Recall.start t.sound depth, [])
   states.2.reverse
 
+-- `Audit.lean` cannot import this file, so the two theorems are checked here.
+run_cmd do
+  for decl in [``paths_all, ``swaps_all] do
+    for ax in ← collectAxioms decl do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{decl} depends on {ax}"
+
 def main : IO Unit := do
   let stdin ← IO.getStdin
   let first ← stdin.getLine

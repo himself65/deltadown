@@ -20,6 +20,8 @@ for (const file of await readdir(new URL('.', import.meta.url)))
   if (file.endsWith(suffix)) names.add(file.slice(0, -suffix.length));
 // This one is a part of syntax.test.ts.
 names.delete('syntax');
+// A lost file is an error, even if nobody misses what it prints.
+assert.equal(names.size, 60, 'Change this number with each comparison that is added or removed.');
 const queue = [...names];
 
 // Lake keeps what it built of a module that is no longer there, so a program could still import it.
@@ -49,7 +51,7 @@ async function work(): Promise<void> {
     );
     process.stderr.write(stderr);
     process.stdout.write(stdout);
-    assert.ok(stdout, `${name}${suffix} does not say what it has compared.`);
+    assert.ok(stdout.trim(), `${name}${suffix} does not say what it has compared.`);
   }
 }
 try {
