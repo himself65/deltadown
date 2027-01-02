@@ -113,6 +113,57 @@ test('every split of a www. address gives the tokens of a full parse', () => {
   }
 });
 
+test('an address with an escape in its name is one link, as in Marked', () => {
+  const extension = createMarkdownExtension({ cjkUrlBoundary: true });
+  const reader = new Marked(extension);
+  const mail = (address: string) => `<a href="mailto:${address}">${address}</a>`;
+  for (const [text, html] of [
+    ['见 a\\_b@c.io，中', `见 ${mail('a_b@c.io')}，中`],
+    ['见a\\.b@c.io。', `见${mail('a.b@c.io')}。`],
+    ['（a_b\\+c\\-d@e.io）', `（${mail('a_b+c-d@e.io')}）`],
+    ['C:\\a\\_b@c.io', `C:\\${mail('a_b@c.io')}`],
+    // Marked ends the text before such a name too, but takes what follows for a website.
+    ['éwww.a\\_b@c.io', 'é<a href="http://www.a%5C_b@c.io">www.a\\_b@c.io</a>'],
+    ['见\\_b@c.io', `见_${mail('b@c.io')}`],
+    ['见 a\\*b@c.io', `见 a*${mail('b@c.io')}`],
+    ['见 a\\_b c@d.io', `见 a_b ${mail('c@d.io')}`],
+    ['见 a\\_b@c', '见 a_b@c'],
+    ['[a\\_b@c.io](/u)', '<a href="/u">a_b@c.io</a>'],
+    ['`a\\_b@c.io`', '<code>a\\_b@c.io</code>'],
+  ] as const) {
+    assert.equal(reader.parseInline(text), html, text);
+    assert.equal(marked.parseInline(text), html, text);
+  }
+  // Only the option ends a URL at full-width punctuation.
+  assert.equal(
+    reader.parseInline('https://a.io，b\\_c@d.io'),
+    `<a href="https://a.io">https://a.io</a>，${mail('b_c@d.io')}`,
+  );
+  assert.equal(new Marked(extension, { gfm: false }).parseInline('见 a\\_b@c.io'), '见 a_b@c.io');
+});
+
+test('every split of an address with an escape in its name gives the tokens of a full parse', () => {
+  const address = 'a\\_b@c.io';
+  for (const options of [
+    { cjkUrlBoundary: true },
+    { cjkUrlBoundary: true, cjkEmphasis: true, singleTilde: false, tags: { stock: {} } },
+  ])
+    for (const [before, after] of [
+      ['见', '，中'],
+      ['中文 **重** ', '。\n'],
+      ['一行\n见 ', '，中\n二行'],
+      ['- 甲\n- 见 ', '，中\n- 乙'],
+      ['> 见 ', '，中\n> 乙'],
+      ['| 甲 |\n| - |\n| 见 ', '，中 |\n'],
+      ['中<stock>甲</stock> ', '，中'],
+    ] as const) {
+      const text = before + address + after;
+      for (let at = before.length; at <= before.length + address.length; at++)
+        replay(options, [text.slice(0, at), text.slice(at)]);
+      replay(options, text.split(''));
+    }
+});
+
 test('a CJK delimiter can look behind the stock word boundary', () => {
   for (const chunks of [
     ['x_：a', '_'],

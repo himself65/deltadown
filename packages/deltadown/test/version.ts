@@ -15,7 +15,7 @@ Some **bold** text, \`code\` and
 
     more
 
-> A quote
+> A quote by first\\_last@example.org
 > - with a list
 lazy
 
