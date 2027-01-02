@@ -14,37 +14,42 @@ export function createCompleteStream(grammar?: MarkedExtension): IncrementalLexe
   let stats: LexerStats;
   let source: string;
   let snapshot: TokensList;
-  let failed: boolean;
+  /** The text of the snapshot. It differs from the source only after an error. */
+  let shown: string;
 
-  function reset(): void {
+  function clear(): void {
     stats = noStats();
-    source = '';
     snapshot = new Lexer(options).tokens;
-    failed = false;
+    shown = '';
   }
 
   function read(): TokensList {
-    stats.writes++;
-    // The source has the new text already, so the next write tries again after an error.
-    failed = true;
-    snapshot = lexWhole(source, options, stats, snapshot);
-    failed = false;
+    if (source === shown) return snapshot;
+    if (!hasPrefix(source, shown)) clear();
+    if (source) {
+      stats.writes++;
+      snapshot = lexWhole(source, options, stats, snapshot);
+      shown = source;
+    }
     return snapshot;
+  }
+
+  // Each of these first takes the new text. If anything throws after that, the next call reads it.
+  function reset(): void {
+    source = '';
+    clear();
   }
 
   function write(chunk: string): TokensList {
     if (typeof chunk !== 'string') throw new TypeError('Expected a string chunk');
-    if (!chunk && !failed) return snapshot;
     source += chunk;
     return read();
   }
 
   function update(input: string): TokensList {
     if (typeof input !== 'string') throw new TypeError('Expected a string snapshot');
-    if (input === source && !failed) return snapshot;
-    if (!hasPrefix(input, source)) reset();
     source = input;
-    return input ? read() : snapshot;
+    return read();
   }
 
   reset();
