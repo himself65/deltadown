@@ -67,7 +67,8 @@ export function withSyntax(
 ): IncrementalLexer {
   const restorer = new Restorer();
   let rewriter: Rewriter;
-  let source: string;
+  let source = '';
+  let failed = false;
   let carriage: boolean;
   /** The text that the stream has: a part that is final, and one that can change. */
   let fixed: string;
@@ -86,12 +87,11 @@ export function withSyntax(
       return note.update(text);
     });
     restorer.atoms = atoms;
-    source = fixed = rest = '';
+    fixed = rest = '';
     carriage = false;
   }
 
   function rewrite(chunk: string): string {
-    source += chunk;
     if (!chunk) return chunk;
     const skip = carriage && chunk.startsWith('\n');
     carriage = chunk.endsWith('\r');
@@ -112,30 +112,50 @@ export function withSyntax(
 
   function write(chunk: string): TokensList {
     if (typeof chunk !== 'string') throw new TypeError('Expected a string chunk');
+    if (failed) return replace(source + chunk);
+    // An error leaves this set, so that the next call starts again with the complete text.
+    failed = true;
+    source += chunk;
     const next = rewriter.write(rewrite(chunk));
     const [before, text] = [rest, next.fixed + next.rest];
     const start = fixed;
     fixed += next.fixed;
     rest = next.rest;
-    return show(
+    const tokens = show(
       text.startsWith(before)
         ? stream.write(text.slice(before.length))
         : stream.update(start + text),
     );
+    failed = false;
+    return tokens;
   }
 
   function update(input: string): TokensList {
     if (typeof input !== 'string') throw new TypeError('Expected a string snapshot');
-    if (hasPrefix(input, source)) return write(input.slice(source.length));
+    if (failed || !hasPrefix(input, source)) return replace(input);
+    return write(input.slice(source.length));
+  }
+
+  function replace(input: string): TokensList {
+    const retry = failed;
+    failed = true;
+    source = input;
     clear(rewriter.atoms.slice());
+    // The stream can have stopped halfway too, between the old text and the new one.
+    if (retry) stream.reset();
     ({ fixed, rest } = rewriter.write(rewrite(input)));
-    return show(stream.update(fixed + rest));
+    const tokens = show(stream.update(fixed + rest));
+    failed = false;
+    return tokens;
   }
 
   function reset(): void {
+    failed = true;
+    source = '';
     clear([]);
     stream.reset();
     inner = snapshot = stream.end();
+    failed = false;
   }
 
   clear([]);
