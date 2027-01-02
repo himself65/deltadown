@@ -2,7 +2,7 @@ import {
   Lexer,
   type MarkedOptions,
   type Token,
-  type TokenizerExtension,
+  type TokenizerObject,
   type TokensList,
 } from 'marked';
 import { isToken } from './snapshot.js';
@@ -112,41 +112,55 @@ export function projectTags(
   return result;
 }
 
-// The block extension runs once at the start of each new lexer. This
-// covers Marked.lexer(), which bypasses provideLexer. Install only on
-// this lexer, leaving its prototype and all other streams untouched.
-export function tagContext(grammar: TagGrammar): TokenizerExtension {
-  return {
-    name: 'tagContext',
-    level: 'block',
-    tokenizer(src, tokens) {
-      const { lexer } = this;
-      if (tokens !== lexer.tokens || grammar.active.has(lexer.tokens)) return;
-      grammar.active.add(lexer.tokens);
-      const inline = lexer.inlineTokens.bind(lexer);
-      const breaks = trailingBreaks(src);
-      let leaf: Token[] | undefined;
-      lexer.inlineTokens = (text, job) => {
-        // Recursive emphasis and link jobs already contain masked text.
-        if (!job || !text.includes('<')) return inline(text, job);
-        leaf ??= openLeaf(lexer.tokens, breaks) ?? [];
-        // Keep public one-shot extensions composable with other tokenizers.
-        if (
-          lexer instanceof BlockLexer &&
-          !job.length &&
-          !lexer.state.inLink &&
-          !lexer.state.inRawBlock
-        ) {
-          const spans = flatTags(grammar, text, job === leaf);
-          if (spans) {
-            for (const span of spans) job.push(span);
-            lexer.spanJobs++;
-            return job;
-          }
+// Marked looks for blank lines before any other block, so this rule runs
+// at the start of each new lexer. This covers Marked.lexer(), which
+// bypasses provideLexer. A block extension would do so too, but with one
+// Marked does not restore the tabs of fenced code in list items. Install
+// only on this lexer, leaving its prototype and other streams untouched.
+// Inline text that another block extension reads before this rule has run
+// gets no mask.
+export function tagContext(grammar: TagGrammar): TokenizerObject['space'] {
+  const ends = new WeakMap<object, { blocks: number; rest: string }>();
+  return function (src) {
+    const { lexer } = this;
+    const { tokens } = lexer;
+    const end = ends.get(lexer) ?? { blocks: -1, rest: '' };
+    // Keep the text from the last root block on, because it shows how the
+    // whole text ends. The very first call can have less than that: another
+    // block extension may read the content of a container before Marked
+    // comes to this rule. A blank rest may have lost a line end to the block
+    // before it, so it only counts if it has two. Stop at the second one, or
+    // many blank paragraphs would be read again for each of them.
+    if (end.blocks < tokens.length && /\S|\n\s*?\n/.test(src)) {
+      end.blocks = tokens.length;
+      end.rest = src;
+    }
+    if (grammar.active.has(tokens)) return false;
+    grammar.active.add(tokens);
+    ends.set(lexer, end);
+    const inline = lexer.inlineTokens.bind(lexer);
+    let leaf: Token[] | undefined;
+    lexer.inlineTokens = (text, job) => {
+      // Recursive emphasis and link jobs already contain masked text.
+      if (!job || !text.includes('<')) return inline(text, job);
+      leaf ??= openLeaf(tokens, trailingBreaks(end.rest)) ?? [];
+      // Keep public one-shot extensions composable with other tokenizers.
+      if (
+        lexer instanceof BlockLexer &&
+        !job.length &&
+        !lexer.state.inLink &&
+        !lexer.state.inRawBlock
+      ) {
+        const spans = flatTags(grammar, text, job === leaf);
+        if (spans) {
+          for (const span of spans) job.push(span);
+          lexer.spanJobs++;
+          return job;
         }
-        return projectTags(grammar, lexer.tokens, inline, text, job === leaf, job);
-      };
-    },
+      }
+      return projectTags(grammar, tokens, inline, text, job === leaf, job);
+    };
+    return false;
   };
 }
 

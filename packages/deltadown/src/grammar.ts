@@ -92,7 +92,8 @@ export function compileGrammar(options: MarkdownOptions): Grammar {
     const tags = new TagGrammar(options.tags);
     if (tags.names.size) {
       grammar.tags = tags;
-      extension.extensions = [tagContext(tags), tagExtension(tags)];
+      extension.extensions = [tagExtension(tags)];
+      tokenizer.space = tagContext(tags);
       extension.hooks = {
         provideLexer(block) {
           // oxlint-disable-next-line typescript/unbound-method -- A static method that does not use `this`.

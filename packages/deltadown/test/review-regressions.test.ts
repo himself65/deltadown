@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-import { createIncrementalLexer } from 'deltadown';
+import { createIncrementalLexer, createMarkdownExtension, type MarkdownOptions } from 'deltadown';
 import { Lexer, Marked, type MarkedExtension, marked } from 'marked';
 import { describe, test } from 'vitest';
 import { tokenAt } from './tokens.ts';
@@ -339,4 +339,40 @@ describe('a raw HTML block ends at the end tag of any raw element', () => {
   test('other end tags do not end it', () => {
     everyPrefix(['<pre>\nx\n', '</div>\n', '</script', '\n', '</scripts>\n', 'after']);
   });
+});
+
+// With an option, a stream and a complete pass can be wrong in the same way. Compare both with a
+// Marked that has no option.
+describe('fenced code in a list item keeps its tabs with every option', () => {
+  const all: Required<MarkdownOptions> = {
+    tags: { stock: {} },
+    cjkEmphasis: true,
+    singleTilde: false,
+    cjkUrlBoundary: true,
+    math: { singleDollar: true },
+    footnotes: true,
+  };
+  const settings: Record<string, MarkdownOptions> = { 'all of them': all };
+  for (const [name, value] of Object.entries(all)) settings[name] = { [name]: value };
+  for (const [name, options] of Object.entries(settings)) {
+    test(name, () => {
+      for (const text of [
+        '- ```\n  \tx\n  ```',
+        '1. Build\n\n   ~~~make\n   all:\n   \tcc a.c\n   \t\tb\n   ~~~\n2. Run',
+      ]) {
+        assert.match(marked.parse(text, { async: false }), /<code.*>[^<]*\t/);
+        const whole = new Marked(createMarkdownExtension(options));
+        const stream = createIncrementalLexer(options);
+        const html = new Marked(createIncrementalLexer(options).extension);
+        for (let end = 1; end <= text.length; end++) {
+          const source = text.slice(0, end);
+          const tokens = marked.lexer(source);
+          assert.deepStrictEqual(whole.lexer(source), tokens, source);
+          assert.deepStrictEqual(stream.write(source.slice(-1)), tokens, source);
+          assert.equal(whole.parse(source), marked.parse(source), source);
+          assert.equal(html.parse(source), marked.parse(source), source);
+        }
+      }
+    });
+  }
 });
