@@ -5,7 +5,7 @@ description: 哪些语法不支持，哪些 Marked 版本是快的，每个包�
 
 ## 不支持的语法 [#syntax]
 
-语法就是你装的 Marked 18 默认设置下的语法，[标签](./tags.mdx)和[选项](./reference/options.mdx)可以再加一些。
+语法就是你装的 Marked 18 默认设置下的语法，[标签](./tags.mdx)和[选项](./reference/options.mdx)可以再加一些。少数情况下，没有用到这些写法的文字也会受影响，流式输出和完整的文字都一样：比如用了标签、`singleTilde: false`、`cjkUrlBoundary` 或 `cjkEmphasis` 之后，`file_**"name"**` 不再是粗体，因为只要改动一条规则，Marked 就会关掉自己的一些捷径。
 
 | 写法 | 结果 |
 | --- | --- |
