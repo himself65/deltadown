@@ -147,10 +147,12 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
   }
 
   const noTokens = () => new Lexer(getDefaults()).tokens;
+  // An update that runs out of stack shows this list, because it cannot make one.
+  const nothing = noTokens();
 
   function clearCursor(): void {
     options = parent?.options ?? (grammar ? new Marked(grammar.extension).defaults : getDefaults());
-    source = tail = '';
+    tail = '';
     normalizedLength = 0;
     firstBracket = Infinity;
     count = 0;
@@ -163,6 +165,7 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
     const counters = parent?.stats ?? noStats();
     const empty = noTokens();
     clearCursor();
+    source = '';
     stats = counters;
     snapshot = empty;
   }
@@ -274,11 +277,11 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
     // Replay the raw source, including the failed chunk and any split CRLF.
     // Keep the last good snapshot and cumulative counters until a retry succeeds.
     const retry = failed;
+    source = input;
     if (retry) {
       chunk = input;
       clearCursor();
     }
-    source = input;
     if (!chunk) return snapshot;
     try {
       return apply(chunk, retry, edited);
@@ -534,47 +537,48 @@ function createStream(parent?: Parent, grammar?: Grammar, before?: StreamState):
         return snapshot;
       }
     }
-    const empty = noTokens();
-    try {
-      if (
-        !count ||
-        failed ||
-        recovering ||
-        links ||
-        !preservesCut(source, tail, input, isToken(snapshot[count], 'list'))
-      ) {
-        reset();
-        return append(input, input);
-      }
-
-      // Re-enter the normal write path at a neutral block boundary. Clear
-      // both cursors and keep the old list only for verification. The prefix
-      // ends with LF, so it cannot carry a CR or a pending closing bracket.
-      const old = snapshot[count];
-      const edited = isToken(old, 'list') && old.raw === tail ? old : undefined;
-      const offset = source.length - tail.length;
-      snapshot = withLinks(snapshot.slice(0, count), snapshot.links);
-      normalizedLength = offset;
-      if (firstBracket >= offset) firstBracket = Infinity;
-      tail = '';
-      open = provisional = undefined;
-      bracket = false;
-      return append(detach(input.slice(offset)), input, edited);
-    } catch (error) {
-      // A replacement failure must never expose a partial snapshot.
-      // The next call reads all of the new source, wherever this one stopped.
-      snapshot = empty;
-      source = input;
-      failed = true;
-      throw error;
+    if (
+      !count ||
+      failed ||
+      recovering ||
+      links ||
+      !preservesCut(source, tail, input, isToken(snapshot[count], 'list'))
+    ) {
+      reset();
+      return append(input, input);
     }
+
+    // Re-enter the normal write path at a neutral block boundary. Clear
+    // both cursors and keep the old list only for verification. The prefix
+    // ends with LF, so it cannot carry a CR or a pending closing bracket.
+    const old = snapshot[count];
+    const edited = isToken(old, 'list') && old.raw === tail ? old : undefined;
+    const offset = source.length - tail.length;
+    snapshot = withLinks(snapshot.slice(0, count), snapshot.links);
+    normalizedLength = offset;
+    if (firstBracket >= offset) firstBracket = Infinity;
+    tail = '';
+    open = provisional = undefined;
+    bracket = false;
+    return append(detach(input.slice(offset)), input, edited);
   }
 
   function update(input: string): TokensList {
     if (typeof input !== 'string') throw new TypeError('Expected a string snapshot');
-    if (!hasPrefix(input, source)) return replace(input);
-    if (input.length === source.length && !failed) return snapshot;
-    return append(source.length ? detach(input.slice(source.length)) : input, input);
+    if (hasPrefix(input, source)) {
+      if (input.length === source.length && !failed) return snapshot;
+      return append(source.length ? detach(input.slice(source.length)) : input, input);
+    }
+    try {
+      return replace(input);
+    } catch (error) {
+      // A replacement failure must never expose a partial snapshot.
+      // The next call reads all of the new source, wherever this one stopped.
+      snapshot = nothing;
+      source = input;
+      failed = true;
+      throw error;
+    }
   }
 
   reset();

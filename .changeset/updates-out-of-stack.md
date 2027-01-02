@@ -2,4 +2,4 @@
 'deltadown': patch
 ---
 
-Forget the old text when `update` throws a `RangeError`. An `update('')` after such an error showed the old text again.
+Keep the text and the tokens together when `update` throws a `RangeError`. After such an error the stream could still have the old text. Then an `update('')` showed it again, and a `write` continued it.

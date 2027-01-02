@@ -39,7 +39,7 @@ export function createSmallStream(grammar?: Grammar): Engine & { state(): Stream
 
   function clear(): void {
     options = grammar ? new Marked(grammar.extension).defaults : getDefaults();
-    source = tail = '';
+    tail = '';
     normalizedLength = 0;
     firstBracket = Infinity;
     count = 0;
@@ -48,12 +48,15 @@ export function createSmallStream(grammar?: Grammar): Engine & { state(): Stream
   }
 
   const noTokens = () => new BlockLexer(getDefaults()).tokens;
+  // An update that runs out of stack shows this list, because it cannot make one.
+  const nothing = noTokens();
 
   // What can throw comes before all changes, so that the old text keeps its tokens.
   function reset(): void {
     const counters = noStats();
     const empty = noTokens();
     clear();
+    source = '';
     stats = counters;
     snapshot = empty;
   }
@@ -72,14 +75,13 @@ export function createSmallStream(grammar?: Grammar): Engine & { state(): Stream
 
   function write(chunk: string): TokensList {
     if (typeof chunk !== 'string') throw new TypeError('Expected a string chunk');
-    const input = source + chunk;
+    // An error leaves the new text, and the next write starts again with all of it.
+    source += chunk;
     if (failed) {
       clear();
-      chunk = input;
+      chunk = source;
     }
     if (!chunk) return snapshot;
-    // An error leaves these set, so that the next write starts again with the complete text.
-    source = input;
     failed = true;
     try {
       apply(chunk);
@@ -133,12 +135,11 @@ export function createSmallStream(grammar?: Grammar): Engine & { state(): Stream
     if (hasPrefix(input, source)) write(source ? detach(input.slice(source.length)) : input);
     else {
       const before = snapshot;
-      const empty = noTokens();
       try {
         reset();
         write(input);
       } catch (error) {
-        snapshot = empty;
+        snapshot = nothing;
         source = input;
         failed = true;
         throw error;

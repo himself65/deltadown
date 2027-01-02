@@ -267,6 +267,53 @@ test('an update that runs out of stack leaves no old text for the next one', () 
     }
 });
 
+/** Runs this with an error in one of the calls of `Object.create`. Each lexer of Marked has one. */
+function fails(at: number, run: () => void): boolean {
+  const { create } = Object;
+  const error = new RangeError('stack');
+  let left = at;
+  Object.assign(Object, {
+    create(from: object | null): unknown {
+      left--;
+      if (!left) throw error;
+      return create(from);
+    },
+  });
+  try {
+    run();
+    return false;
+  } catch (thrown) {
+    assert.equal(thrown, error);
+    return true;
+  } finally {
+    Object.assign(Object, { create });
+  }
+}
+
+test('after an error the stream has one text, also if the call had hardly begun', () => {
+  const old = 'Old *text*\n\n- a';
+  for (const create of [createSmallStream, createFastStream]) {
+    for (const next of ['', 'New', 'Old *text*\n\n- b', `${old}\n- b`]) {
+      let at = 1;
+      for (let failed = true; failed; at++) {
+        const stream = create();
+        stream.write(old);
+        failed = fails(at, () => stream.update(next));
+        const shown = failed ? (next.startsWith(old) ? old : '') : next;
+        assert.deepStrictEqual(stream.end(), marked.lexer(shown), next);
+        assert.deepStrictEqual(stream.write('\n\nc'), marked.lexer(`${next}\n\nc`), next);
+      }
+      // At least one call has failed.
+      assert.ok(at > 2);
+    }
+    const stream = create();
+    stream.write(old);
+    assert.ok(fails(1, stream.reset));
+    assert.deepStrictEqual(stream.end(), marked.lexer(old));
+    assert.deepStrictEqual(stream.write('\n- b'), marked.lexer(`${old}\n- b`));
+  }
+});
+
 beforeEach(() => {
   vi.resetModules();
 });
