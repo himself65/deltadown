@@ -35,6 +35,7 @@ const a = 1;
 <div>html</div>
 
 中文**重点：**后面 ~one~ ~~two~~ https://example.org，然后 <ref id="1">x</ref> end
+awww. So cute, awww.example.org
 `;
 const settings: (MarkdownOptions | undefined)[] = [
   undefined,
@@ -76,5 +77,10 @@ Object.assign(Lexer.prototype, { lex: fail, inlineTokens: fail });
 assert.throws(() => stream.write('\n\n> [x](y'), RangeError);
 Object.assign(Lexer.prototype, { lex, inlineTokens });
 assert.deepStrictEqual(stream.write(')'), marked.lexer('One\n\nTwo more\n\n> [x](y)'));
+
+// Up to 18.1.2, Marked links a "www." within a word too. The option reads it like Marked.
+const reader = new Marked(createMarkdownExtension({ cjkUrlBoundary: true }));
+for (const source of ['awww. So cute', 'See awww.example.org', '"www.example.org"'])
+  assert.deepStrictEqual(reader.lexer(source), marked.lexer(source));
 
 console.log(stream.incremental ? 'incremental' : 'complete', markedFingerprint());
