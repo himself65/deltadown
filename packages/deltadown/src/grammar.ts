@@ -56,8 +56,12 @@ const inlineText: TokenizerObject['inlineText'] = function (src) {
     src.startsWith('www.', text.length) &&
     wwwInWord.test(text) &&
     wwwUrl.test(src.slice(text.length))
-  )
-    return this.inlineText(src.slice(0, text.length + 4));
+  ) {
+    // Up to 18.1.2, Marked ends the text before every "www.", also in a word, and links the rest.
+    // Its rule stops there even if the word is all there is. Then leave the text to Marked.
+    const word = src.slice(0, text.length + 4);
+    return this.rules.inline.text.exec(word)?.[0] === word && this.inlineText(word);
+  }
   if (!text.includes('www.')) return false;
   const at = text.search(wwwAfterCjk);
   return at > 0 && this.inlineText(text.slice(0, at));
