@@ -230,6 +230,8 @@ export const limits = [
   `-\n  + ${quotes(202)}\nb\n\n  x\n  -\nc`,
   `-\n  + ${quotes(8)} ${quotes(190)}.\nb\n\n  x\n  -\nc`,
   `- a\n  ${'- + '.repeat(72)}-\nx`,
+  // A stream gives only the list to the lexer at first.
+  `a\n\n-\n  ${quotes(202)}\nb`,
 ];
 
 /** Short documents for branches of Marked that no other document here reaches. A search found them. */

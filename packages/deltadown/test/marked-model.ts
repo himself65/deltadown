@@ -276,10 +276,10 @@ for (const [i, [shared, source]] of samples.entries()) {
   tokens.forEach(visit);
   if (changed) short[real ? 'real' : 'other']++;
   if (!real) continue;
-  // The stream has to notice each item that draws on it. Then it reads the document once more.
+  // The stream has to notice each item that draws on it. Then it calls the lexer a second time.
   const stream = createIncrementalLexer();
   stream.write(source);
-  assert.equal(stream.stats.full === 2, drawn, name);
+  assert.equal(stream.stats.lexCalls === 2, drawn, name);
 }
 // Every kind of token has to be there, or the comparison says nothing about it.
 assert.equal(kinds.size, 25);
