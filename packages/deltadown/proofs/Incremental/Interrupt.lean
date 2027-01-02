@@ -106,7 +106,7 @@ def tableWitness (s : Text) : Bool :=
         !opensOther header
   | _ => false
 
-/-- `alone`: no other prose stands above the last block since the cut before. A
+/-- `alone`: no other prose stands above the last block, or a block between them closes it. A
 paragraph can end at a line that its Setext rule passes over, like `2. b|c` above
 `-|-|-`. An underline further down then takes all lines between them, also a number
 and a second table. -/

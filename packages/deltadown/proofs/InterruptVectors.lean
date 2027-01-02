@@ -17,7 +17,7 @@ private def name : Above → String
 
 -- The consumer independently verifies the observed top-level boundary.
 /-- `prior` is text above the block, and how many tokens it has. The block is `alone` if
-none of them is prose. With `item` all of it stands in a list item. -/
+none of them is open prose. With `item` all of it stands in a list item. -/
 private def emit (above : Above) (raw next : String) (table := false)
     (gap := "") (more := ["x", " more", "\nNext", "\n---", "\n\nDone"])
     (changes := false) (prior : Option (String × Nat) := none) (alone := prior.isNone)
@@ -67,10 +67,12 @@ def main : IO Unit := do
     (prior := some ("a\n|b|c|\n|-|\n|d|\n|-|\n", 2))
   emit .text "a\n|b|c|\n|-|\n" "|d|\n|-|\n" true (more := ["===\n"]) (changes := true)
     (item := true)
-  -- A quote is no prose. Its source has the lines below it, but it gives them back.
-  for quote in ["> # h\n", "> ```\n", "> ---\n"] do
-    emit .list "- a\n" "2) x" (prior := some (quote, 1)) (alone := true)
-    emit .paragraph "a\n" "|A|\n|-|\n" true (prior := some (quote, 1)) (alone := true)
+  -- A quote is no prose. Its source has the lines below it, but it gives them back. Like a
+  -- comment or a blank line, it also closes the prose above it.
+  for prior in [("> # h\n", 1), ("> ```\n", 1), ("> ---\n", 1), ("p\n> q\n>\n", 2),
+      ("p\n<!-- c -->\n", 2), ("p\n \n", 2)] do
+    emit .list "- a\n" "2) x" (prior := some prior) (alone := true)
+    emit .paragraph "a\n" "|A|\n|-|\n" true (prior := some prior) (alone := true)
   for next in ["- -", "- ***", "- \tB", "- ****x"] do
     emit .paragraph "a\n" next
   -- In every negative control the very next write changes the first

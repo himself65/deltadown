@@ -323,6 +323,36 @@ describe('guards that the proofs assume', () => {
     everyPrefix([text.slice(0, -7), '\n  ===\n']);
     everyPrefix(text.split(''));
   });
+  // The Setext rule passes over all of these. White space can end a list, but it is no blank line.
+  test('some blocks leave the text above open for such a heading', () => {
+    const numbers = '2. e\n5) f\n';
+    const table = 'e\n|f|\n|-|\n';
+    for (const above of ['a\n2. b|c\n-|-|-\n', 'a\nb|c\n-|-|-\n|d|\n|-|\n'])
+      for (const [between, below] of [
+        ['3) d  \n', '4. e\n5) f\n'],
+        ['3) d\t\n', table],
+        ['3) d\n', numbers],
+        ['<SCRIPT></SCRIPT>\n', numbers],
+        ['<SCRIPT></SCRIPT>\n', table],
+        ['    code\n', numbers],
+        ['    code\n', table],
+        ['+\n  d\n', numbers],
+        ['+\n  d\n', table],
+        ['0. d\n', table],
+      ]) {
+        const text = `${above}${between ?? ''}${below ?? ''}===\n`;
+        assert.deepEqual(
+          marked.lexer(text).map(({ type }) => type),
+          ['heading'],
+          text,
+        );
+        everyPrefix([text.slice(0, -4), '===\n']);
+        everyPrefix(text.split(''));
+        const item = `- ${text.slice(0, -1).replaceAll('\n', '\n  ')}\n`;
+        everyPrefix([item.slice(0, -6), '  ===\n']);
+        everyPrefix(item.split(''));
+      }
+  });
   // src/inline.ts
   test('a link around an empty image waits for more text', () => {
     everyPrefix(['\n\n[![]()]()e']);

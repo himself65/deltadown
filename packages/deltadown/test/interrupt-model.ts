@@ -6,7 +6,7 @@ import { Lexer, Marked, marked, type TokensList } from 'marked';
 interface Example {
   /** All of it stands in a list item. */
   item: boolean;
-  /** Text above the block, with a quote or with prose that is still open, and its tokens. */
+  /** Text above the block, and how many tokens it has. Its prose can still be open. */
   prior: string;
   tokens: number;
   above: 'paragraph' | 'text' | 'list' | 'table' | 'heading' | 'hr' | 'code';
@@ -65,7 +65,8 @@ function replay(row: Example, newline: string) {
   const block =
     heading.test(next) ||
     /^ {0,3}(?:\x60{3,}[^\x60\n]*\n|~{3}[^\n]*\n|(?:[*+-]|1[.)]) +[*_]{0,3}[^\s|:*_=-])/.test(next);
-  const alone = !prior || prior.startsWith('>');
+  // A quote, a comment or a blank line closes the prose above it.
+  const alone = !prior || /^(?:p\n)?(?:>|<!--| \n)/.test(prior);
   const number = alone && above === 'list' && /^ {0,3}\d{1,9}[.)] +\S/.test(next);
   const grid =
     alone &&
@@ -130,11 +131,11 @@ for (const line of rows) {
   replay(row, '\n');
   replay(row, '\r\n');
 }
-assert.equal(rows.length, 137);
-assert.equal(prefixes, 1572);
-assert.deepStrictEqual(cuts, { block: 188, number: 22, table: 16, rejected: 48 });
-assert.equal(projected, 1356);
-assert.equal(kept, 214);
+assert.equal(rows.length, 143);
+assert.equal(prefixes, 1644);
+assert.deepStrictEqual(cuts, { block: 188, number: 28, table: 22, rejected: 48 });
+assert.equal(projected, 1428);
+assert.equal(kept, 226);
 assert.equal(changed, 14);
 console.log(
   `Lean / bundled JS / Marked agree on ${String(prefixes)} interruption prefixes. Checked ${String(projected)} ` +

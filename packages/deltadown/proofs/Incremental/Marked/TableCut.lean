@@ -797,23 +797,6 @@ theorem table_witness {w : Text} (h : Interrupt.tableWitness w = true) :
         first.2.2, first.2.1⟩
   · contradiction
 
-/-- An item that can interrupt a paragraph is an item. -/
-theorem listInterrupts_start {s : Text} (h : listInterrupts s = true) : listStart 3 s = true := by
-  unfold listInterrupts within at h
-  unfold listStart within
-  simp only [Bool.and_eq_true] at h ⊢
-  obtain ⟨near, ⟨⟨some, _⟩, tab⟩, _⟩ := h
-  refine ⟨near, some, ?_⟩
-  unfold breaks
-  cases first : ((s.drop (indent s)).drop (bullet (s.drop (indent s)))).head? with
-  | none => rfl
-  | some u =>
-    rw [first] at tab
-    simp only [Option.any_some, spaceTab, HtmlGap.horizontal] at tab
-    simp only [Option.all_some, blankUnit]
-    rw [Bool.or_eq_true] at tab
-    rcases tab with h | h <;> simp [h]
-
 /-- A table of the run is a table behind the cut. -/
 theorem tableAt_of {w : Text} (plain : context.column = none)
     (shown : (run unicode lexer context none (raws Token.raw tokens ++ X)).1 = tokens ++ rest)
@@ -933,32 +916,30 @@ theorem mode_table {w : Text} (steady : lexer.Steady) (plain : context.column = 
     · have prose : t.kind = .paragraph ∨ t.kind = .text := by
         rw [point.kind]
         exact h.imp (fun h => (paragraphStep_kind h).1) fun h => (textStep_kind h.2).1
-      obtain ⟨rfl, rfl⟩ : t = P ∧ below = gaps := by
-        rcases split_cases split with ⟨_, rfl, rfl⟩ | ⟨member, _⟩ | ⟨member, _⟩
-        · exact ⟨rfl, rfl⟩
-        · have := last.plain t member
-          exact (prose.elim this.1 this.2).elim
-        · have := (last.gap t member).2
-          rcases prose with h | h <;> · rw [h] at this; contradiction
-      have read : paragraphStep context last' (b ++ X) = some s := by
-        rcases h with h | ⟨_, h⟩
-        · exact h
-        · rw [point.kind, (textStep_kind h).1] at kind; contradiction
-      cases foot' : blank (lastRow b) with
-      | true =>
-        exact (held_foot rowsB point.more text' foot').prose plain noTable noHeading (.inl read)
-      | false =>
-        have chain := Point.chain shown labels rows here kind last.gap point read text' foot'
-        rcases again with again | ⟨gap, _⟩
-        · obtain ⟨header, same⟩ := chain.paragraph rowsB point.more table again
-            (by rw [← paragraphStep_size read]; exact point.short)
-          refine ⟨?_, chain.setext plain rowsB point.more table again noHeading, .inl ?_⟩
-          · simp only [tableStep, Option.map_eq_none_iff, tableAt_eq plain] at noTable ⊢
-            rw [header]; exact noTable
-          · rw [← read]
-            unfold paragraphStep
-            rw [header, same]
-        · rw [point.last_blank rowsB text' gap] at foot'; contradiction
+      rcases split_cases split with ⟨_, rfl, rfl⟩ | ⟨_, member⟩ | ⟨member, _⟩
+      · have read : paragraphStep context last' (b ++ X) = some s := by
+          rcases h with h | ⟨_, h⟩
+          · exact h
+          · rw [point.kind, (textStep_kind h).1] at kind; contradiction
+        cases foot' : blank (lastRow b) with
+        | true =>
+          exact (held_foot rowsB point.more text' foot').prose plain noTable noHeading (.inl read)
+        | false =>
+          have chain := Point.chain shown labels rows here kind last.gap point read text' foot'
+          rcases again with again | ⟨gap, _⟩
+          · obtain ⟨header, same⟩ := chain.paragraph rowsB point.more table again
+              (by rw [← paragraphStep_size read]; exact point.short)
+            refine ⟨?_, chain.setext plain rowsB point.more table again noHeading, .inl ?_⟩
+            · simp only [tableStep, Option.map_eq_none_iff, tableAt_eq plain] at noTable ⊢
+              rw [header]; exact noTable
+            · rw [← read]
+              unfold paragraphStep
+              rw [header, same]
+          · rw [point.last_blank rowsB text' gap] at foot'; contradiction
+      · obtain ⟨W, member, closes⟩ := last.closed point.split prose fun _ => member
+        exact (point.held_closed shown rowsB member closes).prose plain noTable noHeading h
+      · have := (last.gap t member).2
+        rcases prose with h | h <;> · rw [h] at this; contradiction
   · rw [above_definition shown defines] at is; contradiction
 
 /-- The whole rule for a cut. -/

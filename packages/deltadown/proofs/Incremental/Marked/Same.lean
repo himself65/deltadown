@@ -12,7 +12,7 @@ namespace Incremental.Marked
 open List
 
 section
-variable {unicode : Unicode} {lexer : Lexer} {context : Context} {last : Option Token}
+variable {prose : Prop} {unicode : Unicode} {lexer : Lexer} {context : Context} {last : Option Token}
   {a X Z : Text}
 
 /-- A function that looks at one line. -/
@@ -367,12 +367,11 @@ theorem tableHeader_none {l x : Text} (one : 10 ∉ l) (no : delimited x = false
   simpa using this
 
 /-- The two lines at the start of a table. -/
-theorem Halts.header {l b : Text} (one : 10 ∉ l) (halts : Halts X Z b) :
+theorem Halts.header {l b : Text} (one : 10 ∉ l) (halts : Halts prose X Z b) :
     tableHeader (l ++ 10 :: (b ++ X)) = tableHeader (l ++ 10 :: (b ++ Z)) := by
   cases halts with
   | cut x z => rw [nil_append, nil_append, tableHeader_none one x.second, tableHeader_none one z.second]
-  | wall single => simpa using tableHeader_two one single
-  | more single => simpa using tableHeader_two one single
+  | wall single | other _ single | more single => simpa using tableHeader_two one single
 
 theorem trimEnd_past {p : UInt16 → Bool} {s b : Text} {u : UInt16} (member : u ∈ b) (keep : p u = false) :
     s.length < (trimEnd p (s ++ b)).length := by
@@ -507,7 +506,7 @@ theorem setextStep_inside (plain : context.column = none) (rows : Rows a) (more 
 
 /-- Nothing behind the cut can become a part of the heading. -/
 theorem Halts.setextStep {l b : Text} (plain : context.column = none) (single : 10 ∉ l)
-    (halts : Halts X Z b) :
+    (halts : Halts prose X Z b) :
     setextStep context last (l ++ 10 :: (b ++ X)) = setextStep context last (l ++ 10 :: (b ++ Z)) := by
   have same (afterDef : Bool) : setext afterDef (l ++ 10 :: (b ++ X)) =
       setext afterDef (l ++ 10 :: (b ++ Z)) := by
@@ -518,7 +517,7 @@ theorem Halts.setextStep {l b : Text} (plain : context.column = none) (single : 
 
 /-! ## Paragraphs and text -/
 
-theorem Halts.paragraph {l b : Text} (single : 10 ∉ l) (halts : Halts X Z b) :
+theorem Halts.paragraph {l b : Text} (single : 10 ∉ l) (halts : Halts prose X Z b) :
     paragraphStep context last (l ++ 10 :: (b ++ X)) =
       paragraphStep context last (l ++ 10 :: (b ++ Z)) := by
   have same : Marked.paragraph false (tableHeader (l ++ 10 :: (b ++ X))).isNone (l ++ 10 :: (b ++ X)) =
@@ -549,7 +548,7 @@ theorem last_row {s p m : Text} (single : 10 ∉ m) (last : p.getLast? = some 10
   · rw [append_assoc, drop_left]
 
 theorem Halts.textStep {l b : Text} (plain : context.column = none) (single : 10 ∉ l)
-    (halts : Halts X Z b) :
+    (halts : Halts prose X Z b) :
     textStep context last (l ++ 10 :: (b ++ X)) = textStep context last (l ++ 10 :: (b ++ Z)) := by
   have lazy (s : Text) : context.isLazy s = false := by simp [Context.isLazy, plain]
   unfold Marked.textStep

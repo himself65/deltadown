@@ -122,6 +122,22 @@ for (let i = 0; i < count; i++) {
   );
   streams.push(split(parts.join('\n\n'), 1 + random(20)));
 }
+// An underline can make a heading of all lines above it, up to a block that closes their text.
+const closers = [
+  '> c\n>\n',
+  ' \n',
+  '***\n',
+  '<!-- c -->\n',
+  '<pre>c</pre>\n',
+  '- |c\n',
+  '01. |c\n',
+];
+const others = ['', '    c\n', '<SCRIPT></SCRIPT>\n', '+\n', '+\n  c\n', '3) c\n', '3) c  \n'];
+for (const above of ['a\n', 'a\n2. b|c\n-|-|-\n'])
+  for (const between of [...closers, ...others])
+    for (const below of ['- d\n', '- |d\n', '4. d\n', 'd\n', '  d\n', 'd\n \n'])
+      for (const next of ['5) e\n', '|e|\n|-|\n'])
+        streams.push([above + between, below, next, 'f\n', '===\n']);
 streams.push(
   // The end of a table below a blank line, and a word after it.
   ['\n|a|b|\n|-|-|\n|1|2|', '\n\nx y'],
@@ -205,7 +221,7 @@ if (process.argv.length === 2) {
   // Nobody has proved how much text each path gives to Marked. If Lean said too little, the lexer
   // could do less than any path and pass, but then it would also do as much as a path less often.
   // Some paths are seldom the cheapest, so an error in one of them changes these numbers by few.
-  assert.deepStrictEqual(same, { fast: 125_371, small: 83_774, both: 107_812 });
+  assert.deepStrictEqual(same, { fast: 127_039, small: 85_301, both: 109_526 });
 }
 console.log(
   `In ${String(calls.flat().length)} calls of ${String(calls.length)} streams, ${String(replaced)} of ` +

@@ -2,6 +2,7 @@ import Incremental.DefinitionRun
 import Incremental.Interrupt
 import Incremental.Labels
 import Incremental.ListEdit
+import Incremental.Marked.Rules
 import Incremental.Rewind
 
 /-!
@@ -370,9 +371,26 @@ def above (tokens : List Token) : Interrupt.Above :=
     | .text => .text
     | .quote | .other => .other
 
-/-- No prose stands above the last block. -/
+def isProse (t : Token) : Bool := kind t == .paragraph || kind t == .text
+
+/-- A blank line between two LFs. -/
+def hollow : Text → Bool
+  | [] => false
+  | u :: s => (u == 10 && (s.dropWhile Marked.spaceTab).head? == some 10) || hollow s
+
+/-- No prose goes on below these lines, and no underline further down makes a heading of them and of the
+prose above: one of them is blank, or the rule for such a heading ends at the first one. White space
+alone can be the end of the line above. -/
+def closes (raw : Text) : Bool :=
+  hollow raw || (!blank raw && raw.contains 10 && Marked.setextEnds raw)
+
+/-- How much prose has no block below it that closes it. -/
+def openProse (tokens : List Token) : Nat :=
+  (tokens.reverse.takeWhile fun t => isProse kind t || !closes (raw t)).countP (isProse kind)
+
+/-- A late underline cannot take in prose above the last block. -/
 def alone (tokens : List Token) : Bool :=
-  ((upwards kind raw tokens).drop 1).all fun t => kind t != .paragraph && kind t != .text
+  openProse kind raw tokens ≤ if above kind raw tokens == .paragraph then 1 else 0
 
 /-- A list item with visible text. The rule for bullets excludes rules and emphasis. -/
 def itemText (ordered : Bool) (tail : Text) : Bool :=

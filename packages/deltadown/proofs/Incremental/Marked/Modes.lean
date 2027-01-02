@@ -79,13 +79,14 @@ theorem row_no_wall {m : Text} (one : 10 ∉ m) (row : within 3 delimiter m = tr
     cases eq
     rcases kind with rfl | rfl | rfl <;> revert other <;> decide
 
-/-- Below its first line no scan of this text gets behind the cut. -/
-def Held (X Z b : Text) : Prop := ∃ l c, b = l ++ 10 :: c ∧ 10 ∉ l ∧ Halts X Z c
+/-- Below its first line no scan of this text gets behind the cut. If only `prose` counts, this
+says it about the scans of prose. -/
+def Held (prose : Prop) (X Z b : Text) : Prop := ∃ l c, b = l ++ 10 :: c ∧ 10 ∉ l ∧ Halts prose X Z c
 
-theorem Held.halts (held : Held X Z b) : Halts X Z b := by
+theorem Held.halts {prose : Prop} (held : Held prose X Z b) : Halts prose X Z b := by
   obtain ⟨l, c, rfl, one, h⟩ := held; exact .more one h
 
-theorem Held.tables (plain : context.column = none) (held : Held X Z b)
+theorem Held.tables (plain : context.column = none) (held : Held False X Z b)
     (h : tableStep context (b ++ X) = some s) (l m b' : Text) (eq : b = l ++ 10 :: (m ++ 10 :: b'))
     (one : 10 ∉ l) (two : 10 ∉ m) : tableRows (b' ++ X) = tableRows (b' ++ Z) := by
   obtain ⟨l', c, eq', one', halts⟩ := held
@@ -112,7 +113,7 @@ theorem Held.tables (plain : context.column = none) (held : Held X Z b)
           · contradiction
     · contradiction
 
-theorem Held.prose (plain : context.column = none) (held : Held X Z b)
+theorem Held.prose {prose : Prop} (plain : context.column = none) (held : Held prose X Z b)
     (table : tableStep context (b ++ X) = none) (setext : setextStep context last (b ++ X) = none)
     (h : paragraphStep context last (b ++ X) = some s ∨
       paragraphStep context last (b ++ X) = none ∧ textStep context last (b ++ X) = some s) :
@@ -147,7 +148,7 @@ structure Scanned (lexer : Lexer) (context : Context) (last : Option Token) (b X
 
 /-- If no scan gets behind the cut, these rules give the same step. -/
 theorem scanned_of_held (plain : context.column = none) (full : X ≠ []) (short : s.size ≤ b.length)
-    (held : Scans s.token.kind → Held X Z b)
+    (held : Scans s.token.kind → Held False X Z b)
     (lists : listStep lexer context last (b ++ X) = some s → (b.drop s.size).all blankUnit = true →
       Apart (blank (lastRow b)) X Z) : Scanned lexer context last b X Z s where
   quotes h := (held (.inl (quoteStep_kind h).1)).halts.quoteStep plain full h short
@@ -198,13 +199,14 @@ end
 
 /-! ## A blank line before the cut -/
 
-theorem Halts.prepend {p w : Text} (rows : Rows p) (h : Halts X Z w) : Halts X Z (p ++ w) := by
+theorem Halts.prepend {prose : Prop} {p w : Text} (rows : Rows p) (h : Halts prose X Z w) :
+    Halts prose X Z (p ++ w) := by
   induction rows with
   | nil => exact h
   | @cons l a one rows ih => rw [append_assoc, cons_append]; exact .more one ih
 
-theorem halts_foot {c : Text} (rows : Rows c) (more : c ≠ []) (foot : blank (lastRow c) = true) :
-    Halts X Z c := by
+theorem halts_foot {prose : Prop} {c : Text} (rows : Rows c) (more : c ≠ [])
+    (foot : blank (lastRow c) = true) : Halts prose X Z c := by
   induction rows with
   | nil => exact (more rfl).elim
   | @cons l a one rows ih =>
@@ -217,7 +219,7 @@ theorem halts_foot {c : Text} (rows : Rows c) (more : c ≠ []) (foot : blank (l
 
 /-- With a blank line at the end, no scan from a line with text gets behind the cut. -/
 theorem held_foot (rows : Rows b) (more : b ≠ []) (text : blank (line (b ++ X)) = false)
-    (foot : blank (lastRow b) = true) : Held X Z b := by
+    (foot : blank (lastRow b) = true) : Held False X Z b := by
   obtain ⟨l, c, rfl, one, rows⟩ := rows_line rows more
   rw [append_assoc, cons_append, line_line one] at text
   have later : c ≠ [] := by
@@ -335,7 +337,7 @@ variable {tokens rest : List Token} {q : Text} {later : List Step} {above below 
 theorem Point.held_solid (point : Point unicode lexer context tokens X last q b s later above t below)
     (shown : (run unicode lexer context none (raws Token.raw tokens ++ X)).1 = tokens ++ rest)
     (solid : tokens.getLast?.any (Cut.solid Token.kind Token.raw) = true) :
-    (Scans s.token.kind → Held X Z b) ∧ ((∃ ordered, s.token.kind = .list ordered) →
+    (Scans s.token.kind → Held False X Z b) ∧ ((∃ ordered, s.token.kind = .list ordered) →
       ¬ (b.drop s.size).all blankUnit = true) := by
   obtain ⟨m, raw, left⟩ := point.part
   by_cases last' : below = []
@@ -593,10 +595,10 @@ theorem halt_nil : Halt [] where
   quote := by decide
   text := by decide
 
-theorem held_cut (x : Halt X) (z : Halt Z) (rows : Rows b) (more : b ≠ []) : Held X Z b := by
+theorem held_cut (x : Halt X) (z : Halt Z) (rows : Rows b) (more : b ≠ []) : Held False X Z b := by
   obtain ⟨l, c, rfl, one, rows⟩ := rows_line rows more
   refine ⟨l, c, rfl, one, ?_⟩
-  have := Halts.prepend rows (.cut x z)
+  have := Halts.prepend (prose := False) rows (.cut x z)
   rwa [append_nil] at this
 
 theorem shares_self (X : Text) : Shares X X := .inl prefix_rfl
@@ -717,16 +719,99 @@ theorem above_split {a : Interrupt.Above} (h : Cut.above Token.kind Token.raw to
       · rintro rfl
         split at h <;> first | contradiction | assumption
 
-/-- No block above the last one is prose, if it stands alone. -/
-theorem alone_kinds {ts : List Token} {P : Token}
-    (up : Cut.upwards Token.kind Token.raw tokens = P :: ts.reverse)
-    (alone : Cut.alone Token.kind Token.raw tokens = true) :
-    ∀ t ∈ ts, t.kind ≠ .paragraph ∧ t.kind ≠ .text := by
-  intro t member
-  unfold Cut.alone at alone
-  rw [up] at alone
-  have := all_eq_true.mp alone t (by simpa using member)
-  simpa using this
+/-- `isProse` for the tokens of the model. -/
+theorem isProse_iff {t : Token} : Cut.isProse Token.kind t = true ↔ t.kind = .paragraph ∨ t.kind = .text := by
+  simp [Cut.isProse]
+
+/-- If less prose is open than stands below this one, then a block below it closes it. -/
+theorem closed_below {above below : List Token} {t : Token} (split : tokens = above ++ t :: below)
+    (prose : Cut.isProse Token.kind t = true)
+    (few : Cut.openProse Token.kind Token.raw tokens ≤ below.countP (Cut.isProse Token.kind)) :
+    ∃ W ∈ below, Cut.closes W.raw = true := by
+  refine Classical.byContradiction fun no => ?_
+  have pass : ∀ W ∈ below.reverse, (Cut.isProse Token.kind W || !Cut.closes W.raw) = true := by
+    intro W member
+    rw [Bool.or_eq_true, Bool.not_eq_true', ← Bool.not_eq_true]
+    exact .inr fun closes => no ⟨W, mem_reverse.mp member, closes⟩
+  unfold Cut.openProse at few
+  rw [split, reverse_append, reverse_cons, append_assoc, takeWhile_append_of_pos pass, singleton_append,
+    takeWhile_cons_of_pos (by rw [prose, Bool.true_or]), countP_append, countP_reverse, countP_cons_of_pos prose] at few
+  omega
+
+theorem hollow_split {s : Text} (h : Cut.hollow s = true) :
+    ∃ a v b, s = a ++ 10 :: (v ++ 10 :: b) ∧ 10 ∉ v ∧ blank v = true := by
+  induction s with
+  | nil => contradiction
+  | cons u s ih =>
+    unfold Cut.hollow at h
+    simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
+    rcases h with ⟨rfl, h⟩ | h
+    · have whole := takeWhile_append_dropWhile (p := spaceTab) (l := s)
+      have pad := all_takeWhile (p := spaceTab) (l := s)
+      generalize s.takeWhile spaceTab = v at whole pad
+      generalize s.dropWhile spaceTab = t at whole h
+      cases t with
+      | nil => simp at h
+      | cons w b =>
+        obtain rfl : w = 10 := by simpa using h
+        refine ⟨[], v, b, by simp [whole], fun lf => ?_, pad⟩
+        exact absurd (all_eq_true.mp pad 10 lf) (by decide)
+    · obtain ⟨a, v, b, rfl, single, pad⟩ := ih h
+      exact ⟨u :: a, v, b, rfl, single, pad⟩
+
+/-- Prose above a block that closes it: its scans do not get behind the cut. -/
+theorem Point.held_closed (point : Point unicode lexer context tokens X last q b s later above t below)
+    (shown : (run unicode lexer context none (raws Token.raw tokens ++ X)).1 = tokens ++ rest)
+    (rows : Rows b) {W : Token} (member : W ∈ below) (closes : Cut.closes W.raw = true) :
+    Held True X Z b := by
+  obtain ⟨c, d, rfl⟩ := append_of_mem member
+  obtain ⟨m, _, left⟩ := point.part
+  rw [raws_append, raws_first] at left
+  have parts : b = (b.take s.size ++ (m ++ raws Token.raw c)) ++ (W.raw ++ raws Token.raw d) := by
+    conv => lhs; rw [← take_append_drop s.size b, left]
+    simp
+  have some : b.take s.size ++ (m ++ raws Token.raw c) ≠ [] := by
+    have := (step_took point.ready (by simp [point.more]) point.step).pos
+    intro none
+    have := congrArg length none
+    rw [length_append, length_take_of_le point.short, length_nil] at this; omega
+  have sum : q ++ (b.take s.size ++ (m ++ raws Token.raw c)) = raws Token.raw (above ++ t :: c) := by
+    refine append_cancel_right (bs := W.raw ++ raws Token.raw d) ?_
+    rw [append_assoc, ← parts, point.whole, point.split,
+      show above ++ t :: (c ++ W :: d) = (above ++ t :: c) ++ (W :: d) by simp,
+      raws_append _ (W :: d), raws_first]
+  have whole : (run unicode lexer context none (raws Token.raw tokens ++ X)).1 =
+      (above ++ t :: c) ++ W :: (d ++ rest) := by rw [shown, point.split]; simp
+  have place := (laid whole).start
+  rw [← sum] at place
+  generalize b.take s.size ++ (m ++ raws Token.raw c) = a at parts some place
+  -- Complete lines above the line that closes, and then this line.
+  have held {p l r : Text} (eq : b = p ++ (l ++ 10 :: r)) (last : p.getLast? = Option.some 10) (single : 10 ∉ l)
+      (stop : wall l = true ∨ setextEnds (l ++ [10]) = true) : Held True X Z b := by
+    have below : Rows r := Rows.later (q := p ++ (l ++ [10])) (by rw [eq] at rows; simpa using rows)
+    obtain ⟨l', e, rfl, one, rows'⟩ := rows_line (rows_iff.mpr (.inr last)) (by rintro rfl; simp at last)
+    refine ⟨l', e ++ (l ++ 10 :: r), by rw [eq]; simp, one, .prepend rows' ?_⟩
+    exact stop.elim (fun stop => .wall single stop below) fun stop => .other trivial single stop below
+  simp only [Cut.closes, Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true'] at closes
+  rcases closes with h | ⟨⟨text, lf⟩, stop⟩
+  · obtain ⟨u, v, r, eq, single, pad⟩ := hollow_split h
+    exact held (p := a ++ (u ++ [10])) (l := v) (r := r ++ raws Token.raw d) (by rw [parts, eq]; simp)
+      (by simp [getLast?_append]) single (.inl (by simp [wall, pad]))
+  · obtain ⟨l, r, eq, single⟩ : ∃ l r, W.raw = l ++ 10 :: r ∧ 10 ∉ l := by
+      have member : (10 : UInt16) ∈ W.raw := by simpa using lf
+      obtain ⟨l, r, eq, first⟩ := eq_append_cons_of_mem member
+      exact ⟨l, r, eq, first⟩
+    rw [eq, setextEnds_line] at stop
+    refine held (p := a) (l := l) (r := r ++ raws Token.raw d) (by rw [parts, eq]; simp) ?_ single (.inr stop)
+    rcases place with ⟨_, isBlank⟩ | none | last
+    · exfalso
+      rw [← Bool.not_eq_true] at text
+      refine text (all_eq_true.mpr fun u inside => ?_)
+      have := isBlank u inside
+      simp only [blankUnit, Bool.or_eq_true, beq_iff_eq] at this
+      rcases this with (rfl | rfl) | rfl <;> decide
+    · exact (some (append_eq_nil_iff.mp none).2).elim
+    · rwa [last_append q some] at last
 
 /-- A token of white space comes from the rule for blank lines. -/
 theorem step_shown {src : Text} (h : step unicode lexer context last src = some s)
@@ -956,14 +1041,29 @@ theorem Point.quote_ends (steady : lexer.Steady) (plain : context.column = none)
 structure Foot (tokens ts : List Token) (P : Token) (gaps : List Token) : Prop where
   split : tokens = ts ++ P :: gaps
   gap : ∀ g ∈ gaps, Cut.blank g.raw = true ∧ g.kind = .other
-  plain : ∀ t ∈ ts, t.kind ≠ .paragraph ∧ t.kind ≠ .text
+  few : Cut.openProse Token.kind Token.raw tokens ≤ if P.kind = .paragraph then 1 else 0
 
 theorem foot {a : Interrupt.Above} (is : Cut.above Token.kind Token.raw tokens = a) (some : a ≠ .other)
     (alone : Cut.alone Token.kind Token.raw tokens = true) : ∃ ts P gaps, Foot tokens ts P gaps ∧
       Cut.blank P.raw = false ∧ (a = .list → ∃ ordered, P.kind = .list ordered) ∧
       (a = .paragraph → P.kind = .paragraph) := by
-  obtain ⟨ts, P, gaps, split, up, gap, full, list, paragraph⟩ := above_split is some
-  exact ⟨ts, P, gaps, ⟨split, gap, alone_kinds up alone⟩, full, list, paragraph⟩
+  obtain ⟨ts, P, gaps, split, _, gap, full, list, paragraph⟩ := above_split is some
+  refine ⟨ts, P, gaps, ⟨split, gap, ?_⟩, full, list, paragraph⟩
+  simp only [Cut.alone, is, decide_eq_true_eq] at alone
+  refine Nat.le_trans alone ?_
+  split
+  · rename_i h; rw [ite_eq_left (paragraph (by simpa using h))]; exact Nat.le_refl 1
+  · exact Nat.zero_le _
+
+/-- Other prose than the last block has a block below it that closes it. -/
+theorem Foot.closed {ts gaps above below : List Token} {P t : Token} (here : Foot tokens ts P gaps)
+    (split : tokens = above ++ t :: below) (prose : t.kind = .paragraph ∨ t.kind = .text)
+    (other : P.kind = .paragraph → P ∈ below) : ∃ W ∈ below, Cut.closes W.raw = true := by
+  refine closed_below split (isProse_iff.mpr prose) (Nat.le_trans here.few ?_)
+  split
+  · rename_i is
+    exact countP_pos_iff.mpr ⟨P, other is, isProse_iff.mpr (.inl is)⟩
+  · exact Nat.zero_le _
 
 theorem Foot.no_definition {ts gaps : List Token} {P : Token} (here : Foot tokens ts P gaps)
     (shown : (run unicode lexer context none (raws Token.raw tokens ++ X)).1 = tokens ++ rest)
@@ -995,7 +1095,7 @@ theorem Mark.under {A : Text} {i : Nat} {label w : Text} (mark : Mark i label w)
   · exact (mark.entry pre).below (.inl (mark.both pre shares).2)
   · exact (mark.entry pre).below (.inr ⟨gap, gap_cases next⟩)
 
-/-- A list is the last block, and no prose stands above it. The text below it is another
+/-- A list is the last block, and all prose above it is closed. The text below it is another
 item, or nothing that a list can take in. -/
 theorem mode_items {ts gaps : List Token} {P : Token} {ordered : Bool} (steady : lexer.Steady)
     (plain : context.column = none) (rows : Rows (raws Token.raw tokens))
@@ -1006,23 +1106,17 @@ theorem mode_items {ts gaps : List Token} {P : Token} {ordered : Bool} (steady :
   refine ⟨x, full, z, ?_, fun defines _ => ?_⟩
   · intro last' q b s later above t below' point text
     have rowsB : Rows b := Rows.later (q := q) (by rw [point.whole]; exact rows)
-    have no : s.token.kind ≠ .paragraph ∧ s.token.kind ≠ .text := by
-      rw [← point.kind]
-      have split := here.split
-      rw [point.split] at split
-      rcases split_cases split with ⟨_, rfl, _⟩ | ⟨member, _⟩ | ⟨member, _⟩
-      · rw [kind]; simp
-      · exact here.plain t member
-      · rw [(here.gap t member).2]; simp
     exact {
       quotes := point.quote_ends steady plain shown rowsB here.split (fun g m => (here.gap g m).2) (.inr ⟨_, kind⟩)
       lists := fun _ _ => below.apart fun gap => point.last_blank rowsB text gap
       tables := point.table_ends shown rowsB here.split (fun g m => (here.gap g m).2)
         (by rw [kind]; simp)
-      prose := fun _ _ h => by
-        rcases h with h | ⟨_, h⟩
-        · exact (no.1 (paragraphStep_kind h).1).elim
-        · exact (no.2 (textStep_kind h).1).elim }
+      prose := fun noTable noHeading h => by
+        have prose : t.kind = .paragraph ∨ t.kind = .text := by
+          rw [point.kind]
+          exact h.imp (fun h => (paragraphStep_kind h).1) fun h => (textStep_kind h.2).1
+        obtain ⟨W, member, closes⟩ := here.closed point.split prose (by rw [kind]; simp)
+        exact (point.held_closed shown rowsB member closes).prose plain noTable noHeading h }
   · rw [here.no_definition shown (by rw [kind]; simp)] at defines
     contradiction
 
@@ -1050,18 +1144,25 @@ theorem other_foot {k : Option Cut.Kind}
     simp only [Bool.and_eq_true, beq_iff_eq] at h
     obtain ⟨⟨⟨kind, _⟩, text⟩, gaps⟩ := h
     obtain ⟨i, label, w, pre, mark, _⟩ := Mark.of_text text
-    refine ⟨first, gap, _, ⟨rfl, ?_, by simp⟩, kind, i, label, w, pre, mark⟩
-    split at gaps
-    · simp
-    · rename_i t
-      simp only [Bool.and_eq_true, beq_iff_eq] at gaps
-      intro g member
-      obtain rfl := mem_singleton.mp member
-      refine ⟨all_eq_true.mpr fun u inside => ?_, gaps.1.1⟩
-      have := all_eq_true.mp gaps.2 u inside
-      simp only [Bool.or_eq_true, beq_iff_eq] at this
-      rcases this with rfl | rfl <;> decide
-    · contradiction
+    have blanks : ∀ g ∈ gap, Cut.blank g.raw = true ∧ g.kind = .other := by
+      split at gaps
+      · simp
+      · rename_i t
+        simp only [Bool.and_eq_true, beq_iff_eq] at gaps
+        intro g member
+        obtain rfl := mem_singleton.mp member
+        refine ⟨all_eq_true.mpr fun u inside => ?_, gaps.1.1⟩
+        have := all_eq_true.mp gaps.2 u inside
+        simp only [Bool.or_eq_true, beq_iff_eq] at this
+        rcases this with rfl | rfl <;> decide
+      · contradiction
+    refine ⟨first, gap, _, ⟨rfl, blanks, ?_⟩, kind, i, label, w, pre, mark⟩
+    refine Nat.le_trans (Nat.le_of_eq (countP_eq_zero.mpr fun t member => ?_)) (Nat.zero_le _)
+    have member := (takeWhile_sublist _).subset member
+    rw [isProse_iff]
+    rcases mem_cons.mp (mem_reverse.mp member) with rfl | member
+    · simp [kind]
+    · simp [(blanks t member).2]
   · contradiction
 
 /-- A list of the other kind, at most after a gap. -/

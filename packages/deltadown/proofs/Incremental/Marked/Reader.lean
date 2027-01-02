@@ -43,8 +43,8 @@ theorem above_map (tokens : List S) : above kind raw (tokens.map g) = above (kin
   cases upwards (kind ∘ g) (raw ∘ g) tokens <;> rfl
 
 theorem alone_map (tokens : List S) : alone kind raw (tokens.map g) = alone (kind ∘ g) (raw ∘ g) tokens := by
-  unfold alone
-  rw [upwards_map, ← map_drop, all_map]
+  unfold alone openProse
+  rw [above_map, ← map_reverse, takeWhile_map, countP_map]
   rfl
 
 theorem otherList_map (tokens : List S) (next : Option Kind) (tail : Text) :

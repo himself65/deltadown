@@ -63,8 +63,8 @@ theorem quoteLine_ends {l m c y : Text} (eq : y = m ++ 10 :: c) :
   rw [← append_assoc, drop_left]
   rfl
 
-theorem Halts.tail {l a : Text} (halts : Halts X Z (l ++ 10 :: a)) (single : 10 ∉ l)
-    (no : Marked.wall l = false) : Halts X Z a := by
+theorem Halts.tail {l a : Text} (halts : Halts False X Z (l ++ 10 :: a)) (single : 10 ∉ l)
+    (no : Marked.wall l = false) : Halts False X Z a := by
   generalize eq : l ++ 10 :: a = s at halts
   cases halts with
   | cut => simp at eq
@@ -72,6 +72,7 @@ theorem Halts.tail {l a : Text} (halts : Halts X Z (l ++ 10 :: a)) (single : 10 
     have : l = m := by rw [← line_line (x := a) single, eq, line_line one]
     subst this
     rw [stop] at no; contradiction
+  | other only => exact only.elim
   | @more m b one later =>
     have : l = m := by rw [← line_line (x := a) single, eq, line_line one]
     subst this
@@ -83,7 +84,7 @@ theorem wall_quote {l : Text} (quote : quoteStart 3 (l ++ [10]) = true) : wall l
   | false => rfl
   | true => rw [(wall_facts h).quote] at quote; contradiction
 
-theorem Halts.quoteSource {a : Text} (halts : Halts X Z a) (first : Bool) :
+theorem Halts.quoteSource {a : Text} (halts : Halts False X Z a) (first : Bool) :
     quoteSource first (a ++ X) = quoteSource first (a ++ Z) := by
   generalize size : a.length = n
   induction n using Nat.strongRecOn generalizing a first with
@@ -98,8 +99,7 @@ theorem Halts.quoteSource {a : Text} (halts : Halts X Z a) (first : Bool) :
         generalize eq : ([] : Text) = s at halts
         cases halts with
         | cut x z => exact ⟨x.quote, z.quote⟩
-        | wall => simp at eq
-        | more => simp at eq
+        | wall | other | more => simp at eq
       rw [step, step]
       simp [quotes]
     · obtain ⟨l, b, rfl, single, rows⟩ := rows_line halts.rows more
@@ -110,7 +110,7 @@ theorem Halts.quoteSource {a : Text} (halts : Halts X Z a) (first : Bool) :
       | false => simp
       | true =>
         have later := halts.tail single (wall_quote quote)
-        obtain ⟨m, c, split, rest, x, z⟩ : ∃ m c, 10 :: b = m ++ 10 :: c ∧ Halts X Z c ∧
+        obtain ⟨m, c, split, rest, x, z⟩ : ∃ m c, 10 :: b = m ++ 10 :: c ∧ Halts False X Z c ∧
             quoteLine first (l ++ 10 :: (b ++ X)) = l ++ m ++ [10] ∧
             quoteLine first (l ++ 10 :: (b ++ Z)) = l ++ m ++ [10] := by
           obtain ⟨alone, all⟩ := quoteLine_line first single quote
@@ -178,7 +178,7 @@ theorem quoteLoop_size (plain : q.context.column = none) (n most : Nat) (s : Quo
     simp only [quoteStep_size plain, ih]
 end
 
-theorem Halts.quoteStep {a : Text} (plain : context.column = none) (full : X ≠ []) (halts : Halts X Z a)
+theorem Halts.quoteStep {a : Text} (plain : context.column = none) (full : X ≠ []) (halts : Halts False X Z a)
     {s : Step} (h : quoteStep lexer context (a ++ X) = some s) (short : s.size ≤ a.length) :
     quoteStep lexer context (a ++ Z) = some s := by
   have size (rows : List Text) (tabs : Bool) (n most : Nat) :

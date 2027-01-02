@@ -36,6 +36,12 @@ const opensNumber = / {0,3}\d{1,9}[.)] +[^\s]/y;
 const opensTable =
   /(?! {4}| {0,3}(?:[\t[<]|(?:[*+-]|\d{1,9}[.)])[ \t]))[^\n]+\n {0,3}\|?(?:[:\- ]*\|)+[:\- ]*\n/y;
 
+// An underline below such a block cannot take in the prose above it, because the Setext rule stops
+// at a blank line in the block, or at its first line: a quote, an item or HTML of types 1 to 5.
+// White space alone is not enough. It can be the end of the last line of a list.
+const closesProse =
+  /\n[ \t]*\n|^ {0,3}(?:>|(?:[*+-]|0{0,8}1[.)])[ \t]+[^ \t\n]|<(?:\?|!(?:--|[a-zA-Z]|\[CDATA\[)|(?:script|pre|style|textarea)[\s>]))[^\n]*\n/;
+
 function starts(rule: RegExp, src: string, at: number): boolean {
   rule.lastIndex = at;
   return rule.test(src);
@@ -112,9 +118,9 @@ export function splitAt(tokens: TokensList, src: string): Boundary {
   let offset = 0;
   let list = false;
   let above = '';
-  // Paragraphs since the last boundary, or texts in an item. One of them can end at a line that
-  // its Setext rule passes over: with "===" below, "a\n2. b|c\n-|-|-\n3) d\n" is one heading.
-  // A quote does not count. It ends above the last block, whatever comes below that block.
+  // Paragraphs since the last boundary, or texts in an item, with no block below that closes them.
+  // One of them can end at a line that its Setext rule passes over: with "===" below,
+  // "a\n2. b|c\n-|-|-\n3) d\n" is one heading.
   let prose = 0;
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
@@ -134,6 +140,7 @@ export function splitAt(tokens: TokensList, src: string): Boundary {
       above = blank ? '' : t.type;
     }
     if (t.type === 'paragraph' || t.type === 'text') prose++;
+    else if (prose && (t.type === 'hr' || closesProse.test(t.raw))) prose = 0;
     if (src[cursor - 1] !== '\n') continue;
     // A single LF belongs to the block only after the first non-space unit
     // of the next line arrives. Blank gaps use a space token.
@@ -153,7 +160,7 @@ export function splitAt(tokens: TokensList, src: string): Boundary {
         starts(opensBlock, src, cursor) &&
         (!starts(opensHeading, src, cursor) || starts(completeHeading, src, cursor))) ||
       (prose === 0 && above === 'list' && starts(opensNumber, src, cursor)) ||
-      (prose === 1 &&
+      (prose < 2 &&
         above === 'paragraph' &&
         tokens[i + 1]?.type === 'table' &&
         starts(opensTable, src, cursor))
