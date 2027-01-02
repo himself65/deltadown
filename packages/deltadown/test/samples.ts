@@ -202,6 +202,7 @@ export const sweep = Array.from({ length: 128 }, (_, unit) =>
 ).flat();
 
 const times = (text: string, ...counts: number[]) => counts.map((n) => text.repeat(n));
+const quotes = (count: number) => '>'.repeat(count);
 /** What the rules count, at each limit and behind it. */
 export const limits = [
   ...times('1', 9, 10).map((number) => `${number}. a`),
@@ -215,7 +216,20 @@ export const limits = [
   ...times('1', 6, 7).map((number) => `&#x${number};`),
   // A label, and a text with references, in which the end of an emphasis does not count.
   ...times('b', 998, 999).map((label) => `[${label}*]: /u\n\n*[${label}*]* a`),
-  ...times('[c]', 999, 1000).map((text) => `[a]: /u\n\n*b [${text}*][a] c*`),
+  `[${'b'.repeat(998)}*]: /u\n\n*[${'b'.repeat(998)}*b] a*`,
+  ...['[c]', '`c` ', '\\!']
+    .flatMap((part) => times(part, 999, 1000))
+    .map((text) => `[a]: /u\n\n*b [${text}*][a] c*`),
+  // To place the last line, the lexer reads these quotes and lists ahead. A document has 20000 units
+  // for this. These need exactly so many, one more or a few more.
+  ...[2, 3].map((marks) => `-\n  ${quotes(marks)} ${quotes(201 - marks)}\nb`),
+  ...[4, 5].map((marks) => `- .\nb\n  ${quotes(marks)} ${quotes(201 - marks)}\nc`),
+  `- - x\n\n  ${quotes(6)} ${quotes(195)}\nb`,
+  `- ${quotes(14)}.\nb\n  ${quotes(169)} ${quotes(27)}\nc`,
+  `-\n  ${quotes(202)}\nb\n-\n  ${quotes(12)} >>\nc`,
+  `-\n  + ${quotes(202)}\nb\n\n  x\n  -\nc`,
+  `-\n  + ${quotes(8)} ${quotes(190)}.\nb\n\n  x\n  -\nc`,
+  `- a\n  ${'- + '.repeat(72)}-\nx`,
 ];
 
 /** Short documents for branches of Marked that no other document here reaches. A search found them. */

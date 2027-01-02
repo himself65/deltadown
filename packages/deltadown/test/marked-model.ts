@@ -80,6 +80,8 @@ const longItems = [
   () => `${'1. '.repeat(5 + random(12))}-\nlazy\n`,
   () => `- a${'\n  1.\nb'.repeat(3 + random(20))}\n`,
   () => `- a\n  ${nested(6, 24)}\n  b${'\n1.\nb'.repeat(3 + random(25))}\n  - \nlazy\n`,
+  // While the lexer reads this item ahead, it reads another item ahead.
+  () => `- a${'\n  1.\nb'.repeat(9 + random(12))}\n  - x\n\n    1.\n  b\n  1.\nlazy\n`,
 ];
 const shortItems = [
   ...['- ', '- ', '1. ', '> ', '-', '1.', '2. ', '* ', '  ', '    ', '\t', '\n', '\n\n', '- x\n'],
