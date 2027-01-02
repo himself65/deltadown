@@ -68,10 +68,6 @@ export function resumeList(
 // grammar. After a gap we only admit a new letter-led block or EOF.
 const taskPrefix = /^[-*+] \[[xX ]\] /;
 
-// Store the offset only on lists recognized here. The immutable snapshot
-// is the key, so no stream can accidentally resume another stream's list.
-const taskPrefixCache = new WeakMap<Tokens.List, { offset: number; count: number }>();
-
 // A partial checkbox can still be a non-task item. Let Marked see the
 // preceding complete task as well, so it decides how to split the lines
 // and handles the synthetic LF for a trailing space.
@@ -81,7 +77,10 @@ interface Cut {
   count: number;
   offset: number;
 }
-const taskCuts = new WeakMap<Tokens.List, Cut>();
+
+// A cut belongs to the reader that verified it. Only literal items can
+// be rebuilt locally when a blank line makes the list loose.
+const taskCuts = new WeakMap<Tokens.List, Cut & { kind: 'literal' | 'tight' }>();
 
 // The checkbox already starts the parent line, so its text can start
 // with formatting. Keep links, HTML and child checkboxes out.
@@ -117,7 +116,8 @@ export function resumeTightTasks(
   // A formatted task without children has the same checkbox ownership
   // as a parent with children. Re-read the last confirmed task in both.
   if (list.items.length < 2) return;
-  const cut = taskCuts.get(list) ?? taskCut(list);
+  const saved = taskCuts.get(list);
+  const cut = saved?.kind === 'tight' ? saved : taskCut(list);
   if (!cut?.count || src[cut.offset - 1] !== '\n') return;
   const prefix = list.raw.slice(0, cut.offset);
   if (!src.startsWith(prefix)) return;
@@ -131,7 +131,11 @@ export function resumeTightTasks(
     raw: prefix + next.raw,
     items: list.items.slice(0, cut.count).concat(next.items),
   };
-  taskCuts.set(merged, { count: cut.count + fresh.count, offset: cut.offset + fresh.offset });
+  taskCuts.set(merged, {
+    kind: 'tight',
+    count: cut.count + fresh.count,
+    offset: cut.offset + fresh.offset,
+  });
   tail[0] = merged;
   return tail;
 }
@@ -161,7 +165,7 @@ function pendingTask(
   const saved = { count: items.length, offset: cursor - start };
   items.push(...block.items);
   const list = { ...block, raw: src.slice(start, cursor) + block.raw, items };
-  taskPrefixCache.set(list, saved);
+  taskCuts.set(list, { kind: 'literal', ...saved });
   return list;
 }
 
@@ -194,7 +198,10 @@ export function simpleTasks(
   previous?: Tokens.List,
 ): Tokens.List | undefined {
   const bullet = src[start];
-  const resume = previous && taskPrefixCache.get(previous);
+  const resume = previous && taskCuts.get(previous);
+  // An uncached list may still turn out to be literal. Once the tight
+  // reader has a cut, let it resume without rebuilding the prefix.
+  if (resume?.kind === 'tight') return;
   // The final item's raw gains a newline only when a sibling arrives.
   // Recheck it and any new rows before accepting the shared prefix.
   const reuse = previous && resume && src.startsWith(previous.raw.slice(0, resume.offset), start);
@@ -242,7 +249,7 @@ export function simpleTasks(
         items,
       };
       if (items.length > 1)
-        taskPrefixCache.set(list, { offset: pos - start, count: items.length - 1 });
+        taskCuts.set(list, { kind: 'literal', offset: pos - start, count: items.length - 1 });
       return list;
     }
     pos = lf + (siblingGap ? 2 : 1);
