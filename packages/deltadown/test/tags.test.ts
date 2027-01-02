@@ -5,7 +5,7 @@ import {
   isTag,
   type MarkdownOptions,
 } from 'deltadown';
-import { Marked, marked, type TokensList } from 'marked';
+import { Marked, type MarkedExtension, marked, type TokensList } from 'marked';
 import { test } from 'vitest';
 import { tokenAt } from './tokens.ts';
 
@@ -129,4 +129,53 @@ test('inline HTML code still admits configured tags', () => {
     ['X'],
   );
   check('Read <code><stock>X</stock></code> now'.split(''));
+});
+
+// The end of the text decides whether an open tag can still get its close. The content of a
+// container is not the end of the text, even if Marked reads it first.
+test('another block extension can read its content before the text around it', () => {
+  const box: MarkedExtension = {
+    extensions: [
+      {
+        name: 'box',
+        level: 'block',
+        tokenizer(src) {
+          const hit = /^:::\n([^]*?)\n:::\n/.exec(src);
+          if (!hit?.[1]) return;
+          return { type: 'box', raw: hit[0], tokens: this.lexer.blockTokens(hit[1], []) };
+        },
+      },
+    ],
+  };
+  const tags = createMarkdownExtension(settings);
+  for (const extensions of [
+    [tags, box],
+    [box, tags],
+  ]) {
+    const reader = new Marked(...extensions);
+    for (const [inner, rest] of [
+      ['A', '> # A <stock>X\n'],
+      ['A', '- # A <stock>X\n'],
+      ['A\n\n', 'A <stock>X'],
+    ] as const) {
+      const source = `:::\n${inner}\n:::\n${rest}`;
+      const expected = new Marked(tags).lexer(rest);
+      assert.deepStrictEqual(reader.lexer(source).slice(1), [...expected], source);
+    }
+  }
+});
+
+test('a tag is not open after the end of its block', () => {
+  const reader = new Marked(createMarkdownExtension(settings));
+  for (const source of [
+    'A <stock\n\n',
+    'A <stock\n \n',
+    // Marked keeps the no-break space in the paragraph, so the last line end comes alone.
+    'A <stock\n\u00a0\n',
+    '> # A <stock>X\n',
+    '- # A <stock>X\n',
+  ]) {
+    assert.deepStrictEqual(reader.lexer(source), marked.lexer(source), source);
+    check(source.split(''));
+  }
 });
