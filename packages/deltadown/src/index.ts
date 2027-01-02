@@ -2,7 +2,7 @@ import { Lexer, Marked, type MarkedExtension } from 'marked';
 import { compileGrammar, type MarkdownOptions } from './grammar.js';
 import { createStream } from './stream.js';
 import type { IncrementalLexer } from './types.js';
-import { syntaxExtension, syntaxOf, withSyntax } from './with-syntax.js';
+import { beforeBlocks, syntaxExtension, syntaxOf, withSyntax } from './with-syntax.js';
 
 export {
   type FootnoteReferenceToken,
@@ -34,6 +34,7 @@ export function createMarkdownExtension(options: MarkdownOptions): MarkedExtensi
   const inline = extension.hooks?.provideLexer;
   return {
     ...extension,
+    extensions: [...(extension.extensions ?? []), ...beforeBlocks],
     hooks: {
       provideLexer(block) {
         if (block) return (source) => createIncrementalLexer(options).write(source);

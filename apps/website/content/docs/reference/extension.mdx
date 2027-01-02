@@ -48,6 +48,8 @@ console.log(marked.parse('The area is \\(x^2\\)[^1].\n\n[^1]: For a square.'));
 
 Formulas are not typeset. The classes are the ones that `rehype-katex` looks for. Every text numbers its footnotes from 1, so two texts on one page have the same ids.
 
+The alternative text of a picture has no HTML: a formula is its source without the marks, and a reference to a footnote is left out. A renderer of your own gets the same when it asks for text with `this.parser.textRenderer`, for example for the `id` of a heading. Marked does not escape that text, so escape it before you write it into an attribute.
+
 To write other HTML, add a renderer with the name `tag`, `math`, `footnoteReference` or `footnote`: [With your own renderer](../html.mdx#html-of-your-own).
 
 ## With formulas or footnotes [#syntax]

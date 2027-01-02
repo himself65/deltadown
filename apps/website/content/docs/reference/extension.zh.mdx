@@ -48,6 +48,8 @@ console.log(marked.parse('面积是 \\(x^2\\)[^1]。\n\n[^1]: 指正方形。'))
 
 公式不会排版，类名是 `rehype-katex` 会找的那几个。每段文字的脚注都从 1 开始编号，所以同一页上的两段文字会有相同的 id。
 
+图片的替代文字里没有 HTML：公式写成不带标记的源码，脚注的引用省略不写。你自己的渲染器用 `this.parser.textRenderer` 取纯文字时也一样，比如给标题生成 `id` 的时候。Marked 不会转义这段文字，写进属性之前要自己转义。
+
 想输出别的 HTML，加一个渲染器，名字是 `tag`、`math`、`footnoteReference` 或 `footnote`，写法见[带上自己的渲染器](../html.mdx#html-of-your-own)。
 
 ## 用了公式或脚注时 [#syntax]

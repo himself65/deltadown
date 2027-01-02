@@ -1,4 +1,11 @@
-import type { MarkedExtension, MarkedOptions, TokensList } from 'marked';
+import type {
+  MarkedExtension,
+  MarkedOptions,
+  Parser,
+  RendererExtension,
+  Token,
+  TokensList,
+} from 'marked';
 import {
   type Atom,
   isFootnote,
@@ -22,6 +29,48 @@ export function syntaxOf({ math, footnotes }: MarkdownOptions): Syntax | undefin
 const escapeHtml = (text: string) =>
   text.replace(/[&<>"]/g, (char) => `&#${String(char.charCodeAt(0))};`);
 
+/** A formula without its marks, and nothing for the mark of a note: the same text as in a view. */
+function asText(tokens: Token[]): Token[] {
+  return tokens.flatMap((token): Token[] => {
+    if (isFootnoteReference(token)) return [];
+    return [isMath(token) ? { type: 'text', raw: token.raw, text: token.text } : token];
+  });
+}
+
+/**
+ * For text without HTML, such as the `alt` of an image, a renderer gives `parseInline` a text
+ * renderer. Marked still calls the renderer of an extension then, and does not tell it. So this
+ * gives Marked text in place of formulas and notes.
+ */
+const parseInline: Parser['parseInline'] = function (this: Parser, tokens, renderer) {
+  // The class is from the parser, because an application can have a Marked of its own.
+  const plain = renderer instanceof this.textRenderer.constructor;
+  const prototype = Object.getPrototypeOf(this) as Parser;
+  return prototype.parseInline.call(this, plain ? asText(tokens) : tokens, renderer);
+};
+
+/**
+ * Marked calls this before the renderer of such a token, whoever that is from. So the parser, which
+ * belongs to one call of Marked, is ready when that renderer asks for text.
+ */
+const beforeRenderer = (name: string): RendererExtension => ({
+  name,
+  renderer() {
+    if (!Object.hasOwn(this.parser, 'parseInline')) this.parser.parseInline = parseInline;
+    return false;
+  },
+});
+
+/**
+ * The renderers of Marked only ask for text in an image, but one of an application can do so
+ * anywhere, such as in a heading for its `id`. These are the blocks with text in them, and each one
+ * comes before all that is inside of it. The extension of a stream does not need them, because it
+ * leaves everything to Marked when an application has renderers.
+ */
+export const beforeBlocks = ['blockquote', 'heading', 'list', 'paragraph', 'table'].map(
+  beforeRenderer,
+);
+
 /** The grammar without formulas and footnotes, and how to write both as HTML. */
 export function syntaxExtension(options: MarkdownOptions): MarkedExtension {
   const { extension } = compileGrammar(options);
@@ -29,6 +78,7 @@ export function syntaxExtension(options: MarkdownOptions): MarkedExtension {
     ...extension,
     extensions: [
       ...(extension.extensions ?? []),
+      beforeRenderer('image'),
       {
         name: 'math',
         // The classes that rehype-katex and others look for.
