@@ -3,7 +3,8 @@ import { createIncrementalLexer, createMarkdownExtension, type MarkdownOptions }
 import { Marked, type Token } from 'marked';
 
 // Random documents out of the pieces that matter here, in random writes. After every write the
-// tokens have to be the ones that a new stream reads from the text so far.
+// tokens have to be the ones that a new stream reads from the text so far. Nothing in them, in the
+// links or in the HTML may stand for a formula or a note.
 
 const pieces = [
   '$$',
@@ -30,7 +31,13 @@ const pieces = [
   ']',
   '[a](u)',
   '[a]: /u',
+  '[a]: https://b.c/\\(',
+  '[a]: /u$$x$$ "the \\(t\\)"\n\n',
+  '[\\(a\\)]: /u',
   '[a]',
+  '![a]',
+  '](/u\\(x\\)) ',
+  ' "',
   '\n',
   '\n',
   '\n\n',
@@ -44,6 +51,8 @@ const pieces = [
   '\n    ',
   '\n> ',
   '\n>',
+  '\n> > ',
+  '\n>> \n',
   '- ',
   '\t',
   '`',
@@ -104,13 +113,28 @@ function random(seed: number) {
   };
 }
 
+/** Fails if a placeholder is in the output. In HTML it can be in an address. */
+function checkText(source: string, output: unknown): void {
+  // The document can have these characters itself.
+  if (/[\ue000-\ue003]/.test(source)) return;
+  // JSON leaves out the links, as they are a property of an array.
+  const text = JSON.stringify(output, (_, value: unknown) =>
+    Array.isArray(value) ? Object.assign({}, value) : value,
+  );
+  assert.doesNotMatch(text, /[\ue000-\ue003]|%EE%80%8[0-3]/i, JSON.stringify(source));
+}
+
 export function checkSyntax(seed: number, documents: number): number {
   const next = random(seed);
   let checks = 0;
   for (let n = 0; n < documents; n++) {
     const options = settings[n % settings.length] ?? {};
     const doc = Array.from({ length: 2 + next(22) }, () => pieces[next(pieces.length)]).join('');
-    const fresh = (source: string) => createIncrementalLexer(options).write(source);
+    const fresh = (source: string) => {
+      const tokens = createIncrementalLexer(options).write(source);
+      checkText(source, tokens);
+      return tokens;
+    };
     const stream = createIncrementalLexer(options);
     const edited = createIncrementalLexer(options);
     const renderer = new Marked(createIncrementalLexer(options).extension);
@@ -132,12 +156,11 @@ export function checkSyntax(seed: number, documents: number): number {
         fresh(other),
         `${message} edit ${JSON.stringify(other)}`,
       );
-      if (!next(4))
-        assert.equal(
-          renderer.parse(prefix),
-          new Marked(createMarkdownExtension(options)).parse(prefix),
-          message,
-        );
+      if (!next(4)) {
+        const html = new Marked(createMarkdownExtension(options)).parse(prefix);
+        checkText(prefix, html);
+        assert.equal(renderer.parse(prefix), html, message);
+      }
       history.push([tokens, expected]);
       checks += 2;
     }
